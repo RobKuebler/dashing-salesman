@@ -20,3 +20,4 @@ Raised by ticket 01:
 
 - Must the search optimise TSPLIB's rounded integer distances natively? Without that, results cannot be compared with published optima.
 - What is the size limit for matrix input, and therefore for asymmetric instances? At 100,000 cities a matrix takes 20 GB at 16 bits and 40 GB at 32 bits.
+- How are candidate sets built for matrix input, where there is no geometry to use?

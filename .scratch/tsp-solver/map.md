@@ -16,7 +16,7 @@ Settled with the user while charting (2026-12-22):
 
 - **Size:** tuned for 1,000 to 100,000 cities, correct for tiny inputs, usable to about 1 million.
 - **Input:** 2D coordinates or a full distance matrix. A full `f64` matrix takes 800 MB at 10,000 cities and 80 GB at 100,000, so the upper size range applies to coordinates only.
-- **Tour structure:** arrays first. The search touches a tour only through `next`, `prev`, `between` and `reverse`, resolved at compile time, so the structure can be swapped later. A two-level list is added only if a prototype shows a clear gain.
+- **Tour structure:** arrays first. The search touches a tour only through `next`, `prev`, `between` and `reverse`, resolved at compile time, so the structure can be swapped later. `reverse` may reverse the other side instead and flip the orientation. A two-level list is added only if a prototype shows a clear gain.
 - **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric heuristic solves use conversion and may be slower; asymmetric exact solves work on the original matrix (ticket 03).
 - **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Idea: locked edges, plus a dummy city with zero-cost edges for free ends.
 - **Exact solve:** branch and bound, no linear programming. The heuristic supplies the incumbent. When the time budget runs out it returns the incumbent, lower bound and gap, marked as not proven optimal. No promised maximum size.
@@ -26,6 +26,7 @@ Settled with the user while charting (2026-12-22):
 
 ## Decisions so far
 
+- [Fastest known local search techniques](issues/02-local-search.md): prototype one chained Lin-Kernighan-style search with local kicks, started from greedy edge matching; the array-versus-list question is more open than assumed.
 - [Which rivals to compare against, and how to do it fairly](issues/01-rivals.md): LKH-2, linkern, fast-tsp and OR-Tools; wall time measured from outside on one core; public instances downloaded, never committed.
 - [Lower bounds without linear programming](issues/03-lower-bounds.md): Held-Karp 1-trees for both kinds of instance, without conversion for asymmetric; branching rules need comparing.
 - [Packaging Rust for Python](issues/04-packaging.md): PyO3 + maturin, a pure-Rust core with a thin binding crate, two abi3 wheels per platform, portable builds only.
