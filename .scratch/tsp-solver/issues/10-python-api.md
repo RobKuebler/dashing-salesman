@@ -18,3 +18,7 @@ Raised by ticket 04:
 - On Ctrl-C, raise `KeyboardInterrupt` and lose the incumbent, or return the incumbent?
 - Borrow matrices (undefined behaviour if the caller changes the array during a solve) or always copy (double the memory)?
 - Is Python 3.11 the right minimum version?
+
+Raised by ticket 03:
+
+- Does a large heuristic solve report a lower bound and gap by default, or only on request? It costs extra time, and the gap is not the distance from optimal.

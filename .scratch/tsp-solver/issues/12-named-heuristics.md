@@ -20,3 +20,5 @@ To decide:
 - As written, the insertion methods take O(n^3) time or slightly more, and trying every start adds a factor n. Do we need versions that scale to 100,000 cities, and may those give slightly different tours?
 - Best move per step as in the articles, or a faster rule such as first improvement with neighbour lists?
 - Do they run directly on asymmetric instances? Insertion does; 2-opt does if the cost of the reversed stretch is recomputed.
+
+The user's own slow Python implementations, usable as a reference for tests on small instances: [RobKuebler/algorithms](https://github.com/RobKuebler/algorithms/tree/main) (the simple, improvement and regret notebooks). The repository has no licence file, but the user is its author.
