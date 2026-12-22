@@ -15,7 +15,7 @@ A build-ready spec (`.scratch/tsp-solver/spec.md`) for a public, MIT/Apache-2.0 
 Settled with the user while charting (2026-12-22):
 
 - **Size:** tuned for 1,000 to 100,000 cities, correct for tiny inputs, usable to about 1 million.
-- **Input:** 2D coordinates or a full distance matrix.
+- **Input:** 2D coordinates or a full distance matrix. A full `f64` matrix takes 800 MB at 10,000 cities and 80 GB at 100,000, so the upper size range applies to coordinates only.
 - **Tour structure:** arrays first. The search touches a tour only through `next`, `prev`, `between` and `reverse`, resolved at compile time, so the structure can be swapped later. A two-level list is added only if a prototype shows a clear gain.
 - **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric instances use conversion and may be slower.
 - **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Idea: locked edges, plus a dummy city with zero-cost edges for free ends.
@@ -25,11 +25,12 @@ Settled with the user while charting (2026-12-22):
 
 ## Decisions so far
 
+- [Packaging Rust for Python](issues/04-packaging.md): PyO3 + maturin, a pure-Rust core with a thin binding crate, two abi3 wheels per platform, portable builds only.
+
 ## Not yet specified
 
 - How to use several cores, and the default for `threads`
 - Automated tests, and benchmarks that catch slowdowns
-- Supported platforms and Python versions
 - Package name
 - Final assembly of the spec
 
