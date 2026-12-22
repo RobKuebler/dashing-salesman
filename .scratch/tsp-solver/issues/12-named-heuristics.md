@@ -22,3 +22,5 @@ To decide:
 - Do they run directly on asymmetric instances? Insertion does; 2-opt does if the cost of the reversed stretch is recomputed.
 
 The user's own slow Python implementations, usable as a reference for tests on small instances: [RobKuebler/algorithms](https://github.com/RobKuebler/algorithms/tree/main) (the simple, improvement and regret notebooks). The repository has no licence file, but the user is its author.
+
+Use them as a reference for symmetric instances only. On asymmetric ones, `swap_step` counts the edge between two neighbouring cities twice, so its length is off by d(j,i) - d(i,j), and `two_opt_step` needs its two commented-out lines.
