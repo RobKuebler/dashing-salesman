@@ -26,6 +26,7 @@ Settled with the user while charting (2026-12-22):
 
 ## Decisions so far
 
+- [Which rivals to compare against, and how to do it fairly](issues/01-rivals.md): LKH-2, linkern, fast-tsp and OR-Tools; wall time measured from outside on one core; public instances downloaded, never committed.
 - [Lower bounds without linear programming](issues/03-lower-bounds.md): Held-Karp 1-trees for both kinds of instance, without conversion for asymmetric; branching rules need comparing.
 - [Packaging Rust for Python](issues/04-packaging.md): PyO3 + maturin, a pure-Rust core with a thin binding crate, two abi3 wheels per platform, portable builds only.
 

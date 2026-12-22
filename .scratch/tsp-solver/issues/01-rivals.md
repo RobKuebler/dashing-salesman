@@ -1,7 +1,7 @@
 # Which rivals to compare against, and how to do it fairly
 
 Type: research
-Status: claimed
+Status: resolved
 Blocked by: none
 Map: ../map.md
 
@@ -23,3 +23,14 @@ Which existing solvers should ours be compared with, and what makes the comparis
 - Its docs: 1 thread, 2 s: optimal up to pr1002, 0.24% above on pcb3038, 0.11% on fnl4461. LKH-3 is better at 10 s on those two.
 - Input is only a full symmetric matrix stored as `u16` (integers 0 to 65535). That is 2n^2 bytes: 0.8 GB at 20,000 cities, 20 GB at 100,000. Building candidates is O(n^2). Largest instance in its repository: 18,512 cities.
 - No coordinates, asymmetric instances, endpoint modes, lower bound or gap. Exact solve is dynamic programming up to 25 cities.
+
+## Answer
+
+Full findings with sources: branch `research/rivals`, read with `git show research/rivals:docs/research/rivals.md`. Nothing was installed or run.
+
+- **Rivals:** LKH-2 (quality), Concorde's linkern (speed on large instances), fast-tsp (direct competitor), OR-Tools (popular baseline). Asymmetric: LKH-2 and OR-Tools.
+- **Licences:** LKH is for academic and non-commercial use, Concorde for academic research. Neither may be shipped or copied; the user obtains them. No clause on benchmarking was found; this is a reading, not legal advice.
+- **Integer costs:** OR-Tools int64 only; LKH rounds to int, with `SCALE` for precision; fast-tsp 0 to 65,535.
+- **Fairness:** measure wall time from outside, one core, several budgets and seeds, our own scorer. LKH and linkern count CPU time, and LKH's preprocessing can overshoot its limit and return no tour. Test LKH with default and with large-instance settings.
+- **Instances:** TSPLIB, National, VLSI, DIMACS. No licence terms stated, so download at benchmark time and do not commit them. Asymmetric sets are weak: TSPLIB stops at 443 cities, DIMACS has optima for most classes at 1,000 but only bounds at 3,162.
+- **Rough bar at 100,000 cities:** 0.3% above best known in about 20 s on one 2010 core (linkern), inferred from two sources; ticket 06 should measure it.
