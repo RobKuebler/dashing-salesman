@@ -1,0 +1,40 @@
+# TSP solver
+
+Label: wayfinder:map
+
+## Destination
+
+A build-ready spec (`.scratch/tsp-solver/spec.md`) for a public, MIT/Apache-2.0 TSP solver in Rust with Python bindings. It has a heuristic solve that aims for the best tour per time budget, and an exact solve using branch and bound. Risky performance questions are answered by throwaway prototypes before the spec commits to them.
+
+## Notes
+
+- Tracker: local Markdown. Tickets are `issues/NN-slug.md`; `Blocked by:` lists ticket numbers. Claim by setting `Status: claimed`, resolve with an `## Answer` section and `Status: resolved`.
+- Vocabulary: `GLOSSARY.md`. Skills for discussion tickets: grilling, domain-modeling.
+- Performance claims need a source or a measurement. Dev machine: i5-10300H laptop, 4 cores / 8 threads, 8 MB L3.
+
+Settled with the user while charting (2026-12-22):
+
+- **Size:** tuned for 1,000 to 100,000 cities, correct for tiny inputs, usable to about 1 million.
+- **Input:** 2D coordinates or a full distance matrix.
+- **Tour structure:** arrays first. The search touches a tour only through `next`, `prev`, `between` and `reverse`, resolved at compile time, so the structure can be swapped later. A two-level list is added only if a prototype shows a clear gain.
+- **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric instances use conversion and may be slower.
+- **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Idea: locked edges, plus a dummy city with zero-cost edges for free ends.
+- **Exact solve:** branch and bound, no linear programming. The heuristic supplies the incumbent. When the time budget runs out it returns the incumbent, lower bound and gap, marked as not proven optimal. No promised maximum size.
+- **Cores:** a `threads` setting; its default is open. Comparisons with rivals use one core.
+- **Code:** our own algorithm code. Do not copy from sources whose licence is incompatible with MIT/Apache-2.0.
+
+## Decisions so far
+
+## Not yet specified
+
+- How to use several cores, and the default for `threads`
+- Automated tests, and benchmarks that catch slowdowns
+- Supported platforms and Python versions
+- Package name
+- Final assembly of the spec
+
+## Out of scope
+
+- Linear programming (cutting planes): ruled out for now by the user
+- Time windows, multiple vehicles and other routing constraints
+- Splay trees in version one; the tour interface keeps them possible later
