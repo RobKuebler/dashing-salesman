@@ -33,7 +33,7 @@ Settled with the user while charting (2026-12-22):
 
 - How to use several cores, and the default for `threads`
 - Automated tests, and benchmarks that catch slowdowns
-- Package name
+- Package name (`traveler` is already taken on PyPI)
 - Final assembly of the spec
 
 ## Out of scope
