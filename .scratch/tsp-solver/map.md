@@ -14,7 +14,8 @@ A build-ready spec (`.scratch/tsp-solver/spec.md`) for a public, MIT/Apache-2.0 
 
 Settled with the user while charting (2026-12-22):
 
-- **Size:** tuned for 1,000 to 100,000 cities, correct for tiny inputs, usable to about 1 million.
+- **Own package, not an extension of fast-tsp.** What sets it apart: large coordinate instances, asymmetric costs, endpoint modes, lower bounds and proofs. See the comments in ticket 01.
+- **Size:** tuned for 5,000 to 100,000 cities given as coordinates, usable to about 1 million. Below 5,000, matching fast-tsp is enough. Correct for tiny inputs. The limit for matrix input is decided in ticket 05.
 - **Input:** 2D coordinates or a full distance matrix. A full `f64` matrix takes 800 MB at 10,000 cities and 80 GB at 100,000, so the upper size range applies to coordinates only.
 - **Tour structure:** arrays first. The search touches a tour only through `next`, `prev`, `between` and `reverse`, resolved at compile time, so the structure can be swapped later. `reverse` may reverse the other side instead and flip the orientation. A two-level list is added only if a prototype shows a clear gain.
 - **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric heuristic solves use conversion and may be slower; asymmetric exact solves work on the original matrix (ticket 03).
@@ -40,6 +41,7 @@ Settled with the user while charting (2026-12-22):
 
 ## Out of scope
 
+- Extending fast-tsp: its core is built around a full matrix, so coordinate input would be a deep change
 - Linear programming (cutting planes): ruled out for now by the user
 - Time windows, multiple vehicles and other routing constraints
 - Convex hull heuristic: the user considers it unnecessary
