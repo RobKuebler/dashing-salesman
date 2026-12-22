@@ -36,6 +36,14 @@ Which ends of the trip are prescribed: round trip, fixed start and end, fixed st
 An edge that every tour of the instance must contain.
 _Avoid_: Fixed edge, forced edge
 
+**Forbidden edge**:
+An edge that no tour of the instance may contain.
+_Avoid_: Excluded edge, infinite edge
+
+**Dummy city**:
+An invented city that costs nothing to travel to or from, added so that a tour can stand in for a path with a free end. It never appears in the result.
+_Avoid_: Virtual city, depot
+
 **Converted instance**:
 A symmetric instance with twice the cities that stands in for an asymmetric one, with each city split into an arrival and a departure copy joined by a locked edge.
 _Avoid_: Doubled instance, transformed instance
@@ -59,6 +67,18 @@ How much more a city's k-th best insertion position costs than its best one.
 **Exact solve**:
 A branch-and-bound search that ends with a proof that its tour is optimal, if it is given enough time.
 _Avoid_: Optimal solve
+
+**Proven optimal**:
+Said of a tour when an exact solve has shown that no cheaper one exists. With fractional costs, it means none is cheaper by more than one billionth of the tour's cost.
+_Avoid_: Exact, best
+
+**Candidate set**:
+The few cities that a search considers joining directly to a given city.
+_Avoid_: Neighbour list
+
+**City price**:
+An amount added to the cost of every edge at a city to guide the search. It changes the cost of every tour equally, so the best tour stays the same.
+_Avoid_: Penalty, pi value, multiplier
 
 **Time budget**:
 The wall-clock time a solve may use before it must return its best tour.

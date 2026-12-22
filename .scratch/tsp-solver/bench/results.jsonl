@@ -1,0 +1,416 @@
+{"solver": "lkh-large", "instance": "pcb3038", "budget": 1, "seed": 1, "wall": 1.0498928619927028, "cost": 137757, "excess_pct": 0.04575362760903534, "mhz": 4299, "load1": 1.47509765625}
+{"solver": "linkern", "instance": "pcb3038", "budget": 1, "seed": 1, "wall": 1.0160054610023508, "cost": 138080, "excess_pct": 0.2803317501125724, "mhz": 4300, "load1": 1.47509765625}
+{"solver": "fast-tsp", "instance": "pcb3038", "budget": 1, "seed": 1, "wall": 1.0009528509981465, "prep": 0.16262086600181647, "cost": 138080, "excess_pct": 0.2803317501125724, "mhz": 4219, "load1": 1.517578125}
+{"solver": "lkh-large", "instance": "fnl4461", "budget": 1, "seed": 1, "wall": 1.0610954000003403, "cost": 182638, "excess_pct": 0.03943779236001976, "mhz": 4393, "load1": 1.517578125}
+{"solver": "linkern", "instance": "fnl4461", "budget": 1, "seed": 1, "wall": 1.0187911510001868, "cost": 182954, "excess_pct": 0.21252588105122872, "mhz": 4400, "load1": 1.517578125}
+{"solver": "fast-tsp", "instance": "fnl4461", "budget": 1, "seed": 1, "wall": 1.0024914800014812, "prep": 0.4851255340036005, "cost": 183249, "excess_pct": 0.37411128030411245, "mhz": 4400, "load1": 1.517578125}
+{"solver": "lkh-large", "instance": "xmc10150", "budget": 1, "seed": 1, "wall": 1.0834389429946896, "cost": 29150, "excess_pct": 2.687850072216147, "mhz": 4300, "load1": 1.47607421875}
+{"solver": "linkern", "instance": "xmc10150", "budget": 1, "seed": 1, "wall": 1.0304825930070365, "cost": 28578, "excess_pct": 0.6728432028745512, "mhz": 4398, "load1": 1.47607421875}
+{"solver": "fast-tsp", "instance": "xmc10150", "budget": 1, "seed": 1, "wall": 1.0078351639967877, "prep": 1.7564459260029253, "cost": 28560, "excess_pct": 0.6094338957973733, "mhz": 4446, "load1": 1.47607421875}
+{"solver": "lkh-large", "instance": "E10k.0", "budget": 1, "seed": 1, "wall": 1.075908710990916, "cost": 72531547, "excess_pct": 0.9263387580071836, "mhz": 4500, "load1": 1.4375}
+{"solver": "linkern", "instance": "E10k.0", "budget": 1, "seed": 1, "wall": 1.0411389610089827, "cost": 72219744, "excess_pct": 0.4924705102533622, "mhz": 4392, "load1": 1.4375}
+{"solver": "lkh-large", "instance": "C10k.0", "budget": 1, "seed": 1, "wall": 1.0633928970055422, "cost": 35907613, "excess_pct": 8.807539181954116, "mhz": 4300, "load1": 1.4375}
+{"solver": "linkern", "instance": "C10k.0", "budget": 1, "seed": 1, "wall": 1.051405051999609, "cost": 33722809, "excess_pct": 2.1871284396725255, "mhz": 4495, "load1": 1.4375}
+{"solver": "lkh-large", "instance": "d18512", "budget": 1, "seed": 1, "wall": 1.8327486390044214, "error": "no tour; exit 0: work/tmp/par\nPROBLEM_FILE = work/inst/d18512.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 1.63 sec.\n", "mhz": 4400, "load1": 1.40234375}
+{"solver": "linkern", "instance": "d18512", "budget": 1, "seed": 1, "wall": 1.0629510519938776, "cost": 648414, "excess_pct": 0.4922214748666276, "mhz": 4400, "load1": 1.40234375}
+{"solver": "fast-tsp", "instance": "d18512", "budget": 1, "seed": 1, "wall": 1.0294457459967816, "prep": 6.1996536499937065, "cost": 654623, "excess_pct": 1.4545020597050984, "mhz": 4379, "load1": 1.3701171875}
+{"solver": "lkh", "instance": "pcb3038", "budget": 10, "seed": 1, "wall": 10.32315650000237, "cost": 137714, "excess_pct": 0.014524961145734316, "mhz": 4360, "load1": 1.31298828125}
+{"solver": "lkh-large", "instance": "pcb3038", "budget": 10, "seed": 1, "wall": 10.623949853994418, "cost": 137699, "excess_pct": 0.00363124028643913, "mhz": 4430, "load1": 1.26416015625}
+{"solver": "linkern", "instance": "pcb3038", "budget": 10, "seed": 1, "wall": 10.063774851994822, "cost": 137708, "excess_pct": 0.01016747280200292, "mhz": 4350, "load1": 1.22314453125}
+{"solver": "fast-tsp", "instance": "pcb3038", "budget": 10, "seed": 1, "wall": 10.001156990998425, "prep": 0.1569694560021162, "cost": 137788, "excess_pct": 0.06826731738491798, "mhz": 4398, "load1": 1.17333984375}
+{"solver": "ortools", "instance": "pcb3038", "budget": 10, "seed": 1, "wall": 10.00532554500387, "prep": 0.5669490829895949, "cost": 158442, "excess_pct": 15.068194692579207, "mhz": 4457, "load1": 1.14599609375}
+{"solver": "lkh", "instance": "fnl4461", "budget": 10, "seed": 1, "wall": 14.684715021008742, "error": "no tour; exit 0: raveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/fnl4461.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 14.58 sec.\n", "mhz": 4382, "load1": 1.11279296875}
+{"solver": "lkh-large", "instance": "fnl4461", "budget": 10, "seed": 1, "wall": 10.950688579003327, "cost": 182568, "excess_pct": 0.00109549423221722, "mhz": 4400, "load1": 1.09521484375}
+{"solver": "linkern", "instance": "fnl4461", "budget": 10, "seed": 1, "wall": 10.090344943993841, "cost": 182753, "excess_pct": 0.10242871071284299, "mhz": 4427, "load1": 1.080078125}
+{"solver": "fast-tsp", "instance": "fnl4461", "budget": 10, "seed": 1, "wall": 10.00228937000793, "prep": 0.3712078329990618, "cost": 182627, "excess_pct": 0.03341257408280285, "mhz": 4389, "load1": 1.06689453125}
+{"solver": "ortools", "instance": "fnl4461", "budget": 10, "seed": 1, "wall": 10.365262616003747, "prep": 1.2805017710052198, "cost": 214537, "excess_pct": 17.512023049198653, "mhz": 4402, "load1": 1.13037109375}
+{"solver": "lkh", "instance": "xmc10150", "budget": 10, "seed": 1, "wall": 20.015692112996476, "error": "no tour by twice the budget", "mhz": 4449, "load1": 1.2236328125}
+{"solver": "lkh-large", "instance": "xmc10150", "budget": 10, "seed": 1, "wall": 10.339117997005815, "cost": 28415, "excess_pct": 0.09863669989784718, "mhz": 4489, "load1": 1.18896484375}
+{"solver": "linkern", "instance": "xmc10150", "budget": 10, "seed": 1, "wall": 10.10681216600642, "cost": 28493, "excess_pct": 0.37341036389897386, "mhz": 4427, "load1": 1.21484375}
+{"solver": "fast-tsp", "instance": "xmc10150", "budget": 10, "seed": 1, "wall": 10.008113445990602, "prep": 1.8700343910022639, "cost": 28427, "excess_pct": 0.14090957128263248, "mhz": 4421, "load1": 1.18115234375}
+{"solver": "lkh", "instance": "E10k.0", "budget": 10, "seed": 1, "wall": 20.032189235993428, "error": "no tour by twice the budget", "mhz": 4380, "load1": 1.4755859375}
+{"solver": "lkh-large", "instance": "E10k.0", "budget": 10, "seed": 1, "wall": 10.4410896699992, "cost": 71893159, "excess_pct": 0.03803337625312153, "mhz": 4438, "load1": 1.40234375}
+{"solver": "linkern", "instance": "E10k.0", "budget": 10, "seed": 1, "wall": 10.114656511999783, "cost": 72047282, "excess_pct": 0.25249274947456435, "mhz": 4486, "load1": 1.41455078125}
+{"solver": "lkh", "instance": "C10k.0", "budget": 10, "seed": 1, "wall": 20.01510926699848, "error": "no tour by twice the budget", "mhz": 4484, "load1": 1.4384765625}
+{"solver": "lkh-large", "instance": "C10k.0", "budget": 10, "seed": 1, "wall": 10.19422339599987, "cost": 33277519, "excess_pct": 0.8378070820447725, "mhz": 4408, "load1": 1.37060546875}
+{"solver": "linkern", "instance": "C10k.0", "budget": 10, "seed": 1, "wall": 10.07257525100431, "cost": 33500991, "excess_pct": 1.514973742943937, "mhz": 4439, "load1": 1.3134765625}
+{"solver": "lkh", "instance": "d18512", "budget": 10, "seed": 1, "wall": 20.048421907995362, "error": "no tour by twice the budget", "mhz": 4400, "load1": 1.36572265625}
+{"solver": "lkh-large", "instance": "d18512", "budget": 10, "seed": 1, "wall": 10.43631060399639, "cost": 646109, "excess_pct": 0.13498894981387455, "mhz": 4420, "load1": 1.3896484375}
+{"solver": "linkern", "instance": "d18512", "budget": 10, "seed": 1, "wall": 10.09570545599854, "cost": 646371, "excess_pct": 0.17559412185890189, "mhz": 4477, "load1": 1.40380859375}
+{"solver": "fast-tsp", "instance": "d18512", "budget": 10, "seed": 1, "wall": 10.035948867007392, "prep": 6.704341705990373, "cost": 647863, "excess_pct": 0.4068266283138833, "mhz": 4358, "load1": 1.36279296875}
+{"solver": "lkh", "instance": "pcb3038", "budget": 60, "seed": 1, "wall": 64.74891947799188, "cost": 137694, "excess_pct": 0.0, "mhz": 4321, "load1": 1.37939453125}
+{"solver": "lkh-large", "instance": "pcb3038", "budget": 60, "seed": 1, "wall": 64.4058639369905, "cost": 137694, "excess_pct": 0.0, "mhz": 4388, "load1": 1.349609375}
+{"solver": "linkern", "instance": "pcb3038", "budget": 60, "seed": 1, "wall": 60.26615042799676, "cost": 137702, "excess_pct": 0.0058099844582937266, "mhz": 4435, "load1": 1.1787109375}
+{"solver": "fast-tsp", "instance": "pcb3038", "budget": 60, "seed": 1, "wall": 60.00119959299627, "prep": 0.1552775980089791, "cost": 137770, "excess_pct": 0.0551948523537682, "mhz": 4342, "load1": 1.31591796875}
+{"solver": "ortools", "instance": "pcb3038", "budget": 60, "seed": 1, "wall": 60.00532680700417, "prep": 0.5258564420073526, "cost": 155649, "excess_pct": 13.039783868578159, "mhz": 4380, "load1": 1.26513671875}
+{"solver": "lkh", "instance": "fnl4461", "budget": 60, "seed": 1, "wall": 65.83894291600154, "cost": 182566, "excess_pct": 0.0, "mhz": 4402, "load1": 1.2265625}
+{"solver": "lkh-large", "instance": "fnl4461", "budget": 60, "seed": 1, "wall": 65.26711305799836, "cost": 182566, "excess_pct": 0.0, "mhz": 4430, "load1": 1.103515625}
+{"solver": "linkern", "instance": "fnl4461", "budget": 60, "seed": 1, "wall": 60.26877898299426, "cost": 182713, "excess_pct": 0.08051882606838756, "mhz": 4430, "load1": 1.17333984375}
+{"solver": "fast-tsp", "instance": "fnl4461", "budget": 60, "seed": 1, "wall": 60.00242800900014, "prep": 0.3742494830075884, "cost": 182605, "excess_pct": 0.021362137528346814, "mhz": 4451, "load1": 1.1474609375}
+{"solver": "ortools", "instance": "fnl4461", "budget": 60, "seed": 1, "wall": 60.008204931000364, "prep": 1.0193000559957, "cost": 212588, "excess_pct": 16.444463919897466, "mhz": 4444, "load1": 1.10498046875}
+{"solver": "lkh", "instance": "xmc10150", "budget": 60, "seed": 1, "wall": 79.21873291500378, "error": "no tour; exit 0: aveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/xmc10150.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 78.90 sec.\n", "mhz": 4409, "load1": 1.1005859375}
+{"solver": "lkh-large", "instance": "xmc10150", "budget": 60, "seed": 1, "wall": 63.0750097019918, "cost": 28390, "excess_pct": 0.010568217846196326, "mhz": 4443, "load1": 1.125}
+{"solver": "linkern", "instance": "xmc10150", "budget": 60, "seed": 1, "wall": 60.29449184999976, "cost": 28469, "excess_pct": 0.28886462112938105, "mhz": 4455, "load1": 1.84326171875}
+{"solver": "fast-tsp", "instance": "xmc10150", "budget": 60, "seed": 1, "wall": 60.00784021000436, "prep": 1.7422677480062703, "cost": 28465, "excess_pct": 0.2747736640011267, "mhz": 4413, "load1": 1.44140625}
+{"solver": "lkh", "instance": "E10k.0", "budget": 60, "seed": 1, "wall": 90.0439894900046, "error": "no tour; exit 0: traveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/E10k.0.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 89.70 sec.\n", "mhz": 4380, "load1": 1.34912109375}
+{"solver": "lkh-large", "instance": "E10k.0", "budget": 60, "seed": 1, "wall": 62.85687370499363, "cost": 71878936, "excess_pct": 0.018242328419071363, "mhz": 4397, "load1": 1.1162109375}
+{"solver": "linkern", "instance": "E10k.0", "budget": 60, "seed": 1, "wall": 60.25102363299811, "cost": 71971699, "excess_pct": 0.14732036893307932, "mhz": 4456, "load1": 1.04052734375}
+{"solver": "lkh", "instance": "C10k.0", "budget": 60, "seed": 1, "wall": 88.6206822170061, "error": "no tour; exit 0: traveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/C10k.0.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 88.29 sec.\n", "mhz": 4433, "load1": 1.1865234375}
+{"solver": "lkh-large", "instance": "C10k.0", "budget": 60, "seed": 1, "wall": 61.16166104700824, "cost": 33042402, "excess_pct": 0.12535364800994042, "mhz": 4466, "load1": 1.06689453125}
+{"solver": "linkern", "instance": "C10k.0", "budget": 60, "seed": 1, "wall": 60.20798731200921, "cost": 33416446, "excess_pct": 1.258784800500501, "mhz": 4399, "load1": 1.0908203125}
+{"solver": "lkh", "instance": "d18512", "budget": 60, "seed": 1, "wall": 120.06236855000316, "error": "no tour by twice the budget", "mhz": 4443, "load1": 1.24072265625}
+{"solver": "lkh-large", "instance": "d18512", "budget": 60, "seed": 1, "wall": 61.95295862101193, "cost": 645681, "excess_pct": 0.06865683670211897, "mhz": 4451, "load1": 1.154296875}
+{"solver": "linkern", "instance": "d18512", "budget": 60, "seed": 1, "wall": 60.29584101799992, "cost": 645992, "excess_pct": 0.11685610580902672, "mhz": 4453, "load1": 1.05517578125}
+{"solver": "fast-tsp", "instance": "d18512", "budget": 60, "seed": 1, "wall": 60.02562392599066, "prep": 6.415825144009432, "cost": 645840, "excess_pct": 0.09329890675997543, "mhz": 4393, "load1": 1.01513671875}
+{"solver": "lkh", "instance": "ftv170", "budget": 10, "seed": 1, "wall": 14.865421890994185, "cost": 2755, "excess_pct": 0.0, "mhz": 4406, "load1": 1.0107421875}
+{"solver": "ortools", "instance": "ftv170", "budget": 10, "seed": 1, "wall": 10.000131854991196, "prep": 0.12302235601237044, "cost": 3123, "excess_pct": 13.35753176043557, "mhz": 4427, "load1": 1.0087890625}
+{"solver": "lkh", "instance": "rbg443", "budget": 10, "seed": 1, "wall": 10.995909988996573, "cost": 2720, "excess_pct": 0.0, "mhz": 4409, "load1": 1.0068359375}
+{"solver": "ortools", "instance": "rbg443", "budget": 10, "seed": 1, "wall": 10.0009308699955, "prep": 0.13834894800675102, "cost": 2756, "excess_pct": 1.3235294117647012, "mhz": 4407, "load1": 1.00537109375}
+{"solver": "lkh", "instance": "rtilt1000.20", "budget": 10, "seed": 1, "wall": 10.764787196996622, "cost": 29394014, "excess_pct": 0.5811764713933742, "mhz": 4409, "load1": 1.00439453125}
+{"solver": "ortools", "instance": "rtilt1000.20", "budget": 10, "seed": 1, "wall": 10.002329464012291, "prep": 0.25702557699696627, "cost": 32808576, "excess_pct": 12.265210611627285, "mhz": 4468, "load1": 1.00341796875}
+{"solver": "lkh", "instance": "disk1000.20", "budget": 10, "seed": 1, "wall": 12.924820793006802, "cost": 46666500, "excess_pct": 0.00855076162855628, "mhz": 4408, "load1": 1.001953125}
+{"solver": "ortools", "instance": "disk1000.20", "budget": 10, "seed": 1, "wall": 10.001619229995413, "prep": 0.2515480530128116, "cost": 99702540, "excess_pct": 113.66733165446949, "mhz": 4439, "load1": 1.0751953125}
+{"solver": "lkh", "instance": "shop1000.20", "budget": 10, "seed": 1, "wall": 20.02237841200258, "error": "no tour by twice the budget", "mhz": 4413, "load1": 1.052734375}
+{"solver": "ortools", "instance": "shop1000.20", "budget": 10, "seed": 1, "wall": 10.00077877700096, "prep": 0.24715960399771575, "cost": 1430691, "excess_pct": 12.67093296876034, "mhz": 4389, "load1": 1.04443359375}
+{"solver": "lkh", "instance": "super1000.20", "budget": 10, "seed": 1, "wall": 14.633423146005953, "cost": 5518, "excess_pct": 0.0, "mhz": 4401, "load1": 1.169921875}
+{"solver": "ortools", "instance": "super1000.20", "budget": 10, "seed": 1, "wall": 10.001359743997455, "prep": 0.222941518004518, "cost": 6059, "excess_pct": 9.804276911924603, "mhz": 4400, "load1": 1.1435546875}
+{"solver": "lkh-large", "instance": "pla85900", "budget": 10, "seed": 1, "wall": 10.189564879998215, "cost": 144075901, "excess_pct": 1.1892320497131292, "mhz": 4409, "load1": 1.12109375}
+{"solver": "lkh-large", "instance": "pla85900", "budget": 60, "seed": 1, "wall": 60.78762900400034, "cost": 142701540, "excess_pct": 0.22397322999507807, "mhz": 4384, "load1": 1.0390625}
+{"solver": "linkern", "instance": "pla85900", "budget": 10, "seed": 1, "wall": 10.2586371590005, "cost": 142834913, "excess_pct": 0.31764546353652, "mhz": 4418, "load1": 1.03271484375}
+{"solver": "linkern", "instance": "pla85900", "budget": 60, "seed": 1, "wall": 60.44118118699407, "cost": 142640273, "excess_pct": 0.18094340587486712, "mhz": 4435, "load1": 1.009765625}
+{"solver": "lkh-large", "instance": "E100k.0", "budget": 10, "seed": 1, "wall": 10.318324738997035, "cost": 228723493, "excess_pct": 1.3018479372555625, "mhz": 4453, "load1": 1.08203125}
+{"solver": "lkh-large", "instance": "E100k.0", "budget": 60, "seed": 1, "wall": 61.18948859300872, "cost": 226250041, "excess_pct": 0.20635374425590491, "mhz": 4418, "load1": 1.0771484375}
+{"solver": "linkern", "instance": "E100k.0", "budget": 10, "seed": 1, "wall": 10.489181319004274, "cost": 227049723, "excess_pct": 0.5605336463709865, "mhz": 4455, "load1": 1.06494140625}
+{"solver": "linkern", "instance": "E100k.0", "budget": 60, "seed": 1, "wall": 60.71118908700009, "cost": 226380430, "excess_pct": 0.26410315371727666, "mhz": 4412, "load1": 1.02197265625}
+{"solver": "lkh-large", "instance": "C100k.0", "budget": 10, "seed": 1, "wall": 10.224589828008902, "cost": 111010193, "excess_pct": 6.110283272001493, "mhz": 4419, "load1": 1.0986328125}
+{"solver": "lkh-large", "instance": "C100k.0", "budget": 60, "seed": 1, "wall": 60.68779148100293, "cost": 105901358, "excess_pct": 1.2269485584052608, "mhz": 4417, "load1": 1.08935546875}
+{"solver": "linkern", "instance": "C100k.0", "budget": 10, "seed": 1, "wall": 10.549477306994959, "cost": 106926198, "excess_pct": 2.2065528611243668, "mhz": 4424, "load1": 1.0751953125}
+{"solver": "linkern", "instance": "C100k.0", "budget": 60, "seed": 1, "wall": 60.73869076100527, "cost": 105948046, "excess_pct": 1.2715757838115183, "mhz": 4446, "load1": 1.14404296875}
+{"solver": "lkh-large", "instance": "pcb3038", "budget": 1, "seed": 2, "wall": 1.0672765330091352, "cost": 137843, "excess_pct": 0.1082109605356818, "mhz": 4400, "load1": 1.14404296875}
+{"solver": "linkern", "instance": "pcb3038", "budget": 1, "seed": 2, "wall": 1.012933987993165, "cost": 138069, "excess_pct": 0.27234302148242406, "mhz": 4400, "load1": 1.14404296875}
+{"solver": "fast-tsp", "instance": "pcb3038", "budget": 1, "seed": 2, "wall": 1.0009005869942484, "prep": 0.15528545300185215, "cost": 138049, "excess_pct": 0.25781806033668975, "mhz": 4396, "load1": 1.13232421875}
+{"solver": "lkh-large", "instance": "fnl4461", "budget": 1, "seed": 2, "wall": 1.0418166510062292, "cost": 182658, "excess_pct": 0.05039273468225858, "mhz": 4400, "load1": 1.13232421875}
+{"solver": "linkern", "instance": "fnl4461", "budget": 1, "seed": 2, "wall": 1.017597936996026, "cost": 182850, "excess_pct": 0.1555601809756446, "mhz": 4400, "load1": 1.13232421875}
+{"solver": "fast-tsp", "instance": "fnl4461", "budget": 1, "seed": 2, "wall": 1.0021434030059027, "prep": 0.36550267798884306, "cost": 183238, "excess_pct": 0.36808606202687333, "mhz": 4400, "load1": 1.13232421875}
+{"solver": "lkh-large", "instance": "xmc10150", "budget": 1, "seed": 2, "wall": 1.1323629949911265, "cost": 28851, "excess_pct": 1.6345510268785057, "mhz": 4500, "load1": 1.12158203125}
+{"solver": "linkern", "instance": "xmc10150", "budget": 1, "seed": 2, "wall": 1.032333049995941, "cost": 28603, "excess_pct": 0.7609116849262021, "mhz": 4400, "load1": 1.12158203125}
+{"solver": "fast-tsp", "instance": "xmc10150", "budget": 1, "seed": 2, "wall": 1.0082120149891125, "prep": 1.7283082229987485, "cost": 28560, "excess_pct": 0.6094338957973733, "mhz": 4400, "load1": 1.12158203125}
+{"solver": "lkh-large", "instance": "E10k.0", "budget": 1, "seed": 2, "wall": 1.0947875160054537, "cost": 73099790, "excess_pct": 1.7170386380864766, "mhz": 4496, "load1": 1.11181640625}
+{"solver": "linkern", "instance": "E10k.0", "budget": 1, "seed": 2, "wall": 1.043457498002681, "cost": 72176606, "excess_pct": 0.4324447617146898, "mhz": 4400, "load1": 1.11181640625}
+{"solver": "lkh-large", "instance": "C10k.0", "budget": 1, "seed": 2, "wall": 1.0750889270129846, "cost": 34922215, "excess_pct": 5.821578196610444, "mhz": 4300, "load1": 1.11181640625}
+{"solver": "linkern", "instance": "C10k.0", "budget": 1, "seed": 2, "wall": 1.0454732100042747, "cost": 33786515, "excess_pct": 2.380170875858001, "mhz": 4494, "load1": 1.11181640625}
+{"solver": "lkh-large", "instance": "d18512", "budget": 1, "seed": 2, "wall": 1.8943577830068534, "error": "no tour; exit 0: work/tmp/par\nPROBLEM_FILE = work/inst/d18512.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 1.70 sec.\n", "mhz": 4300, "load1": 1.1025390625}
+{"solver": "linkern", "instance": "d18512", "budget": 1, "seed": 2, "wall": 1.0625265949929599, "cost": 648595, "excess_pct": 0.5202731395237192, "mhz": 4500, "load1": 1.1025390625}
+{"solver": "fast-tsp", "instance": "d18512", "budget": 1, "seed": 2, "wall": 1.0250829680007882, "prep": 6.435057724011131, "cost": 654245, "excess_pct": 1.3959190252279097, "mhz": 4411, "load1": 1.09423828125}
+{"solver": "lkh", "instance": "pcb3038", "budget": 10, "seed": 2, "wall": 10.445313223986886, "cost": 137772, "excess_pct": 0.05664734846835273, "mhz": 4420, "load1": 1.0791015625}
+{"solver": "lkh-large", "instance": "pcb3038", "budget": 10, "seed": 2, "wall": 10.73595216400281, "cost": 137715, "excess_pct": 0.015251209203004379, "mhz": 4414, "load1": 1.14208984375}
+{"solver": "linkern", "instance": "pcb3038", "budget": 10, "seed": 2, "wall": 10.04829703499854, "cost": 138000, "excess_pct": 0.22223190552965733, "mhz": 4471, "load1": 1.11962890625}
+{"solver": "fast-tsp", "instance": "pcb3038", "budget": 10, "seed": 2, "wall": 10.001110602999688, "prep": 0.15891839300456923, "cost": 137766, "excess_pct": 0.052289860124621335, "mhz": 4449, "load1": 1.1005859375}
+{"solver": "lkh", "instance": "fnl4461", "budget": 10, "seed": 2, "wall": 14.548705326000345, "error": "no tour; exit 0: raveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/fnl4461.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 14.50 sec.\n", "mhz": 4390, "load1": 1.07763671875}
+{"solver": "lkh-large", "instance": "fnl4461", "budget": 10, "seed": 2, "wall": 10.989343346998794, "cost": 182577, "excess_pct": 0.006025218277216915, "mhz": 4477, "load1": 1.14599609375}
+{"solver": "linkern", "instance": "fnl4461", "budget": 10, "seed": 2, "wall": 10.054190737006138, "cost": 182732, "excess_pct": 0.09092602127449556, "mhz": 4451, "load1": 1.123046875}
+{"solver": "fast-tsp", "instance": "fnl4461", "budget": 10, "seed": 2, "wall": 10.002354759999434, "prep": 0.3655827279872028, "cost": 182669, "excess_pct": 0.05641795295947549, "mhz": 4452, "load1": 1.103515625}
+{"solver": "lkh", "instance": "xmc10150", "budget": 10, "seed": 2, "wall": 20.031148330002907, "error": "no tour by twice the budget", "mhz": 4434, "load1": 1.0732421875}
+{"solver": "lkh-large", "instance": "xmc10150", "budget": 10, "seed": 2, "wall": 10.372044040006585, "cost": 28408, "excess_pct": 0.07397752492337428, "mhz": 4452, "load1": 1.0615234375}
+{"solver": "linkern", "instance": "xmc10150", "budget": 10, "seed": 2, "wall": 10.067466022999724, "cost": 28492, "excess_pct": 0.3698876246168936, "mhz": 4463, "load1": 1.05126953125}
+{"solver": "fast-tsp", "instance": "xmc10150", "budget": 10, "seed": 2, "wall": 10.008010817997274, "prep": 1.703009065007791, "cost": 28436, "excess_pct": 0.17261422482122146, "mhz": 4448, "load1": 1.04296875}
+{"solver": "lkh", "instance": "E10k.0", "budget": 10, "seed": 2, "wall": 20.030775373001234, "error": "no tour by twice the budget", "mhz": 4433, "load1": 1.02978515625}
+{"solver": "lkh-large", "instance": "E10k.0", "budget": 10, "seed": 2, "wall": 10.391234292008448, "cost": 71931783, "excess_pct": 0.09177797525070641, "mhz": 4462, "load1": 1.0224609375}
+{"solver": "linkern", "instance": "E10k.0", "budget": 10, "seed": 2, "wall": 10.07947419800621, "cost": 71985755, "excess_pct": 0.1668790392807873, "mhz": 4415, "load1": 1.0927734375}
+{"solver": "lkh", "instance": "C10k.0", "budget": 10, "seed": 2, "wall": 20.02058308600681, "error": "no tour by twice the budget", "mhz": 4414, "load1": 1.146484375}
+{"solver": "lkh-large", "instance": "C10k.0", "budget": 10, "seed": 2, "wall": 10.217254492003121, "cost": 33121744, "excess_pct": 0.3657764177934508, "mhz": 4407, "load1": 1.123046875}
+{"solver": "linkern", "instance": "C10k.0", "budget": 10, "seed": 2, "wall": 10.07016466499772, "cost": 33453989, "excess_pct": 1.37254790258996, "mhz": 4415, "load1": 1.103515625}
+{"solver": "lkh", "instance": "d18512", "budget": 10, "seed": 2, "wall": 20.048579604001134, "error": "no tour by twice the budget", "mhz": 4407, "load1": 1.0732421875}
+{"solver": "lkh-large", "instance": "d18512", "budget": 10, "seed": 2, "wall": 10.447065296000801, "cost": 646055, "excess_pct": 0.12661994488856188, "mhz": 4400, "load1": 1.38232421875}
+{"solver": "linkern", "instance": "d18512", "budget": 10, "seed": 2, "wall": 10.097355217993027, "cost": 646458, "excess_pct": 0.18907751868302292, "mhz": 4484, "load1": 1.3974609375}
+{"solver": "fast-tsp", "instance": "d18512", "budget": 10, "seed": 2, "wall": 10.024289370005135, "prep": 6.4007466600014595, "cost": 647944, "excess_pct": 0.4193801357018634, "mhz": 4362, "load1": 1.4443359375}
+{"solver": "lkh", "instance": "pcb3038", "budget": 60, "seed": 2, "wall": 65.57054934599728, "cost": 137741, "excess_pct": 0.03413365869247009, "mhz": 4472, "load1": 1.189453125}
+{"solver": "lkh-large", "instance": "pcb3038", "budget": 60, "seed": 2, "wall": 64.66484710200166, "cost": 137694, "excess_pct": 0.0, "mhz": 4414, "load1": 1.0615234375}
+{"solver": "linkern", "instance": "pcb3038", "budget": 60, "seed": 2, "wall": 60.21247805899475, "cost": 137987, "excess_pct": 0.21279068078492447, "mhz": 4433, "load1": 1.0205078125}
+{"solver": "fast-tsp", "instance": "pcb3038", "budget": 60, "seed": 2, "wall": 60.00113477300329, "prep": 0.1568744499963941, "cost": 137698, "excess_pct": 0.0029049922291468633, "mhz": 4452, "load1": 1.06787109375}
+{"solver": "lkh", "instance": "fnl4461", "budget": 60, "seed": 2, "wall": 66.8275493139954, "cost": 182566, "excess_pct": 0.0, "mhz": 4386, "load1": 1.10107421875}
+{"solver": "lkh-large", "instance": "fnl4461", "budget": 60, "seed": 2, "wall": 66.2919747929991, "cost": 182566, "excess_pct": 0.0, "mhz": 4378, "load1": 1.1201171875}
+{"solver": "linkern", "instance": "fnl4461", "budget": 60, "seed": 2, "wall": 60.243786861989065, "cost": 182699, "excess_pct": 0.07285036644282261, "mhz": 4415, "load1": 1.04248046875}
+{"solver": "fast-tsp", "instance": "fnl4461", "budget": 60, "seed": 2, "wall": 60.001691787998425, "prep": 0.3677775210089749, "cost": 182659, "excess_pct": 0.05094048179836719, "mhz": 4438, "load1": 1.013671875}
+{"solver": "lkh", "instance": "xmc10150", "budget": 60, "seed": 2, "wall": 78.7478366830037, "error": "no tour; exit 0: aveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/xmc10150.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 78.43 sec.\n", "mhz": 4423, "load1": 1.033203125}
+{"solver": "lkh-large", "instance": "xmc10150", "budget": 60, "seed": 2, "wall": 63.405800195992924, "cost": 28400, "excess_pct": 0.04579561066686555, "mhz": 4445, "load1": 1.01025390625}
+{"solver": "linkern", "instance": "xmc10150", "budget": 60, "seed": 2, "wall": 60.27140817799955, "cost": 28464, "excess_pct": 0.27125092471906864, "mhz": 4418, "load1": 1.001953125}
+{"solver": "fast-tsp", "instance": "xmc10150", "budget": 60, "seed": 2, "wall": 60.00779173600313, "prep": 1.7067480149999028, "cost": 28416, "excess_pct": 0.10215943917990522, "mhz": 4444, "load1": 1.03564453125}
+{"solver": "lkh", "instance": "E10k.0", "budget": 60, "seed": 2, "wall": 89.93702532700263, "error": "no tour; exit 0: traveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/E10k.0.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 89.59 sec.\n", "mhz": 4436, "load1": 1.02490234375}
+{"solver": "lkh-large", "instance": "E10k.0", "budget": 60, "seed": 2, "wall": 62.849044535003486, "cost": 71879525, "excess_pct": 0.01906191129008583, "mhz": 4385, "load1": 1.0068359375}
+{"solver": "linkern", "instance": "E10k.0", "budget": 60, "seed": 2, "wall": 60.24633169399749, "cost": 71965735, "excess_pct": 0.13902157055845077, "mhz": 4358, "load1": 1.00048828125}
+{"solver": "lkh", "instance": "C10k.0", "budget": 60, "seed": 2, "wall": 88.138956529001, "error": "no tour; exit 0: traveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/C10k.0.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 87.83 sec.\n", "mhz": 4434, "load1": 1.09033203125}
+{"solver": "lkh-large", "instance": "C10k.0", "budget": 60, "seed": 2, "wall": 61.16983104900282, "cost": 33063390, "excess_pct": 0.18895165527237356, "mhz": 4456, "load1": 1.03125}
+{"solver": "linkern", "instance": "C10k.0", "budget": 60, "seed": 2, "wall": 60.20733765600016, "cost": 33419280, "excess_pct": 1.2673724102099326, "mhz": 4407, "load1": 1.09033203125}
+{"solver": "lkh", "instance": "d18512", "budget": 60, "seed": 2, "wall": 120.09638985799393, "error": "no tour by twice the budget", "mhz": 4452, "load1": 1.1044921875}
+{"solver": "lkh-large", "instance": "d18512", "budget": 60, "seed": 2, "wall": 62.00434560699796, "cost": 645646, "excess_pct": 0.06323248165793771, "mhz": 4461, "load1": 1.10791015625}
+{"solver": "linkern", "instance": "d18512", "budget": 60, "seed": 2, "wall": 60.2875218729896, "cost": 645957, "excess_pct": 0.11143175076482326, "mhz": 4452, "load1": 1.09521484375}
+{"solver": "fast-tsp", "instance": "d18512", "budget": 60, "seed": 2, "wall": 60.02710213899263, "prep": 6.272707848009304, "cost": 645878, "excess_pct": 0.09918820652223825, "mhz": 4452, "load1": 1.244140625}
+{"solver": "lkh", "instance": "ftv170", "budget": 10, "seed": 2, "wall": 14.693032241004403, "cost": 2755, "excess_pct": 0.0, "mhz": 4439, "load1": 1.189453125}
+{"solver": "lkh", "instance": "rbg443", "budget": 10, "seed": 2, "wall": 10.765152944994043, "cost": 2720, "excess_pct": 0.0, "mhz": 4424, "load1": 1.15966796875}
+{"solver": "lkh", "instance": "rtilt1000.20", "budget": 10, "seed": 2, "wall": 10.767875685007311, "cost": 29501224, "excess_pct": 0.9480303461141926, "mhz": 4397, "load1": 1.13427734375}
+{"solver": "lkh", "instance": "disk1000.20", "budget": 10, "seed": 2, "wall": 12.853082487999927, "cost": 46662510, "excess_pct": 0.0, "mhz": 4428, "load1": 1.171875}
+{"solver": "lkh", "instance": "shop1000.20", "budget": 10, "seed": 2, "wall": 20.02266930199403, "error": "no tour by twice the budget", "mhz": 4449, "load1": 1.1904296875}
+{"solver": "lkh", "instance": "super1000.20", "budget": 10, "seed": 2, "wall": 14.46058541200182, "cost": 5518, "excess_pct": 0.0, "mhz": 4400, "load1": 1.1474609375}
+{"solver": "lkh-large", "instance": "pla85900", "budget": 10, "seed": 2, "wall": 10.171358646999579, "cost": 144369172, "excess_pct": 1.395205894516316, "mhz": 4448, "load1": 1.1240234375}
+{"solver": "lkh-large", "instance": "pla85900", "budget": 60, "seed": 2, "wall": 60.78255205399182, "cost": 142686389, "excess_pct": 0.21333218562789025, "mhz": 4419, "load1": 1.400390625}
+{"solver": "linkern", "instance": "pla85900", "budget": 10, "seed": 2, "wall": 10.257392428000458, "cost": 142864637, "excess_pct": 0.33852160390817065, "mhz": 4458, "load1": 1.41259765625}
+{"solver": "linkern", "instance": "pla85900", "budget": 60, "seed": 2, "wall": 60.457720856997184, "cost": 142692069, "excess_pct": 0.21732143597477105, "mhz": 4468, "load1": 1.271484375}
+{"solver": "lkh-large", "instance": "E100k.0", "budget": 10, "seed": 2, "wall": 10.311029981006868, "cost": 227634990, "excess_pct": 0.8197489454163431, "mhz": 4439, "load1": 1.2294921875}
+{"solver": "lkh-large", "instance": "E100k.0", "budget": 60, "seed": 2, "wall": 61.050722721003694, "cost": 226280480, "excess_pct": 0.2198352056874242, "mhz": 4458, "load1": 1.46044921875}
+{"solver": "linkern", "instance": "E100k.0", "budget": 10, "seed": 2, "wall": 10.483667545006028, "cost": 227048038, "excess_pct": 0.5597873583026436, "mhz": 4400, "load1": 1.46337890625}
+{"solver": "linkern", "instance": "E100k.0", "budget": 60, "seed": 2, "wall": 60.68986975699954, "cost": 226379061, "excess_pct": 0.2634968223430567, "mhz": 4425, "load1": 1.24267578125}
+{"solver": "lkh-large", "instance": "C100k.0", "budget": 10, "seed": 2, "wall": 10.225006170003326, "cost": 111178074, "excess_pct": 6.270754125934563, "mhz": 4428, "load1": 1.28564453125}
+{"solver": "lkh-large", "instance": "C100k.0", "budget": 60, "seed": 2, "wall": 60.730843133002054, "cost": 105707763, "excess_pct": 1.0418987018570247, "mhz": 4410, "load1": 1.10302734375}
+{"solver": "linkern", "instance": "C100k.0", "budget": 10, "seed": 2, "wall": 10.544796741000027, "cost": 107088294, "excess_pct": 2.361494060778524, "mhz": 4413, "load1": 1.0869140625}
+{"solver": "linkern", "instance": "C100k.0", "budget": 60, "seed": 2, "wall": 60.71333240700187, "cost": 106059252, "excess_pct": 1.3778732313040054, "mhz": 4410, "load1": 1.10693359375}
+{"solver": "lkh-large", "instance": "pcb3038", "budget": 1, "seed": 3, "wall": 1.045988726997166, "cost": 137819, "excess_pct": 0.09078100716080062, "mhz": 4500, "load1": 1.09814453125}
+{"solver": "linkern", "instance": "pcb3038", "budget": 1, "seed": 3, "wall": 1.0136419440095779, "cost": 138022, "excess_pct": 0.23820936278995397, "mhz": 4497, "load1": 1.09814453125}
+{"solver": "fast-tsp", "instance": "pcb3038", "budget": 1, "seed": 3, "wall": 1.0009325080027338, "prep": 0.15497621799295302, "cost": 138080, "excess_pct": 0.2803317501125724, "mhz": 4400, "load1": 1.09814453125}
+{"solver": "lkh-large", "instance": "fnl4461", "budget": 1, "seed": 3, "wall": 1.0569126490008784, "cost": 182784, "excess_pct": 0.11940887131229871, "mhz": 4300, "load1": 1.09814453125}
+{"solver": "linkern", "instance": "fnl4461", "budget": 1, "seed": 3, "wall": 1.0187064630008535, "cost": 183018, "excess_pct": 0.2475816964823574, "mhz": 4400, "load1": 1.08984375}
+{"solver": "fast-tsp", "instance": "fnl4461", "budget": 1, "seed": 3, "wall": 1.0018988079973496, "prep": 0.3699935140029993, "cost": 183262, "excess_pct": 0.3812319928135688, "mhz": 4496, "load1": 1.08984375}
+{"solver": "lkh-large", "instance": "xmc10150", "budget": 1, "seed": 3, "wall": 1.0822788369987393, "cost": 28816, "excess_pct": 1.5112551520062079, "mhz": 4400, "load1": 1.08984375}
+{"solver": "linkern", "instance": "xmc10150", "budget": 1, "seed": 3, "wall": 1.0312823979911627, "cost": 28570, "excess_pct": 0.6446612886180203, "mhz": 4300, "load1": 1.08984375}
+{"solver": "fast-tsp", "instance": "xmc10150", "budget": 1, "seed": 3, "wall": 1.008335573002114, "prep": 1.7132244199892739, "cost": 28564, "excess_pct": 0.6235248529256276, "mhz": 4300, "load1": 1.1630859375}
+{"solver": "lkh-large", "instance": "E10k.0", "budget": 1, "seed": 3, "wall": 1.0701866550080013, "cost": 72791483, "excess_pct": 1.2880350112444372, "mhz": 4498, "load1": 1.1630859375}
+{"solver": "linkern", "instance": "E10k.0", "budget": 1, "seed": 3, "wall": 1.0427643559960416, "cost": 72221152, "excess_pct": 0.4944297168448353, "mhz": 4400, "load1": 1.1630859375}
+{"solver": "lkh-large", "instance": "C10k.0", "budget": 1, "seed": 3, "wall": 1.0629086370026926, "cost": 35785073, "excess_pct": 8.436217483367336, "mhz": 4500, "load1": 1.14990234375}
+{"solver": "linkern", "instance": "C10k.0", "budget": 1, "seed": 3, "wall": 1.0462869710027007, "cost": 33692510, "excess_pct": 2.095316164941985, "mhz": 4399, "load1": 1.14990234375}
+{"solver": "lkh-large", "instance": "d18512", "budget": 1, "seed": 3, "wall": 1.8826091730006738, "error": "no tour; exit 0: work/tmp/par\nPROBLEM_FILE = work/inst/d18512.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 1.69 sec.\n", "mhz": 4500, "load1": 1.14990234375}
+{"solver": "linkern", "instance": "d18512", "budget": 1, "seed": 3, "wall": 1.0637259840004845, "cost": 648752, "excess_pct": 0.5446052464362028, "mhz": 4497, "load1": 1.14990234375}
+{"solver": "fast-tsp", "instance": "d18512", "budget": 1, "seed": 3, "wall": 1.0260222210054053, "prep": 6.247552572996938, "cost": 654098, "excess_pct": 1.3731367340423128, "mhz": 4418, "load1": 1.12646484375}
+{"solver": "lkh", "instance": "pcb3038", "budget": 10, "seed": 3, "wall": 10.364226755002164, "cost": 137708, "excess_pct": 0.01016747280200292, "mhz": 4409, "load1": 1.18701171875}
+{"solver": "lkh-large", "instance": "pcb3038", "budget": 10, "seed": 3, "wall": 10.571154582998133, "cost": 137712, "excess_pct": 0.013072465031149783, "mhz": 4475, "load1": 1.15771484375}
+{"solver": "linkern", "instance": "pcb3038", "budget": 10, "seed": 3, "wall": 10.045351861001109, "cost": 137788, "excess_pct": 0.06826731738491798, "mhz": 4420, "load1": 1.13330078125}
+{"solver": "fast-tsp", "instance": "pcb3038", "budget": 10, "seed": 3, "wall": 10.001132295001298, "prep": 0.1564278490113793, "cost": 137856, "excess_pct": 0.11765218528041466, "mhz": 4420, "load1": 1.1865234375}
+{"solver": "lkh", "instance": "fnl4461", "budget": 10, "seed": 3, "wall": 14.677845811005682, "error": "no tour; exit 0: raveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/fnl4461.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 14.63 sec.\n", "mhz": 4423, "load1": 1.21875}
+{"solver": "lkh-large", "instance": "fnl4461", "budget": 10, "seed": 3, "wall": 10.580518297007075, "cost": 182638, "excess_pct": 0.03943779236001976, "mhz": 4435, "load1": 1.2587890625}
+{"solver": "linkern", "instance": "fnl4461", "budget": 10, "seed": 3, "wall": 10.054587049002293, "cost": 182759, "excess_pct": 0.10571519340951685, "mhz": 4429, "load1": 1.21875}
+{"solver": "fast-tsp", "instance": "fnl4461", "budget": 10, "seed": 3, "wall": 10.002312808996066, "prep": 0.365944365010364, "cost": 182711, "excess_pct": 0.07942333183614814, "mhz": 4390, "load1": 1.265625}
+{"solver": "lkh", "instance": "xmc10150", "budget": 10, "seed": 3, "wall": 20.02965273600421, "error": "no tour by twice the budget", "mhz": 4411, "load1": 1.189453125}
+{"solver": "lkh-large", "instance": "xmc10150", "budget": 10, "seed": 3, "wall": 10.352496785999392, "cost": 28437, "excess_pct": 0.1761369641032795, "mhz": 4478, "load1": 1.15966796875}
+{"solver": "linkern", "instance": "xmc10150", "budget": 10, "seed": 3, "wall": 10.073449256989988, "cost": 28478, "excess_pct": 0.32056927466799223, "mhz": 4419, "load1": 1.13427734375}
+{"solver": "fast-tsp", "instance": "xmc10150", "budget": 10, "seed": 3, "wall": 10.00848144700285, "prep": 1.6634808630042244, "cost": 28444, "excess_pct": 0.2007961390777524, "mhz": 4441, "load1": 1.103515625}
+{"solver": "lkh", "instance": "E10k.0", "budget": 10, "seed": 3, "wall": 20.03174528600357, "error": "no tour by twice the budget", "mhz": 4383, "load1": 1.1416015625}
+{"solver": "lkh-large", "instance": "E10k.0", "budget": 10, "seed": 3, "wall": 10.371683834004216, "cost": 71928702, "excess_pct": 0.08749081934993352, "mhz": 4426, "load1": 1.119140625}
+{"solver": "linkern", "instance": "E10k.0", "budget": 10, "seed": 3, "wall": 10.069971775999875, "cost": 72034329, "excess_pct": 0.23446888372229413, "mhz": 4414, "load1": 1.1005859375}
+{"solver": "lkh", "instance": "C10k.0", "budget": 10, "seed": 3, "wall": 20.027193111003726, "error": "no tour by twice the budget", "mhz": 4397, "load1": 1.13916015625}
+{"solver": "lkh-large", "instance": "C10k.0", "budget": 10, "seed": 3, "wall": 10.197854345009546, "cost": 33159585, "excess_pct": 0.4804425218918995, "mhz": 4399, "load1": 1.1982421875}
+{"solver": "linkern", "instance": "C10k.0", "budget": 10, "seed": 3, "wall": 10.069262635006453, "cost": 33450143, "excess_pct": 1.3608937222997275, "mhz": 4449, "load1": 1.16748046875}
+{"solver": "lkh", "instance": "d18512", "budget": 10, "seed": 3, "wall": 20.03431683900999, "error": "no tour by twice the budget", "mhz": 4427, "load1": 1.26123046875}
+{"solver": "lkh-large", "instance": "d18512", "budget": 10, "seed": 3, "wall": 10.422621331003029, "cost": 646019, "excess_pct": 0.12104060827167196, "mhz": 4416, "load1": 1.30126953125}
+{"solver": "linkern", "instance": "d18512", "budget": 10, "seed": 3, "wall": 10.101786440995056, "cost": 646330, "excess_pct": 0.1692398773785797, "mhz": 4400, "load1": 1.32861328125}
+{"solver": "fast-tsp", "instance": "d18512", "budget": 10, "seed": 3, "wall": 10.024528871988878, "prep": 6.221603117999621, "cost": 647866, "excess_pct": 0.40729157303196484, "mhz": 4400, "load1": 1.25537109375}
+{"solver": "lkh", "instance": "pcb3038", "budget": 60, "seed": 3, "wall": 66.33233273799124, "cost": 137694, "excess_pct": 0.0, "mhz": 4446, "load1": 1.22216796875}
+{"solver": "lkh-large", "instance": "pcb3038", "budget": 60, "seed": 3, "wall": 64.31751815399912, "cost": 137694, "excess_pct": 0.0, "mhz": 4445, "load1": 1.169921875}
+{"solver": "linkern", "instance": "pcb3038", "budget": 60, "seed": 3, "wall": 60.24247351799568, "cost": 137717, "excess_pct": 0.016703705317588913, "mhz": 4394, "load1": 1.1181640625}
+{"solver": "fast-tsp", "instance": "pcb3038", "budget": 60, "seed": 3, "wall": 60.00113939700532, "prep": 0.15702119100023992, "cost": 137697, "excess_pct": 0.0021787441718545963, "mhz": 4470, "load1": 1.0419921875}
+{"solver": "lkh", "instance": "fnl4461", "budget": 60, "seed": 3, "wall": 65.8940285580029, "cost": 182566, "excess_pct": 0.0, "mhz": 4425, "load1": 1.50634765625}
+{"solver": "lkh-large", "instance": "fnl4461", "budget": 60, "seed": 3, "wall": 65.07491765500163, "cost": 182566, "excess_pct": 0.0, "mhz": 4439, "load1": 1.36474609375}
+{"solver": "linkern", "instance": "fnl4461", "budget": 60, "seed": 3, "wall": 60.24864393599273, "cost": 182627, "excess_pct": 0.03341257408280285, "mhz": 4421, "load1": 1.1318359375}
+{"solver": "fast-tsp", "instance": "fnl4461", "budget": 60, "seed": 3, "wall": 60.0020841939986, "prep": 0.37070329100242816, "cost": 182651, "excess_pct": 0.0465585048694761, "mhz": 4410, "load1": 1.1171875}
+{"solver": "lkh", "instance": "xmc10150", "budget": 60, "seed": 3, "wall": 78.8482372169965, "error": "no tour; exit 0: aveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/xmc10150.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 78.53 sec.\n", "mhz": 4411, "load1": 1.2392578125}
+{"solver": "lkh-large", "instance": "xmc10150", "budget": 60, "seed": 3, "wall": 62.78396470300504, "cost": 28402, "excess_pct": 0.05284108923098163, "mhz": 4409, "load1": 1.12744140625}
+{"solver": "linkern", "instance": "xmc10150", "budget": 60, "seed": 3, "wall": 60.323551858004066, "cost": 28449, "excess_pct": 0.2184098354880648, "mhz": 4438, "load1": 1.08984375}
+{"solver": "fast-tsp", "instance": "xmc10150", "budget": 60, "seed": 3, "wall": 60.00797365199833, "prep": 1.7158429370028898, "cost": 28412, "excess_pct": 0.08806848205165085, "mhz": 4400, "load1": 1.02783203125}
+{"solver": "lkh", "instance": "E10k.0", "budget": 60, "seed": 3, "wall": 91.75710319000063, "error": "no tour; exit 0: traveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/E10k.0.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 91.33 sec.\n", "mhz": 4384, "load1": 1.24951171875}
+{"solver": "lkh-large", "instance": "E10k.0", "budget": 60, "seed": 3, "wall": 62.72891339100897, "cost": 71898508, "excess_pct": 0.0454764132259422, "mhz": 4449, "load1": 1.1279296875}
+{"solver": "linkern", "instance": "E10k.0", "budget": 60, "seed": 3, "wall": 60.25258283899166, "cost": 71959147, "excess_pct": 0.12985448744442518, "mhz": 4422, "load1": 1.04541015625}
+{"solver": "lkh", "instance": "C10k.0", "budget": 60, "seed": 3, "wall": 88.40744870199705, "error": "no tour; exit 0: traveler/.scratch/tsp-solver/bench/work/tmp/par\nPROBLEM_FILE = work/inst/C10k.0.tsp\nSuccesses/Runs = 0/1\nTrials.min = 0, Trials.avg = 0.0, Trials.max = 0\nTime.min = 0.00 sec., Time.avg = 0.00 sec., Time.max = 0.00 sec.\nTime.total = 88.07 sec.\n", "mhz": 4453, "load1": 1.1220703125}
+{"solver": "lkh-large", "instance": "C10k.0", "budget": 60, "seed": 3, "wall": 61.39352936499927, "cost": 33017853, "excess_pct": 0.05096506976114412, "mhz": 4398, "load1": 1.1416015625}
+{"solver": "linkern", "instance": "C10k.0", "budget": 60, "seed": 3, "wall": 60.210822145003476, "cost": 33382498, "excess_pct": 1.155915296472232, "mhz": 4394, "load1": 1.103515625}
+{"solver": "lkh", "instance": "d18512", "budget": 60, "seed": 3, "wall": 120.04928251300589, "error": "no tour by twice the budget", "mhz": 4468, "load1": 1.10400390625}
+{"solver": "lkh-large", "instance": "d18512", "budget": 60, "seed": 3, "wall": 62.03877663500316, "cost": 645532, "excess_pct": 0.04556458237114924, "mhz": 4473, "load1": 1.03564453125}
+{"solver": "linkern", "instance": "d18512", "budget": 60, "seed": 3, "wall": 60.295350023996434, "cost": 645951, "excess_pct": 0.11050186132868234, "mhz": 4448, "load1": 1.0107421875}
+{"solver": "fast-tsp", "instance": "d18512", "budget": 60, "seed": 3, "wall": 60.02530943400052, "prep": 6.369481750996783, "cost": 645661, "excess_pct": 0.06555720524830111, "mhz": 4390, "load1": 1.001953125}
+{"solver": "lkh", "instance": "ftv170", "budget": 10, "seed": 3, "wall": 15.476151604001643, "cost": 2755, "excess_pct": 0.0, "mhz": 4451, "load1": 1.12548828125}
+{"solver": "lkh", "instance": "rbg443", "budget": 10, "seed": 3, "wall": 11.047964997007512, "cost": 2720, "excess_pct": 0.0, "mhz": 4389, "load1": 1.10595703125}
+{"solver": "lkh", "instance": "rtilt1000.20", "budget": 10, "seed": 3, "wall": 10.808630094994442, "cost": 29580876, "excess_pct": 1.220585563251242, "mhz": 4389, "load1": 1.08935546875}
+{"solver": "lkh", "instance": "disk1000.20", "budget": 10, "seed": 3, "wall": 12.945411556007457, "cost": 46666500, "excess_pct": 0.00855076162855628, "mhz": 4422, "load1": 1.06884765625}
+{"solver": "lkh", "instance": "shop1000.20", "budget": 10, "seed": 3, "wall": 20.01957632000267, "error": "no tour by twice the budget", "mhz": 4393, "load1": 1.27099609375}
+{"solver": "lkh", "instance": "super1000.20", "budget": 10, "seed": 3, "wall": 14.58468277999782, "cost": 5518, "excess_pct": 0.0, "mhz": 4392, "load1": 1.2783203125}
+{"solver": "lkh-large", "instance": "pla85900", "budget": 10, "seed": 3, "wall": 10.169832383005996, "cost": 145255383, "excess_pct": 2.0176209542285495, "mhz": 4399, "load1": 1.31591796875}
+{"solver": "lkh-large", "instance": "pla85900", "budget": 60, "seed": 3, "wall": 60.72789447499963, "cost": 142908567, "excess_pct": 0.36937508414385256, "mhz": 4402, "load1": 1.18798828125}
+{"solver": "linkern", "instance": "pla85900", "budget": 10, "seed": 3, "wall": 10.263550520990975, "cost": 142937808, "excess_pct": 0.3899119977694543, "mhz": 4371, "load1": 1.15869140625}
+{"solver": "linkern", "instance": "pla85900", "budget": 60, "seed": 3, "wall": 60.45099138900696, "cost": 142753408, "excess_pct": 0.26040182805711076, "mhz": 4416, "load1": 1.05615234375}
+{"solver": "lkh-large", "instance": "E100k.0", "budget": 10, "seed": 3, "wall": 10.280129774997476, "cost": 228054329, "excess_pct": 1.0054745788219188, "mhz": 4466, "load1": 1.046875}
+{"solver": "lkh-large", "instance": "E100k.0", "budget": 60, "seed": 3, "wall": 61.214630495989695, "cost": 226258887, "excess_pct": 0.21027164588944824, "mhz": 4396, "load1": 1.01513671875}
+{"solver": "linkern", "instance": "E100k.0", "budget": 10, "seed": 3, "wall": 10.49196798200137, "cost": 227068702, "excess_pct": 0.5689394631359646, "mhz": 4429, "load1": 1.01220703125}
+{"solver": "linkern", "instance": "E100k.0", "budget": 60, "seed": 3, "wall": 60.69310215400765, "cost": 226347316, "excess_pct": 0.24943693229595443, "mhz": 4380, "load1": 1.27392578125}
+{"solver": "lkh-large", "instance": "C100k.0", "budget": 10, "seed": 3, "wall": 10.223273528987193, "cost": 110100210, "excess_pct": 5.240466264272237, "mhz": 4477, "load1": 1.2314453125}
+{"solver": "lkh-large", "instance": "C100k.0", "budget": 60, "seed": 3, "wall": 60.78234475600766, "cost": 105698285, "excess_pct": 1.0328390539303456, "mhz": 4433, "load1": 1.08349609375}
+{"solver": "linkern", "instance": "C100k.0", "budget": 10, "seed": 3, "wall": 10.553881863990682, "cost": 106967159, "excess_pct": 2.2457058721735867, "mhz": 4376, "load1": 1.0703125}
+{"solver": "linkern", "instance": "C100k.0", "budget": 60, "seed": 3, "wall": 60.73808307699801, "cost": 106021551, "excess_pct": 1.3418363262097222, "mhz": 4449, "load1": 1.29541015625}
+{"solver": "lkh-large", "instance": "pla85900", "budget": 300, "seed": 1, "wall": 305.48264883201045, "cost": 142552765, "excess_pct": 0.11948366655174514, "mhz": 4406, "load1": 1.03271484375}
+{"solver": "linkern", "instance": "pla85900", "budget": 300, "seed": 1, "wall": 301.38871236699924, "cost": 142585880, "excess_pct": 0.14274141747376845, "mhz": 4400, "load1": 1.0224609375}
+{"solver": "lkh-large", "instance": "E100k.0", "budget": 300, "seed": 1, "wall": 305.95412745699286, "cost": 226182089, "excess_pct": 0.1762577402086407, "mhz": 4398, "load1": 1.19140625}
+{"solver": "linkern", "instance": "E100k.0", "budget": 300, "seed": 1, "wall": 301.7644524609932, "cost": 226164549, "excess_pct": 0.16848925788304214, "mhz": 4416, "load1": 1.02978515625}
+{"solver": "lkh-large", "instance": "C100k.0", "budget": 300, "seed": 1, "wall": 304.1857121829962, "cost": 105224851, "excess_pct": 0.5803020886933297, "mhz": 4461, "load1": 1.134765625}
+{"solver": "linkern", "instance": "C100k.0", "budget": 300, "seed": 1, "wall": 301.56861707799544, "cost": 105630421, "excess_pct": 0.9679705218670787, "mhz": 4409, "load1": 1.16943359375}
+{"solver": "lkh", "instance": "E100k.0", "budget": 300, "seed": 1, "wall": 600.0316064919898, "error": "no tour by twice the budget", "mhz": 4446, "load1": 1.05419921875}
+{"solver": "proto", "instance": "pcb3038", "budget": 1, "seed": 1, "wall": 1.0026507319998927, "cost": 138202, "excess_pct": 0.3689340131015184, "mhz": 4399, "load1": 1.6943359375}
+{"solver": "proto", "instance": "pcb3038", "budget": 10, "seed": 1, "wall": 10.002340737002669, "cost": 137840, "excess_pct": 0.1060322163638272, "mhz": 4358, "load1": 1.58740234375}
+{"solver": "proto", "instance": "pcb3038", "budget": 60, "seed": 1, "wall": 60.003793744996074, "cost": 137820, "excess_pct": 0.09150725521809289, "mhz": 4322, "load1": 1.37451171875}
+{"solver": "proto", "instance": "fnl4461", "budget": 1, "seed": 1, "wall": 1.0032479499932379, "cost": 183034, "excess_pct": 0.25634565034016177, "mhz": 4200, "load1": 1.37451171875}
+{"solver": "proto", "instance": "fnl4461", "budget": 10, "seed": 1, "wall": 10.003805783999269, "cost": 182669, "excess_pct": 0.05641795295947549, "mhz": 4350, "load1": 1.31640625}
+{"solver": "proto", "instance": "fnl4461", "budget": 60, "seed": 1, "wall": 60.00281910000194, "cost": 182746, "excess_pct": 0.09859448090006051, "mhz": 4368, "load1": 1.33935546875}
+{"solver": "proto", "instance": "xmc10150", "budget": 1, "seed": 1, "wall": 1.0048394359910162, "cost": 28786, "excess_pct": 1.4055729735442224, "mhz": 4300, "load1": 1.33935546875}
+{"solver": "proto", "instance": "xmc10150", "budget": 10, "seed": 1, "wall": 10.004011539000203, "cost": 28603, "excess_pct": 0.7609116849262021, "mhz": 4309, "load1": 1.44140625}
+{"solver": "proto", "instance": "xmc10150", "budget": 60, "seed": 1, "wall": 60.00725230599346, "cost": 28558, "excess_pct": 0.602388417233235, "mhz": 4330, "load1": 1.20849609375}
+{"solver": "proto", "instance": "E10k.0", "budget": 1, "seed": 1, "wall": 1.0041280389996246, "cost": 72298166, "excess_pct": 0.6015933080627311, "mhz": 4400, "load1": 1.20849609375}
+{"solver": "proto", "instance": "E10k.0", "budget": 10, "seed": 1, "wall": 10.006492254993645, "cost": 72017328, "excess_pct": 0.21081229901955822, "mhz": 4379, "load1": 1.17578125}
+{"solver": "proto", "instance": "E10k.0", "budget": 60, "seed": 1, "wall": 60.005239399994025, "cost": 71942760, "excess_pct": 0.10705227266156747, "mhz": 4307, "load1": 1.17431640625}
+{"solver": "proto", "instance": "C10k.0", "budget": 1, "seed": 1, "wall": 1.004057856000145, "cost": 33760735, "excess_pct": 2.302052111458086, "mhz": 4298, "load1": 1.17431640625}
+{"solver": "proto", "instance": "C10k.0", "budget": 10, "seed": 1, "wall": 10.005352596999728, "cost": 33489423, "excess_pct": 1.4799202958307278, "mhz": 4250, "load1": 1.14697265625}
+{"solver": "proto", "instance": "C10k.0", "budget": 60, "seed": 1, "wall": 60.00359237899829, "cost": 33466103, "excess_pct": 1.4092558433169033, "mhz": 4286, "load1": 1.1044921875}
+{"solver": "proto", "instance": "d18512", "budget": 1, "seed": 1, "wall": 1.0040871370001696, "cost": 649923, "excess_pct": 0.7260886680573675, "mhz": 4299, "load1": 1.095703125}
+{"solver": "proto", "instance": "d18512", "budget": 10, "seed": 1, "wall": 10.005291480993037, "cost": 646914, "excess_pct": 0.2597491158301324, "mhz": 4310, "load1": 1.08056640625}
+{"solver": "proto", "instance": "d18512", "budget": 60, "seed": 1, "wall": 60.00444027000049, "cost": 646147, "excess_pct": 0.14087824957611517, "mhz": 4287, "load1": 1.1298828125}
+{"solver": "proto", "instance": "ftv170", "budget": 10, "seed": 1, "wall": 10.002127503990778, "cost": 2755, "excess_pct": 0.0, "mhz": 4276, "load1": 1.18359375}
+{"solver": "proto", "instance": "rbg443", "budget": 10, "seed": 1, "wall": 10.00225450900325, "cost": 2720, "excess_pct": 0.0, "mhz": 4283, "load1": 1.15478515625}
+{"solver": "proto", "instance": "rtilt1000.20", "budget": 10, "seed": 1, "wall": 10.003355727007147, "cost": 37513586, "excess_pct": 28.364932177714543, "mhz": 4280, "load1": 1.13037109375}
+{"solver": "proto", "instance": "disk1000.20", "budget": 10, "seed": 1, "wall": 10.00557055399986, "cost": 48340390, "excess_pct": 3.595777423889124, "mhz": 4244, "load1": 2.26708984375}
+{"solver": "proto", "instance": "shop1000.20", "budget": 10, "seed": 1, "wall": 10.002846706993296, "cost": 1442172, "excess_pct": 13.575093952099394, "mhz": 4299, "load1": 2.07177734375}
+{"solver": "proto", "instance": "super1000.20", "budget": 10, "seed": 1, "wall": 10.00362908700481, "cost": 5542, "excess_pct": 0.43494019572309917, "mhz": 4301, "load1": 1.9873046875}
+{"solver": "proto", "instance": "pla85900", "budget": 10, "seed": 1, "wall": 10.014083980990108, "cost": 143832387, "excess_pct": 1.0182041784152496, "mhz": 4330, "load1": 1.916015625}
+{"solver": "proto", "instance": "pla85900", "budget": 60, "seed": 1, "wall": 60.00757315401279, "cost": 143203521, "excess_pct": 0.5765309550621378, "mhz": 4363, "load1": 1.4814453125}
+{"solver": "proto", "instance": "E100k.0", "budget": 10, "seed": 1, "wall": 10.014108081013546, "cost": 227800060, "excess_pct": 0.8928586020575224, "mhz": 4368, "load1": 2.76904296875}
+{"solver": "proto", "instance": "E100k.0", "budget": 60, "seed": 1, "wall": 60.01413877301093, "cost": 226712242, "excess_pct": 0.41106299735587104, "mhz": 4346, "load1": 1.8203125}
+{"solver": "proto", "instance": "C100k.0", "budget": 10, "seed": 1, "wall": 10.00940028000332, "cost": 107081944, "excess_pct": 2.355424345191426, "mhz": 4360, "load1": 1.76806640625}
+{"solver": "proto", "instance": "C100k.0", "budget": 60, "seed": 1, "wall": 60.010332200006815, "cost": 106183168, "excess_pct": 1.4963196685778613, "mhz": 4372, "load1": 1.36083984375}
+{"solver": "proto", "instance": "pcb3038", "budget": 1, "seed": 2, "wall": 1.0027859149995493, "cost": 138041, "excess_pct": 0.252008075878396, "mhz": 4300, "load1": 1.36083984375}
+{"solver": "proto", "instance": "pcb3038", "budget": 10, "seed": 2, "wall": 10.003211700997781, "cost": 137910, "excess_pct": 0.156869580373864, "mhz": 4318, "load1": 1.37890625}
+{"solver": "proto", "instance": "pcb3038", "budget": 60, "seed": 2, "wall": 60.00245139899198, "cost": 137735, "excess_pct": 0.029776170348738695, "mhz": 4361, "load1": 1.2177734375}
+{"solver": "proto", "instance": "fnl4461", "budget": 1, "seed": 2, "wall": 1.0022726739989594, "cost": 183135, "excess_pct": 0.31166810906739784, "mhz": 4395, "load1": 1.2177734375}
+{"solver": "proto", "instance": "fnl4461", "budget": 10, "seed": 2, "wall": 10.003452627002844, "cost": 182787, "excess_pct": 0.12105211266062454, "mhz": 4398, "load1": 1.18408203125}
+{"solver": "proto", "instance": "fnl4461", "budget": 60, "seed": 2, "wall": 60.00261266900634, "cost": 182652, "excess_pct": 0.04710625198558471, "mhz": 4389, "load1": 1.14013671875}
+{"solver": "proto", "instance": "xmc10150", "budget": 1, "seed": 2, "wall": 1.0038884450041223, "cost": 28781, "excess_pct": 1.38795927713391, "mhz": 4400, "load1": 1.14013671875}
+{"solver": "proto", "instance": "xmc10150", "budget": 10, "seed": 2, "wall": 10.004942348998156, "cost": 28603, "excess_pct": 0.7609116849262021, "mhz": 4346, "load1": 1.27294921875}
+{"solver": "proto", "instance": "xmc10150", "budget": 60, "seed": 2, "wall": 60.00423847499769, "cost": 28554, "excess_pct": 0.5882974601049806, "mhz": 4375, "load1": 1.34912109375}
+{"solver": "proto", "instance": "E10k.0", "budget": 1, "seed": 2, "wall": 1.0057524049916537, "cost": 72229182, "excess_pct": 0.5056033169367646, "mhz": 4498, "load1": 1.32080078125}
+{"solver": "proto", "instance": "E10k.0", "budget": 10, "seed": 2, "wall": 10.003174504003255, "cost": 72018216, "excess_pct": 0.2120479349948523, "mhz": 4359, "load1": 1.27099609375}
+{"solver": "proto", "instance": "E10k.0", "budget": 60, "seed": 2, "wall": 60.00302761700004, "cost": 71936946, "excess_pct": 0.09896219658005467, "mhz": 4394, "load1": 1.2197265625}
+{"solver": "proto", "instance": "C10k.0", "budget": 1, "seed": 2, "wall": 1.0027209410036448, "cost": 33909233, "excess_pct": 2.752031951483702, "mhz": 4200, "load1": 1.2197265625}
+{"solver": "proto", "instance": "C10k.0", "budget": 10, "seed": 2, "wall": 10.003734855999937, "cost": 33606046, "excess_pct": 1.8333122531857704, "mhz": 4298, "load1": 1.265625}
+{"solver": "proto", "instance": "C10k.0", "budget": 60, "seed": 2, "wall": 60.00384088499413, "cost": 33131731, "excess_pct": 0.3960391059262047, "mhz": 4305, "load1": 1.2626953125}
+{"solver": "proto", "instance": "d18512", "budget": 1, "seed": 2, "wall": 1.0050809630047297, "cost": 649885, "excess_pct": 0.7201993682951047, "mhz": 4300, "load1": 1.2626953125}
+{"solver": "proto", "instance": "d18512", "budget": 10, "seed": 2, "wall": 10.003537957003573, "cost": 646830, "excess_pct": 0.2467306637240929, "mhz": 4310, "load1": 1.2216796875}
+{"solver": "proto", "instance": "d18512", "budget": 60, "seed": 2, "wall": 60.003177609003615, "cost": 646006, "excess_pct": 0.11902584782670367, "mhz": 4319, "load1": 1.15380859375}
+{"solver": "proto", "instance": "ftv170", "budget": 10, "seed": 2, "wall": 10.001964280003449, "cost": 2764, "excess_pct": 0.32667876588021727, "mhz": 4310, "load1": 1.12939453125}
+{"solver": "proto", "instance": "rbg443", "budget": 10, "seed": 2, "wall": 10.002160974006983, "cost": 2720, "excess_pct": 0.0, "mhz": 4310, "load1": 1.10888671875}
+{"solver": "proto", "instance": "rtilt1000.20", "budget": 10, "seed": 2, "wall": 10.003968724995502, "cost": 37641498, "excess_pct": 28.80262467676584, "mhz": 4300, "load1": 1.17236328125}
+{"solver": "proto", "instance": "disk1000.20", "budget": 10, "seed": 2, "wall": 10.003131642995868, "cost": 48136980, "excess_pct": 3.159860024675054, "mhz": 4298, "load1": 1.29296875}
+{"solver": "proto", "instance": "shop1000.20", "budget": 10, "seed": 2, "wall": 10.002894246994401, "cost": 1450937, "excess_pct": 14.265362310166353, "mhz": 4300, "load1": 1.2470703125}
+{"solver": "proto", "instance": "super1000.20", "budget": 10, "seed": 2, "wall": 10.003474333003396, "cost": 5540, "excess_pct": 0.3986951794128224, "mhz": 4310, "load1": 1.2890625}
+{"solver": "proto", "instance": "pla85900", "budget": 10, "seed": 2, "wall": 10.009303836995969, "cost": 143832592, "excess_pct": 1.0183481566408137, "mhz": 4296, "load1": 1.244140625}
+{"solver": "proto", "instance": "pla85900", "budget": 60, "seed": 2, "wall": 60.01285397300671, "cost": 143172032, "excess_pct": 0.5544151972851852, "mhz": 4308, "load1": 1.37255859375}
+{"solver": "proto", "instance": "E100k.0", "budget": 10, "seed": 2, "wall": 10.017622219995246, "cost": 227748500, "excess_pct": 0.8700226300673464, "mhz": 4310, "load1": 1.314453125}
+{"solver": "proto", "instance": "E100k.0", "budget": 60, "seed": 2, "wall": 60.02079807399423, "cost": 226738009, "excess_pct": 0.4224752256388742, "mhz": 4303, "load1": 1.17578125}
+{"solver": "proto", "instance": "C100k.0", "budget": 10, "seed": 2, "wall": 10.009950746010873, "cost": 107430881, "excess_pct": 2.688959518074907, "mhz": 4320, "load1": 1.38330078125}
+{"solver": "proto", "instance": "C100k.0", "budget": 60, "seed": 2, "wall": 60.009545478009386, "cost": 106161834, "excess_pct": 1.4759273359266967, "mhz": 4341, "load1": 1.2802734375}
+{"solver": "proto", "instance": "pcb3038", "budget": 1, "seed": 3, "wall": 1.0024796119978419, "cost": 138069, "excess_pct": 0.27234302148242406, "mhz": 4499, "load1": 1.2802734375}
+{"solver": "proto", "instance": "pcb3038", "budget": 10, "seed": 3, "wall": 10.00284158300201, "cost": 137938, "excess_pct": 0.17720452597789205, "mhz": 4493, "load1": 1.23681640625}
+{"solver": "proto", "instance": "pcb3038", "budget": 60, "seed": 3, "wall": 60.002622013998916, "cost": 137730, "excess_pct": 0.02614493006232177, "mhz": 4332, "load1": 1.41064453125}
+{"solver": "proto", "instance": "fnl4461", "budget": 1, "seed": 3, "wall": 1.004525765994913, "cost": 183140, "excess_pct": 0.3144068446479631, "mhz": 4300, "load1": 1.4580078125}
+{"solver": "proto", "instance": "fnl4461", "budget": 10, "seed": 3, "wall": 10.003614896995714, "cost": 182771, "excess_pct": 0.11228815880284237, "mhz": 4317, "load1": 1.4609375}
+{"solver": "proto", "instance": "fnl4461", "budget": 60, "seed": 3, "wall": 60.002382024002145, "cost": 182642, "excess_pct": 0.04162878082447641, "mhz": 4306, "load1": 1.16796875}
+{"solver": "proto", "instance": "xmc10150", "budget": 1, "seed": 3, "wall": 1.0047111200110521, "cost": 28648, "excess_pct": 0.919434952619147, "mhz": 4300, "load1": 1.16796875}
+{"solver": "proto", "instance": "xmc10150", "budget": 10, "seed": 3, "wall": 10.00510647900228, "cost": 28550, "excess_pct": 0.5742065029767041, "mhz": 4300, "load1": 1.22216796875}
+{"solver": "proto", "instance": "xmc10150", "budget": 60, "seed": 3, "wall": 60.00309337899671, "cost": 28534, "excess_pct": 0.5178426744636644, "mhz": 4303, "load1": 1.544921875}
+{"solver": "proto", "instance": "E10k.0", "budget": 1, "seed": 3, "wall": 1.0051117880066158, "cost": 72289280, "excess_pct": 0.5892285994180346, "mhz": 4300, "load1": 1.544921875}
+{"solver": "proto", "instance": "E10k.0", "budget": 10, "seed": 3, "wall": 10.00338309298968, "cost": 71994852, "excess_pct": 0.17953735061779774, "mhz": 4330, "load1": 1.541015625}
+{"solver": "proto", "instance": "E10k.0", "budget": 60, "seed": 3, "wall": 60.00342211801035, "cost": 71958292, "excess_pct": 0.1286647703736099, "mhz": 4454, "load1": 1.3115234375}
+{"solver": "proto", "instance": "C10k.0", "budget": 1, "seed": 3, "wall": 1.0036101900041103, "cost": 33733863, "excess_pct": 2.2206243598306585, "mhz": 4300, "load1": 1.3115234375}
+{"solver": "proto", "instance": "C10k.0", "budget": 10, "seed": 3, "wall": 10.0057600250002, "cost": 33509973, "excess_pct": 1.5421910719524812, "mhz": 4299, "load1": 1.26318359375}
+{"solver": "proto", "instance": "C10k.0", "budget": 60, "seed": 3, "wall": 60.00392903300235, "cost": 33260762, "excess_pct": 0.7870298851848201, "mhz": 4315, "load1": 1.27392578125}
+{"solver": "proto", "instance": "d18512", "budget": 1, "seed": 3, "wall": 1.0038188219914446, "cost": 650031, "excess_pct": 0.7428266779079928, "mhz": 4400, "load1": 1.27392578125}
+{"solver": "proto", "instance": "d18512", "budget": 10, "seed": 3, "wall": 10.00449846299307, "cost": 646800, "excess_pct": 0.2420812165433439, "mhz": 4295, "load1": 1.2314453125}
+{"solver": "proto", "instance": "d18512", "budget": 60, "seed": 3, "wall": 60.00577458800399, "cost": 645863, "excess_pct": 0.09686348293187486, "mhz": 4332, "load1": 1.27880859375}
+{"solver": "proto", "instance": "ftv170", "budget": 10, "seed": 3, "wall": 10.002358611993259, "cost": 2764, "excess_pct": 0.32667876588021727, "mhz": 4486, "load1": 1.2353515625}
+{"solver": "proto", "instance": "rbg443", "budget": 10, "seed": 3, "wall": 10.002274041995406, "cost": 2720, "excess_pct": 0.0, "mhz": 4478, "load1": 1.1826171875}
+{"solver": "proto", "instance": "rtilt1000.20", "budget": 10, "seed": 3, "wall": 10.00360055800411, "cost": 36659646, "excess_pct": 25.44289880602255, "mhz": 4380, "load1": 1.154296875}
+{"solver": "proto", "instance": "disk1000.20", "budget": 10, "seed": 3, "wall": 10.005000799996196, "cost": 48083660, "excess_pct": 3.0455927038644193, "mhz": 4410, "load1": 1.1298828125}
+{"solver": "proto", "instance": "shop1000.20", "budget": 10, "seed": 3, "wall": 10.003517978999298, "cost": 1448598, "excess_pct": 14.08115949333595, "mhz": 4415, "load1": 1.109375}
+{"solver": "proto", "instance": "super1000.20", "budget": 10, "seed": 3, "wall": 10.0029627430049, "cost": 5536, "excess_pct": 0.32620514679231327, "mhz": 4457, "load1": 1.09228515625}
+{"solver": "proto", "instance": "pla85900", "budget": 10, "seed": 3, "wall": 10.011450814010459, "cost": 143812112, "excess_pct": 1.0039643807421728, "mhz": 4459, "load1": 1.07763671875}
+{"solver": "proto", "instance": "pla85900", "budget": 60, "seed": 3, "wall": 60.00906574499095, "cost": 143192551, "excess_pct": 0.5688263641633107, "mhz": 4457, "load1": 1.02685546875}
+{"solver": "proto", "instance": "E100k.0", "budget": 10, "seed": 3, "wall": 10.011914628004888, "cost": 227652041, "excess_pct": 0.8273008491868072, "mhz": 4478, "load1": 1.02197265625}
+{"solver": "proto", "instance": "E100k.0", "budget": 60, "seed": 3, "wall": 60.01376587699633, "cost": 226704331, "excess_pct": 0.4075592080926116, "mhz": 4445, "load1": 1.005859375}
+{"solver": "proto", "instance": "C100k.0", "budget": 10, "seed": 3, "wall": 10.009334674003185, "cost": 107277826, "excess_pct": 2.5426602552117483, "mhz": 4410, "load1": 1.0048828125}
+{"solver": "proto", "instance": "C100k.0", "budget": 60, "seed": 3, "wall": 60.010626022005454, "cost": 106333500, "excess_pct": 1.640016122693977, "mhz": 4428, "load1": 1.15380859375}
+{"solver": "proto", "instance": "pla85900", "budget": 300, "seed": 1, "wall": 300.00987923100183, "cost": 142872191, "excess_pct": 0.34382702593640513, "mhz": 4346, "load1": 1.123046875}
+{"solver": "proto", "instance": "E100k.0", "budget": 300, "seed": 1, "wall": 300.01446812100767, "cost": 226290786, "excess_pct": 0.2243997426798705, "mhz": 4423, "load1": 1.0263671875}
+{"solver": "proto", "instance": "C100k.0", "budget": 300, "seed": 1, "wall": 300.01094830498914, "cost": 105822434, "excess_pct": 1.1515082067525162, "mhz": 4403, "load1": 1.22265625}
+{"solver": "proto-price", "instance": "pcb3038", "budget": 1, "seed": 1, "wall": 1.0028933479916304, "cost": 138113, "excess_pct": 0.30429793600301736, "mhz": 4299, "load1": 2.873046875}
+{"solver": "proto-price", "instance": "pcb3038", "budget": 10, "seed": 1, "wall": 10.00412694500119, "cost": 137795, "excess_pct": 0.07335105378594164, "mhz": 4299, "load1": 2.81884765625}
+{"solver": "proto-price", "instance": "pcb3038", "budget": 60, "seed": 1, "wall": 60.00321991399687, "cost": 137711, "excess_pct": 0.01234621697387972, "mhz": 4416, "load1": 1.81591796875}
+{"solver": "proto-price", "instance": "fnl4461", "budget": 1, "seed": 1, "wall": 1.0030013590003364, "cost": 182926, "excess_pct": 0.19718896180012102, "mhz": 4486, "load1": 1.75048828125}
+{"solver": "proto-price", "instance": "fnl4461", "budget": 10, "seed": 1, "wall": 10.002815610001562, "cost": 182712, "excess_pct": 0.07997107895227895, "mhz": 4459, "load1": 1.63427734375}
+{"solver": "proto-price", "instance": "fnl4461", "budget": 60, "seed": 1, "wall": 60.002747510006884, "cost": 182671, "excess_pct": 0.05751344719169271, "mhz": 4442, "load1": 1.29931640625}
+{"solver": "proto-price", "instance": "xmc10150", "budget": 1, "seed": 1, "wall": 1.0038745640049456, "cost": 28573, "excess_pct": 0.6552295064642166, "mhz": 4400, "load1": 1.29931640625}
+{"solver": "proto-price", "instance": "xmc10150", "budget": 10, "seed": 1, "wall": 10.004019764994155, "cost": 28456, "excess_pct": 0.2430690104625377, "mhz": 4476, "load1": 1.25244140625}
+{"solver": "proto-price", "instance": "xmc10150", "budget": 60, "seed": 1, "wall": 60.00472856099077, "cost": 28411, "excess_pct": 0.08454574276957061, "mhz": 4442, "load1": 1.0908203125}
+{"solver": "proto-price", "instance": "E10k.0", "budget": 1, "seed": 1, "wall": 1.0040093179995893, "cost": 72077781, "excess_pct": 0.2949315575945688, "mhz": 4400, "load1": 1.0908203125}
+{"solver": "proto-price", "instance": "E10k.0", "budget": 10, "seed": 1, "wall": 10.00474362100067, "cost": 72010970, "excess_pct": 0.201965256754999, "mhz": 4429, "load1": 1.1572265625}
+{"solver": "proto-price", "instance": "E10k.0", "budget": 60, "seed": 1, "wall": 60.00343299600354, "cost": 71948317, "excess_pct": 0.11478473788084642, "mhz": 4442, "load1": 1.216796875}
+{"solver": "proto-price", "instance": "C10k.0", "budget": 1, "seed": 1, "wall": 1.0045936469978187, "cost": 33507860, "excess_pct": 1.5357882422714297, "mhz": 4400, "load1": 1.216796875}
+{"solver": "proto-price", "instance": "C10k.0", "budget": 10, "seed": 1, "wall": 10.004353903990705, "cost": 33498206, "excess_pct": 1.506534613430599, "mhz": 4450, "load1": 1.18310546875}
+{"solver": "proto-price", "instance": "C10k.0", "budget": 60, "seed": 1, "wall": 60.003593645000365, "cost": 33444512, "excess_pct": 1.3438306205799444, "mhz": 4478, "load1": 1.0654296875}
+{"solver": "proto-price", "instance": "d18512", "budget": 1, "seed": 1, "wall": 1.0042316400067648, "cost": 648389, "excess_pct": 0.48834693554935527, "mhz": 4494, "load1": 1.0654296875}
+{"solver": "proto-price", "instance": "d18512", "budget": 10, "seed": 1, "wall": 10.005168777002837, "cost": 646181, "excess_pct": 0.14614762304760998, "mhz": 4475, "load1": 1.05517578125}
+{"solver": "proto-price", "instance": "d18512", "budget": 60, "seed": 1, "wall": 60.004830210004, "cost": 645658, "excess_pct": 0.06509226053021955, "mhz": 4450, "load1": 1.076171875}
+{"solver": "proto-price", "instance": "pla85900", "budget": 10, "seed": 1, "wall": 10.01619744799973, "cost": 143600751, "excess_pct": 0.8555186162054751, "mhz": 4419, "load1": 1.05859375}
+{"solver": "proto-price", "instance": "pla85900", "budget": 60, "seed": 1, "wall": 60.02041102600924, "cost": 143084667, "excess_pct": 0.4930558915535288, "mhz": 4442, "load1": 1.01953125}
+{"solver": "proto-price", "instance": "E100k.0", "budget": 10, "seed": 1, "wall": 10.017763714000466, "cost": 226992141, "excess_pct": 0.5350305249757437, "mhz": 4493, "load1": 1.16357421875}
+{"solver": "proto-price", "instance": "E100k.0", "budget": 60, "seed": 1, "wall": 60.017295826997724, "cost": 226347246, "excess_pct": 0.24940592923079485, "mhz": 4423, "load1": 1.205078125}
+{"solver": "proto-price", "instance": "C100k.0", "budget": 10, "seed": 1, "wall": 10.015384701997391, "cost": 106179591, "excess_pct": 1.4929005547739127, "mhz": 4380, "load1": 1.17333984375}
+{"solver": "proto-price", "instance": "C100k.0", "budget": 60, "seed": 1, "wall": 60.01610475601046, "cost": 105587940, "excess_pct": 0.9273646025198534, "mhz": 4450, "load1": 1.09423828125}
+{"solver": "proto-merge", "instance": "xmc10150", "budget": 60, "seed": 1, "wall": 60.00505240399798, "cost": 28445, "excess_pct": 0.20431887835981044, "mhz": 4466, "load1": 1.24560546875}
+{"solver": "proto-merge", "instance": "E10k.0", "budget": 60, "seed": 1, "wall": 60.00410599099996, "cost": 71980577, "excess_pct": 0.15967394572213855, "mhz": 4462, "load1": 1.28857421875}
+{"solver": "proto-merge", "instance": "C10k.0", "budget": 60, "seed": 1, "wall": 60.004865415990935, "cost": 33436921, "excess_pct": 1.3208283110159424, "mhz": 4449, "load1": 1.1357421875}
+{"solver": "proto-price", "instance": "pcb3038", "budget": 1, "seed": 2, "wall": 1.0028733249928337, "cost": 138103, "excess_pct": 0.2970354554301613, "mhz": 4500, "load1": 1.1357421875}
+{"solver": "proto-price", "instance": "pcb3038", "budget": 10, "seed": 2, "wall": 10.00244375699549, "cost": 137810, "excess_pct": 0.08424477464523683, "mhz": 4463, "load1": 1.1142578125}
+{"solver": "proto-price", "instance": "pcb3038", "budget": 60, "seed": 2, "wall": 60.00355514099647, "cost": 137720, "excess_pct": 0.01888244948944351, "mhz": 4456, "load1": 1.18701171875}
+{"solver": "proto-price", "instance": "fnl4461", "budget": 1, "seed": 2, "wall": 1.0030629929970019, "cost": 182870, "excess_pct": 0.16651512329788343, "mhz": 4492, "load1": 1.18701171875}
+{"solver": "proto-price", "instance": "fnl4461", "budget": 10, "seed": 2, "wall": 10.002848757998436, "cost": 182774, "excess_pct": 0.1139314001511682, "mhz": 4467, "load1": 1.23828125}
+{"solver": "proto-price", "instance": "fnl4461", "budget": 60, "seed": 2, "wall": 60.00423263400444, "cost": 182611, "excess_pct": 0.02464862022502068, "mhz": 4471, "load1": 1.11767578125}
+{"solver": "proto-price", "instance": "xmc10150", "budget": 1, "seed": 2, "wall": 1.0043420430010883, "cost": 28610, "excess_pct": 0.7855708599006528, "mhz": 4500, "load1": 1.11767578125}
+{"solver": "proto-price", "instance": "xmc10150", "budget": 10, "seed": 2, "wall": 10.005676586006302, "cost": 28445, "excess_pct": 0.20431887835981044, "mhz": 4481, "load1": 1.09912109375}
+{"solver": "proto-price", "instance": "xmc10150", "budget": 60, "seed": 2, "wall": 60.0042673220014, "cost": 28423, "excess_pct": 0.1268186141543559, "mhz": 4478, "load1": 1.13232421875}
+{"solver": "proto-price", "instance": "E10k.0", "budget": 1, "seed": 2, "wall": 1.004501932009589, "cost": 72148026, "excess_pct": 0.3926762074647261, "mhz": 4488, "load1": 1.13232421875}
+{"solver": "proto-price", "instance": "E10k.0", "budget": 10, "seed": 2, "wall": 10.004753216999234, "cost": 71999800, "excess_pct": 0.18642240332700233, "mhz": 4479, "load1": 1.11181640625}
+{"solver": "proto-price", "instance": "E10k.0", "budget": 60, "seed": 2, "wall": 60.0036684749939, "cost": 71944214, "excess_pct": 0.10907548742291606, "mhz": 4475, "load1": 1.19580078125}
+{"solver": "proto-price", "instance": "C10k.0", "budget": 1, "seed": 2, "wall": 1.0050992350006709, "cost": 33561352, "excess_pct": 1.697880133089158, "mhz": 4497, "load1": 1.1796875}
+{"solver": "proto-price", "instance": "C10k.0", "budget": 10, "seed": 2, "wall": 10.005141201007064, "cost": 33467249, "excess_pct": 1.4127284617809321, "mhz": 4465, "load1": 1.1513671875}
+{"solver": "proto-price", "instance": "C10k.0", "budget": 60, "seed": 2, "wall": 60.003745353998966, "cost": 33426480, "excess_pct": 1.2891899084131797, "mhz": 4468, "load1": 1.05419921875}
+{"solver": "proto-price", "instance": "d18512", "budget": 1, "seed": 2, "wall": 1.0050666819879552, "cost": 648319, "excess_pct": 0.47749822546099274, "mhz": 4490, "load1": 1.05419921875}
+{"solver": "proto-price", "instance": "d18512", "budget": 10, "seed": 2, "wall": 10.006049187999452, "cost": 646330, "excess_pct": 0.1692398773785797, "mhz": 4460, "load1": 1.04541015625}
+{"solver": "proto-price", "instance": "d18512", "budget": 60, "seed": 2, "wall": 60.00513552299526, "cost": 645748, "excess_pct": 0.07904060207242214, "mhz": 4455, "load1": 1.01513671875}
+{"solver": "proto-price", "instance": "pla85900", "budget": 10, "seed": 2, "wall": 10.017358409997541, "cost": 143904133, "excess_pct": 1.0685937480257923, "mhz": 4484, "load1": 1.01220703125}
+{"solver": "proto-price", "instance": "pla85900", "budget": 60, "seed": 2, "wall": 60.0171290129947, "cost": 143057503, "excess_pct": 0.4739777231692166, "mhz": 4475, "load1": 1.138671875}
+{"solver": "proto-price", "instance": "E100k.0", "budget": 10, "seed": 2, "wall": 10.018546606006566, "cost": 226854206, "excess_pct": 0.4739389850908271, "mhz": 4465, "load1": 1.1171875}
+{"solver": "proto-price", "instance": "E100k.0", "budget": 60, "seed": 2, "wall": 60.01928155698988, "cost": 226367907, "excess_pct": 0.2585567053613014, "mhz": 4461, "load1": 1.22119140625}
+{"solver": "proto-price", "instance": "C100k.0", "budget": 10, "seed": 2, "wall": 10.016844289013534, "cost": 106764268, "excess_pct": 2.0517703343501337, "mhz": 4488, "load1": 1.42138671875}
+{"solver": "proto-price", "instance": "C100k.0", "budget": 60, "seed": 2, "wall": 60.016989176991046, "cost": 105681384, "excess_pct": 1.0166840518614828, "mhz": 4390, "load1": 1.9765625}
+{"solver": "proto-merge", "instance": "xmc10150", "budget": 60, "seed": 2, "wall": 60.00453225099773, "cost": 28440, "excess_pct": 0.18670518194947583, "mhz": 4394, "load1": 1.388671875}
+{"solver": "proto-merge", "instance": "E10k.0", "budget": 60, "seed": 2, "wall": 60.00458486400021, "cost": 71960634, "excess_pct": 0.13192362111025258, "mhz": 4377, "load1": 1.14111328125}
+{"solver": "proto-merge", "instance": "C10k.0", "budget": 60, "seed": 2, "wall": 60.004128355998546, "cost": 33440844, "excess_pct": 1.3327158173286335, "mhz": 4371, "load1": 1.1435546875}
+{"solver": "proto-price", "instance": "pcb3038", "budget": 1, "seed": 3, "wall": 1.0033614980056882, "cost": 137968, "excess_pct": 0.19899196769648242, "mhz": 4399, "load1": 1.1435546875}
+{"solver": "proto-price", "instance": "pcb3038", "budget": 10, "seed": 3, "wall": 10.003075732005527, "cost": 137743, "excess_pct": 0.03558615480703242, "mhz": 4399, "load1": 1.12109375}
+{"solver": "proto-price", "instance": "pcb3038", "budget": 60, "seed": 3, "wall": 60.002520946000004, "cost": 137815, "excess_pct": 0.08787601493165376, "mhz": 4387, "load1": 1.04248046875}
+{"solver": "proto-price", "instance": "fnl4461", "budget": 1, "seed": 3, "wall": 1.0029316940053832, "cost": 182863, "excess_pct": 0.16268089348510095, "mhz": 4400, "load1": 1.04248046875}
+{"solver": "proto-price", "instance": "fnl4461", "budget": 10, "seed": 3, "wall": 10.00285392299702, "cost": 182730, "excess_pct": 0.08983052704227834, "mhz": 4361, "load1": 1.03564453125}
+{"solver": "proto-price", "instance": "fnl4461", "budget": 60, "seed": 3, "wall": 60.003538342993124, "cost": 182682, "excess_pct": 0.06353866546893183, "mhz": 4455, "load1": 1.0107421875}
+{"solver": "proto-price", "instance": "xmc10150", "budget": 1, "seed": 3, "wall": 1.0044003410002915, "cost": 28613, "excess_pct": 0.7961390777468491, "mhz": 4500, "load1": 1.009765625}
+{"solver": "proto-price", "instance": "xmc10150", "budget": 10, "seed": 3, "wall": 10.00426744199649, "cost": 28456, "excess_pct": 0.2430690104625377, "mhz": 4410, "load1": 1.08837890625}
+{"solver": "proto-price", "instance": "xmc10150", "budget": 60, "seed": 3, "wall": 60.00343167700339, "cost": 28430, "excess_pct": 0.1514777891288288, "mhz": 4392, "load1": 1.1044921875}
+{"solver": "proto-price", "instance": "E10k.0", "budget": 1, "seed": 3, "wall": 1.004409282002598, "cost": 72115391, "excess_pct": 0.3472651938906335, "mhz": 4400, "load1": 1.1044921875}
+{"solver": "proto-price", "instance": "E10k.0", "budget": 10, "seed": 3, "wall": 10.00397285699728, "cost": 72009118, "excess_pct": 0.19938823217588997, "mhz": 4390, "load1": 1.087890625}
+{"solver": "proto-price", "instance": "E10k.0", "budget": 60, "seed": 3, "wall": 60.003585012993426, "cost": 71921157, "excess_pct": 0.07699208800577839, "mhz": 4399, "load1": 1.02978515625}
+{"solver": "proto-price", "instance": "C10k.0", "budget": 1, "seed": 3, "wall": 1.005167227005586, "cost": 33681061, "excess_pct": 2.060623312590759, "mhz": 4400, "load1": 1.02978515625}
+{"solver": "proto-price", "instance": "C10k.0", "budget": 10, "seed": 3, "wall": 10.004943170002662, "cost": 33469303, "excess_pct": 1.418952509185023, "mhz": 4463, "load1": 1.02490234375}
+{"solver": "proto-price", "instance": "C10k.0", "budget": 60, "seed": 3, "wall": 60.00491216900991, "cost": 33399831, "excess_pct": 1.2084378931884299, "mhz": 4470, "load1": 1.24560546875}
+{"solver": "proto-price", "instance": "d18512", "budget": 1, "seed": 3, "wall": 1.0045734479936073, "cost": 648314, "excess_pct": 0.4767233175975383, "mhz": 4400, "load1": 1.24560546875}
+{"solver": "proto-price", "instance": "d18512", "budget": 10, "seed": 3, "wall": 10.004752729990287, "cost": 646387, "excess_pct": 0.17807382702197394, "mhz": 4449, "load1": 1.3681640625}
+{"solver": "proto-price", "instance": "d18512", "budget": 60, "seed": 3, "wall": 60.00500063000072, "cost": 645691, "excess_pct": 0.0702066524290279, "mhz": 4403, "load1": 1.21337890625}

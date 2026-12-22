@@ -15,7 +15,7 @@ A build-ready spec (`.scratch/tsp-solver/spec.md`) for a public, MIT/Apache-2.0 
 Settled with the user while charting (2026-12-22):
 
 - **Own package, not an extension of fast-tsp.** What sets it apart: large coordinate instances, asymmetric costs, endpoint modes, lower bounds and proofs. See the comments in ticket 01.
-- **Size:** tuned for 5,000 to 100,000 cities given as coordinates, usable to about 1 million. Below 5,000, matching fast-tsp is enough. Correct for tiny inputs. The limit for matrix input is decided in ticket 05.
+- **Size:** tuned for 5,000 to 100,000 cities given as coordinates, usable to about 1 million. Below 5,000, matching fast-tsp is enough. Correct for tiny inputs. Matrix input is tuned up to 10,000 cities (ticket 05).
 - **Input:** 2D coordinates or a full distance matrix. A full `f64` matrix takes 800 MB at 10,000 cities and 80 GB at 100,000, so the upper size range applies to coordinates only.
 - **Tour structure:** arrays first. The search touches a tour only through `next`, `prev`, `between` and `reverse`, resolved at compile time, so the structure can be swapped later. `reverse` may reverse the other side instead and flip the orientation. A two-level list is added only if a prototype shows a clear gain.
 - **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric heuristic solves use conversion and may be slower; asymmetric exact solves work on the original matrix (ticket 03).
@@ -31,6 +31,10 @@ Settled with the user while charting (2026-12-22):
 - [Which rivals to compare against, and how to do it fairly](issues/01-rivals.md): LKH-2, linkern, fast-tsp and OR-Tools; wall time measured from outside on one core; public instances downloaded, never committed.
 - [Lower bounds without linear programming](issues/03-lower-bounds.md): Held-Karp 1-trees for both kinds of instance, without conversion for asymmetric; branching rules need comparing.
 - [Packaging Rust for Python](issues/04-packaging.md): PyO3 + maturin, a pure-Rust core with a thin binding crate, two abi3 wheels per platform, portable builds only.
+- [How distances are represented](issues/05-distances.md): `f64` throughout; Euclidean plus two rounded metrics; matrices tuned to 10,000 cities; proofs exact for whole-number costs, within one billionth otherwise.
+- [Measure the rivals on this machine](issues/06-measure-rivals.md): LKH with large-instance settings is the bar from 10 s up to about 18,500 cities; linkern leads at short budgets on large instances; both are weakest on clustered cities.
+- [Prototype the core search](issues/07-core-search.md): moves of up to 4 edges evaluated before writing, on an array, with random-walk kicks and greedy edge matching as the start; about level with linkern, not yet with LKH, and weak on asymmetric instances.
+- [Close the gap to LKH](issues/13-close-gap-to-lkh.md): add city prices from spanning trees, leave out tour merging and deeper moves; closer to LKH on most instances, but 10,000 clustered cities remain unsolved.
 
 ## Not yet specified
 
@@ -46,3 +50,4 @@ Settled with the user while charting (2026-12-22):
 - Time windows, multiple vehicles and other routing constraints
 - Convex hull heuristic: the user considers it unnecessary
 - Splay trees in version one; the tour interface keeps them possible later
+- Great-circle distance in version one: users project latitude and longitude first or pass a matrix (ticket 05)

@@ -22,3 +22,13 @@ Raised by ticket 04:
 Raised by ticket 03:
 
 - Does a large heuristic solve report a lower bound and gap by default, or only on request? It costs extra time, and the gap is not the distance from optimal.
+
+Settled by ticket 05:
+
+- Three metrics for coordinates: Euclidean (default), rounded to nearest, rounded up.
+- `NaN`, infinite and negative costs raise an error.
+- Matrices are held as `f64`, so other number types are always copied; the borrow question concerns `f64` input only.
+- The docs must cover latitude and longitude, matrix memory, and what proven optimal means.
+- Non-finite coordinates raise an error too.
+
+Open, raised by ticket 05: is the matrix diagonal ignored during validation? `inf` or `NaN` there is a common idiom that would otherwise be rejected.

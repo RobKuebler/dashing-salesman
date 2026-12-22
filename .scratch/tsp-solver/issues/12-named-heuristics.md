@@ -26,3 +26,5 @@ The user's own slow Python implementations, usable as a reference for tests on s
 Use them as a reference for symmetric instances only. On asymmetric ones, `swap_step` counts the edge between two neighbouring cities twice, so its length is off by d(j,i) - d(i,j), and `two_opt_step` needs its two commented-out lines.
 
 From ticket 02: k-regret cannot in practice scale to 100,000 cities, swap adds nothing after 2-opt + Or-opt, and greedy edge matching is the best start for the default solve. So the open choice is whether the user's heuristics ship as selectable methods next to it.
+
+From ticket 07: the default solve starts from greedy edge matching. No starting tour gave a consistently better final tour. Build times at 10,000 cities: nearest city about 4 ms, 2-regret insertion 2.5 to 2.9 s, cheapest insertion 28 s or more. The insertion versions there cache positions and take about O(n^2).
