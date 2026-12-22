@@ -46,6 +46,16 @@ _Avoid_: Doubled instance, transformed instance
 A search for the best tour it can find within a time budget, without a proof that the tour is optimal.
 _Avoid_: Approximate solve
 
+**Constructive heuristic**:
+A method that builds a tour from nothing but the cities.
+_Avoid_: Initializer, tour builder
+
+**Improvement heuristic**:
+A method that takes an existing tour and makes it cheaper through small changes.
+
+**Regret**:
+How much more a city's k-th best insertion position costs than its best one.
+
 **Exact solve**:
 A branch-and-bound search that ends with a proof that its tour is optimal, if it is given enough time.
 _Avoid_: Optimal solve

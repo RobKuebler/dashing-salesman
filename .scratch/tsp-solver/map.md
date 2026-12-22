@@ -20,6 +20,7 @@ Settled with the user while charting (2026-12-22):
 - **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric instances use conversion and may be slower.
 - **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Idea: locked edges, plus a dummy city with zero-cost edges for free ends.
 - **Exact solve:** branch and bound, no linear programming. The heuristic supplies the incumbent. When the time budget runs out it returns the incumbent, lower bound and gap, marked as not proven optimal. No promised maximum size.
+- **Named heuristics:** nearest city, greedy insertion, k-regret insertion, swap and 2-opt are wanted in the library; convex hull is not. How they are exposed is ticket 12.
 - **Cores:** a `threads` setting; its default is open. Comparisons with rivals use one core.
 - **Code:** our own algorithm code. Do not copy from sources whose licence is incompatible with MIT/Apache-2.0.
 
@@ -38,4 +39,5 @@ Settled with the user while charting (2026-12-22):
 
 - Linear programming (cutting planes): ruled out for now by the user
 - Time windows, multiple vehicles and other routing constraints
+- Convex hull heuristic: the user considers it unnecessary
 - Splay trees in version one; the tour interface keeps them possible later

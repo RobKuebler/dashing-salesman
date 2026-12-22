@@ -11,3 +11,4 @@ Which search should the spec commit to, and how good is it at fixed time budgets
 
 - Tune for symmetric round trips first. Moves needed by converted instances must not dictate the symmetric move set.
 - Locked edges are also used by fixed endpoints on symmetric instances, so lock checks must compile out of the plain path too.
+- Compare starting tours: nearest city, greedy insertion, k-regret insertion, and whatever ticket 02 recommends.
