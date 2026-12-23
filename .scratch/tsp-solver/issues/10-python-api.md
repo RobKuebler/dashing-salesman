@@ -86,7 +86,7 @@ inst.two_opt(order, move="best")
 **Options**
 
 - **`seed`** only in `solve`, without promising identical results, because the search cools down by the clock. The Rust core keeps a mode with a fixed number of kicks for our own tests; it is not public.
-- **`threads`** will be an argument. Its default and which methods take it are still open on the map.
+- **`threads`** is an argument of `solve` only; the default is all physical cores ([ticket 19](19-several-cores.md)).
 - **`initial_city`:** `None` means city 0, or the fixed start if there is one. `"all"` tries every city and keeps the best.
 - **`move`:** `"best"` move per step, or the `"first"` improving one.
 

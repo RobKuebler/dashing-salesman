@@ -22,7 +22,7 @@ Settled with the user while charting (2026-12-22):
 - **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Symmetric: a locked edge and a dummy city. Asymmetric search without reversals: a round trip on a changed matrix, without locks (ticket 17).
 - **Exact solve:** branch and bound, no linear programming. The heuristic supplies the incumbent. When the time budget runs out it returns the incumbent, lower bound and gap, marked as not proven optimal. No promised maximum size. Coordinates never become a matrix; if too many edges remain after the root, it stops there with a lower bound, even without a time budget (ticket 16).
 - **Named heuristics:** nearest city, cheapest insertion (the articles' greedy insertion), k-regret insertion, greedy edge matching, swap and 2-opt are in the library; convex hull is not (ticket 12).
-- **Cores:** a `threads` setting; its default is open. Comparisons with rivals use one core.
+- **Cores:** a `threads` setting, only on `solve`; its default is all physical cores (ticket 19). Comparisons with rivals use one core.
 - **Code:** our own algorithm code. Do not copy from sources whose licence is incompatible with MIT/Apache-2.0.
 
 ## Decisions so far
@@ -47,6 +47,7 @@ Settled with the user while charting (2026-12-22):
 - [Measure lower bounds for large instances](issues/18-large-lower-bound.md): 100 rounds of ascent with extra steps for whole clusters, then a check of all pairs with the k-d tree; 5 to 6 s at 100,000 cities, 70 s at 1 million, gap mostly 0.5 to 0.85%, but useless for cities along a line; no time budget.
 - [Choose the package name](issues/23-package-name.md): `dashing-salesman` on PyPI and crates.io, imported as `dashing_salesman`.
 - [Decide how the asymmetric search is picked](issues/25-asymmetric-pick.md): where the bounds differ by more than 7%, try both searches for a tenth of the time each and continue with the better one, in every endpoint mode (paths not yet measured).
+- [Decide how to use several cores](issues/19-several-cores.md): `solve` searches pieces of the tour in parallel, with part of the time on the whole tour; `threads` defaults to all physical cores and only `solve` takes it.
 
 ## Not yet specified
 

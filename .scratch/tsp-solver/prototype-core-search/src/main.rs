@@ -8,7 +8,7 @@ use search::*;
 use tour::{Array, List, Tour};
 use std::{collections::HashMap, time::Instant};
 
-pub trait Cost {
+pub trait Cost: Sync {
     const LOCKS: bool = false;
     /// d(a, b) differs from d(b, a), and no stretch may be reversed. (ticket 14)
     const DIRECTED: bool = false;
@@ -29,10 +29,11 @@ pub trait Cost {
     fn shift(&self) -> f64 { 0.0 }
     /// The same costs for cities lo..hi only, renumbered from 0. (ticket 13)
     fn part(&self, _lo: usize, _hi: usize) -> Self where Self: Sized { unimplemented!() }
+    fn pick(&self, _ids: &[u32]) -> Self where Self: Sized { unimplemented!() }
 }
 /// R: 0 plain, 1 rounded to nearest, 2 rounded up.
 struct Plane<P, const R: u8>(Vec<[P; 2]>);
-impl<P: Copy + Into<f64>, const R: u8> Cost for Plane<P, R> {
+impl<P: Copy + Into<f64> + Sync, const R: u8> Cost for Plane<P, R> {
     fn n(&self) -> usize { self.0.len() }
     #[inline(always)] fn d(&self, a: u32, b: u32) -> f64 {
         let (p, q) = unsafe { (self.0.get_unchecked(a as usize), self.0.get_unchecked(b as usize)) };
@@ -42,6 +43,7 @@ impl<P: Copy + Into<f64>, const R: u8> Cost for Plane<P, R> {
         match R { 0 => d, 1 => (d + 0.5) as i64 as f64, _ => { let t = d as i64 as f64; if t < d { t + 1.0 } else { t } } }
     }
     fn part(&self, lo: usize, hi: usize) -> Self { Plane(self.0[lo..hi].to_vec()) }
+    fn pick(&self, ids: &[u32]) -> Self { Plane(ids.iter().map(|&i| self.0[i as usize]).collect()) }
 }
 /// Costs shifted by a price per city. Every tour changes by the same amount.
 pub struct Priced<D> { pub d: D, pub pi: Vec<f64> }
@@ -57,6 +59,7 @@ impl<D: Cost> Cost for Priced<D> {
     #[inline(always)] fn d(&self, a: u32, b: u32) -> f64 { unsafe { self.d.d(a, b) + self.pi.get_unchecked(a as usize) + self.pi.get_unchecked(b as usize) } }
     fn shift(&self) -> f64 { self.d.shift() + 2.0 * self.pi.iter().sum::<f64>() }
     fn part(&self, lo: usize, hi: usize) -> Self { Priced { d: self.d.part(lo, hi), pi: self.pi[lo..hi].to_vec() } }
+    fn pick(&self, ids: &[u32]) -> Self { Priced { d: self.d.pick(ids), pi: ids.iter().map(|&i| self.pi[i as usize]).collect() } }
 }
 /// A path as a tour (ticket 17). Z: city z, the last one, is a dummy. L: the cities in `lock` stay neighbours.
 /// The locked edge keeps its cost, which `shift` takes out again; so `d` needs no branch for it.
@@ -79,6 +82,7 @@ impl<D: Cost, const Z: bool, const L: bool> Cost for Path<D, Z, L> {
 /// One region of a larger instance: a locked edge stands for the piece of tour outside between its two ends.
 struct Region<D> { d: D, lock: Vec<[u32; 2]> }
 impl<D: Cost> Cost for Region<D> {
+    fn shift(&self) -> f64 { self.d.shift() } // city prices are no part of an edge's length
     const LOCKS: bool = true;
     fn n(&self) -> usize { self.d.n() }
     #[inline(always)] fn d(&self, a: u32, b: u32) -> f64 { self.d.d(a, b) }
@@ -86,7 +90,7 @@ impl<D: Cost> Cost for Region<D> {
     fn locks(&self) -> Vec<(u32, u32)> { (0..self.lock.len() as u32).flat_map(|a| self.lock[a as usize].into_iter().filter(move |&b| b != u32::MAX && a < b).map(move |b| (a, b))).collect() }
 }
 struct Matrix<T> { n: usize, m: Vec<T> }
-impl<T: Copy + Into<f64>> Cost for Matrix<T> {
+impl<T: Copy + Into<f64> + Sync> Cost for Matrix<T> {
     fn n(&self) -> usize { self.n }
     #[inline(always)] fn d(&self, a: u32, b: u32) -> f64 { unsafe { (*self.m.get_unchecked(a as usize * self.n + b as usize)).into() } }
 }
@@ -172,6 +176,8 @@ fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k:
     let runs = a.get("runs", 1usize);
     let plain = !D::DIRECTED && !D::SKEW; // ticket 14: those run on the array only
     if plain && runs > 1 { return merged(d, tour, &cand, k, c, a, budget, runs, begin, &mut rng); }
+    let threads = a.get("threads", 0usize);
+    if plain && threads > 0 && d.n() >= 1000 * threads { return parallel(d, tour, &cand, k, c, a, budget, threads, begin, &mut rng); }
     let region = a.get("region", 0usize);
     if plain && region > 0 && d.n() > region * 3 / 2 { return regions(d, tour, &cand, k, c, a, budget, region, begin, &mut rng); }
     if plain && a.get("list", 0) == 1 { single::<D, List>(d, tour, &cand, k, c, a, budget, begin, t_cand, t_start, &mut rng) }
@@ -251,6 +257,70 @@ fn regions<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg
     let real = length(d, &tour);
     assert!((real - cost).abs() <= 1e-9 * real.abs().max(1.0), "cost {cost} but tour is {real}");
     eprintln!("n={n} cost={} wall={:.3} descent_s: {t0} kicks: {kicks}", cost - d.shift(), now());
+    tour
+}
+
+/// Ticket 19: cut the tour into one piece per thread and search each piece as a path with fixed ends. A piece keeps
+/// its cities and its ends, so the pieces always join back into one tour. The cuts move from round to round.
+fn parallel<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg, a: &Args, budget: f64, threads: usize, begin: Instant, rng: &mut Rng) -> Vec<u32> {
+    let n = d.n();
+    let mut s = Search::<D, Array>::new(d, tour, cand, k, Cfg { maxkicks: 0, ..c.clone() });
+    s.scale = a.get("scale", s.scale);
+    s.run(begin, budget, rng);
+    let (t0, eps, scale, mut tour) = (s.st.descent_s, s.eps, s.scale, s.tour.order());
+    let (rounds, mut kicks) = (a.get("rounds", 5usize), 0);
+    let len = (budget - t0) / rounds as f64;
+    let serial = a.get("serial", 0.0); // share of each round in which one thread searches the whole tour
+    let (mut owner, mut local) = (vec![0u32; n], vec![0u32; n]);
+    for r in 0..if t0 > 0.0 { rounds } else { 0 } {
+        let (end, round_end) = (t0 + len * (r as f64 + 1.0 - serial), t0 + len * (r + 1) as f64);
+        if begin.elapsed().as_secs_f64() >= end { continue; }
+        tour.rotate_left(rng.below(n));
+        // Cities of a piece keep their global order (along the Hilbert curve), for the cache.
+        let mut ids: Vec<Vec<u32>> = vec![vec![]; threads];
+        let size = n.div_ceil(threads);
+        for (i, &x) in tour.iter().enumerate() { owner[x as usize] = (i / size) as u32; }
+        for x in 0..n { let w = &mut ids[owner[x] as usize]; local[x] = w.len() as u32; w.push(x as u32); }
+        let (owner, local, c) = (&owner, &local, &c);
+        kicks += std::thread::scope(|sc| {
+            let jobs: Vec<_> = tour.chunks_mut(size).zip(&ids).enumerate().map(|(w, (piece, ids))| {
+                let seed = rng.next() | 1;
+                sc.spawn(move || {
+                    let m = piece.len();
+                    let order: Vec<u32> = piece.iter().map(|&x| local[x as usize]).collect();
+                    let (first, last) = (order[0], order[m - 1]);
+                    let mut lock = vec![[u32::MAX; 2]; m];
+                    (lock[first as usize][0], lock[last as usize][0]) = (last, first);
+                    let mut cs = Vec::with_capacity(m * k);
+                    for (i, &x) in ids.iter().enumerate() {
+                        cs.extend(cand[x as usize * k..][..k].iter().filter(|e| e.0.is_finite() && owner[e.1 as usize] == w as u32).map(|e| (e.0, local[e.1 as usize])));
+                        cs.resize((i + 1) * k, (f64::INFINITY, i as u32));
+                    }
+                    let rd = Region { d: d.pick(ids), lock };
+                    let mut q = Search::<_, Array>::new(&rd, order, &cs, k, Cfg { cool: Some((t0, budget)), descend: false, ..c.clone() });
+                    (q.eps, q.scale) = (eps, scale);
+                    q.run(begin, end, &mut Rng(seed));
+                    let out = q.tour.order();
+                    let at = out.iter().position(|&x| x == first).unwrap();
+                    let back = out[(at + 1) % m] == last;
+                    for j in 0..m { piece[j] = ids[out[(at + if back { m - j } else { j }) % m] as usize]; }
+                    assert_eq!((piece[0], piece[m - 1]), (ids[first as usize], ids[last as usize]));
+                    q.st.kicks
+                })
+            }).collect();
+            jobs.into_iter().map(|j| j.join().unwrap()).sum::<u64>()
+        });
+        if serial > 0.0 {
+            let mut q = Search::<D, Array>::new(d, std::mem::take(&mut tour), cand, k, Cfg { cool: Some((t0, budget)), descend: false, ..c.clone() });
+            (q.eps, q.scale) = (eps, scale);
+            q.run(begin, round_end, rng);
+            kicks += q.st.kicks;
+            tour = q.tour.order();
+        }
+    }
+    let mut seen = vec![false; n];
+    for &x in &tour { assert!(!std::mem::replace(&mut seen[x as usize], true)); }
+    eprintln!("n={n} cost={} wall={:.3} descent_s: {t0} kicks: {kicks}", length(d, &tour) - d.shift(), begin.elapsed().as_secs_f64());
     tour
 }
 
@@ -484,7 +554,7 @@ fn spread_cands<D: Cost>(d: &D, k: usize) -> Vec<(f64, u32)> {
     }
     all
 }
-fn as_matrix<T: Copy + Into<f64>>(d: &impl Cost, f: impl Fn(f64) -> T, k: usize, a: &Args) -> Vec<u32> {
+fn as_matrix<T: Copy + Into<f64> + Sync>(d: &impl Cost, f: impl Fn(f64) -> T, k: usize, a: &Args) -> Vec<u32> {
     let n = d.n() as u32;
     let m = Matrix { n: n as usize, m: (0..n).flat_map(|i| (0..n).map(move |j| (i, j))).map(|(i, j)| f(d.d(i, j))).collect() };
     let begin = Instant::now(); // like fast-tsp: the matrix is the input
