@@ -38,18 +38,19 @@ Settled with the user while charting (2026-12-22):
 - [Find out why the search gets stuck on clustered cities](issues/15-clustered-trap.md): it is trapped in a wrong route between clusters; add route kicks that reconnect nearby long edges. C10k.0 falls from 1.29% to 0.28% at 60 s, pla85900 gets slightly worse.
 - [Prototype exact solve and see what sizes it proves](issues/08-exact-solve.md): one branch and bound with 1-trees on the original matrix for both kinds of instance, with a safety margin against rounding; correct on very small instances, speed and provable sizes still open (ticket 16).
 - [Compare array and two-level list, and measure conversion](issues/09-tour-structure.md): array only; the list pays off clearly only well above 100,000 cities. A better array implementation more than doubles the kicks on pla85900. Lock checks cost symmetric solves nothing; conversion costs more than 30 times the time.
+- [Set the speed targets](issues/11-speed-targets.md): release gate is no worse than the prototype and level with linkern and fast-tsp, with pla85900 exempt; matching LKH at 10 and 60 s is a goal, not a condition.
 
 ## Not yet specified
 
-- Large circuit layouts: pla85900 is still the weakest instance against linkern (about 0.47% against 0.22% at 60 s). Route kicks no longer clearly hurt it, and twice the time brought no measurable gain, so the cause is open
 - Around 1 million cities: computing city prices needs more than 1.5 GB, and route kicks spend most of their time looking through all long edges on clustered cities (ticket 09)
 - How to use several cores, and the default for `threads`
-- Automated tests, and benchmarks that catch slowdowns
+- Automated tests, and quick benchmarks that catch slowdowns between releases (the release check itself is ticket 11)
 - Package name (`traveler` is already taken on PyPI)
 - Final assembly of the spec
 
 ## Out of scope
 
+- Fixing large circuit layouts before the spec: pla85900 stays far behind linkern (0.49% against 0.22% at 60 s), cause unknown. It is exempt from the release gate and remains a goal (ticket 11)
 - Extending fast-tsp: its core is built around a full matrix, so coordinate input would be a deep change
 - Linear programming (cutting planes): ruled out for now by the user
 - Time windows, multiple vehicles and other routing constraints

@@ -18,4 +18,6 @@ Postponed from ticket 08 by the user on 2026-12-23. Start from `prototype-exact-
 - Try a smaller rounding margin, scaled by the chosen edges instead of the largest cost in the matrix. It matters for fractional costs with missing connections (ticket 08).
 - Try locked edges and a dummy city, for the endpoint modes.
 
-Working rule from the user: a benchmark takes 10 minutes at most. Huge instances are postponed.
+Huge instances are postponed (user).
+
+From ticket 11: it sets no target for exact solve. Set one here, from the sizes proven.

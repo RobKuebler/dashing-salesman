@@ -25,3 +25,5 @@ From ticket 09:
 - On C3000.12 the converted instance did better than the direct one; not explained.
 - The starting temperature is scaled by the mean edge, which locked edges at cost 0 cut in half on converted instances. Doubling it helped a little.
 - `prototype-core-search/conversion.py` runs this comparison.
+
+From ticket 11: its speed targets cover round trips given as coordinates only. Set the target for asymmetric instances here.

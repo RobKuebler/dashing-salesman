@@ -23,10 +23,12 @@ REF = {
     "pcb3038": 137694, "fnl4461": 182566, "xmc10150": 28387, "d18512": 645238,
     "E10k.0": 71865826, "C10k.0": 33001034,              # *
     "pla85900": 142382641, "E100k.0": 225784127, "C100k.0": 104617752,  # last two *
+    "E31k.0": 127282138, "C31k.0": 59545390,             # *
     "ftv170": 2755, "rbg443": 2720, "rtilt1000.20": 29224170,
     "disk1000.20": 46662510, "shop1000.20": 1269796, "super1000.20": 5518,
 }
 SMALL = ["pcb3038", "fnl4461", "xmc10150", "E10k.0", "C10k.0", "d18512"]
+MID = ["E31k.0", "C31k.0"]
 LARGE = ["pla85900", "E100k.0", "C100k.0"]
 ASYM = ["ftv170", "rbg443", "rtilt1000.20", "disk1000.20", "shop1000.20", "super1000.20"]
 
@@ -144,13 +146,13 @@ def run(solver, name, budget, seed):
         cmd = ["prlimit", "--as=1500000000", PROTO, path, "--budget", budget, "--seed", seed, "--out", out,
                "--cand", 8, "--quad", 2, "--breadth", "8,8" if metric == "ATSP" else "8,8,3",
                "--kick", "walk", "--steps", 15, "--temp", 0.3]
-    elif solver in ("proto-price", "proto-merge", "proto-route"):  # ticket 13: prices and candidates from spanning trees
+    elif solver in ("proto-price", "proto-merge", "proto-route", "proto-array"):  # ticket 13: prices and candidates from spanning trees
         # More time per city: hotter start. proto-merge: five cooler runs, combined by partition crossover.
         temp = 0.1 if solver == "proto-merge" else min(1, max(0.1, 0.1 * budget * 1000 / len(data)))
         cmd = ["prlimit", "--as=1500000000", PROTO, path, "--budget", budget, "--seed", seed, "--out", out,
                "--cand", 8, "--quad", 2, "--breadth", "8,8,3", "--kick", "walk", "--steps", 10, "--temp", temp, "--aim", 8, "--runs", 5 if solver == "proto-merge" else 1,
                "--ascent", 100, "--step", 1, "--decay", 0.01]
-        if solver == "proto-route":  # ticket 15: kicks that reconnect long edges
+        if solver in ("proto-route", "proto-array"):  # ticket 15: kicks that reconnect long edges
             cmd += ["--hop", 0.6, "--repair", 0]
     else:
         cmd = [sys.executable, __file__, "child", solver, name, budget, seed, out]
@@ -236,6 +238,19 @@ def jobs():
     for seed in (1, 2, 3):
         for i, b in [(i, b) for i in SMALL for b in (1, 10, 60)] + [(i, b) for i in LARGE for b in (10, 60) if seed < 3]:
             yield "proto-route", i, b, seed
+    # Ticket 11: same settings as proto-route, with the faster array from ticket 09. Large instances first.
+    for seed in (1, 2):
+        for i, b in [(i, b) for i in LARGE for b in (10, 60)]:
+            yield "proto-array", i, b, seed
+    for seed in (1, 2, 3):
+        for i, b in [(i, b) for i in SMALL for b in (1, 10, 60)]:
+            yield "proto-array", i, b, seed
+    # Ticket 11: fills the gap between 18,512 and 85,900 cities.
+    for seed in (1, 2):
+        for i in MID:
+            for s in ("proto-array", "linkern", "lkh-large"):
+                for b in (10, 60):
+                    yield s, i, b, seed
 
 
 def pilot():
@@ -261,7 +276,7 @@ def report(path):
     groups = {}
     for r in map(json.loads, path.read_text().splitlines()):
         groups.setdefault((r["instance"], r["budget"], r["solver"]), []).append(r)
-    order = SMALL + LARGE + ASYM
+    order = SMALL + MID + LARGE + ASYM
     print("| Instance | Budget | Solver | Excess %, median (min to max) | Wall s, max | Runs |\n|---|---|---|---|---|---|")
     for (i, b, s), rs in sorted(groups.items(), key=lambda k: (order.index(k[0][0]), k[0][1], k[0][2])):
         ok = [r["excess_pct"] for r in rs if "cost" in r]

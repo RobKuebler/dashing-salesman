@@ -57,6 +57,8 @@ cp dl/xmc10150.tsp inst/
 gen() { local out=$1; shift; "$@" > "$out" || true; }
 gen inst/E10k.0.tsp codes/portgen 10000 10000
 gen inst/C10k.0.tsp codes/portcgen 10000 10000
+gen inst/E31k.0.tsp codes/portgen 31623 31623
+gen inst/C31k.0.tsp codes/portcgen 31623 31623
 gen inst/E100k.0.tsp codes/portgen 100000 100000
 gen inst/C100k.0.tsp codes/portcgen 100000 100000
 A=atsp/atspgens

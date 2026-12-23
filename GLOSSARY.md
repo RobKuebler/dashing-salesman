@@ -94,3 +94,7 @@ A cost that no tour of the instance can beat.
 **Gap**:
 How far the incumbent's cost is above the lower bound, as a percentage of the lower bound.
 _Avoid_: Error
+
+**Excess**:
+How far a tour's cost is above that of the optimal tour, or of the best known one where the optimum is unknown, as a percentage of the latter. Used to compare solvers.
+_Avoid_: Gap, error
