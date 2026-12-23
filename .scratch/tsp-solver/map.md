@@ -45,18 +45,11 @@ Settled with the user while charting (2026-12-22):
 - [Make exact solve fast](issues/16-exact-speed.md): 1-trees on a short list of edges with trial branching; within 10 s usually proves symmetric instances to about 150 cities and asymmetric ones to about 60; up to 14 cities `solve` uses dynamic programming.
 - [Test the default solve with fixed and free ends](issues/17-endpoint-modes.md): locked edge plus dummy city, which is a candidate for every city and is skipped by kicks; without reversals the matrix is changed instead. Correct in all modes from 12 cities on and about as good as round trips, except that clustered instances with a fixed start can get trapped 1.5% off.
 - [Measure lower bounds for large instances](issues/18-large-lower-bound.md): 100 rounds of ascent with extra steps for whole clusters, then a check of all pairs with the k-d tree; 5 to 6 s at 100,000 cities, 70 s at 1 million, gap mostly 0.5 to 0.85%, but useless for cities along a line; no time budget.
+- [Choose the package name](issues/23-package-name.md): `dashing-salesman` on PyPI and crates.io, imported as `dashing_salesman`.
 
 ## Not yet specified
 
-- Whether ticket 18's price steps for whole clusters also help `solve` on clustered cities, its weak spot. It still uses ticket 13's steps. In the same place, cities that share an x or y make the search for candidates slow (`geo.rs:59`, ticket 18)
-- Exact solve of asymmetric instances: measure again with ticket 14's search as the start, then settle the docs wording and the gate (ticket 16). A real road matrix has not been measured in any ticket
-- Asymmetric matrices of 10,000 cities: time and memory of the heuristic solve were not measured (ticket 14)
-- Small asymmetric matrices of 15 to 60 cities: does ticket 14's rule miss the optimum there too, as it does at 12 to 14 (ticket 17)?
 - Around 1 million cities: computing city prices needs more than 1.5 GB in the search prototype, although the whole lower bound takes 0.8 to 0.9 GB (ticket 18), so it is a matter of memory layout; and route kicks spend most of their time looking through all long edges on clustered cities (ticket 09)
-- How to use several cores, and the default for `threads`
-- Automated tests, and quick benchmarks that catch slowdowns between releases (the release check itself is ticket 11). Repeatable runs use the core's fixed-kicks mode (ticket 10)
-- Package name (`traveler` is already taken on PyPI)
-- Final assembly of the spec
 
 ## Out of scope
 

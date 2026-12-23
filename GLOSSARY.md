@@ -1,4 +1,4 @@
-# Traveler
+# Dashing Salesman
 
 A traveling salesman problem solver written in Rust and used from Python. It finds very good tours fast, and can prove a tour optimal on small instances.
 
