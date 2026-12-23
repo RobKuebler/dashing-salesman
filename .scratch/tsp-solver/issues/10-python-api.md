@@ -31,4 +31,11 @@ Settled by ticket 05:
 - The docs must cover latitude and longitude, matrix memory, and what proven optimal means.
 - Non-finite coordinates raise an error too.
 
+Settled by ticket 12:
+
+- Six named heuristics are public and separate from the default solve: nearest city, cheapest insertion, k-regret insertion, greedy edge matching, swap and 2-opt. Its answer lists their options and errors; their names and signatures are decided here.
+- The default solve has no option for its starting tour.
+
+Open, raised by ticket 12: can users pass their own tour to the default solve, to improve it?
+
 Open, raised by ticket 05: is the matrix diagonal ignored during validation? `inf` or `NaN` there is a common idiom that would otherwise be rejected.

@@ -21,7 +21,7 @@ Settled with the user while charting (2026-12-22):
 - **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric heuristic solves use conversion and may be slower; asymmetric exact solves work on the original matrix (ticket 03).
 - **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Idea: locked edges, plus a dummy city with zero-cost edges for free ends.
 - **Exact solve:** branch and bound, no linear programming. The heuristic supplies the incumbent. When the time budget runs out it returns the incumbent, lower bound and gap, marked as not proven optimal. No promised maximum size.
-- **Named heuristics:** nearest city, greedy insertion, k-regret insertion, swap and 2-opt are wanted in the library; convex hull is not. How they are exposed is ticket 12.
+- **Named heuristics:** nearest city, cheapest insertion (the articles' greedy insertion), k-regret insertion, greedy edge matching, swap and 2-opt are in the library; convex hull is not (ticket 12).
 - **Cores:** a `threads` setting; its default is open. Comparisons with rivals use one core.
 - **Code:** our own algorithm code. Do not copy from sources whose licence is incompatible with MIT/Apache-2.0.
 
@@ -39,6 +39,7 @@ Settled with the user while charting (2026-12-22):
 - [Prototype exact solve and see what sizes it proves](issues/08-exact-solve.md): one branch and bound with 1-trees on the original matrix for both kinds of instance, with a safety margin against rounding; correct on very small instances, speed and provable sizes still open (ticket 16).
 - [Compare array and two-level list, and measure conversion](issues/09-tour-structure.md): array only; the list pays off clearly only well above 100,000 cities. A better array implementation more than doubles the kicks on pla85900. Lock checks cost symmetric solves nothing; conversion costs more than 30 times the time.
 - [Set the speed targets](issues/11-speed-targets.md): release gate is no worse than the prototype and level with linkern and fast-tsp, with pla85900 exempt; matching LKH at 10 and 60 s is a goal, not a condition.
+- [Which named heuristics users can choose](issues/12-named-heuristics.md): six public methods separate from the default solve, exact rules at every size, for symmetric and asymmetric instances in all endpoint modes; the default solve always starts from greedy edge matching.
 
 ## Not yet specified
 

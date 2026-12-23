@@ -61,6 +61,18 @@ _Avoid_: Initializer, tour builder
 **Improvement heuristic**:
 A method that takes an existing tour and makes it cheaper through small changes.
 
+**Initial city**:
+The city a constructive heuristic begins building from. In a path it may end up anywhere, unlike a fixed start.
+_Avoid_: Starting city, start
+
+**Cheapest insertion**:
+A constructive heuristic that repeatedly adds the city that makes the tour grow least, at the position where it does so.
+_Avoid_: Greedy insertion
+
+**Greedy edge matching**:
+A constructive heuristic that repeatedly takes the cheapest edge that can still be part of a tour, joining pieces until one tour is left.
+_Avoid_: Greedy
+
 **Regret**:
 How much more a city's k-th best insertion position costs than its best one.
 
