@@ -17,7 +17,7 @@ fn largest(m: &[f64]) -> f64 { m.iter().fold(0.0, |a, x| x.abs().max(a)) }
 
 /// The average of both directions, and half their difference (`skew`), which counts against the tour's better direction.
 /// One matrix holds both: averages above the diagonal, differences below.
-pub struct Skewed { pub n: usize, pub m: Vec<f64> }
+pub struct Skewed { pub n: usize, pub m: Vec<f64>, g: Vec<f64> }
 impl Cost for Skewed {
     const SKEW: bool = true;
     fn n(&self) -> usize { self.n }
@@ -31,18 +31,38 @@ impl Skewed {
     /// `raw`: leave the differences alone, as a path needs it: there the prices of the two ends would not cancel out. (ticket 17)
     pub fn new(n: usize, mut m: Vec<f64>, raw: bool) -> (Self, f64) {
         let mut g = vec![0.0; n];
-        if !raw { for i in 0..n { for j in 0..n { if i != j { g[i] += (m[i * n + j] - m[j * n + i]) / 2.0 / n as f64; } } } }
+        if !raw { for i in 0..n { let mut s = 0.0; for (j, x) in m[i * n..][..n].iter().enumerate() { if i != j { s += x; g[j] -= x; } } g[i] += s; } for x in &mut g { *x /= 2.0 * n as f64; } }
         let (mut worst, mut sum) = (0.0f64, 0.0);
-        for i in 0..n { for j in i + 1..n {
+        tiles(n, |i, j| {
             let (x, y) = (m[i * n + j], m[j * n + i]);
             m[i * n + j] = (x + y) / 2.0;
             let mut a = (x - y) / 2.0 - g[i] + g[j];
             if a.abs() < 1e-9 * x.abs().max(y.abs()) { a = 0.0; }
             m[j * n + i] = a;
             worst = worst.max(a.abs()); sum += (x + y) / 2.0;
-        } }
-        (Skewed { n, m }, worst / (sum / (n * (n - 1) / 2) as f64))
+        });
+        (Skewed { n, m, g }, worst / (sum / (n * (n - 1) / 2) as f64))
     }
+    /// The matrix `new` was given, up to rounding. (ticket 20)
+    pub fn back(self) -> Vec<f64> {
+        let Skewed { n, mut m, g } = self;
+        tiles(n, |i, j| { let (s, a) = (m[i * n + j], m[j * n + i] + g[i] - g[j]); m[i * n + j] = s + a; m[j * n + i] = s - a; });
+        m
+    }
+}
+/// All pairs i < j in small tiles, because m[j][i] runs down a column. (ticket 20)
+fn tiles(n: usize, mut f: impl FnMut(usize, usize)) {
+    const B: usize = 32;
+    for p in (0..n).step_by(B) { for q in (p..n).step_by(B) { for i in p..(p + B).min(n) { for j in q.max(i + 1)..(q + B).min(n) { f(i, j); } } } }
+}
+/// Is the matrix symmetric once one price per city is taken out? Reads only, and stops at the first pair that says no. (ticket 20)
+pub fn hidden(n: usize, m: &[f64]) -> bool {
+    let g: Vec<f64> = (0..n).map(|i| m[i * n] - m[i]).collect();
+    const B: usize = 64; // tiles: m[j][i] runs down a column
+    (0..n).step_by(B).all(|p| (p..n).step_by(B).all(|q| (p..(p + B).min(n)).all(|i| (q.max(i + 1)..(q + B).min(n)).all(|j| {
+        let (x, y) = (m[i * n + j], m[j * n + i]);
+        ((x - y) - (g[i] - g[j])).abs() <= 1e-9 * x.abs().max(y.abs()).max(g[i].abs()).max(g[j].abs())
+    }))))
 }
 /// Offset-free size of a typical detour: how much dearer the fifth candidate is than the first.
 pub fn spread(cand: &[(f64, u32)], k: usize) -> f64 { trimmed(cand.chunks(k).map(|r| r[k.min(5) - 1].0 - r[0].0).filter(|x| x.is_finite()).collect()) }
@@ -65,32 +85,94 @@ fn nearest(n: usize, m: &[f64], out: &[f64], into: &[f64], k: usize) -> (Rows, R
         let at = v.partition_point(|e| e.0 < w || (e.0 == w && mix(y, e.1 as usize) <= mix(y, x)));
         v.insert(at, (w, x as u32));
     };
-    for i in 0..n { for j in 0..n { if i != j { let w = m[i * n + j] + out[i] + into[j]; add(&mut r[i], w, i, j); add(&mut c[j], w, j, i); } } }
+    let mut full = vec![f64::INFINITY; n]; // dearest kept arc into each city, once there are k (ticket 20)
+    for i in 0..n {
+        let mut own = f64::INFINITY;
+        for (j, x) in m[i * n..][..n].iter().enumerate() {
+            let w = x + out[i] + into[j];
+            if (w > own && w > full[j]) || i == j { continue; }
+            if w <= own { add(&mut r[i], w, i, j); if r[i].len() == k { own = r[i][k - 1].0; } }
+            if w <= full[j] { add(&mut c[j], w, j, i); if c[j].len() == k { full[j] = c[j][k - 1].0; } }
+        }
+    }
     (r, c)
 }
 
 /// Assignment problem on the full matrix, solved on few arcs per city; arcs that turn out too cheap are added until none is
-/// left. Returns prices that make every arc cost at least 0, and the bound.
-pub fn assignment(n: usize, m: &[f64]) -> (Vec<f64>, Vec<f64>, f64) {
+/// left. Returns prices that make every arc cost at least 0, and the bound. After `seconds` it stops with the prices it has;
+/// the bound is valid but lower then. (ticket 20)
+pub fn assignment(n: usize, m: &[f64], seconds: f64) -> (Vec<f64>, Vec<f64>, f64) {
+    let t0 = std::time::Instant::now();
     let big = 3.0 * m.iter().enumerate().filter(|(i, _)| i % (n + 1) != 0).map(|x| *x.1).fold(0.0, f64::max) + 1.0;
     let none = usize::MAX;
     let mut v = vec![f64::INFINITY; n];
     for i in 0..n { for j in 0..n { if i != j { v[j] = v[j].min(m[i * n + j]); } } }
     let (mut arcs, into) = nearest(n, m, &vec![0.0; n], &v.iter().map(|x| -x).collect::<Vec<_>>(), 10.min(n - 1));
     for j in 0..n { for e in into[j].iter().take(5) { arcs[e.1 as usize].push((0.0, j as u32)); } }
-    for i in 0..n { arcs[i].sort_unstable_by_key(|e| e.1); arcs[i].dedup_by_key(|e| e.1); for e in &mut arcs[i] { e.0 = m[i * n + e.1 as usize]; } arcs[i].push((big, i as u32)); }
+    for i in 0..n { arcs[i].sort_unstable_by_key(|e| e.1); arcs[i].dedup_by_key(|e| e.1); for e in &mut arcs[i] { e.0 = m[i * n + e.1 as usize]; } }
+    // A first matching on these arcs, completed with the cheapest free partner each, so that the few arcs always hold a full
+    // matching. A dear forbidden arc instead sends the prices far off where many cities want the same few. (ticket 20)
+    {
+        let (mut to, mut from) = (vec![none; n], vec![none; n]);
+        for i in 0..n { let j = arcs[i].iter().filter(|e| from[e.1 as usize] == none).min_by(|a, b| (a.0 - v[a.1 as usize]).total_cmp(&(b.0 - v[b.1 as usize]))).map(|e| e.1 as usize); if let Some(j) = j { to[i] = j; from[j] = i; } }
+        let mut open: Vec<usize> = (0..n).filter(|&j| from[j] == none).collect();
+        for i in 0..n {
+            if to[i] != none { continue; }
+            let j = match (0..open.len()).filter(|&x| open[x] != i).min_by(|&x, &y| (m[i * n + open[x]] - v[open[x]]).total_cmp(&(m[i * n + open[y]] - v[open[y]]))) {
+                Some(x) => open.swap_remove(x),
+                None => { // only the city itself is left: trade with another one
+                    let r = (0..n).find(|&r| r != i && to[r] != none && to[r] != i).unwrap();
+                    let j = to[r];
+                    to[r] = i; from[i] = r;
+                    arcs[r].push((m[r * n + i], i as u32));
+                    open.clear();
+                    j
+                }
+            };
+            to[i] = j; from[j] = i;
+            arcs[i].push((m[i * n + j], j as u32));
+        }
+    }
     let mut u: Vec<f64> = (0..n).map(|i| arcs[i].iter().map(|e| e.0 - v[e.1 as usize]).fold(f64::INFINITY, f64::min)).collect();
     let (mut row_of, mut col_of) = (vec![none; n], vec![none; n]);
     let (mut dist, mut pred, mut done) = (vec![f64::INFINITY; n], vec![none; n], vec![false; n]);
     let eps = 1e-9 * big;
-    let (mut rounds, mut searches) = (0, 0);
-    loop {
+    let (mut rounds, mut searches, mut steps) = (0, 0, 0);
+    'all: loop {
         rounds += 1;
         for i in 0..n { // free arcs first
             if col_of[i] == none && let Some(e) = arcs[i].iter().find(|e| row_of[e.1 as usize] == none && e.0 - u[i] - v[e.1 as usize] <= eps) { col_of[i] = e.1 as usize; row_of[e.1 as usize] = i; }
         }
+        // Jonker and Volgenant's row reduction: an unmatched city takes its cheapest partner and lowers that one's price until the
+        // second cheapest is as good; whoever loses the partner goes next. Far cheaper than a search per city. (ticket 20)
+        let mut free: Vec<usize> = (0..n).filter(|&i| col_of[i] == none).collect();
+        for _ in 0..2 {
+            let mut later = vec![];
+            for s in free {
+                let mut i = s;
+                loop {
+                    let (mut a, mut b, mut ja, mut jb) = (f64::INFINITY, f64::INFINITY, none, none);
+                    for &(c, j) in &arcs[i] { let r = c - v[j as usize]; if r < a { (b, jb, a, ja) = (a, ja, r, j as usize); } else if r < b { (b, jb) = (r, j as usize); } }
+                    if b.is_infinite() { later.push(i); break; } // one arc only: leave it to the search
+                    let clear = b - a > eps;
+                    u[i] = if clear { b } else { a };
+                    if clear { v[ja] -= b - a; } else if row_of[ja] != none { ja = jb; }
+                    let lost = std::mem::replace(&mut row_of[ja], i);
+                    col_of[i] = ja;
+                    if lost == none { break; }
+                    col_of[lost] = none;
+                    steps += 1;
+                    if clear && steps < 50 * n { i = lost; } else { later.push(lost); break; }
+                }
+            }
+            free = later;
+        }
         for s in 0..n {
             if col_of[s] != none { continue; }
+            if searches & 63 == 0 && t0.elapsed().as_secs_f64() > seconds {
+                for i in 0..n { u[i] = (0..n).filter(|&j| j != i).map(|j| m[i * n + j] - v[j]).fold(f64::INFINITY, f64::min); }
+                break 'all;
+            }
             searches += 1;
             let (mut i, mut base, mut seen) = (s, 0.0, vec![]);
             let mut heap = BinaryHeap::new();
@@ -118,13 +200,13 @@ pub fn assignment(n: usize, m: &[f64]) -> (Vec<f64>, Vec<f64>, f64) {
             if bad.is_empty() { continue; }
             bad.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
             u[i] += bad[0].0;
-            for e in bad.iter().take(4) { arcs[i].push((m[i * n + e.1 as usize], e.1)); }
+            for e in bad.iter().take(12) { arcs[i].push((m[i * n + e.1 as usize], e.1)); }
             row_of[col_of[i]] = none; col_of[i] = none;
             changed = true;
         }
         if !changed { break; }
     }
-    eprintln!("assignment: {rounds} rounds, {searches} searches, {} arcs", arcs.iter().map(Vec::len).sum::<usize>());
+    eprintln!("assignment: {rounds} rounds, {steps} steps, {searches} searches, {} arcs", arcs.iter().map(Vec::len).sum::<usize>());
     let bound = u.iter().sum::<f64>() + v.iter().sum::<f64>();
     (u.iter().map(|x| -x).collect(), v.iter().map(|x| -x).collect(), bound)
 }

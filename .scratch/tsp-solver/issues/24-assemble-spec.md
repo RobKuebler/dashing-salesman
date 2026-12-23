@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 19, 20, 21, 22, 23, 26
+Blocked by: 19, 20, 21, 22, 23, 26, 27
 Map: ../map.md
 
 ## Question

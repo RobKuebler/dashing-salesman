@@ -43,14 +43,14 @@ Decided with the user on 2026-12-23: the proposal as it stood, including the rul
 
 The array, the kick-and-undo loop, acceptance and the time budget are shared with the symmetric search; the differences are resolved at compile time.
 
-**Speed target** for asymmetric round trips, on the six test instances, one core, median excess over five seeds. Gate: at most 0.10% at 10 s and 0.35% at 1 s on every instance, and no worse than the prototype by ticket 11's rule. For these instances "the prototype" is commit `9486fc7` (solver `proto-auto`), not `d1d3fbe` from ticket 11, which still has the old search. Goal: 0.00% at 10 s on all six. All six optima are known, so no rival is needed; LKH would not do as a yardstick, since it returns no tour on shop1000.20.
+**Speed target** for asymmetric round trips, on the six test instances, one core, median excess over five seeds. Gate: at most 0.10% at 10 s and 0.35% at 1 s on every instance, and no worse than the prototype by ticket 11's rule. For these instances "the prototype" is commit `9486fc7` (solver `proto-auto`), not `d1d3fbe` from ticket 11, which still has the old search. Goal: 0.00% at 10 s on all six. All six optima are known, so no rival is needed; LKH would not do as a yardstick, since it returns no tour on shop1000.20. ([Ticket 27](27-asymmetric-gate.md) adds two instances and the path modes.)
 
 **What speaks against it**
 
 - **Two searches and a rule instead of one.** Conversion with the same prices and five edges would be simpler and is close on most families. It loses clearly where costs are nearly symmetric, which is what I would expect of road networks (no road matrix was measured).
 - More code: about 250 lines for prices, candidates and start, and about 80 in the search.
-- **The rule is the weakest part.** It was wrong on code253 (1.38% instead of 0.00%), and a wrong pick can be far worse (disk1000.20: 90% instead of 0.03%). On 12 to 14 cities it misses the optimum in 5 to 13% of the cases (ticket 17). A safer alternative is to run both for the first tenth of the budget and keep the better one; not tried.
-- The assignment and the ascent need several passes over the whole matrix. The time at 10,000 cities is only an extrapolation.
+- **The rule is the weakest part.** It was wrong on code253 (1.38% instead of 0.00%), and a wrong pick can be far worse (disk1000.20: 90% instead of 0.03%). On 12 to 14 cities it misses the optimum in 5 to 13% of the cases (ticket 17). A safer alternative is to run both for the first tenth of the budget and keep the better one; not tried. (Ticket 20: the rule misses the optimum in 28% of the runs at 15 to 60 cities, trying both in 3%. Ticket 25 therefore changed it.)
+- The assignment and the ascent need several passes over the whole matrix. The time at 10,000 cities is only an extrapolation. (Measured in ticket 20: 1.8 to 8.2 s of setup with a repaired assignment.)
 
 ## Assumptions
 

@@ -42,7 +42,7 @@ Decided with the user on 2026-12-23: the proposal, plus path modes in the releas
 - Two encodings instead of one. Lock and dummy city would do for both asymmetric searches, but the search without reversals would then need lock checks. The changed matrix costs about 10 lines.
 - Clustered instances with fixed ends can end 1.5% off for nearly every seed. It is the known trap, but users with fixed ends will meet it as well.
 - Round trips measured 0.3 to 1.8% slower although the search code is the same. The cause is not proven; code placement in memory is likely. Accepted; the release check of ticket 11 watches it.
-- On asymmetric matrices of 12 to 14 cities, ticket 14's rule misses the optimum in 5 to 13% of the cases, round trips included. Ticket 16 therefore uses dynamic programming up to 14 cities. Whether the rule also misses at 15 to 60 cities was not tested.
+- On asymmetric matrices of 12 to 14 cities, ticket 14's rule misses the optimum in 5 to 13% of the cases, round trips included. Ticket 16 therefore uses dynamic programming up to 14 cities. At 15 to 60 cities the rule misses in 27% of the paths; trying both searches (ticket 25) in 3% ([ticket 26](26-mix-endpoint-modes.md)).
 
 ## Assumptions
 

@@ -9,16 +9,20 @@ HERE = Path(__file__).resolve().parent
 WORK = HERE.parent / "bench/work"
 EXE = os.environ.get("EXE", HERE / "target/release/proto-exact")
 HEUR = WORK / "t14/proto-baseline"
+AUTO = os.environ.get("AUTO")  # ticket 20: binary of ticket 14's search for matrices, instead of HEUR
+MODE = os.environ.get("MODE", "auto")
 PIN = ["taskset", "-c", "2", "prlimit", "--as=1500000000"]
 
 
 def start(path, budget):
     """Tour of the heuristic solve, cached by budget; its time is kept and counted."""
-    f = WORK / f"t16/starts/{path.name}.{budget}"
+    new = AUTO and path.suffix == ".mat"
+    f = WORK / (f"t20/starts/{path.name}.{budget}.{MODE}" if new else f"t16/starts/{path.name}.{budget}")
     if not f.exists():
         f.parent.mkdir(exist_ok=True)
         cmd = [*PIN, HEUR, path, "--budget", budget, "--seed", 1, "--out", f, "--cand", 8, "--quad", 2, "--breadth"]
         cmd += ["8,8,3", "--kick", "walk", "--steps", 10, "--temp", 1, "--aim", 8, "--ascent", 100, "--step", 1, "--decay", 0.01, "--hop", 0.6, "--repair", 0] if path.suffix == ".tsp" else ["8,8", "--kick", "walk", "--steps", 15, "--temp", 0.3]
+        if new: cmd = [*PIN, AUTO, path, "--budget", budget, "--seed", 1, "--out", f, "--cand", 8, "--mode", MODE]
         t0 = time.perf_counter()
         r = subprocess.run(list(map(str, cmd)), capture_output=True, text=True, timeout=20)
         if not f.exists():
@@ -32,7 +36,7 @@ def run(path, setup, limit, budget):
     cmd = [*PIN, EXE, path, "--time", limit, *setup.split()]
     if budget == "auto":  # a tenth of a second, more from 50 cities on
         n = int(re.search(r"DIMENSION\s*:\s*(\d+)", path.read_text())[1] if path.suffix == ".tsp" else path.read_text().split(None, 1)[0])
-        budget = max(0.1, round(n / 500, 1))
+        budget = max(0.1, round(n / 500, 1)) / float(os.environ.get("SHORT", 1))
     if budget:
         f, rec["heur_s"], err = start(path, budget)
         if f: cmd += ["--start", f]

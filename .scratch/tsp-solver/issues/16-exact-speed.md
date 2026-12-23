@@ -28,7 +28,7 @@ From ticket 10: `solve` runs the exact solve internally for up to 11 cities and 
 
 Decided with the user on 2026-12-23: the proposal, with two points settled explicitly: dynamic programming up to 14 cities instead of 11 (point 8), and stopping early on instances too large to branch on, even without a time budget (point 9).
 
-**To be measured again:** all asymmetric results here start from the search as it was before ticket 14, so their proven shares, the docs wording and the asymmetric gate may be too low.
+**Measured again in ticket 20:** all asymmetric results here start from the search as it was before ticket 14. With the new one more is proven, so ticket 20 replaced the docs wording (point 10) and the asymmetric gate, and carries prices over from the last part handled.
 
 **Exact solve is worth shipping, with trial branching, and for symmetric instances it is stronger than ticket 03 expected.**
 
@@ -46,18 +46,18 @@ Decided with the user on 2026-12-23: the proposal, with two points settled expli
    - The limit must cover edges times search depth, because every open part holds its own list: about 3.3 MB each at 1,000 cities, so some 450 open parts fill 1.5 GB. Storing only the changes would avoid that, but was not built.
    - The root must reserve time for one check of all pairs. Until then the only valid lower bound is 0, or the assignment bound on asymmetric instances.
    - In practice, branching pays off up to a few hundred cities; above about 1,000 the result is a gap, not a proof.
-10. **Docs:** "usually proven within 10 s: symmetric up to about 150 cities, asymmetric up to about 60, some up to 100. No promise." Name the exceptions openly: pr76 (76 cities) and p43 (43 cities) stay open.
+10. **Docs** (wording from ticket 20): "usually proven within 10 s: symmetric up to about 150 cities, asymmetric up to about 80, often up to 100. No promise." Name the exceptions openly: pr76 (76 cities) and p43 (43 cities) stay open.
 
 **Target for exact solve** (ticket 11 left it to this ticket), on this machine, one core, 10 s including the start, on the instances listed under Findings:
 
-- **Gate:** no wrong proof and no lower bound above a known optimum, on any instance. Symmetric: at least 51 of the 55 instances up to 107 cities proven (now 54) and 14 of the 19 with 108 to 160 (now 16). Asymmetric: at least 10 of the 13 up to 60 cities (now 11) and 15 of the 26 with 61 to 107 (now 17).
+- **Gate:** no wrong proof and no lower bound above a known optimum, on any instance. Symmetric: at least 51 of the 55 instances up to 107 cities proven (now 54) and 14 of the 19 with 108 to 160 (now 16). Asymmetric (changed by ticket 20): at least 10 of the 13 up to 60 cities (now 11), 20 of the 26 with 61 to 107 (now 22) and 4 of the 6 with 253 to 443 (now 5).
 - **Goal:** pr76, kroB150 and kroA200 within 60 s, and asymmetric instances of 100 to 200 cities such as ftv170.
 
 **What speaks against it**
 
 - Trial branching beat plain Shutler by one instance of 16 and about 10% in mean time, on single runs and few instances. It was slower on the random matrix (0.86 s against 0.46 s). It is about 40 more lines.
 - All settings were tuned with limits of 3 to 5 s on 16 to 20 instances. Longer runs may prefer others.
-- Carrying prices over from the last part handled looks better than starting from the parent's (1.02 s against 1.14 s on 11 instances), but the final series ran without it. Try it first when building.
+- Carrying prices over from the last part handled looks better than starting from the parent's (1.02 s against 1.14 s on 11 instances), but the final series ran without it. Ticket 20 confirmed it on more instances and adopted it.
 - EnforceSparse losing contradicts Fages & Lorca (ticket 03), who found it best. This is our own version of the rule, on 20 instances with a 4 s limit.
 - All 143 instances have whole-number costs, while the default metric is plain Euclidean. The uniform and clustered ones are the better guide: their costs are in the millions, so rounding the bound up hardly helps.
 - Asymmetric proofs depend on a good start tour, which ticket 14 has to deliver.

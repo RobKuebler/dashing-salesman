@@ -10,7 +10,7 @@ Map: ../map.md
 Decided with the user on 2026-12-23:
 
 1. **The rule no longer decides alone.** Where the assignment bound is more than 7% below the 1-tree bound, `solve` runs both searches for a tenth of the remaining time each, then the better one continues from its tour (`--mode mix`). Elsewhere nothing changes: the search without reversals, and the symmetric search where one price per city makes the matrix symmetric.
-2. **The same in every endpoint mode.** Not built or measured for fixed and free ends: `mix` ignores their separate reversal search ([ticket 26](26-mix-endpoint-modes.md)).
+2. **The same in every endpoint mode.** Measured since for fixed and free ends, where it works as well ([ticket 26](26-mix-endpoint-modes.md)).
 
 Ticket 14's speed target now compares against the prototype version that contains `--mode mix`. It was not committed when this was decided (ticket 20's work).
 

@@ -56,7 +56,7 @@ impl Kd {
         let nd = &self.nodes[v as usize];
         if nd.alive == 0 || (out.len() == k && self.box2(v, p) >= out[k - 1].0) { return; }
         if let Some(q) = quad {
-            let outside = |x: usize, bit: u8| if q & bit != 0 { nd.hi[x] < p[x] } else { nd.lo[x] > p[x] };
+            let outside = |x: usize, bit: u8| if q & bit != 0 { nd.hi[x] < p[x] } else { nd.lo[x] >= p[x] }; // `>` went through all cities with the same x or y (tickets 18, 21)
             if outside(0, 1) || outside(1, 2) { return; }
         }
         if nd.kids[0] == u32::MAX {
@@ -264,9 +264,28 @@ pub fn add_dummy<D: Cost>(d: &D, rows: &mut Vec<(f64, u32)>, k: usize, rank: &[u
     push_row(d, z, &own, k, rows);
 }
 
-/// Subgradient ascent with minimum spanning trees on a sparse graph (ticket 13). Returns the priced costs and,
+/// Kruskal's joins on edges sorted by cost: the cities listed so that every part it ever joined is one stretch, and per part how much
+/// dearer the edge that joins it to the rest is than its own dearest edge, its first place and its size. (tickets 18, 21)
+fn parts(n: usize, es: &[(f64, u32, u32, f64)], locks: &[(u32, u32)]) -> (Vec<u32>, Vec<(f64, u32, u32)>) {
+    let (mut uf, mut size, mut last, mut next): (Vec<u32>, _, _, _) = ((0..n as u32).collect(), vec![1u32; n], vec![f64::INFINITY; n], vec![u32::MAX; n]);
+    let (mut head, mut tail, mut out) = (uf.clone(), uf.clone(), vec![]);
+    for (k, a, b) in locks.iter().map(|&(a, b)| (f64::INFINITY, a, b)).chain(es.iter().map(|e| (e.0, e.1, e.2))) {
+        let (x, y) = (find(&mut uf, a) as usize, find(&mut uf, b) as usize);
+        if x == y { continue; }
+        for z in [x, y] { if size[z] > 1 && k > last[z] { out.push((k - last[z], head[z], size[z])); } }
+        next[tail[y] as usize] = head[x]; tail[y] = tail[x]; uf[x] = y as u32; size[y] += size[x]; last[y] = k;
+    }
+    let (mut list, mut rank) = (Vec::with_capacity(n), vec![0u32; n]);
+    for r in 0..n { if uf[r] == r as u32 { let mut c = head[r]; while c != u32::MAX { rank[c as usize] = list.len() as u32; list.push(c); c = next[c as usize]; } } }
+    head.clear();
+    for p in &mut out { p.1 = rank[p.1 as usize]; }
+    (list, out)
+}
+
+/// Subgradient ascent with minimum spanning trees on a sparse graph (ticket 13). `weight` > 0: clusters get steps of their own, as large
+/// as the edge that joins them to the rest, like one big city (ticket 18). Returns the priced costs and,
 /// per city, its `keep` sparse neighbours with the smallest alpha.
-pub fn prices<D: Cost>(d: D, sparse: &[(f64, u32)], kw: usize, keep: usize, iters: usize, seconds: f64, step: f64, decay: f64) -> (Priced<D>, Vec<Vec<u32>>) {
+pub fn prices<D: Cost>(d: D, sparse: &[(f64, u32)], kw: usize, keep: usize, iters: usize, seconds: f64, step: f64, decay: f64, weight: f64) -> (Priced<D>, Vec<Vec<u32>>) {
     let n = d.n();
     let locks = d.locks();
     let mut es: Vec<(f64, u32, u32, f64)> = (0..sparse.len()).filter_map(|i| {
@@ -309,8 +328,17 @@ pub fn prices<D: Cost>(d: D, sparse: &[(f64, u32)], kw: usize, keep: usize, iter
     let iters = iters.min((seconds / t0.elapsed().as_secs_f64()) as usize);
     let mean = mst.unwrap_or(first) / n as f64;
     let (mut best, mut best_pi) = (first, pi.clone());
+    let (list, groups) = if weight > 0.0 { parts(n, &es, &locks) } else { (vec![], vec![]) };
+    let (mut sums, mut shift) = (vec![0.0; n + 1], vec![0.0; n + 1]);
     for i in 0..iters {
         let t = step * mean * decay.powf(i as f64 / iters as f64);
+        if weight > 0.0 {
+            for (j, &c) in list.iter().enumerate() { let c = c as usize; sums[j + 1] = sums[j] + 0.7 * (deg[c] - 2) as f64 + 0.3 * (old[c] - 2) as f64; }
+            shift.fill(0.0);
+            for &(k, l, size) in &groups { let (l, r) = (l as usize, (l + size) as usize); let by = t / mean * weight * k * (sums[r] - sums[l]).clamp(-1.0, 1.0); shift[l] += by; shift[r] -= by; }
+            let mut now = 0.0;
+            for (j, &c) in list.iter().enumerate() { now += shift[j]; pi[c as usize] += now; }
+        }
         for c in 0..n { pi[c] += t * (0.7 * (deg[c] - 2) as f64 + 0.3 * (old[c] - 2) as f64); }
         if D::DUMMY { pi[n - 1] -= t * (0.7 * (deg[n - 1] - 5).max(0) as f64 + 0.3 * (old[n - 1] - 5).max(0) as f64); } // one jump would be too high to come down from
         old.copy_from_slice(&deg);
@@ -329,6 +357,6 @@ pub fn prices<D: Cost>(d: D, sparse: &[(f64, u32)], kw: usize, keep: usize, iter
     let mut rows = vec![Vec::<(f64, f64, u32)>::new(); n];
     for e in &es { let al = e.0 - path_max(e.1, e.2); rows[e.1 as usize].push((al, e.0, e.2)); rows[e.2 as usize].push((al, e.0, e.1)); }
     let sets = rows.into_iter().map(|mut r| { r.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))); r.truncate(keep); r.into_iter().map(|x| x.2).collect() }).collect();
-    eprintln!("ascent: {iters} rounds, tree {first:.0} -> {best:.0}, leaves/branches {}", deg.iter().filter(|&&x| x != 2).count());
+    eprintln!("ascent: {iters} rounds in {:.3} s, tree {first:.0} -> {best:.0}, leaves/branches {}", t0.elapsed().as_secs_f64(), deg.iter().filter(|&&x| x != 2).count());
     (Priced { d, pi: best_pi }, sets)
 }
