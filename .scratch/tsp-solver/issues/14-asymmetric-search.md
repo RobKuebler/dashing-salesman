@@ -30,6 +30,8 @@ From ticket 11: its speed targets cover round trips given as coordinates only. S
 
 ## Answer
 
+**Changed by [ticket 25](25-asymmetric-pick.md):** above the 7% mark both searches are tried, and the reference "prototype" for the speed target is the version with `--mode mix`.
+
 Decided with the user on 2026-12-23: the proposal as it stood, including the rule that picks the search. Running both searches for the first tenth of the budget was offered as an alternative and not chosen.
 
 **Drop conversion. Heuristic solves of asymmetric instances work on the original matrix, with two searches and a rule that picks one per instance:**

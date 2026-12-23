@@ -46,6 +46,7 @@ Settled with the user while charting (2026-12-22):
 - [Test the default solve with fixed and free ends](issues/17-endpoint-modes.md): locked edge plus dummy city, which is a candidate for every city and is skipped by kicks; without reversals the matrix is changed instead. Correct in all modes from 12 cities on and about as good as round trips, except that clustered instances with a fixed start can get trapped 1.5% off.
 - [Measure lower bounds for large instances](issues/18-large-lower-bound.md): 100 rounds of ascent with extra steps for whole clusters, then a check of all pairs with the k-d tree; 5 to 6 s at 100,000 cities, 70 s at 1 million, gap mostly 0.5 to 0.85%, but useless for cities along a line; no time budget.
 - [Choose the package name](issues/23-package-name.md): `dashing-salesman` on PyPI and crates.io, imported as `dashing_salesman`.
+- [Decide how the asymmetric search is picked](issues/25-asymmetric-pick.md): where the bounds differ by more than 7%, try both searches for a tenth of the time each and continue with the better one, in every endpoint mode (paths not yet measured).
 
 ## Not yet specified
 
