@@ -9,7 +9,7 @@ Map: ../map.md
 
 Decided with the user on 2026-12-24: **option 3.** The asymmetric release gate (ticket 14) also runs code253 and a stilt instance with 1,000 cities, as round trips and in the three path modes, at 1 and 10 s with five seeds. The only rule for them is "no worse than the prototype" (ticket 11's rule). About 15 minutes more.
 
-For these additions "the prototype" is the commit that contains ticket 26's `--mode mix` for paths. It was not committed when this was decided.
+For these additions "the prototype" is the commit that contains ticket 26's `--mode mix` for paths. That is commit `dc9f9aa`.
 
 ## Question
 
