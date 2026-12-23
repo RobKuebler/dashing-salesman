@@ -72,6 +72,11 @@ impl Rng {
     pub fn unit(&mut self) -> f64 { ((self.next() >> 11) + 1) as f64 / (1u64 << 53) as f64 }
 }
 
+/// Tours read from files, in internal numbering: `--from` starts there, `--extra` forces its edges into the candidate set. (ticket 15)
+static FROM: std::sync::OnceLock<Vec<u32>> = std::sync::OnceLock::new();
+static EXTRA: std::sync::OnceLock<Vec<u32>> = std::sync::OnceLock::new();
+
+static CAND_OUT: std::sync::OnceLock<(String, Vec<u32>)> = std::sync::OnceLock::new();
 struct Args(HashMap<String, String>);
 impl Args { fn get<T: std::str::FromStr>(&self, k: &str, d: T) -> T { self.0.get(k).map(|v| v.parse().ok().unwrap_or_else(|| panic!("bad --{k}"))).unwrap_or(d) } }
 
@@ -80,16 +85,36 @@ fn cfg(a: &Args) -> Cfg {
     let depth = a.get("depth", b.len() + 1);
     assert!(depth <= KM && depth >= 2 && b.len() >= depth - 1);
     Cfg { depth, tail: a.get("tail", 0), breadth: b, best: a.get("best", 0) == 1, lk: a.get("lk", 0) == 1, kick: a.get("kick", "seg4".into()), window: a.get("window", 50), steps: a.get("steps", 8),
-        sweep: a.get("sweep", 0) == 1, temp: a.get("temp", 0.0), local: a.get("local", 0) == 1, check: a.get("check", 0) == 1, prof: a.get("prof", 0) == 1, maxkicks: a.get("maxkicks", u64::MAX), cool: None, descend: true, aim: a.get("aim", 1), vary: a.get("vary", 0) == 1, far: a.get("far", 0.0), far_breadth: a.get("farb", "8,8,8,4".to_string()).split(',').map(|x| x.parse().unwrap()).collect() }
+        sweep: a.get("sweep", 0) == 1, temp: a.get("temp", 0.0), local: a.get("local", 0) == 1, check: a.get("check", 0) == 1, prof: a.get("prof", 0) == 1, maxkicks: a.get("maxkicks", u64::MAX), cool: None, descend: true, aim: a.get("aim", 1), vary: a.get("vary", 0) == 1, hop: a.get("hop", 0.0), repair: a.get("repair", 100), hop_near: a.get("hopnear", 8), hop_tries: a.get("hoptries", 4), long: a.get("long", 5.0), far: a.get("far", 0.0), far_breadth: a.get("farb", "8,8,8,4".to_string()).split(',').map(|x| x.parse().unwrap()).collect() }
 }
 
-fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, cand: Vec<(f64, u32)>, k: usize, a: &Args, begin: Instant) -> Vec<u32> {
+fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k: usize, a: &Args, begin: Instant) -> Vec<u32> {
+    if let Some(t) = EXTRA.get() { // the dearest other candidates make room
+        let n = d.n();
+        let mut near = vec![vec![]; n];
+        for i in 0..n { let (x, y) = (t[i], t[(i + 1) % n]); near[x as usize].push(y); near[y as usize].push(x); }
+        let mut new = Vec::with_capacity(n * k);
+        let mut added = 0;
+        for c in 0..n {
+            let row = &cand[c * k..][..k];
+            added += near[c].iter().filter(|x| !row.iter().any(|e| e.1 == **x)).count();
+            let mut s = near[c].clone();
+            for e in row { if s.len() < k && e.0.is_finite() && !s.contains(&e.1) { s.push(e.1); } }
+            geo::push_row(d, c as u32, &s, k, &mut new);
+        }
+        eprintln!("extra candidates: {added}");
+        cand = new;
+    }
+    if let Some((f, ord)) = CAND_OUT.get() {
+        std::fs::write(f, (0..d.n()).map(|c| (c, &cand[c * k..][..k])).map(|(c, r)| std::iter::once(ord[c]).chain(r.iter().filter(|e| e.0.is_finite()).map(|e| ord[e.1 as usize])).map(|x| x.to_string()).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n")).unwrap();
+    }
     let mut rng = Rng(a.get("seed", 1u64).wrapping_mul(0x9E3779B97F4A7C15) | 1);
     let mut c = cfg(a);
     for b in &mut c.breadth { *b = (*b).min(k); }
     let t_cand = begin.elapsed().as_secs_f64();
     let start: String = a.get("start", "greedy".into());
     let tour = match start.as_str() {
+        _ if FROM.get().is_some() => FROM.get().unwrap().clone(),
         "greedy" => geo::greedy(d, pts, &cand, k),
         "nearest" => geo::nearest_city(pts.unwrap(), &mut rng),
         "insertion" => geo::insertion(d, false, &mut rng),
@@ -383,6 +408,14 @@ fn main() {
         let ord = if a.get("reorder", 1) == 1 { geo::hilbert(&pts) } else { (0..pts.len() as u32).collect() };
         let pts: Vec<[f64; 2]> = ord.iter().map(|&i| pts[i as usize]).collect();
         let mode: String = a.get("type", "f64".into());
+        let mut inner = vec![0u32; ord.len()];
+        for (i, &o) in ord.iter().enumerate() { inner[o as usize] = i as u32; }
+        for (key, cell) in [("from", &FROM), ("extra", &EXTRA)] {
+            if let Some(f) = a.0.get(key) { cell.set(std::fs::read_to_string(f).unwrap().split_ascii_whitespace().map(|x| inner[x.parse::<usize>().unwrap()]).collect()).unwrap(); }
+        }
+        if let Some(f) = a.0.get("dumpcand") { // `--dumpcand FILE`: the search's candidate rows, original numbering
+            CAND_OUT.set((f.clone(), ord.clone())).unwrap();
+        }
         // `--lkh BASE`: candidates (BASE.cand) and, with `--price 1`, prices (BASE.pi) written by LKH, to test their worth.
         if let Some(base) = a.0.get("lkh") {
             let ints = |e: &str| -> Vec<i64> { std::fs::read_to_string(format!("{base}.{e}")).unwrap().split_ascii_whitespace().map_while(|x| x.parse().ok()).collect() };

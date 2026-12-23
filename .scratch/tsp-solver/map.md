@@ -35,9 +35,11 @@ Settled with the user while charting (2026-12-22):
 - [Measure the rivals on this machine](issues/06-measure-rivals.md): LKH with large-instance settings is the bar from 10 s up to about 18,500 cities; linkern leads at short budgets on large instances; both are weakest on clustered cities.
 - [Prototype the core search](issues/07-core-search.md): moves of up to 4 edges evaluated before writing, on an array, with random-walk kicks and greedy edge matching as the start; about level with linkern, not yet with LKH, and weak on asymmetric instances.
 - [Close the gap to LKH](issues/13-close-gap-to-lkh.md): add city prices from spanning trees, leave out tour merging and deeper moves; closer to LKH on most instances, but 10,000 clustered cities remain unsolved.
+- [Find out why the search gets stuck on clustered cities](issues/15-clustered-trap.md): it is trapped in a wrong route between clusters; add route kicks that reconnect nearby long edges. C10k.0 falls from 1.29% to 0.28% at 60 s, pla85900 gets slightly worse.
 
 ## Not yet specified
 
+- Large circuit layouts: route kicks make pla85900 worse (0.48% to 0.60% at 60 s), already the weakest instance against linkern. Cheaper scanning for long edges and the tour structure (ticket 09) may both matter
 - How to use several cores, and the default for `threads`
 - Automated tests, and benchmarks that catch slowdowns
 - Package name (`traveler` is already taken on PyPI)

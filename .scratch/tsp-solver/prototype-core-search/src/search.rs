@@ -12,9 +12,12 @@ pub struct Cfg {
     pub cool: Option<(f64, f64)>, pub descend: bool, pub aim: usize,
     /// Edges longer than `far` mean edges above the city's cheapest candidate are searched with these limits instead. (ticket 13)
     pub far: f64, pub far_breadth: Vec<usize>, pub vary: bool,
+    /// Route kicks (ticket 15): share of the time spent on them, repair kicks per route kick, how many nearby long edges to
+    /// draw from, random reconnections to choose the cheapest from, and how long (in mean edges) a long edge is.
+    pub hop: f64, pub repair: usize, pub hop_near: usize, pub hop_tries: usize, pub long: f64,
 }
 #[derive(Default, Debug)]
-pub struct Stats { pub kicks: u64, pub accepted: u64, pub moves: u64, pub evals: u64, pub written: u64, pub undone: u64, pub undo_moves: u64, pub write_ns: u64, pub descent_s: f64, pub descent_cost: f64, pub by_k: [u64; KM + 1] }
+pub struct Stats { pub hops: u64, pub hops_better: u64, pub hops_worse: u64, pub kicks: u64, pub accepted: u64, pub moves: u64, pub evals: u64, pub written: u64, pub undone: u64, pub undo_moves: u64, pub write_ns: u64, pub descent_s: f64, pub descent_cost: f64, pub by_k: [u64; KM + 1] }
 
 pub struct Search<'a, D: Cost> {
     d: &'a D, n: usize, k: usize, cand: &'a [(f64, u32)], cfg: Cfg, pub eps: f64, unit: f64, pub scale: f64,
@@ -22,7 +25,7 @@ pub struct Search<'a, D: Cost> {
     lim: [[u8; KM]; 2], deep: [usize; 2], far: usize, queue: Vec<u32>, head: usize, len: usize, queued: Vec<bool>,
     log: Vec<u32>, log_ends: Vec<(u32, u32)>, buf: Vec<u32>,
     t: [u32; 2 * KM], lp: [u32; KM], left: [bool; KM],
-    best_gain: f64, best: ([u32; 2 * KM], usize),
+    best_gain: f64, best: ([u32; 2 * KM], usize), long: Vec<u32>, long_age: usize,
     pub cost: f64, pub st: Stats,
 }
 
@@ -40,7 +43,7 @@ impl<'a, D: Cost> Search<'a, D> {
         let deep = [cfg.depth, cfg.far_breadth.len() + 1];
         Search { d, n, k, cand, cfg, lim, deep, far: 0, eps: 1e-7 * unit, unit, scale: unit, tour, pos, queue: vec![0; n], head: 0, len: 0, queued: vec![false; n],
             log: vec![], log_ends: vec![], buf: vec![], t: [0; 2 * KM], lp: [0; KM], left: [false; KM],
-            best_gain: 0.0, best: ([0; 2 * KM], 0), cost, st: Stats::default() }
+            best_gain: 0.0, best: ([0; 2 * KM], 0), long: vec![], long_age: 0, cost, st: Stats::default() }
     }
     // SAFETY of the unchecked reads: `tour` and `pos` are permutations of 0..n.
     #[inline(always)] fn p(&self, c: u32) -> u32 { unsafe { *self.pos.get_unchecked(c as usize) } }
@@ -365,8 +368,11 @@ impl<'a, D: Cost> Search<'a, D> {
             let bad = |c: usize, s: &Self| s.d.d(c as u32, s.next(c as u32)) - s.cand[c * s.k].0;
             for _ in 1..self.cfg.aim { let x = rng.below(n); if bad(x, self) > bad(*spot, self) { *spot = x; } }
         }
+        self.kick_at(rng, *spot as u32)
+    }
+    fn kick_at(&mut self, rng: &mut Rng, c: u32) -> bool {
+        let n = self.n;
         let steps = if self.cfg.vary { 2 + rng.below(2 * self.cfg.steps) } else { self.cfg.steps };
-        let c = *spot as u32;
         let cuts = if self.cfg.kick == "seg3" { 3 } else { 4 };
         let mut l = [0u32; KM];
         if self.cfg.kick == "walk" || (self.cfg.kick == "mix" && rng.below(2) == 0) {
@@ -406,6 +412,72 @@ impl<'a, D: Cost> Search<'a, D> {
         true
     }
 
+    /// Route kick (ticket 15): reconnect 2 to 4 long tour edges that lie close together, improve, then keep or undo it all.
+    /// Extra local kicks before the decision (`repair`) did not help.
+    fn hop(&mut self, rng: &mut Rng, temp: f64) {
+        let n = self.n;
+        let limit = self.cfg.long * self.unit;
+        let is_long = |a: u32, s: &Self| { let b = s.next(a); s.d.d(a, b) - s.cand[a as usize * s.k].0.max(s.cand[b as usize * s.k].0) > limit && !(D::LOCKS && s.d.locked(a, b)) };
+        // The cached cities may be out of date, so every use checks them again; new long edges wait for the next scan.
+        if self.long_age == 0 { self.long = (0..n as u32).filter(|&a| is_long(a, self)).collect(); self.long_age = (n / 10_000).max(1); }
+        self.long_age -= 1;
+        let mut long: Vec<(f64, u32)> = self.long.iter().filter(|&&a| is_long(a, self)).map(|&a| (0.0, a)).collect();
+        if long.len() < 3 { self.long_age = self.long_age.max(n); return; } // none, as on uniform cities: do not keep looking
+        let first = long.swap_remove(rng.below(long.len())).1;
+        let ends = [first, self.next(first)];
+        for e in &mut long { let o = [e.1, self.next(e.1)]; e.0 = ends.iter().flat_map(|&x| o.iter().map(move |&y| (x, y))).map(|(x, y)| if x == y { f64::NEG_INFINITY } else { self.d.d(x, y) }).fold(f64::INFINITY, f64::min); }
+        long.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        long.truncate(self.cfg.hop_near);
+        let k = (2 + rng.below(3)).min(long.len() + 1);
+        let mut l = [0u32; KM];
+        l[0] = self.p(first);
+        for x in &mut l[1..k] { *x = self.p(long.swap_remove(rng.below(long.len())).1); }
+        l[..k].sort_unstable();
+        let end = |e: usize, s: &Self| s.at((l[e / 2] as usize + (e & 1)) % n);
+        let old: f64 = (0..k).map(|r| self.d.d(end(2 * r, self), end(2 * r + 1, self))).sum();
+        let mut best = (f64::INFINITY, [0u8; 2 * KM]);
+        for _ in 0..self.cfg.hop_tries {
+            let mut o = [0usize, 1, 2];
+            for i in (1..k - 1).rev() { o.swap(i, rng.below(i + 1)); }
+            let (mut adj, mut e, mut sum) = ([0u8; 2 * KM], 0, 0.0);
+            for j in 0..k { // segment i runs from end 2i+1 to end 2i+2; the last one stays in place
+                let (mut a, mut b) = if j < k - 1 { (2 * o[j] + 1, 2 * o[j] + 2) } else { (2 * k - 1, 0) };
+                if j < k - 1 && rng.below(2) == 0 { std::mem::swap(&mut a, &mut b); }
+                adj[e] = a as u8; adj[a] = e as u8;
+                sum += self.d.d(end(e, self), end(a, self));
+                e = b;
+            }
+            if sum < best.0 && (0..k).any(|r| adj[2 * r] as usize != 2 * r + 1) { best = (sum, adj); }
+        }
+        if best.0.is_infinite() { return; }
+        let before = self.cost;
+        let mut around = [0u32; 2 * KM];
+        for e in 0..2 * k { around[e] = end(e, self); self.push(around[e]); }
+        self.write(k, &l, &best.1);
+        self.cost += best.0 - old;
+        self.drain();
+        for _ in 0..self.cfg.repair {
+            let (mark, c0) = (self.log_ends.len(), self.cost);
+            let c = around[rng.below(2 * k)];
+            if !self.kick_at(rng, c) { continue; }
+            self.st.kicks += 1;
+            self.drain();
+            if self.cost > c0 { while self.log_ends.len() > mark { self.undo(); } self.cost = c0; }
+        }
+        self.st.hops += 1;
+        let worse = self.cost - before;
+        if worse <= 0.0 || (temp > 0.0 && worse < -temp * self.scale * rng.unit().ln()) {
+            if worse.abs() > self.eps { self.long_age = 0; }
+            self.st.hops_better += (worse < -self.eps) as u64;
+            self.st.hops_worse += (worse > self.eps) as u64;
+            self.log.clear(); self.log_ends.clear();
+        } else {
+            while !self.log_ends.is_empty() { self.undo(); }
+            self.cost = before;
+        }
+        if self.cfg.check { self.verify(); }
+    }
+
     pub fn run(&mut self, begin: Instant, budget: f64, rng: &mut Rng) {
         if self.n < 5 { return; } // brute force territory
         if self.cfg.descend { for i in 0..self.n { self.push(self.tour[i]); } }
@@ -422,7 +494,7 @@ impl<'a, D: Cost> Search<'a, D> {
         if self.n < 8 { return; }
         let (mut spot, mut temp) = (0, 0.0);
         let (t0, t1) = self.cfg.cool.unwrap_or((self.st.descent_s, budget));
-        let mut tries = 0u64;
+        let (mut tries, mut hop_s) = (0u64, 0.0);
         loop {
             if tries & 31 == 0 {
                 let t = begin.elapsed().as_secs_f64();
@@ -430,6 +502,10 @@ impl<'a, D: Cost> Search<'a, D> {
                 temp = self.cfg.temp * (1.0 - (t - t0) / (t1 - t0)).max(0.0);
             }
             tries += 1;
+            if self.cfg.hop > 0.0 {
+                let t = begin.elapsed().as_secs_f64();
+                if hop_s <= self.cfg.hop * (t - self.st.descent_s) { self.hop(rng, temp); hop_s += begin.elapsed().as_secs_f64() - t; } // a local kick always follows
+            }
             let before = self.cost;
             if !self.kick(rng, &mut spot) { continue; }
             self.st.kicks += 1;

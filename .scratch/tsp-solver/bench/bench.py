@@ -144,12 +144,14 @@ def run(solver, name, budget, seed):
         cmd = ["prlimit", "--as=1500000000", PROTO, path, "--budget", budget, "--seed", seed, "--out", out,
                "--cand", 8, "--quad", 2, "--breadth", "8,8" if metric == "ATSP" else "8,8,3",
                "--kick", "walk", "--steps", 15, "--temp", 0.3]
-    elif solver in ("proto-price", "proto-merge"):  # ticket 13: prices and candidates from spanning trees
+    elif solver in ("proto-price", "proto-merge", "proto-route"):  # ticket 13: prices and candidates from spanning trees
         # More time per city: hotter start. proto-merge: five cooler runs, combined by partition crossover.
         temp = 0.1 if solver == "proto-merge" else min(1, max(0.1, 0.1 * budget * 1000 / len(data)))
         cmd = ["prlimit", "--as=1500000000", PROTO, path, "--budget", budget, "--seed", seed, "--out", out,
                "--cand", 8, "--quad", 2, "--breadth", "8,8,3", "--kick", "walk", "--steps", 10, "--temp", temp, "--aim", 8, "--runs", 5 if solver == "proto-merge" else 1,
                "--ascent", 100, "--step", 1, "--decay", 0.01]
+        if solver == "proto-route":  # ticket 15: kicks that reconnect long edges
+            cmd += ["--hop", 0.6, "--repair", 0]
     else:
         cmd = [sys.executable, __file__, "child", solver, name, budget, seed, out]
         slack = 60  # untimed imports and matrix building
@@ -230,6 +232,10 @@ def jobs():
         for i in ("xmc10150", "E10k.0", "C10k.0"):
             if seed < 3:
                 yield "proto-merge", i, 60, seed
+    # Ticket 15, same instances as ticket 13.
+    for seed in (1, 2, 3):
+        for i, b in [(i, b) for i in SMALL for b in (1, 10, 60)] + [(i, b) for i in LARGE for b in (10, 60) if seed < 3]:
+            yield "proto-route", i, b, seed
 
 
 def pilot():

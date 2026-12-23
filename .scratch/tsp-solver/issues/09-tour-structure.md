@@ -23,3 +23,7 @@ From ticket 13:
 
 - With prices the search is level with or ahead of linkern on the 100,000-city instances, but still clearly behind on pla85900 (0.48% against 0.22% at 60 s). Measure there first.
 - Searching one region at a time on a small array gave more kicks, but only helped uniform cities; on clustered and circuit instances it was far worse.
+
+From ticket 15:
+
+- Use the search with route kicks. They rewrite long stretches of the array, so they may favour a two-level list. On pla85900 they more than halve the local kicks and cost quality (0.48% to 0.60% at 60 s).
