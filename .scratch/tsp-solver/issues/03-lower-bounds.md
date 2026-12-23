@@ -25,4 +25,4 @@ Full findings with sources: branch `research/lower-bounds`, read with `git show 
 - **Tiny instances:** no separate solver; dynamic programming only as a test oracle.
 - **Expectation:** proofs routine to about 50 cities, likely at 100, luck beyond 150. On random planar instances with a 10 minute limit: 100% solved at 50 cities, 95.6% at 100.
 
-Open: no published bound comparison on real road matrices; ticket 08 should measure one.
+Open: no published bound comparison on real road matrices; ticket 16 should measure one.

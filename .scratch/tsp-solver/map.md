@@ -36,6 +36,7 @@ Settled with the user while charting (2026-12-22):
 - [Prototype the core search](issues/07-core-search.md): moves of up to 4 edges evaluated before writing, on an array, with random-walk kicks and greedy edge matching as the start; about level with linkern, not yet with LKH, and weak on asymmetric instances.
 - [Close the gap to LKH](issues/13-close-gap-to-lkh.md): add city prices from spanning trees, leave out tour merging and deeper moves; closer to LKH on most instances, but 10,000 clustered cities remain unsolved.
 - [Find out why the search gets stuck on clustered cities](issues/15-clustered-trap.md): it is trapped in a wrong route between clusters; add route kicks that reconnect nearby long edges. C10k.0 falls from 1.29% to 0.28% at 60 s, pla85900 gets slightly worse.
+- [Prototype exact solve and see what sizes it proves](issues/08-exact-solve.md): one branch and bound with 1-trees on the original matrix for both kinds of instance, with a safety margin against rounding; correct on very small instances, speed and provable sizes still open (ticket 16).
 
 ## Not yet specified
 
