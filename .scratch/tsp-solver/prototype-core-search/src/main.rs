@@ -2,7 +2,9 @@
 //! proto FILE --budget S --seed N --out TOUR [--breadth 5,5,3 (depth 4) --cand 10 --quad 0 ...]
 mod geo;
 mod search;
+mod tour;
 use search::*;
+use tour::{Array, List, Tour};
 use std::{collections::HashMap, time::Instant};
 
 pub trait Cost {
@@ -85,7 +87,7 @@ fn cfg(a: &Args) -> Cfg {
     let depth = a.get("depth", b.len() + 1);
     assert!(depth <= KM && depth >= 2 && b.len() >= depth - 1);
     Cfg { depth, tail: a.get("tail", 0), breadth: b, best: a.get("best", 0) == 1, lk: a.get("lk", 0) == 1, kick: a.get("kick", "seg4".into()), window: a.get("window", 50), steps: a.get("steps", 8),
-        sweep: a.get("sweep", 0) == 1, temp: a.get("temp", 0.0), local: a.get("local", 0) == 1, check: a.get("check", 0) == 1, prof: a.get("prof", 0) == 1, maxkicks: a.get("maxkicks", u64::MAX), cool: None, descend: true, aim: a.get("aim", 1), vary: a.get("vary", 0) == 1, hop: a.get("hop", 0.0), repair: a.get("repair", 100), hop_near: a.get("hopnear", 8), hop_tries: a.get("hoptries", 4), long: a.get("long", 5.0), far: a.get("far", 0.0), far_breadth: a.get("farb", "8,8,8,4".to_string()).split(',').map(|x| x.parse().unwrap()).collect() }
+        sweep: a.get("sweep", 0) == 1, temp: a.get("temp", 0.0), local: a.get("local", 0) == 1, check: a.get("check", 0) == 1, prof: a.get("prof", 0) == 1, maxkicks: a.get("maxkicks", u64::MAX), cool: None, descend: true, aim: a.get("aim", 1), vary: a.get("vary", 0) == 1, hop: a.get("hop", 0.0), repair: a.get("repair", 100), hop_near: a.get("hopnear", 8), hop_tries: a.get("hoptries", 4), long: a.get("long", 5.0), short: a.get("short", 1000), fixed: a.get("fixed", 0) == 1, far: a.get("far", 0.0), far_breadth: a.get("farb", "8,8,8,4".to_string()).split(',').map(|x| x.parse().unwrap()).collect() }
 }
 
 fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k: usize, a: &Args, begin: Instant) -> Vec<u32> {
@@ -129,24 +131,29 @@ fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k:
     if runs > 1 { return merged(d, tour, &cand, k, c, a, budget, runs, begin, &mut rng); }
     let region = a.get("region", 0usize);
     if region > 0 && d.n() > region * 3 / 2 { return regions(d, tour, &cand, k, c, a, budget, region, begin, &mut rng); }
-    let mut s = Search::new(d, tour, &cand, k, c);
+    if a.get("list", 0) == 1 { single::<D, List>(d, tour, &cand, k, c, a, budget, begin, t_cand, t_start, &mut rng) }
+    else { single::<D, Array>(d, tour, &cand, k, c, a, budget, begin, t_cand, t_start, &mut rng) }
+}
+fn single<D: Cost, T: Tour>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg, a: &Args, budget: f64, begin: Instant, t_cand: f64, t_start: f64, rng: &mut Rng) -> Vec<u32> {
+    let mut s = Search::<D, T>::new(d, tour, cand, k, c);
     s.scale = a.get("scale", s.scale);
     let c0 = s.cost;
-    s.run(begin, budget, &mut rng);
+    s.run(begin, budget, rng);
+    s.st.search_s = begin.elapsed().as_secs_f64() - s.st.descent_s;
     s.verify();
     eprintln!("n={} cost={} start_cost={} t_cand={:.3} t_start={:.3} wall={:.3} {:?}", d.n(), s.cost - d.shift(), c0 - d.shift(), t_cand, t_start, begin.elapsed().as_secs_f64(), s.st);
-    s.tour
+    s.tour.order()
 }
 
 /// Cities are numbered along the Hilbert curve, so a range of numbers is a compact region. Each region is
 /// searched on its own small array; several rounds with shifted borders. (ticket 13)
 fn regions<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg, a: &Args, budget: f64, size: usize, begin: Instant, rng: &mut Rng) -> Vec<u32> {
     let n = d.n();
-    let mut s = Search::new(d, tour, cand, k, Cfg { maxkicks: 0, ..c.clone() });
+    let mut s = Search::<D, Array>::new(d, tour, cand, k, Cfg { maxkicks: 0, ..c.clone() });
     s.scale = a.get("scale", s.scale);
     s.run(begin, budget, rng);
     let (t0, rounds) = (s.st.descent_s, a.get("rounds", 5usize));
-    let (eps, scale, mut cost, mut tour, mut kicks) = (s.eps, s.scale, s.cost, s.tour, 0);
+    let (eps, scale, mut cost, mut tour, mut kicks) = (s.eps, s.scale, s.cost, s.tour.order(), 0);
     let now = || begin.elapsed().as_secs_f64();
     if t0 == 0.0 { eprintln!("n={n} cost={} wall={:.3} descent_s: 0 kicks: 0 (descent cut short)", cost - d.shift(), now()); return tour; }
     let parts = n.div_ceil(size);
@@ -177,7 +184,7 @@ fn regions<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg
                 cs.resize((x - lo + 1) * k, (f64::INFINITY, (x - lo) as u32));
             }
             let rd = Region { d: d.part(lo, hi), lock };
-            let mut q = Search::new(&rd, sub, &cs, k, Cfg { cool: Some((t - r as f64 * len, t + (rounds - r) as f64 * len)), descend: false, ..c.clone() });
+            let mut q = Search::<_, Array>::new(&rd, sub, &cs, k, Cfg { cool: Some((t - r as f64 * len, t + (rounds - r) as f64 * len)), descend: false, ..c.clone() });
             (q.eps, q.scale) = (eps, scale);
             let before = q.cost;
             q.run(begin, end, rng);
@@ -185,8 +192,9 @@ fn regions<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg
             kicks += q.st.kicks;
             // Put the outside pieces back between the ends of their locked edges.
             let mut full = Vec::with_capacity(n);
+            let sub = q.tour.order();
             for i in 0..m {
-                let (x, y) = (q.tour[i], q.tour[(i + 1) % m]);
+                let (x, y) = (sub[i], sub[(i + 1) % m]);
                 full.push(x + lo as u32);
                 let [p, nx] = rd.lock[x as usize];
                 let dir = if nx == y { 1 } else if p == y { n - 1 } else { continue };
@@ -265,11 +273,11 @@ fn merged<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg,
     let mut tours: Vec<(f64, Vec<u32>)> = vec![];
     let (mut kicks, t0) = (0, begin.elapsed().as_secs_f64());
     for r in 0..runs {
-        let mut s = Search::new(d, tour.clone(), cand, k, c.clone());
+        let mut s = Search::<D, Array>::new(d, tour.clone(), cand, k, c.clone());
         s.scale = a.get("scale", s.scale);
         s.run(begin, t0 + (budget - t0) * share * (r + 1) as f64 / runs as f64, rng);
         kicks += s.st.kicks;
-        tours.push((s.cost, s.tour));
+        tours.push((s.cost, s.tour.order()));
     }
     tours.sort_by(|a, b| a.0.total_cmp(&b.0));
     if a.get("union", 0) == 0 {
@@ -278,10 +286,10 @@ fn merged<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg,
         for (_, b) in &tours[1..] { stats.push(cross(d, &mut t, b)); }
         let (m, tm) = (length(d, &t), begin.elapsed().as_secs_f64());
         assert!((c0 - stats.iter().map(|s| s.0).sum::<f64>() - m).abs() < 1e-6 * m.abs());
-        let mut f = Search::new(d, t, cand, k, Cfg { temp: c.temp * a.get("retemp", 0.2), ..c });
+        let mut f = Search::<D, Array>::new(d, t, cand, k, Cfg { temp: c.temp * a.get("retemp", 0.2), ..c });
         f.run(begin, budget, rng);
         eprintln!("n={n} cost={} wall={:.3} descent_s: 0 kicks: {} runs {:?} merge {m} at {tm:.2} {stats:?}", f.cost - d.shift(), begin.elapsed().as_secs_f64(), kicks + f.st.kicks, tours.iter().map(|t| t.0 - d.shift()).collect::<Vec<_>>(), m = m - d.shift());
-        return f.tour;
+        return f.tour.order();
     }
     let ku = 8;
     let mut sets = vec![Vec::<u32>::new(); n];
@@ -290,14 +298,14 @@ fn merged<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg,
     for x in 0..n { geo::push_row(d, x as u32, &sets[x], ku, &mut u); }
     let edges = u.iter().filter(|e| e.0.is_finite()).count() / 2;
     let depth = a.get("mdepth", 8usize);
-    let mut s = Search::new(d, tours[0].1.clone(), &u, ku, Cfg { depth, breadth: vec![ku; depth], maxkicks: 0, ..c.clone() });
+    let mut s = Search::<D, Array>::new(d, tours[0].1.clone(), &u, ku, Cfg { depth, breadth: vec![ku; depth], maxkicks: 0, ..c.clone() });
     s.run(begin, budget, rng);
     let (m, tm) = (s.cost, begin.elapsed().as_secs_f64());
-    let mut f = Search::new(d, s.tour, cand, k, Cfg { temp: c.temp * a.get("retemp", 0.2), ..c });
+    let mut f = Search::<D, Array>::new(d, s.tour.order(), cand, k, Cfg { temp: c.temp * a.get("retemp", 0.2), ..c });
     f.run(begin, budget, rng);
     kicks += f.st.kicks;
     eprintln!("n={n} cost={} wall={:.3} descent_s: 0 kicks: {kicks} runs {:?} union_edges {edges} merge {m} at {tm:.2}", f.cost - d.shift(), begin.elapsed().as_secs_f64(), tours.iter().map(|t| t.0).collect::<Vec<_>>());
-    f.tour
+    f.tour.order()
 }
 
 /// Prices from spanning trees on a sparse graph, then candidates by alpha (how much a tree grows if it must use the edge).
@@ -474,7 +482,8 @@ fn selftest(a: &Args) {
         for (k, v) in [("depth", "3"), ("breadth", "99,99"), ("check", "1")] { m.insert(k.into(), v.into()); }
         let mut cf = cfg(&Args(m));
         for b in &mut cf.breadth { *b = n - 1; }
-        worst = worst.max(Search::new(&d, (0..n as u32).collect(), &c, n - 1, cf).missed());
+        worst = worst.max(Search::<_, Array>::new(&d, (0..n as u32).collect(), &c, n - 1, cf.clone()).missed());
+        worst = worst.max(Search::<_, List>::new(&d, (0..n as u32).collect(), &c, n - 1, cf).missed());
     }
     eprintln!("largest missed gain, in mean edges: {worst:e}");
     assert!(worst < 1e-6);
@@ -485,15 +494,29 @@ fn selftest(a: &Args) {
         for (lk, depth, kick, start) in [(0, 5, "seg4", "greedy"), (0, 3, "walk", "nearest"), (0, 6, "seg3", "regret"), (1, 5, "seg4", "insertion"), (0, 2, "seg4", "curve")] {
             let mut m = a.0.clone();
             for (k, v) in [("lk", lk.to_string()), ("tail", (round % 3 * 3).to_string()), ("depth", depth.to_string()), ("breadth", "5,5,5,3,2,1".into()), ("kick", kick.into()), ("start", start.into()),
-                ("window", "30".into()), ("steps", "3".into()), ("check", "1".into()), ("maxkicks", "300".into()), ("budget", "9".into()), ("temp", (round % 2).to_string()), ("best", (round / 2 % 2).to_string())] { m.insert(k.into(), v); }
+                ("window", "30".into()), ("steps", "3".into()), ("check", "1".into()), ("maxkicks", if round < 200 { "300" } else { "60" }.into()), ("budget", "9".into()), ("temp", (round % 2).to_string()), ("best", (round / 2 % 2).to_string())] { m.insert(k.into(), v); }
             let k = 7.min(n - 1);
             let d = Plane::<f64, 0>(pts.clone());
             let c = geo::candidates(&d, &pts, k, 1);
-            solve(&d, Some(&pts), c, k, &Args(m.clone()), Instant::now());
+            // Ticket 09: both tour structures must follow exactly the same path. Build with BLOCK=2 or 3 so that blocks get cut.
+            m.insert("fixed".into(), "1".into());
+            m.insert("hop".into(), (round % 2).to_string());
+            m.insert("repair".into(), "0".into());
+            m.insert("long".into(), "0.5".into());
+            let mut both = |d: &dyn Fn(&Args) -> Vec<u32>| {
+                m.insert("list".into(), "0".into());
+                let array = d(&Args(m.clone()));
+                m.insert("list".into(), "1".into());
+                for short in ["0", "9", "1000"] {
+                    m.insert("short".into(), short.into());
+                    assert_eq!(array, d(&Args(m.clone())), "list and array differ");
+                }
+            };
+            both(&|a| solve(&d, Some(&pts), c.clone(), k, a, Instant::now()));
             if start == "greedy" {
                 let w = Converted { n, m: (0..n * n).map(|_| rng.below(side) as f64).collect(), big: 1e6 };
                 let c = matrix_cands(&w, k);
-                solve(&w, None, c, k, &Args(m), Instant::now());
+                both(&|a| solve(&w, None, c.clone(), k, a, Instant::now()));
             }
         }
     }

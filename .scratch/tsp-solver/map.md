@@ -17,7 +17,7 @@ Settled with the user while charting (2026-12-22):
 - **Own package, not an extension of fast-tsp.** What sets it apart: large coordinate instances, asymmetric costs, endpoint modes, lower bounds and proofs. See the comments in ticket 01.
 - **Size:** tuned for 5,000 to 100,000 cities given as coordinates, usable to about 1 million. Below 5,000, matching fast-tsp is enough. Correct for tiny inputs. Matrix input is tuned up to 10,000 cities (ticket 05).
 - **Input:** 2D coordinates or a full distance matrix. A full `f64` matrix takes 800 MB at 10,000 cities and 80 GB at 100,000, so the upper size range applies to coordinates only.
-- **Tour structure:** arrays first. The search touches a tour only through `next`, `prev`, `between` and `reverse`, resolved at compile time, so the structure can be swapped later. `reverse` may reverse the other side instead and flip the orientation. A two-level list is added only if a prototype shows a clear gain.
+- **Tour structure:** array only in version one. The search touches a tour only through `next`, `prev`, positions, one call that applies a whole move, and undo, resolved at compile time, so the structure can be swapped later (ticket 09).
 - **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric heuristic solves use conversion and may be slower; asymmetric exact solves work on the original matrix (ticket 03).
 - **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Idea: locked edges, plus a dummy city with zero-cost edges for free ends.
 - **Exact solve:** branch and bound, no linear programming. The heuristic supplies the incumbent. When the time budget runs out it returns the incumbent, lower bound and gap, marked as not proven optimal. No promised maximum size.
@@ -37,10 +37,12 @@ Settled with the user while charting (2026-12-22):
 - [Close the gap to LKH](issues/13-close-gap-to-lkh.md): add city prices from spanning trees, leave out tour merging and deeper moves; closer to LKH on most instances, but 10,000 clustered cities remain unsolved.
 - [Find out why the search gets stuck on clustered cities](issues/15-clustered-trap.md): it is trapped in a wrong route between clusters; add route kicks that reconnect nearby long edges. C10k.0 falls from 1.29% to 0.28% at 60 s, pla85900 gets slightly worse.
 - [Prototype exact solve and see what sizes it proves](issues/08-exact-solve.md): one branch and bound with 1-trees on the original matrix for both kinds of instance, with a safety margin against rounding; correct on very small instances, speed and provable sizes still open (ticket 16).
+- [Compare array and two-level list, and measure conversion](issues/09-tour-structure.md): array only; the list pays off clearly only well above 100,000 cities. A better array implementation more than doubles the kicks on pla85900. Lock checks cost symmetric solves nothing; conversion costs more than 30 times the time.
 
 ## Not yet specified
 
-- Large circuit layouts: route kicks make pla85900 worse (0.48% to 0.60% at 60 s), already the weakest instance against linkern. Cheaper scanning for long edges and the tour structure (ticket 09) may both matter
+- Large circuit layouts: pla85900 is still the weakest instance against linkern (about 0.47% against 0.22% at 60 s). Route kicks no longer clearly hurt it, and twice the time brought no measurable gain, so the cause is open
+- Around 1 million cities: computing city prices needs more than 1.5 GB, and route kicks spend most of their time looking through all long edges on clustered cities (ticket 09)
 - How to use several cores, and the default for `threads`
 - Automated tests, and benchmarks that catch slowdowns
 - Package name (`traveler` is already taken on PyPI)

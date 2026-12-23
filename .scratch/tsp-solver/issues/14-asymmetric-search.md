@@ -18,3 +18,10 @@ The search from ticket 07, run on converted instances for 10 s, is 28% above the
 Tune on generated instances, and keep the 1.5 GB memory cap. Plain symmetric solves must not get slower.
 
 From ticket 13: prices from spanning trees helped symmetric coordinate instances and are now part of the design. They are untested on matrices and asymmetric instances, so try them here.
+
+From ticket 09:
+
+- On five of six symmetric matrices, 0.3 s of direct search beat 10 s on the converted instance. Kicks per second are about the same, so the loss is in what each kick achieves (moves, candidates or temperature), not in speed.
+- On C3000.12 the converted instance did better than the direct one; not explained.
+- The starting temperature is scaled by the mean edge, which locked edges at cost 0 cut in half on converted instances. Doubling it helped a little.
+- `prototype-core-search/conversion.py` runs this comparison.
