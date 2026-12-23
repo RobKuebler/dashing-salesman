@@ -1,5 +1,6 @@
 //! PROTOTYPE, throwaway: which core search should the spec commit to? (ticket 07)
 //! proto FILE --budget S --seed N --out TOUR [--breadth 5,5,3 (depth 4) --cand 10 --quad 0 ...]
+mod asym;
 mod geo;
 mod search;
 mod tour;
@@ -9,6 +10,17 @@ use std::{collections::HashMap, time::Instant};
 
 pub trait Cost {
     const LOCKS: bool = false;
+    /// d(a, b) differs from d(b, a), and no stretch may be reversed. (ticket 14)
+    const DIRECTED: bool = false;
+    /// The direction a tour is travelled in changes its cost by twice the sum of `skew`. (ticket 14)
+    const SKEW: bool = false;
+    fn skew(&self, _a: u32, _b: u32) -> f64 { 0.0 }
+    /// Unit of the temperature, if not the mean edge of the starting tour.
+    fn scale(&self) -> Option<f64> { None }
+    /// Largest cost: keeps the tolerance on gains above rounding noise when the tour itself costs almost nothing.
+    fn largest(&self) -> f64 { 0.0 }
+    /// The last city is a dummy: all its edges cost nothing. (ticket 17)
+    const DUMMY: bool = false;
     fn n(&self) -> usize;
     fn d(&self, a: u32, b: u32) -> f64;
     fn locked(&self, _a: u32, _b: u32) -> bool { false }
@@ -34,10 +46,35 @@ impl<P: Copy + Into<f64>, const R: u8> Cost for Plane<P, R> {
 /// Costs shifted by a price per city. Every tour changes by the same amount.
 pub struct Priced<D> { pub d: D, pub pi: Vec<f64> }
 impl<D: Cost> Cost for Priced<D> {
+    const LOCKS: bool = D::LOCKS;
+    const SKEW: bool = D::SKEW;
+    const DUMMY: bool = D::DUMMY;
+    #[inline(always)] fn skew(&self, a: u32, b: u32) -> f64 { self.d.skew(a, b) }
+    fn largest(&self) -> f64 { self.d.largest() }
+    #[inline(always)] fn locked(&self, a: u32, b: u32) -> bool { self.d.locked(a, b) }
+    fn locks(&self) -> Vec<(u32, u32)> { self.d.locks() }
     fn n(&self) -> usize { self.d.n() }
     #[inline(always)] fn d(&self, a: u32, b: u32) -> f64 { unsafe { self.d.d(a, b) + self.pi.get_unchecked(a as usize) + self.pi.get_unchecked(b as usize) } }
-    fn shift(&self) -> f64 { 2.0 * self.pi.iter().sum::<f64>() }
+    fn shift(&self) -> f64 { self.d.shift() + 2.0 * self.pi.iter().sum::<f64>() }
     fn part(&self, lo: usize, hi: usize) -> Self { Priced { d: self.d.part(lo, hi), pi: self.pi[lo..hi].to_vec() } }
+}
+/// A path as a tour (ticket 17). Z: city z, the last one, is a dummy. L: the cities in `lock` stay neighbours.
+/// The locked edge keeps its cost, which `shift` takes out again; so `d` needs no branch for it.
+/// Skewed costs: the locked edge is so much cheaper from lock[0] to lock[1] that every tour is counted in that direction.
+struct Path<D, const Z: bool, const L: bool> { d: D, z: u32, lock: [u32; 2], big: f64 }
+impl<D: Cost, const Z: bool, const L: bool> Cost for Path<D, Z, L> {
+    const LOCKS: bool = L;
+    const DUMMY: bool = Z;
+    const SKEW: bool = D::SKEW;
+    fn n(&self) -> usize { self.d.n() + Z as usize }
+    #[inline(always)] fn d(&self, a: u32, b: u32) -> f64 { if Z && (a == self.z || b == self.z) { 0.0 } else { self.d.d(a, b) } }
+    #[inline(always)] fn skew(&self, a: u32, b: u32) -> f64 {
+        if L && [a, b] == self.lock { -self.big } else if L && [b, a] == self.lock { self.big } else if Z && (a == self.z || b == self.z) { 0.0 } else { self.d.skew(a, b) }
+    }
+    #[inline(always)] fn locked(&self, a: u32, b: u32) -> bool { L && ([a, b] == self.lock || [b, a] == self.lock) }
+    fn locks(&self) -> Vec<(u32, u32)> { if L { vec![(self.lock[0], self.lock[1])] } else { vec![] } }
+    fn shift(&self) -> f64 { if L { self.d(self.lock[0], self.lock[1]) - self.big } else { 0.0 } }
+    fn largest(&self) -> f64 { self.d.largest().max(self.big) }
 }
 /// One region of a larger instance: a locked edge stands for the piece of tour outside between its two ends.
 struct Region<D> { d: D, lock: Vec<[u32; 2]> }
@@ -65,7 +102,10 @@ impl Cost for Converted {
     #[inline(always)] fn locked(&self, a: u32, b: u32) -> bool { a.abs_diff(b) as usize == self.n }
     fn locks(&self) -> Vec<(u32, u32)> { (0..self.n as u32).map(|i| (i, i + self.n as u32)).collect() }
 }
-pub fn length<D: Cost>(d: &D, t: &[u32]) -> f64 { (0..t.len()).map(|i| d.d(t[i], t[(i + 1) % t.len()])).sum() }
+pub fn length<D: Cost>(d: &D, t: &[u32]) -> f64 {
+    let sum = |f: &dyn Fn(u32, u32) -> f64| (0..t.len()).map(|i| f(t[i], t[(i + 1) % t.len()])).sum::<f64>();
+    sum(&|a, b| d.d(a, b)) - if D::SKEW { sum(&|a, b| d.skew(a, b)).abs() } else { 0.0 }
+}
 
 pub struct Rng(u64);
 impl Rng {
@@ -87,7 +127,7 @@ fn cfg(a: &Args) -> Cfg {
     let depth = a.get("depth", b.len() + 1);
     assert!(depth <= KM && depth >= 2 && b.len() >= depth - 1);
     Cfg { depth, tail: a.get("tail", 0), breadth: b, best: a.get("best", 0) == 1, lk: a.get("lk", 0) == 1, kick: a.get("kick", "seg4".into()), window: a.get("window", 50), steps: a.get("steps", 8),
-        sweep: a.get("sweep", 0) == 1, temp: a.get("temp", 0.0), local: a.get("local", 0) == 1, check: a.get("check", 0) == 1, prof: a.get("prof", 0) == 1, maxkicks: a.get("maxkicks", u64::MAX), cool: None, descend: true, aim: a.get("aim", 1), vary: a.get("vary", 0) == 1, hop: a.get("hop", 0.0), repair: a.get("repair", 100), hop_near: a.get("hopnear", 8), hop_tries: a.get("hoptries", 4), long: a.get("long", 5.0), short: a.get("short", 1000), fixed: a.get("fixed", 0) == 1, far: a.get("far", 0.0), far_breadth: a.get("farb", "8,8,8,4".to_string()).split(',').map(|x| x.parse().unwrap()).collect() }
+        sweep: a.get("sweep", 0) == 1, temp: a.get("temp", 0.0), local: a.get("local", 0) == 1, check: a.get("check", 0) == 1, prof: a.get("prof", 0) == 1, maxkicks: a.get("maxkicks", u64::MAX), cool: None, descend: true, aim: a.get("aim", 1), vary: a.get("vary", 0) == 1, hop: a.get("hop", 0.0), repair: a.get("repair", 100), hop_near: a.get("hopnear", 8), hop_tries: a.get("hoptries", 4), long: a.get("long", 5.0), short: a.get("short", 1000), fixed: a.get("fixed", 0) == 1, slack: a.get("slack", 0.0), zwalk: a.get("zwalk", 0) == 1, zkick: a.get("zkick", 0.0), zhop: a.get("zhop", 1) == 1, far: a.get("far", 0.0), far_breadth: a.get("farb", "8,8,8,4".to_string()).split(',').map(|x| x.parse().unwrap()).collect() }
 }
 
 fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k: usize, a: &Args, begin: Instant) -> Vec<u32> {
@@ -117,7 +157,9 @@ fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k:
     let start: String = a.get("start", "greedy".into());
     let tour = match start.as_str() {
         _ if FROM.get().is_some() => FROM.get().unwrap().clone(),
-        "greedy" => geo::greedy(d, pts, &cand, k),
+        "greedy" if D::DIRECTED => asym::greedy(d, &cand, k),
+        // `--zstart 1`: the dummy city takes part like any other (ticket 17)
+        "greedy" => geo::greedy(d, pts, &cand, k, if D::DUMMY && a.get("zstart", 0) == 0 { d.n() as u32 - 1 } else { u32::MAX }),
         "nearest" => geo::nearest_city(pts.unwrap(), &mut rng),
         "insertion" => geo::insertion(d, false, &mut rng),
         "regret" => geo::insertion(d, true, &mut rng),
@@ -128,15 +170,16 @@ fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k:
     // `--fair 1`: the search gets the whole budget, whatever the start took to build.
     let budget = a.get("budget", 1.0) + if a.get("fair", 0) == 1 { t_start } else { 0.0 };
     let runs = a.get("runs", 1usize);
-    if runs > 1 { return merged(d, tour, &cand, k, c, a, budget, runs, begin, &mut rng); }
+    let plain = !D::DIRECTED && !D::SKEW; // ticket 14: those run on the array only
+    if plain && runs > 1 { return merged(d, tour, &cand, k, c, a, budget, runs, begin, &mut rng); }
     let region = a.get("region", 0usize);
-    if region > 0 && d.n() > region * 3 / 2 { return regions(d, tour, &cand, k, c, a, budget, region, begin, &mut rng); }
-    if a.get("list", 0) == 1 { single::<D, List>(d, tour, &cand, k, c, a, budget, begin, t_cand, t_start, &mut rng) }
+    if plain && region > 0 && d.n() > region * 3 / 2 { return regions(d, tour, &cand, k, c, a, budget, region, begin, &mut rng); }
+    if plain && a.get("list", 0) == 1 { single::<D, List>(d, tour, &cand, k, c, a, budget, begin, t_cand, t_start, &mut rng) }
     else { single::<D, Array>(d, tour, &cand, k, c, a, budget, begin, t_cand, t_start, &mut rng) }
 }
 fn single<D: Cost, T: Tour>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg, a: &Args, budget: f64, begin: Instant, t_cand: f64, t_start: f64, rng: &mut Rng) -> Vec<u32> {
     let mut s = Search::<D, T>::new(d, tour, cand, k, c);
-    s.scale = a.get("scale", s.scale);
+    s.scale = a.get("scale", d.scale().unwrap_or(s.scale));
     let c0 = s.cost;
     s.run(begin, budget, rng);
     s.st.search_s = begin.elapsed().as_secs_f64() - s.st.descent_s;
@@ -314,14 +357,21 @@ fn own_prices<D: Cost>(d: D, pts: &[[f64; 2]], k: usize, q: usize, a: &Args, beg
     let wide = a.get("wide", 3usize);
     let kw = 4 * wide;
     let sparse = geo::candidates(&d, pts, kw, wide);
-    let (d, sets) = geo::prices(d, &sparse, kw, k, a.get("ascent", 50), a.get("share_ascent", 0.2) * a.get("budget", 1.0), a.get("step", 0.1), a.get("decay", 0.01));
+    let z = if D::DUMMY { n as u32 } else { u32::MAX };
+    let (d, sets) = geo::prices(d, &sparse, kw, k + D::DUMMY as usize, a.get("ascent", 50), a.get("share_ascent", 0.2) * a.get("budget", 1.0), a.get("step", 0.1), a.get("decay", 0.01));
     let own = if q > 0 { geo::candidates(&d.d, pts, 4 * q, q) } else { vec![] };
     let mut cand = Vec::with_capacity(n * k);
     for c in 0..n {
-        let mut s: Vec<u32> = sets[c].iter().copied().take(a.get("alpha", 5)).collect();
+        let mut s: Vec<u32> = sets[c].iter().copied().filter(|&x| x != z).take(a.get("alpha", 5)).collect();
         if q > 0 { for e in &own[c * 4 * q..][..4 * q] { if e.0.is_finite() && !s.contains(&e.1) && s.len() < k { s.push(e.1); } } }
-        for &x in &sets[c] { if s.len() < k && !s.contains(&x) { s.push(x); } }
+        for &x in &sets[c] { if s.len() < k && !s.contains(&x) && x != z { s.push(x); } }
         geo::push_row(&d, c as u32, &s, k, &mut cand);
+    }
+    if D::DUMMY { // `--zcand`: which cities get the dummy as a candidate: all, own (none, it only has its own row), alpha (where it is among the best by alpha)
+        let zc: String = a.get("zcand", "all".into());
+        let hits = std::cell::Cell::new(0);
+        geo::add_dummy(&d, &mut cand, k, &sets[n], |c| { let y = match zc.as_str() { "all" => true, "own" => false, _ => sets[c].iter().take(a.get("alpha", 5)).any(|&x| x == z) }; hits.set(hits.get() + y as usize); y });
+        eprintln!("dummy: price {:.1}, in {} rows", d.pi[n], hits.get());
     }
     if a.get("price", 1) == 1 { solve(&d, Some(pts), cand, k, a, begin) } else {
         let mut plain = Vec::with_capacity(n * k);
@@ -330,6 +380,70 @@ fn own_prices<D: Cost>(d: D, pts: &[[f64; 2]], k: usize, q: usize, a: &Args, beg
     }
 }
 
+/// Ticket 17, symmetric instances: `--path fixed|start|free --s CITY --e CITY`. The result begins at a fixed start.
+fn path<D: Cost>(d: D, pts: Option<&[[f64; 2]]>, k: usize, q: usize, s: u32, e: u32, a: &Args, begin: Instant) -> Vec<u32> {
+    let (n, z) = (d.n(), d.n() as u32);
+    let big = if D::SKEW { n as f64 * d.largest() + 1.0 } else { 0.0 };
+    let (mut t, first, last) = match a.0["path"].as_str() {
+        "fixed" => (ends(Path::<_, false, true> { d, z, lock: [e, s], big }, pts, k, q, a, begin), s, e),
+        "start" => (ends(Path::<_, true, true> { d, z, lock: [z, s], big }, pts, k, q, a, begin), s, z),
+        _ => (ends(Path::<_, true, false> { d, z, lock: [z, z], big: 0.0 }, pts, k, q, a, begin), z, z),
+    };
+    let i = t.iter().position(|&c| c == first).unwrap();
+    t.rotate_left(i);
+    if first != last && t[1] == last { t[1..].reverse(); }
+    t.retain(|&c| c != z);
+    t
+}
+fn ends<D: Cost, const Z: bool, const L: bool>(d: Path<D, Z, L>, pts: Option<&[[f64; 2]]>, k: usize, q: usize, a: &Args, begin: Instant) -> Vec<u32> {
+    if let Some(p) = pts && a.get("ascent", 0) > 0 { return own_prices(d, p, k, q, a, begin); }
+    let mut rows = match pts { Some(p) => geo::candidates(&d.d, p, k, q), None => spread_cands(&d.d, k) };
+    if !Z { return solve(&d, pts, rows, k, a, begin); }
+    // Without city prices the dummy alone gets one, in mean costs of a second cheapest edge. Best ends: cities whose second cheapest edge is dear.
+    let n = d.d.n();
+    let second = |c: u32| rows[c as usize * k + 1].0;
+    let mut rank: Vec<u32> = (0..n as u32).collect();
+    if a.get("zrow", 1) == 1 { rank.sort_by(|&x, &y| second(y).total_cmp(&second(x))); }
+    let mut pi = vec![0.0; n + 1];
+    pi[n] = a.get("zprice", 1.0) * (0..n as u32).map(second).sum::<f64>() / n as f64;
+    let d = Priced { d, pi };
+    let zc: String = a.get("zcand", "all".into());
+    geo::add_dummy(&d, &mut rows, k, &rank, |_| zc != "own");
+    solve(&d, pts, rows, k, a, begin)
+}
+/// Ticket 17, matrices. Without reversals every endpoint mode is a round trip on a changed matrix, without locks:
+/// a fixed start and end become one city that is left like the start and entered like the end; a free end makes the way back
+/// to the start free; two free ends need a dummy city.
+fn atsp_path(n: usize, m: Vec<f64>, k: usize, a: &Args, begin: Instant) -> Vec<u32> {
+    let (p, s, e) = (a.0["path"].clone(), a.get("s", 0usize), a.get("e", n - 1));
+    let with = |flags: &str| { let mut o = a.0.clone(); let f: Vec<&str> = flags.split(' ').collect(); for p in f.chunks(2) { o.insert(p[0].into(), p[1].into()); } Args(o) };
+    let like = "mode skew price 0 ascent 0 breadth 8,8,3 kick walk steps 10 temp 0.3";
+    let k = k.min(n - 1);
+    let raw = |t: &[u32]| t.windows(2).map(|w| m[w[0] as usize * n + w[1] as usize]).sum::<f64>();
+    let skewed = |a: &Args| {
+        let t = path(asym::Skewed::new(n, m.clone(), true).0, None, k, 0, s as u32, e as u32, a, begin);
+        let r: Vec<u32> = t.iter().rev().copied().collect();
+        if p == "free" && raw(&r) < raw(&t) { r } else { t }
+    };
+    let mode: String = a.get("mode", "auto".into());
+    if mode == "auto" || mode == "sym" {
+        if (0..n).all(|i| (0..i).all(|j| m[i * n + j] == m[j * n + i])) { return path(Matrix { n, m }, None, k, 0, s as u32, e as u32, &with(like), begin); }
+        if asym::Skewed::new(n, m.clone(), false).1 < 1e-9 { return skewed(&with(like)); }
+    }
+    if mode == "skew" { return skewed(a); }
+    let ids: Vec<usize> = match p.as_str() { "fixed" => (0..n).filter(|&c| c != e).collect(), "start" => (0..n).collect(), _ => (0..=n).collect() }; // the merged city is s
+    let new: Vec<f64> = ids.iter().flat_map(|&i| ids.iter().map(move |&j| (i, j))).map(|(i, j)|
+        if i == j || i == n || j == n { 0.0 } else if j == s && p == "start" { 0.0 } else if j == s && p == "fixed" { m[i * n + e] } else { m[i * n + j] }).collect();
+    let got = std::cell::RefCell::new(None);
+    let t = atsp(ids.len(), new, k, a, begin, Some(&|a: &Args| { *got.borrow_mut() = Some(skewed(a)); vec![] }));
+    if let Some(t) = got.into_inner() { return t; }
+    let mut t: Vec<u32> = t.into_iter().map(|c| ids[c as usize] as u32).collect();
+    let i = t.iter().position(|&c| c as usize == if p == "free" { n } else { s }).unwrap();
+    t.rotate_left(i);
+    if p == "free" { t.remove(0); }
+    if p == "fixed" { t.push(e as u32); }
+    t
+}
 fn matrix_cands<D: Cost>(d: &D, k: usize) -> Vec<(f64, u32)> {
     let n = d.n();
     let mut all = Vec::with_capacity(n * k);
@@ -378,6 +492,87 @@ fn as_matrix<T: Copy + Into<f64>>(d: &impl Cost, f: impl Fn(f64) -> T, k: usize,
     solve(&m, None, c, k, a, begin)
 }
 
+/// Asymmetric matrix (ticket 14). --mode conv (converted instance), dir (no reversals), skew (reversals, paid for exactly)
+/// --price 0 none, 1 assignment, 2 assignment then 1-trees, 3 1-trees only; --alpha A: A candidates by alpha, the rest by cost;
+/// --use 0: prices choose the candidates only. --mode auto: skew where the assignment bound is far below the 1-tree bound, else dir.
+/// `alt`: what to do instead where the rule picks the search with reversals. (ticket 17)
+fn atsp(n: usize, mut m: Vec<f64>, k: usize, a: &Args, begin: Instant, alt: Option<&dyn Fn(&Args) -> Vec<u32>>) -> Vec<u32> {
+    for i in 0..n { m[i * n + i] = 0.0; }
+    let k = k.min(n - 1);
+    let auto = a.get("mode", String::new()) == "auto";
+    let with = |flags: &str| { let mut o = a.0.clone(); let f: Vec<&str> = flags.split(' ').collect(); for p in f.chunks(2) { o.insert(p[0].into(), p[1].into()); } Args(o) };
+    let like = "mode skew price 0 breadth 8,8,3 kick walk steps 10 temp 0.3";
+    let own = with("mode dir price 2 alpha 5 breadth 5,5,3,3 kick seg3 window 50 temp 0.1 ascent 300");
+    let a = if auto { if alt.is_none() && asym::Skewed::new(n, m.clone(), false).1 < 1e-9 { return atsp(n, m, k, &with(like), begin, None); } &own } else { a };
+    let (mode, price, rounds, budget): (String, _, _, f64) = (a.get("mode", "conv".into()), a.get("price", 0), a.get("ascent", 100), a.get("budget", 1.0));
+    let raw = |t: &[u32], m: &[f64]| (0..n).map(|i| m[t[i] as usize * n + t[(i + 1) % n] as usize]).sum::<f64>();
+    if mode == "skew" {
+        let keep = m.clone(); // only to pick the direction and check the result
+        let (d, left) = asym::Skewed::new(n, m, false);
+        eprintln!("largest skew {left:.3}");
+        let pick = |mut t: Vec<u32>| { let f = raw(&t, &keep); let mut r = t.clone(); r.reverse(); if raw(&r, &keep) < f { t = r; } eprintln!("raw={}", raw(&t, &keep)); t };
+        // Without any difference left, the plain symmetric search will do.
+        return pick(if left < 1e-9 && a.get("plain", 1) == 1 { symmetric(Matrix { n, m: { let mut m = d.m; for i in 0..n { for j in 0..i { m[i * n + j] = m[j * n + i]; } } m } }, k, a, begin) } else { symmetric(d, k, a, begin) });
+    }
+    let (mut out, mut into) = (vec![0.0; n], vec![0.0; n]);
+    let mut b = 0.0;
+    if price == 1 || price == 2 {
+        let t0 = Instant::now();
+        (out, into, b) = asym::assignment(n, &m);
+        eprintln!("assignment {b:.0}, {:.3} s", t0.elapsed().as_secs_f64());
+    }
+    if price >= 2 {
+        let tree = asym::ascent(n, &m, &mut out, &mut into, rounds, a.get("share_ascent", 0.2) * budget, a.get("step", 1.0), a.get("decay", 0.01));
+        if auto && tree - b > a.get("autogap", 0.07) * tree { return if let Some(f) = alt { f(&with(like)) } else { atsp(n, m, k, &with(like), begin, None) }; }
+    }
+    // Moving an amount from all out-prices to all in-prices changes no arc, but it does change the forbidden edges of a converted instance.
+    let c = (out.iter().sum::<f64>() - into.iter().sum::<f64>()) / (2 * n) as f64;
+    for i in 0..n { out[i] -= c; into[i] += c; }
+    // Whole multiples of a power of two add up without rounding when the costs are whole numbers.
+    let g = 2f64.powi((m.iter().sum::<f64>() / (n * n) as f64).log2().floor() as i32 - 20);
+    for x in out.iter_mut().chain(&mut into) { *x = (*x / g).round() * g; }
+    let mut cand = asym::rows(n, &m, &out, &into, k, a.get("alpha", 0));
+    let scale = asym::spread(&cand, k);
+    if a.get("use", 1) == 0 {
+        for (i, r) in cand.chunks_mut(k).enumerate() {
+            for e in r.iter_mut().filter(|e| e.0.is_finite()) { e.0 = if i < n { m[i * n + e.1 as usize] } else { m[e.1 as usize * n + i - n] }; }
+            r.sort_by(|a, b| a.0.total_cmp(&b.0));
+        }
+        out.fill(0.0); into.fill(0.0);
+    }
+    if mode == "dir" {
+        for i in 0..n { for j in 0..n { if i != j { m[i * n + j] += out[i] + into[j]; } } }
+        let d = asym::Directed { n, m, shift: out.iter().chain(&into).sum(), scale };
+        return solve(&d, None, cand, k, a, begin);
+    }
+    // converted: arrival copies come first and need arcs in
+    let big = m.iter().cloned().fold(0.0, f64::max) * 100.0 + 1.0;
+    let c: Vec<(f64, u32)> = if price == 0 { vec![] } else { cand[n * k..].iter().map(|e| (e.0, if e.0.is_finite() { e.1 + n as u32 } else { e.1 })).chain(cand[..n * k].iter().map(|e| (e.0, if e.0.is_finite() { e.1 } else { e.1 + n as u32 }))).collect() };
+    let d = Converted { n, m, big };
+    let t = if price == 0 { let c = matrix_cands(&d, k); solve(&d, None, c, k, a, begin) } else { solve(&Priced { d, pi: into.iter().chain(&out).copied().collect() }, None, c, k, a, begin) };
+    // Keep one copy of each city, in travel direction (arrival before departure).
+    let i = t.iter().position(|&c| c == 0).unwrap();
+    let fwd = t[(i + 1) % (2 * n)] == n as u32;
+    let mut r: Vec<u32> = t.into_iter().filter(|&c| (c as usize) < n).collect();
+    if !fwd { r.reverse(); }
+    r
+}
+/// A symmetric matrix, or the symmetric part of one: `--price 1` adds prices from spanning trees, as for coordinates.
+fn symmetric<D: Cost>(d: D, k: usize, a: &Args, begin: Instant) -> Vec<u32> {
+    let n = d.n();
+    if a.get("price", 0) == 0 { let c = spread_cands(&d, k); return solve(&d, None, c, k, a, begin); }
+    let kw = a.get("wide", 12usize).min(n - 1);
+    let sparse = spread_cands(&d, kw);
+    let (d, sets) = geo::prices(d, &sparse, kw, k, a.get("ascent", 100), a.get("share_ascent", 0.2) * a.get("budget", 1.0), a.get("step", 1.0), a.get("decay", 0.01));
+    let mut cand = Vec::with_capacity(n * k);
+    for c in 0..n {
+        let mut s: Vec<u32> = sets[c].iter().copied().take(a.get("alpha", 5)).collect();
+        for e in &sparse[c * kw..][..kw] { if e.0.is_finite() && !s.contains(&e.1) && s.len() < k { s.push(e.1); } }
+        geo::push_row(&d, c as u32, &s, k, &mut cand);
+    }
+    solve(&d, None, cand, k, a, begin)
+}
+
 fn main() {
     let begin = Instant::now();
     let mut it = std::env::args().skip(1);
@@ -385,7 +580,9 @@ fn main() {
     let mut m = HashMap::new();
     while let Some(k) = it.next() { m.insert(k.trim_start_matches("--").to_string(), it.next().expect("value")); }
     let a = Args(m);
-    if file == "selftest" { return selftest(&a); }
+    if file == "selftest" { if a.get("part", 0) == 0 { asymtest(&a); } return selftest(&a); }
+    if file == "asymtest" { return asymtest(&a); }
+    if file == "pathtest" { return pathtest(&a); }
     let (k, q) = (a.get("cand", 10usize), a.get("quad", 0usize));
     let text = std::fs::read_to_string(&file).unwrap();
     let tour = if file.ends_with(".mat") {
@@ -393,16 +590,7 @@ fn main() {
         let n: usize = v.next().unwrap().parse().unwrap();
         v.next();
         let m: Vec<f64> = v.take(n * n).map(|x| x.parse().unwrap()).collect();
-        let big = m.iter().cloned().fold(0.0, f64::max) * 100.0 + 1.0;
-        let d = Converted { n, m, big };
-        let c = matrix_cands(&d, k);
-        let t = solve(&d, None, c, k, &a, begin);
-        // Keep one copy of each city, in travel direction (arrival before departure).
-        let i = t.iter().position(|&c| c == 0).unwrap();
-        let fwd = t[(i + 1) % (2 * n)] == n as u32;
-        let mut r: Vec<u32> = t.into_iter().filter(|&c| (c as usize) < n).collect();
-        if !fwd { r.reverse(); }
-        r
+        if a.0.contains_key("path") { atsp_path(n, m, k, &a, begin) } else { atsp(n, m, k, &a, begin, None) }
     } else {
         let mut pts = vec![];
         let (mut on, mut ceil) = (false, false);
@@ -450,7 +638,9 @@ fn main() {
             if let Some(o) = a.0.get("out") { std::fs::write(o, t.iter().map(|c| c.to_string()).collect::<Vec<_>>().join("\n")).unwrap(); }
             return;
         }
+        let end = |k: &str, x: usize| inner[a.get(k, x)];
         let t = match (mode.as_str(), ceil) {
+            (_, false) if a.0.contains_key("path") => path(Plane::<f64, 1>(pts.clone()), Some(&pts), k, q, end("s", 0), end("e", ord.len() - 1), &a, begin),
             ("f64", false) if a.get("ascent", 0) > 0 => own_prices(Plane::<f64, 1>(pts.clone()), &pts, k, q, &a, begin),
             ("f64", true) if a.get("ascent", 0) > 0 => own_prices(Plane::<f64, 2>(pts.clone()), &pts, k, q, &a, begin),
             ("f64", false) => { let d = Plane::<f64, 1>(pts.clone()); let c = geo::candidates(&d, &pts, k, q); solve(&d, Some(&pts), c, k, &a, begin) }
@@ -469,11 +659,99 @@ fn main() {
     }
 }
 
-/// Small instances with every move and undo checked against a full rescore.
+/// Ticket 14: every mode on small random matrices, moves checked against a full rescore, results against dynamic programming.
+fn asymtest(a: &Args) {
+    let mut rng = Rng(11);
+    let mut missed = HashMap::<String, usize>::new();
+    for round in 0..60 {
+        let n = if round < 45 { 8 + round % 4 } else { 60 };
+        let (kind, side) = (round % 3, [5, 50, 1000][round / 3 % 3]);
+        let p: Vec<[f64; 3]> = (0..n).map(|_| [rng.below(side) as f64, rng.below(side) as f64, rng.below(side) as f64]).collect();
+        let m: Vec<f64> = (0..n * n).map(|x| { let (i, j) = (x / n, x % n); if i == j { return 0.0; } let dist = ((p[i][0] - p[j][0]).abs() + (p[i][1] - p[j][1]).abs()) + p[i][2]; // symmetric up to prices
+            match kind { 0 => dist, 1 => dist + rng.below(side / 3 + 1) as f64, _ => rng.below(side) as f64 } }).collect();
+        let best = (n < 12).then(|| { // dp[set][last], from city 0
+            let f = 1 << (n - 1);
+            let mut dp = vec![f64::INFINITY; f * n];
+            for j in 1..n { dp[(1 << (j - 1)) * n + j] = m[j]; }
+            for s in 1..f { for j in 1..n { let w = dp[s * n + j]; if w.is_finite() { for x in 1..n { if s >> (x - 1) & 1 == 0 { let e = &mut dp[(s | 1 << (x - 1)) * n + x]; *e = e.min(w + m[j * n + x]); } } } } }
+            (1..n).map(|j| dp[(f - 1) * n + j] + m[j * n]).fold(f64::INFINITY, f64::min)
+        });
+        for (mode, price, alpha) in [("conv", 0, 0), ("conv", 2, 5), ("dir", 0, 0), ("dir", 1, 0), ("dir", 2, 5), ("skew", 0, 0), ("skew", 1, 5), ("auto", 0, 0)] { for hop in [0.0, 0.3] {
+            if mode == "conv" && hop > 0.0 { continue; }
+            let mut o = a.0.clone();
+            for (k, v) in [("mode", mode.to_string()), ("price", price.to_string()), ("alpha", alpha.to_string()), ("hop", hop.to_string()), ("plain", "0".into()), ("repair", "0".into()), ("long", "0.5".into()), ("breadth", if mode == "skew" { "7,7" } else { "7,7,5,3" }.into()),
+                ("kick", "walk".into()), ("steps", "3".into()), ("check", "1".into()), ("maxkicks", if n < 12 { "1000" } else { "300" }.into()), ("budget", "9".into()), ("temp", "0.5".into()), ("fixed", "1".into()), ("slack", "1".into())] { o.insert(k.into(), v); }
+            let t = atsp(n, m.clone(), 7, &Args(o), Instant::now(), None);
+            let mut u = t.clone(); u.sort_unstable();
+            assert!(u.iter().copied().eq(0..n as u32), "not a tour");
+            let c = (0..n).map(|i| m[t[i] as usize * n + t[(i + 1) % n] as usize]).sum::<f64>();
+            if let Some(b) = best { assert!(c >= b - 1e-6, "below the optimum"); *missed.entry(format!("{mode} {price} hop {hop}")).or_default() += (c > b + 1e-6) as usize; }
+        } }
+        let (o, i, b) = asym::assignment(n, &m);
+        for x in 0..n * n { assert!(x % (n + 1) == 0 || m[x] + o[x / n] + i[x % n] > -1e-6, "assignment prices"); }
+        if let Some(best) = best { assert!(b <= best + 1e-6, "assignment bound"); }
+    }
+    eprintln!("asymtest ok; optimum missed, of 45: {missed:?}");
+}
+
+/// Ticket 17: every endpoint mode on small random instances of 12 to 14 cities, each move checked against a full rescore, the
+/// result against dynamic programming on the original costs; and 60 to 100 cities without it.
+fn pathtest(a: &Args) {
+    let mut rng = Rng(17);
+    let mut missed = std::collections::BTreeMap::<String, (usize, usize, f64)>::new();
+    for round in 0..a.get("rounds", 60usize) {
+        let n = if round % 6 < 5 { 12 + round % 3 } else { 60 + rng.below(40) };
+        let (kind, side) = (round % 4, [3, 50, 1000][round / 4 % 3]);
+        let pts: Vec<[f64; 2]> = (0..n).map(|_| if kind == 1 { let c = rng.below(3) as f64 * 700.0; [c + rng.below(20) as f64, c * 0.5 + rng.below(20) as f64] } else { [rng.below(side) as f64, rng.below(side) as f64] }).collect();
+        let sym: Vec<f64> = { let d = Plane::<f64, 1>(pts.clone()); (0..n * n).map(|x| d.d((x / n) as u32, (x % n) as u32)).collect() };
+        let up: Vec<f64> = (0..n).map(|_| rng.below(side) as f64).collect();
+        // asymmetric: symmetric up to prices, somewhat asymmetric, random
+        let asy: Vec<f64> = (0..n * n).map(|x| { let (i, j) = (x / n, x % n); if i == j { 0.0 } else { match round % 3 { 0 => sym[x] + up[i], 1 => sym[x] + rng.below(side / 2 + 1) as f64, _ => rng.below(side) as f64 } } }).collect();
+        let (s, e) = (rng.below(n), rng.below(n - 1));
+        let e = if e >= s { e + 1 } else { e };
+        for p in ["tour", "fixed", "start", "free"] {
+            let best = |m: &[f64]| { // dp[set][last]
+                if n > 14 { return f64::NEG_INFINITY; }
+                let mut dp = vec![f64::INFINITY; (1 << n) * n];
+                for c in 0..n { if p == "free" || c == s { dp[(1 << c) * n + c] = 0.0; } }
+                for set in 1..1 << n { for j in 0..n { let w = dp[set * n + j]; if w.is_finite() { for x in 0..n { if set >> x & 1 == 0 { let v = &mut dp[(set | 1 << x) * n + x]; *v = v.min(w + m[j * n + x]); } } } } }
+                (0..n).filter(|&c| p != "fixed" || c == e).map(|c| dp[((1 << n) - 1) * n + c] + if p == "tour" { m[c * n + s] } else { 0.0 }).fold(f64::INFINITY, f64::min)
+            };
+            let (bs, ba) = (best(&sym), best(&asy));
+            let common = "check 1 fixed 1 budget 9 breadth 8,8,3 kick walk steps 10 temp 0.3 long 0.5 repair 0";
+            for (name, more) in [("points, prices", "ascent 100 step 1 zcand alpha hop 0.3"), ("points, prices, all rows", "ascent 100 step 1 zcand all hop 0.3"), ("points, prices, own row, greedy with dummy", "ascent 100 step 1 zcand own zstart 1 zhop 0 hop 0.3"),
+                ("points", "hop 0.3"), ("points, dummy price 0", "zprice 0 zrow 0 zstart 1"), ("symmetric matrix", "mode sym"), ("no reversals", "mode dir price 2 alpha 5 breadth 5,5,3,3 kick seg3"), ("no reversals, no prices", "mode dir price 0 alpha 0 breadth 8,8 kick seg3"), ("reversals", "mode skew price 0 hop 0.3"), ("auto", "mode auto")] {
+                if p == "tour" && !["points, prices, all rows", "points", "auto"].contains(&name) { continue; }
+                let mut o = a.0.clone();
+                for f in [common, more] { let f: Vec<&str> = f.split(' ').collect(); for c in f.chunks(2) { o.insert(c[0].into(), c[1].into()); } }
+                for (key, v) in [("path", p.to_string()), ("s", s.to_string()), ("e", e.to_string()), ("maxkicks", if n > 14 { "300" } else { "2000" }.into())] { o.insert(key.into(), v); }
+                let o = Args(o);
+                let (m, b) = if name.starts_with("points") || name == "symmetric matrix" { (&sym, bs) } else { (&asy, ba) };
+                let t = if p == "tour" && name == "auto" { atsp(n, m.clone(), 8, &o, Instant::now(), None) }
+                    else if p == "tour" { let d = Plane::<f64, 1>(pts.clone()); if name == "points" { let c = geo::candidates(&d, &pts, 8, 2); solve(&d, Some(&pts), c, 8, &o, Instant::now()) } else { own_prices(d, &pts, 8, 2, &o, Instant::now()) } }
+                    else if name.starts_with("points") { path(Plane::<f64, 1>(pts.clone()), Some(&pts), 8, 2, s as u32, e as u32, &o, Instant::now()) } else { atsp_path(n, m.clone(), 8, &o, Instant::now()) };
+                let mut u = t.clone(); u.sort_unstable();
+                assert!(u.iter().copied().eq(0..n as u32), "{name}, {p}: not a path");
+                assert!(p == "free" || p == "tour" || t[0] as usize == s, "{name}, {p}: wrong start");
+                assert!(p != "fixed" || t[n - 1] as usize == e, "{name}, {p}: wrong end");
+                if n > 14 { continue; }
+                let c = t.windows(2).map(|w| m[w[0] as usize * n + w[1] as usize]).sum::<f64>() + if p == "tour" { m[t[n - 1] as usize * n + t[0] as usize] } else { 0.0 };
+                assert!(c >= b - 1e-6, "{name}, {p}: {c} is below the optimum {b}");
+                let r = missed.entry(format!("{name}, {p}")).or_default();
+                r.0 += 1; r.1 += (c > b + 1e-6) as usize; r.2 = r.2.max(c / b - 1.0);
+            }
+        }
+    }
+    for (k, (n, x, w)) in missed { println!("{k:60} {x} of {n} missed, worst {:.1}%", 100.0 * w); }
+    println!("pathtest ok");
+}
+
+/// Small instances with every move and undo checked against a full rescore. `--parts 4 --part 0..3` splits it. Needs BLOCK=2 or 3.
 fn selftest(a: &Args) {
     let mut rng = Rng(7);
     let mut worst = 0.0f64;
-    for _ in 0..300 {
+    let (part, parts) = (a.get("part", 0usize), a.get("parts", 1usize));
+    for _ in 0..if part == 0 { 300 } else { 0 } {
         let n = 5 + rng.below(8);
         let pts: Vec<[f64; 2]> = (0..n).map(|_| [rng.unit(), rng.unit()]).collect();
         let d = Plane::<f64, 0>(pts.clone());
@@ -487,7 +765,8 @@ fn selftest(a: &Args) {
     }
     eprintln!("largest missed gain, in mean edges: {worst:e}");
     assert!(worst < 1e-6);
-    for round in 0..400 {
+    for round in (0..400).filter(|r| r % parts == part) {
+        rng = Rng(7 + 2 * round as u64);
         let n = if round < 200 { 3 + round % 12 } else { 20 + rng.below(180) };
         let side = [3, 30, 1000][round % 3]; // side 3: many duplicate cities
         let pts: Vec<[f64; 2]> = (0..n).map(|_| [rng.below(side) as f64, rng.below(side) as f64]).collect();

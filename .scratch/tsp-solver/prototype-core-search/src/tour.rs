@@ -12,6 +12,8 @@ pub trait Tour {
     /// Returns how many cities changed place.
     fn apply(&mut self, k: usize, ends: &[u32; 2 * KM], keys: &[u32; KM], adj: &[u8; 2 * KM]) -> usize;
     fn undo(&mut self) -> usize;
+    /// Where the last rewrite began and how many cities it covered.
+    fn span(&self) -> (usize, usize) { unimplemented!() }
     /// Moves that can still be undone.
     fn mark(&self) -> usize;
     fn forget(&mut self);
@@ -79,6 +81,7 @@ impl Tour for Array {
         self.log.truncate(at);
         len as usize
     }
+    fn span(&self) -> (usize, usize) { let m = self.moves.last().unwrap(); (m.0 as usize, m.1 as usize) }
     fn mark(&self) -> usize { self.moves.len() }
     fn forget(&mut self) { self.log.clear(); self.moves.clear(); }
     fn order(&self) -> Vec<u32> { self.tour.clone() }

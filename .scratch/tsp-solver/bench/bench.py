@@ -154,6 +154,10 @@ def run(solver, name, budget, seed):
                "--ascent", 100, "--step", 1, "--decay", 0.01]
         if solver in ("proto-route", "proto-array"):  # ticket 15: kicks that reconnect long edges
             cmd += ["--hop", 0.6, "--repair", 0]
+    elif solver in ("proto-dir", "proto-skew", "proto-auto"):  # ticket 14: original matrix; auto picks one of the two
+        flags = {"auto": "--mode auto", "dir": "--mode dir --price 2 --alpha 5 --breadth 5,5,3,3 --kick seg3 --window 50 --temp 0.1 --ascent 300",
+                 "skew": "--mode skew --price 0 --breadth 8,8,3 --kick walk --steps 10 --temp 0.3"}[solver[6:]]
+        cmd = ["prlimit", "--as=1500000000", PROTO, INST / f"{name}.mat", "--budget", budget, "--seed", seed, "--out", out, "--cand", 8, *flags.split()]
     else:
         cmd = [sys.executable, __file__, "child", solver, name, budget, seed, out]
         slack = 60  # untimed imports and matrix building
@@ -251,6 +255,13 @@ def jobs():
             for s in ("proto-array", "linkern", "lkh-large"):
                 for b in (10, 60):
                     yield s, i, b, seed
+    # Ticket 14: asymmetric instances without conversion.
+    for seed in (1, 2, 3):
+        for i, b in [(i, b) for b in (1, 10) for i in ASYM]:
+            yield "proto-auto", i, b, seed
+    for i in ("rtilt1000.20", "disk1000.20", "shop1000.20", "super1000.20"):
+        for s in ("proto-dir", "proto-skew"):
+            yield s, i, 10, 1
 
 
 def pilot():

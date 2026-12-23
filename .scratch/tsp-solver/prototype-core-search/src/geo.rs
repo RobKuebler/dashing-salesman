@@ -143,7 +143,8 @@ pub fn find(uf: &mut [u32], mut x: u32) -> u32 {
 }
 
 /// Greedy edge matching from the candidate lists; leftover fragment ends are matched in rounds.
-pub fn greedy<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, cand: &[(f64, u32)], k: usize) -> Vec<u32> {
+/// `z`: a dummy city that is left out until one path is left, or u32::MAX. (ticket 17)
+pub fn greedy<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, cand: &[(f64, u32)], k: usize, z: u32) -> Vec<u32> {
     let n = d.n();
     let none = u32::MAX;
     let mut adj = vec![[none; 2]; n];
@@ -163,13 +164,13 @@ pub fn greedy<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, cand: &[(f64, u32)], k: 
     if D::LOCKS { for (a, b) in d.locks() { join(a, b, &mut adj, &mut uf); } }
     let mut es: Vec<(f64, u32, u32)> = (0..n * k).filter_map(|i| {
         let (c, (w, x)) = ((i / k) as u32, cand[i]);
-        (w.is_finite() && (c < x || !cand[x as usize * k..][..k].iter().any(|e| e.1 == c))).then_some((w, c, x))
+        (w.is_finite() && c != z && x != z && (c < x || !cand[x as usize * k..][..k].iter().any(|e| e.1 == c))).then_some((w, c, x))
     }).collect();
     loop {
         es.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         for &(_, a, b) in &es { join(a, b, &mut adj, &mut uf); }
         es.clear();
-        let ends: Vec<u32> = (0..n as u32).filter(|&c| adj[c as usize][1] == none).collect();
+        let ends: Vec<u32> = (0..n as u32).filter(|&c| adj[c as usize][1] == none && c != z).collect();
         for &e in &ends { find(&mut uf, e); }
         let roots: Vec<u32> = ends.iter().map(|&e| find(&mut uf, e)).collect();
         if roots.iter().all(|&r| r == roots[0]) { break; }
@@ -185,16 +186,19 @@ pub fn greedy<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, cand: &[(f64, u32)], k: 
         // Few ends left, or no geometry: each end's cheapest partners in other fragments.
         for (i, &e) in ends.iter().enumerate() {
             let mut row: Vec<_> = ends.iter().enumerate().filter(|(j, _)| roots[*j] != roots[i]).map(|(_, &f)| (d.d(e, f), e, f)).collect();
-            if row.len() > 6 { row.select_nth_unstable_by(5, |a, b| a.0.total_cmp(&b.0)); row.truncate(6); }
+            // With locks, an end's second choice may be a forbidden edge, taken once its first choice is gone. (ticket 14)
+            let most = if D::LOCKS { 1 } else { 6 };
+            if row.len() > most { row.select_nth_unstable_by(most - 1, |a, b| a.0.total_cmp(&b.0)); row.truncate(most); }
             es.extend(row);
         }
     }
-    let start = (0..n as u32).find(|&c| adj[c as usize][1] == none).unwrap_or(0);
+    let start = (0..n as u32).find(|&c| adj[c as usize][1] == none && c != z).unwrap_or(0);
     let (mut t, mut prev, mut c) = (Vec::with_capacity(n), none, start);
     loop {
         t.push(c);
         let [a, b] = adj[c as usize];
         let nx = if a != prev { a } else { b };
+        if nx == none && t.len() < n { t.push(z); }
         if nx == none || t.len() == n { return t; }
         (prev, c) = (c, nx);
     }
@@ -247,14 +251,30 @@ pub fn insertion<D: Cost>(d: &D, regret: bool, rng: &mut Rng) -> Vec<u32> {
     t
 }
 
+/// Rows for a dummy city, the last one (ticket 17): its own row gets the first of `rank`, and it joins the rows of the
+/// cities picked by `who`, if need be in place of their dearest candidate.
+pub fn add_dummy<D: Cost>(d: &D, rows: &mut Vec<(f64, u32)>, k: usize, rank: &[u32], who: impl Fn(usize) -> bool) {
+    let z = d.n() as u32 - 1;
+    for c in (0..z as usize).filter(|&c| who(c)) {
+        let row = &mut rows[c * k..][..k];
+        row[k - 1] = (d.d(c as u32, z), z);
+        row.sort_by(|a, b| a.0.total_cmp(&b.0));
+    }
+    let own: Vec<u32> = rank.iter().copied().filter(|&x| !d.locked(x, z)).take(k).collect();
+    push_row(d, z, &own, k, rows);
+}
+
 /// Subgradient ascent with minimum spanning trees on a sparse graph (ticket 13). Returns the priced costs and,
 /// per city, its `keep` sparse neighbours with the smallest alpha.
 pub fn prices<D: Cost>(d: D, sparse: &[(f64, u32)], kw: usize, keep: usize, iters: usize, seconds: f64, step: f64, decay: f64) -> (Priced<D>, Vec<Vec<u32>>) {
     let n = d.n();
-    let mut es: Vec<(f64, u32, u32, f64)> = (0..n * kw).filter_map(|i| {
+    let locks = d.locks();
+    let mut es: Vec<(f64, u32, u32, f64)> = (0..sparse.len()).filter_map(|i| {
         let (c, (w, x)) = ((i / kw) as u32, sparse[i]);
         (w.is_finite() && (c < x || !sparse[x as usize * kw..][..kw].iter().any(|e| e.1 == c))).then_some((w, c, x, w))
     }).collect();
+    // A dummy city may be joined to every other one. (ticket 17)
+    if D::DUMMY { es.extend((0..n as u32 - 1).map(|x| (0.0, x, n as u32 - 1, 0.0))); }
     // Union by size without path compression: heights stay below log2 n and the link weights answer path maxima.
     let (mut up, mut w_up, mut size) = (vec![0u32; n], vec![0.0; n], vec![0u32; n]);
     let mut tree = |es: &mut Vec<(f64, u32, u32, f64)>, pi: &[f64], deg: &mut [i32]| -> (f64, Vec<u32>, Vec<f64>) {
@@ -262,6 +282,7 @@ pub fn prices<D: Cost>(d: D, sparse: &[(f64, u32)], kw: usize, keep: usize, iter
         es.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
         for i in 0..n { up[i] = i as u32; size[i] = 1; deg[i] = 0; w_up[i] = f64::INFINITY; }
         let mut sum = 0.0;
+        for &(a, b) in &locks { up[a as usize] = b; w_up[a as usize] = f64::NEG_INFINITY; size[b as usize] = 2; deg[a as usize] = 1; deg[b as usize] = 1; sum += pi[a as usize] + pi[b as usize]; }
         for e in es.iter() {
             let (mut x, mut y) = (e.1, e.2);
             while up[x as usize] != x { x = up[x as usize]; }
@@ -276,19 +297,28 @@ pub fn prices<D: Cost>(d: D, sparse: &[(f64, u32)], kw: usize, keep: usize, iter
     };
     let (mut pi, mut deg, mut old) = (vec![0.0; n], vec![0i32; n], vec![2i32; n]);
     let t0 = std::time::Instant::now();
+    let mut mst = None;
+    if D::DUMMY { // all its edges are free: without a price it would be joined to every city
+        let much = 1e3 * es.iter().fold(1.0, |m: f64, e| m.max(e.3));
+        pi[n - 1] = much;
+        let (b, _, w) = tree(&mut es, &pi, &mut deg);
+        mst = Some(b + much);
+        pi[n - 1] = w.into_iter().filter(|&x| x < much).fold(0.0, f64::max); // the longest edge of the other cities' tree
+    }
     let (first, ..) = tree(&mut es, &pi, &mut deg);
     let iters = iters.min((seconds / t0.elapsed().as_secs_f64()) as usize);
-    let mean = first / n as f64;
+    let mean = mst.unwrap_or(first) / n as f64;
     let (mut best, mut best_pi) = (first, pi.clone());
     for i in 0..iters {
         let t = step * mean * decay.powf(i as f64 / iters as f64);
         for c in 0..n { pi[c] += t * (0.7 * (deg[c] - 2) as f64 + 0.3 * (old[c] - 2) as f64); }
+        if D::DUMMY { pi[n - 1] -= t * (0.7 * (deg[n - 1] - 5).max(0) as f64 + 0.3 * (old[n - 1] - 5).max(0) as f64); } // one jump would be too high to come down from
         old.copy_from_slice(&deg);
         let (b, ..) = tree(&mut es, &pi, &mut deg);
         if b > best { best = b; best_pi.copy_from_slice(&pi); }
     }
     // Whole multiples of a power of two add up without rounding when the costs are whole numbers.
-    let g = 2f64.powi(mean.log2().floor() as i32 - 16);
+    let g = if mean > 0.0 { 2f64.powi(mean.log2().floor() as i32 - 16) } else { 1.0 }; // mean 0: all cities in one place (ticket 17)
     for p in &mut best_pi { *p = (*p / g).round() * g; }
     let (_, up, w_up) = tree(&mut es, &best_pi, &mut deg);
     let path_max = |mut a: u32, mut b: u32| { // link weights grow towards the root

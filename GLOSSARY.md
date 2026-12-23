@@ -11,7 +11,7 @@ A location that must be visited exactly once.
 _Avoid_: Node, point, stop
 
 **Instance**:
-One concrete problem to solve: a set of cities and the cost of travelling between each pair.
+One concrete problem to solve: a set of cities, the cost of travelling between each pair, and an endpoint mode.
 _Avoid_: Problem, graph
 
 **Symmetric instance**:
@@ -29,6 +29,10 @@ _Avoid_: Route, solution, cycle
 An open trip that visits every city exactly once and does not return to its first city.
 _Avoid_: Open tour, route
 
+**Order**:
+The city numbers of a tour or path, listed as they are visited. For a tour, the first city is not repeated at the end.
+_Avoid_: Sequence, permutation
+
 **Endpoint mode**:
 Which ends of the trip are prescribed: round trip, fixed start and end, fixed start with free end, or both ends free.
 
@@ -43,10 +47,6 @@ _Avoid_: Excluded edge, infinite edge
 **Dummy city**:
 An invented city that costs nothing to travel to or from, added so that a tour can stand in for a path with a free end. It never appears in the result.
 _Avoid_: Virtual city, depot
-
-**Converted instance**:
-A symmetric instance with twice the cities that stands in for an asymmetric one, with each city split into an arrival and a departure copy joined by a locked edge.
-_Avoid_: Doubled instance, transformed instance
 
 ### Solving
 
@@ -89,7 +89,7 @@ The few cities that a search considers joining directly to a given city.
 _Avoid_: Neighbour list
 
 **City price**:
-An amount added to the cost of every edge at a city to guide the search. It changes the cost of every tour equally, so the best tour stays the same.
+An amount added to the cost of every edge at a city to guide the search. It changes the cost of every tour equally, so the best tour stays the same. In an asymmetric instance, leaving and entering a city have separate prices.
 _Avoid_: Penalty, pi value, multiplier
 
 **Time budget**:

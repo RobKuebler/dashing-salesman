@@ -35,7 +35,7 @@ Decided with the user on 2026-12-23: **version one uses the array only.** The tw
 - **The seam stays, but changes:** `next`, `prev`, positions, one call that applies a whole move, and undo. `between` and `reverse` are dropped. A list can be added behind it later.
 - **The array must write whole stretches at once, and the long edges for route kicks must be kept up to date, not rescanned.** Together this gave 2.2 times the local kicks on pla85900.
 - **Asymmetric support costs symmetric solves nothing,** as long as the lock checks are resolved at compile time.
-- **Conversion costs more than 30 times the time** for equal quality on five of six test matrices. Whether to keep it is ticket 14.
+- **Conversion costs more than 30 times the time** for equal quality on five of six test matrices. Ticket 14 dropped it.
 
 ## Findings (2026-12-23)
 

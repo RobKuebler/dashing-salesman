@@ -18,6 +18,10 @@ pub struct Cfg {
     /// Ticket 09. short: longest rewrite the two-level list does in place. fixed: nothing depends on the clock (cooling and
     /// route kicks go by `maxkicks`), so both tour structures follow the same path and only the time differs.
     pub short: usize, pub fixed: bool,
+    /// Ticket 14, skewed costs only: a move that loses up to this many `scale` without its skew is still looked at.
+    pub slack: f64,
+    /// Ticket 17, dummy city only: may kicks walk through it, share of kicks that begin at it, may its edges count as long.
+    pub zwalk: bool, pub zkick: f64, pub zhop: bool,
 }
 #[derive(Default, Debug)]
 pub struct Stats { pub hops: u64, pub hops_better: u64, pub hops_worse: u64, pub kicks: u64, pub accepted: u64, pub moves: u64, pub evals: u64, pub written: u64, pub undone: u64, pub undo_moves: u64, pub write_ns: u64, pub descent_s: f64, pub descent_cost: f64, pub by_k: [u64; KM + 1], pub search_s: f64, pub long_edges: usize,
@@ -31,6 +35,8 @@ pub struct Search<'a, D: Cost, T: Tour> {
     t: [u32; 2 * KM], lp: [u32; KM], left: [bool; KM],
     best_gain: f64, best: ([u32; 2 * KM], usize), long: Vec<u32>, listed: Vec<bool>, touched: Vec<u32>, long_max: usize,
     pub cost: f64, pub st: Stats,
+    /// Skewed costs only: acc[i] is the skew of the first i tour edges, acc[n] that of the whole tour.
+    acc: Vec<f64>,
 }
 
 impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
@@ -44,10 +50,54 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
         for (i, &b) in cfg.far_breadth.iter().enumerate().take(KM) { lim[1][i] = b.min(k) as u8; }
         let deep = [cfg.depth, cfg.far_breadth.len() + 1];
         let tour = T::new(tour, cfg.short, cfg.fixed);
-        Search { d, n, k, cand, cfg, lim, deep, far: 0, eps: 1e-7 * unit, unit, scale: unit, tour, queue: vec![0; n], head: 0, len: 0, queued: vec![false; n],
+        Search { d, n, k, cand, cfg, lim, deep, far: 0, eps: (1e-7 * unit).max(1e-12 * d.largest()), unit, scale: unit, tour, queue: vec![0; n], head: 0, len: 0, queued: vec![false; n],
             t: [0; 2 * KM], lp: [0; KM], left: [false; KM],
-            best_gain: 0.0, best: ([0; 2 * KM], 0), long: vec![], listed: vec![], touched: vec![], long_max: 0, cost, st: Stats::default() }
+            best_gain: 0.0, best: ([0; 2 * KM], 0), long: vec![], listed: vec![], touched: vec![], long_max: 0, cost, st: Stats::default(), acc: vec![] }.with_skew()
     }
+    fn with_skew(mut self) -> Self { if D::SKEW { self.acc = vec![0.0; self.n + 1]; self.reskew(0, self.n); } self }
+    /// Tour positions from..from+len were rewritten: bring `acc` up to date.
+    fn reskew(&mut self, from: usize, len: usize) {
+        let n = self.n;
+        // changed edges, from position i to i + 1: the one before the stretch and all inside it
+        let (a, l) = if len >= n { (0, n) } else { ((from + n - 1) % n, len + 1) };
+        let parts = if a + l > n { [(0, a + l - n), (a, n)] } else { [(0, 0), (a, a + l)] };
+        let mut old_end = 0;
+        let mut shift = 0.0;
+        for (lo, hi) in parts {
+            // shortcut: shifts all later sums, O(n) per move; block-wise offsets if large matrices need it
+            if shift != 0.0 { for x in &mut self.acc[old_end + 1..=lo] { *x += shift; } }
+            if hi == lo { continue; }
+            let was = self.acc[hi];
+            let mut sum = self.acc[lo];
+            for i in lo..hi { sum += self.d.skew(self.tour.at(i), self.tour.at(if i + 1 == n { 0 } else { i + 1 })); self.acc[i + 1] = sum; }
+            shift = sum - was;
+            old_end = hi;
+        }
+        if shift != 0.0 { for x in &mut self.acc[old_end + 1..] { *x += shift; } }
+    }
+    /// Skew of the tour after exchanging the k recorded edges, or None if that gives no closed tour.
+    fn turned(&self, k: usize) -> Option<f64> {
+        if k == 2 && self.left[0] == self.left[1] { return None; }
+        let (lps, adj, node) = self.plan(k);
+        let mut city = [0; 2 * KM];
+        for i in 0..2 * k { city[node[i] as usize] = self.t[i]; }
+        let seg = |i: usize| { // from right end 2i+1 to left end 2i+2
+            let from = self.acc[lps[i] as usize + 1];
+            if i + 1 == k { self.acc[self.n] - from + self.acc[lps[0] as usize] } else { self.acc[lps[i + 1] as usize] - from }
+        };
+        let (mut e, mut seen, mut sum) = (1usize, 0, 0.0);
+        loop {
+            if e & 1 == 1 { sum += seg(e / 2); e = if e + 1 == 2 * k { 0 } else { e + 1 }; }
+            else { let i = if e == 0 { k - 1 } else { e / 2 - 1 }; sum -= seg(i); e = 2 * i + 1; }
+            let f = adj[e] as usize;
+            sum += self.d.skew(city[e], city[f]);
+            e = f;
+            seen += 1;
+            if e == 1 { return (seen == k).then_some(sum); }
+            if seen >= k { return None; }
+        }
+    }
+
     #[inline(always)] fn p(&self, c: u32) -> u32 { self.tour.key(c) }
     #[inline(always)] fn next(&self, c: u32) -> u32 { self.tour.next(c) }
     #[inline(always)] fn prev(&self, c: u32) -> u32 { self.tour.prev(c) }
@@ -119,6 +169,7 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
     fn write(&mut self, k: usize, ends: &[u32; 2 * KM], lps: &[u32; KM], adj: &[u8; 2 * KM]) {
         let t0 = self.cfg.prof.then(Instant::now);
         let len = self.tour.apply(k, ends, lps, adj);
+        if D::SKEW { let (a, l) = self.tour.span(); self.reskew(a, l); }
         self.st.moves += 1;
         self.st.by_k[k] += 1;
         self.st.written += len as u64;
@@ -126,7 +177,9 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
     }
     fn undo(&mut self) {
         let t0 = self.cfg.prof.then(Instant::now);
+        let span = if D::SKEW { self.tour.span() } else { (0, 0) };
         let len = self.tour.undo();
+        if D::SKEW { self.reskew(span.0, span.1); }
         self.st.undone += len as u64;
         self.st.undo_moves += 1;
         self.rewrote(t0, len);
@@ -155,7 +208,8 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
             assert!(self.p(c) == i as u32 && self.tour.at(i) == c && self.next(c) == t[(i + 1) % n] && self.prev(c) == t[(i + n - 1) % n], "broken tour");
         }
         let real = crate::length(self.d, &t);
-        assert!((real - self.cost).abs() <= 1e-9 * real.max(1.0), "cost {} but tour is {}", self.cost, real);
+        assert!((real - self.cost).abs() <= 1e-9 * real.abs().max(1.0), "cost {} but tour is {}", self.cost, real);
+        if D::SKEW { let mut s = 0.0; for i in 0..n { s += self.d.skew(t[i], t[(i + 1) % n]); assert!((s - self.acc[i + 1]).abs() < 1e-6 * self.unit.max(1.0), "skew sum {i}"); } }
         if D::LOCKS { for (a, b) in self.d.locks() { assert!(self.next(a) == b || self.prev(a) == b, "lock broken"); } }
     }
 
@@ -168,7 +222,7 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
             if D::LOCKS && self.d.locked(t1, t2) { continue; }
             self.set(0, t1, t2, fwd);
             self.far = (self.cfg.far > 0.0 && self.d.d(t1, t2) - self.cand[t1 as usize * self.k].0 > self.cfg.far * self.unit) as usize;
-            if self.step(1, self.d.d(t1, t2)) { return true; }
+            if self.step(1, self.arc(t1, t2, fwd)) { return true; }
         }
         if self.best.1 > 0 {
             let (t, k) = self.best;
@@ -178,23 +232,39 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
         }
         false
     }
+    /// Cost of the edge between x and y, where a directed one runs from x to y if `fwd`.
+    #[inline(always)] fn arc(&self, x: u32, y: u32, fwd: bool) -> f64 { if D::DIRECTED && !fwd { self.d.d(y, x) } else { self.d.d(x, y) } }
     fn step(&mut self, k: usize, g: f64) -> bool {
         let last = self.t[2 * k - 1];
         let (nx, pv) = (self.next(last), self.prev(last));
-        let base = last as usize * self.k;
+        // directed: the open end is the head of a removed arc if the first one ran forwards, so it needs a new arc in
+        let base = (last as usize + if D::DIRECTED && self.left[0] { self.n } else { 0 }) * self.k;
         for i in base..base + self.lim[self.far][k - 1] as usize {
             let (w, c) = unsafe { *self.cand.get_unchecked(i) };
             let g1 = g - w;
             if g1 <= self.eps { break; }
-            if c == nx || c == pv { continue; }
+            if if D::DIRECTED { c == if self.left[0] { pv } else { nx } } else { c == nx || c == pv } { continue; }
             for fwd in [true, false] {
+                if D::DIRECTED && fwd != self.left[0] { continue; } // the other one would reverse a stretch
                 let e = if fwd { self.next(c) } else { self.prev(c) };
                 if D::LOCKS && self.d.locked(c, e) { continue; }
                 self.set(k, c, e, fwd);
                 if self.lp[..k].contains(&self.lp[k]) { continue; }
-                let g2 = g1 + self.d.d(c, e);
-                let gain = g2 - self.d.d(e, self.t[0]);
-                if gain > self.best_gain {
+                let g2 = g1 + self.arc(c, e, fwd);
+                let gain = g2 - self.arc(self.t[0], e, fwd);
+                if D::SKEW {
+                    if gain > self.best_gain - self.cfg.slack * self.scale {
+                        self.st.evals += 1;
+                        if let Some(w) = self.turned(k + 1) {
+                            let gain = gain + w.abs() - self.acc[self.n].abs();
+                            if gain > self.best_gain {
+                                if !self.cfg.best { self.commit(k + 1, gain); return true; }
+                                self.best_gain = gain;
+                                self.best = (self.t, k + 1);
+                            }
+                        }
+                    }
+                } else if gain > self.best_gain {
                     self.st.evals += 1;
                     if self.valid(k + 1) {
                         if !self.cfg.best { self.commit(k + 1, gain); return true; }
@@ -342,6 +412,7 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
             let bad = |c: usize, s: &Self| s.d.d(c as u32, s.next(c as u32)) - s.cand[c * s.k].0;
             for _ in 1..self.cfg.aim { let x = rng.below(n); if bad(x, self) > bad(*spot, self) { *spot = x; } }
         }
+        if D::DUMMY && self.cfg.zkick > 0.0 && rng.unit() < self.cfg.zkick { *spot = n - 1; }
         self.kick_at(rng, *spot as u32)
     }
     fn kick_at(&mut self, rng: &mut Rng, c: u32) -> bool {
@@ -352,7 +423,7 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
         if self.cfg.kick == "walk" || (self.cfg.kick == "mix" && rng.below(2) == 0) {
             for j in 0..4 {
                 let mut v = c;
-                if j > 0 { for _ in 0..steps { let e = self.cand[v as usize * self.k + rng.below(self.k)]; if e.0.is_finite() { v = e.1; } } }
+                if j > 0 { for _ in 0..steps { let row = if D::DIRECTED { v as usize + self.n * rng.below(2) } else { v as usize }; let e = self.cand[row * self.k + rng.below(self.k)]; if e.0.is_finite() && (!D::DUMMY || self.cfg.zwalk || e.1 as usize != n - 1) { v = e.1; } } }
                 l[j] = self.p(v);
                 // on a converted instance one of the two tour edges at a city is always locked: cut the other
                 if D::LOCKS && self.d.locked(v, self.next(v)) { l[j] = self.p(self.prev(v)); }
@@ -381,8 +452,10 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
             delta += self.d.d(ends[2 * r], ends[adj[2 * r] as usize]) - old;
         }
         for &c in &ends[..2 * cuts] { self.push(c); }
+        let skew = if D::SKEW { self.acc[self.n].abs() } else { 0.0 };
         self.write(cuts, &ends, &l, &adj);
         self.cost += delta;
+        if D::SKEW { self.cost += skew - self.acc[self.n].abs(); }
         if self.cfg.local { self.scale = cut / cuts as f64; }
         if self.cfg.check { self.verify(); }
         true
@@ -400,7 +473,7 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
     }
     /// Is the tour edge from a to b much dearer than the cheapest candidates of both cities?
     #[inline(always)] fn is_long(&self, a: u32, b: u32) -> bool {
-        self.d.d(a, b) - self.cand[a as usize * self.k].0.max(self.cand[b as usize * self.k].0) > self.cfg.long * self.unit && !(D::LOCKS && self.d.locked(a, b))
+        self.d.d(a, b) - self.cand[a as usize * self.k].0.max(self.cand[(b as usize + if D::DIRECTED { self.n } else { 0 }) * self.k].0) > self.cfg.long * self.unit && !(D::LOCKS && self.d.locked(a, b)) && !(D::DUMMY && !self.cfg.zhop && a.max(b) as usize == self.n - 1)
     }
     fn list(&mut self, c: u32) {
         if !self.listed[c as usize] && (self.is_long(c, self.next(c)) || self.is_long(self.prev(c), c)) { self.listed[c as usize] = true; self.long.push(c); }
@@ -444,7 +517,7 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
             let (mut adj, mut e, mut sum) = ([0u8; 2 * KM], 0, 0.0);
             for j in 0..k { // segment i runs from end 2i+1 to end 2i+2; the last one stays in place
                 let (mut a, mut b) = if j < k - 1 { (2 * o[j] + 1, 2 * o[j] + 2) } else { (2 * k - 1, 0) };
-                if j < k - 1 && rng.below(2) == 0 { std::mem::swap(&mut a, &mut b); }
+                if !D::DIRECTED && j < k - 1 && rng.below(2) == 0 { std::mem::swap(&mut a, &mut b); }
                 adj[e] = a as u8; adj[a] = e as u8;
                 sum += self.d.d(cities[e], cities[a]);
                 e = b;
@@ -454,8 +527,10 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
         if best.0.is_infinite() { return; }
         let before = self.cost;
         for &c in &cities[..2 * k] { self.push(c); }
+        let skew = if D::SKEW { self.acc[self.n].abs() } else { 0.0 };
         self.write(k, &cities, &l, &best.1);
         self.cost += best.0 - old;
+        if D::SKEW { self.cost += skew - self.acc[self.n].abs(); }
         self.drain();
         for _ in 0..self.cfg.repair {
             let (mark, c0) = (self.tour.mark(), self.cost);

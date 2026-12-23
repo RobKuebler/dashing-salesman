@@ -18,9 +18,9 @@ Settled with the user while charting (2026-12-22):
 - **Size:** tuned for 5,000 to 100,000 cities given as coordinates, usable to about 1 million. Below 5,000, matching fast-tsp is enough. Correct for tiny inputs. Matrix input is tuned up to 10,000 cities (ticket 05).
 - **Input:** 2D coordinates or a full distance matrix. A full `f64` matrix takes 800 MB at 10,000 cities and 80 GB at 100,000, so the upper size range applies to coordinates only.
 - **Tour structure:** array only in version one. The search touches a tour only through `next`, `prev`, positions, one call that applies a whole move, and undo, resolved at compile time, so the structure can be swapped later (ticket 09).
-- **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric heuristic solves use conversion and may be slower; asymmetric exact solves work on the original matrix (ticket 03).
-- **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Idea: locked edges, plus a dummy city with zero-cost edges for free ends.
-- **Exact solve:** branch and bound, no linear programming. The heuristic supplies the incumbent. When the time budget runs out it returns the incumbent, lower bound and gap, marked as not proven optimal. No promised maximum size.
+- **Symmetric is never slowed by asymmetric support.** Symmetric instances get their own compiled path. Asymmetric solves, heuristic and exact, work on the original matrix without conversion (tickets 03, 14).
+- **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Symmetric: a locked edge and a dummy city. Asymmetric search without reversals: a round trip on a changed matrix, without locks (ticket 17).
+- **Exact solve:** branch and bound, no linear programming. The heuristic supplies the incumbent. When the time budget runs out it returns the incumbent, lower bound and gap, marked as not proven optimal. No promised maximum size. Coordinates never become a matrix; if too many edges remain after the root, it stops there with a lower bound, even without a time budget (ticket 16).
 - **Named heuristics:** nearest city, cheapest insertion (the articles' greedy insertion), k-regret insertion, greedy edge matching, swap and 2-opt are in the library; convex hull is not (ticket 12).
 - **Cores:** a `threads` setting; its default is open. Comparisons with rivals use one core.
 - **Code:** our own algorithm code. Do not copy from sources whose licence is incompatible with MIT/Apache-2.0.
@@ -36,16 +36,25 @@ Settled with the user while charting (2026-12-22):
 - [Prototype the core search](issues/07-core-search.md): moves of up to 4 edges evaluated before writing, on an array, with random-walk kicks and greedy edge matching as the start; about level with linkern, not yet with LKH, and weak on asymmetric instances.
 - [Close the gap to LKH](issues/13-close-gap-to-lkh.md): add city prices from spanning trees, leave out tour merging and deeper moves; closer to LKH on most instances, but 10,000 clustered cities remain unsolved.
 - [Find out why the search gets stuck on clustered cities](issues/15-clustered-trap.md): it is trapped in a wrong route between clusters; add route kicks that reconnect nearby long edges. C10k.0 falls from 1.29% to 0.28% at 60 s, pla85900 gets slightly worse.
-- [Prototype exact solve and see what sizes it proves](issues/08-exact-solve.md): one branch and bound with 1-trees on the original matrix for both kinds of instance, with a safety margin against rounding; correct on very small instances, speed and provable sizes still open (ticket 16).
+- [Prototype exact solve and see what sizes it proves](issues/08-exact-solve.md): one branch and bound with 1-trees on the original matrix for both kinds of instance, with a safety margin against rounding; correct on very small instances, speed and provable sizes are ticket 16.
 - [Compare array and two-level list, and measure conversion](issues/09-tour-structure.md): array only; the list pays off clearly only well above 100,000 cities. A better array implementation more than doubles the kicks on pla85900. Lock checks cost symmetric solves nothing; conversion costs more than 30 times the time.
 - [Set the speed targets](issues/11-speed-targets.md): release gate is no worse than the prototype and level with linkern and fast-tsp, with pla85900 exempt; matching LKH at 10 and 60 s is a goal, not a condition.
 - [Which named heuristics users can choose](issues/12-named-heuristics.md): six public methods separate from the default solve, exact rules at every size, for symmetric and asymmetric instances in all endpoint modes; the default solve always starts from greedy edge matching.
+- [Design the Python API](issues/10-python-api.md): an `Instance` object with `solve`, `solve_exact`, `lower_bound` and the six named heuristics as methods; matrices always copied; `solve` needs a time budget; up to 14 cities are solved by dynamic programming (ticket 16).
+- [Find a better heuristic search for asymmetric instances](issues/14-asymmetric-search.md): no conversion; city prices from an assignment and 1-trees, then a search without reversals (3 and 5 edges) or, for nearly symmetric costs, the symmetric search with exact reversal costs. A rule picks one and is the weakest part. Excess on rtilt1000.20 falls from 28% to 0.03% at 10 s.
+- [Make exact solve fast](issues/16-exact-speed.md): 1-trees on a short list of edges with trial branching; within 10 s usually proves symmetric instances to about 150 cities and asymmetric ones to about 60; up to 14 cities `solve` uses dynamic programming.
+- [Test the default solve with fixed and free ends](issues/17-endpoint-modes.md): locked edge plus dummy city, which is a candidate for every city and is skipped by kicks; without reversals the matrix is changed instead. Correct in all modes from 12 cities on and about as good as round trips, except that clustered instances with a fixed start can get trapped 1.5% off.
+- [Measure lower bounds for large instances](issues/18-large-lower-bound.md): 100 rounds of ascent with extra steps for whole clusters, then a check of all pairs with the k-d tree; 5 to 6 s at 100,000 cities, 70 s at 1 million, gap mostly 0.5 to 0.85%, but useless for cities along a line; no time budget.
 
 ## Not yet specified
 
-- Around 1 million cities: computing city prices needs more than 1.5 GB, and route kicks spend most of their time looking through all long edges on clustered cities (ticket 09)
+- Whether ticket 18's price steps for whole clusters also help `solve` on clustered cities, its weak spot. It still uses ticket 13's steps. In the same place, cities that share an x or y make the search for candidates slow (`geo.rs:59`, ticket 18)
+- Exact solve of asymmetric instances: measure again with ticket 14's search as the start, then settle the docs wording and the gate (ticket 16). A real road matrix has not been measured in any ticket
+- Asymmetric matrices of 10,000 cities: time and memory of the heuristic solve were not measured (ticket 14)
+- Small asymmetric matrices of 15 to 60 cities: does ticket 14's rule miss the optimum there too, as it does at 12 to 14 (ticket 17)?
+- Around 1 million cities: computing city prices needs more than 1.5 GB in the search prototype, although the whole lower bound takes 0.8 to 0.9 GB (ticket 18), so it is a matter of memory layout; and route kicks spend most of their time looking through all long edges on clustered cities (ticket 09)
 - How to use several cores, and the default for `threads`
-- Automated tests, and quick benchmarks that catch slowdowns between releases (the release check itself is ticket 11)
+- Automated tests, and quick benchmarks that catch slowdowns between releases (the release check itself is ticket 11). Repeatable runs use the core's fixed-kicks mode (ticket 10)
 - Package name (`traveler` is already taken on PyPI)
 - Final assembly of the spec
 
