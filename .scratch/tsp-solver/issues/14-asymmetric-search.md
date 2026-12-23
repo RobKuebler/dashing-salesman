@@ -41,7 +41,7 @@ Decided with the user on 2026-12-23: the proposal as it stood, including the rul
 
 The array, the kick-and-undo loop, acceptance and the time budget are shared with the symmetric search; the differences are resolved at compile time.
 
-**Speed target** for asymmetric round trips, on the six test instances, one core, median excess over five seeds. Gate: at most 0.10% at 10 s and 0.35% at 1 s on every instance, and no worse than the prototype by ticket 11's rule. For these instances "the prototype" is the first commit that contains this ticket's code (solver `proto-auto`), not `d1d3fbe` from ticket 11, which still has the old search; the commit is to be filled in once it exists. Goal: 0.00% at 10 s on all six. All six optima are known, so no rival is needed; LKH would not do as a yardstick, since it returns no tour on shop1000.20.
+**Speed target** for asymmetric round trips, on the six test instances, one core, median excess over five seeds. Gate: at most 0.10% at 10 s and 0.35% at 1 s on every instance, and no worse than the prototype by ticket 11's rule. For these instances "the prototype" is commit `9486fc7` (solver `proto-auto`), not `d1d3fbe` from ticket 11, which still has the old search. Goal: 0.00% at 10 s on all six. All six optima are known, so no rival is needed; LKH would not do as a yardstick, since it returns no tour on shop1000.20.
 
 **What speaks against it**
 

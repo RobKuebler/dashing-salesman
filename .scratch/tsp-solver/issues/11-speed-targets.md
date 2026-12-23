@@ -34,7 +34,7 @@ Decided with the user on 2026-12-23. Two levels: the **gate** must be passed bef
 1. **No worse than the prototype**, on every instance and budget: at most 0.10 percentage points or 25% above the prototype's excess, whichever is larger.
 2. **Level with linkern, and with fast-tsp where it runs:** at most 0.10 points above the rival. pla85900 is exempt; xmc10150 is exempt against fast-tsp only. This is also what "matching fast-tsp" below 5,000 cities means.
 3. A miss is repeated once with ten new seeds for both sides. Only a second miss counts.
-4. **Path modes** (added on 2026-12-23 with ticket 17): rules 1 and 3 also hold for fixed start and end, fixed start, and both ends free, on E10k.0 and C10k.0 at 1 and 10 s. The start is the first city of the file and the end the last. Excess is measured against the best path of all runs in the check, since no best known path exists. Here "the prototype" is the first commit that contains ticket 17's code, not `d1d3fbe`; to be filled in once it exists. No rival is needed. This adds about 11 minutes.
+4. **Path modes** (added on 2026-12-23 with ticket 17): rules 1 and 3 also hold for fixed start and end, fixed start, and both ends free, on E10k.0 and C10k.0 at 1 and 10 s. The start is the first city of the file and the end the last. Excess is measured against the best path of all runs in the check, since no best known path exists. Here "the prototype" is commit `9486fc7`, not `d1d3fbe`. No rival is needed. This adds about 11 minutes.
 
 **Goal:** a median no higher than LKH's (large-instance settings) at 10 and 60 s on every instance, and than the best rival's on pla85900 and xmc10150 at every budget. No tolerance.
 
