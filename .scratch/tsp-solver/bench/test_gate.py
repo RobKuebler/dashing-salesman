@@ -352,3 +352,58 @@ def test_matrix_paths_and_the_prototype_command(monkeypatch, tmp_path):
         assert cmd[cmd.index("proto") + 1] == str(tmp_path / "code253.mat")
         assert cmd[cmd.index("--cand"):] == ["--cand", "8", "--mode", "mix", *path]
     gate.load.cache_clear()
+
+
+def failed_run(seed, cell=FTV):
+    instance, mode, budget = cell
+    return dict(solver="new", instance=instance, mode=mode, budget=budget, seed=seed, error="no tour")
+
+
+def test_one_failed_run_fails_the_limit_and_the_comparison():
+    records = asym_runs(0.0, 0.0)[1:] + [failed_run(1)]  # new's seed 1 is the first record
+    assert asym(records, FTV) == {(1, "proto"): "FAILED", (1, "limit"): "FAILED"}
+
+
+def test_a_failed_repeat_run_does_not_change_the_limit():
+    records = asym_runs(0.3, 0.0) + asym_runs(0.3, 0.3, seeds=range(7, 16)) + [failed_run(6)]
+    assert asym(records, FTV) == {(1, "proto"): "FAILED", (1, "limit"): "passed"}
+
+
+def test_the_short_asymmetric_check():
+    assert gate.asym_cells(short=True) == [("ftv170", "tour", 1), ("code253", "tour", 1), ("code253", "fixed", 1),
+                                           ("code253", "start", 1), ("code253", "free", 1)]
+
+
+def run_asym_with(cells, cost, short=False):
+    """run_asym with made-up costs. Returns the jobs of each call of measure."""
+    meta = dict(short=short, date="d", version="v", wheel="w", sha256="s", machine="m", runner="r", busy=[])
+    done, calls = [], []
+
+    def measure(todo):
+        calls.append(todo)
+        done.extend(dict(solver=s, instance=i, mode=m, budget=b, seed=seed, wall=b, cost=cost(s, b, seed))
+                    for s, i, m, b, seed in todo)
+
+    gate.run_asym(meta, cells, measure, done)
+    return calls
+
+
+def test_short_mode_repeats_one_cell_even_if_all_pass():
+    cells = [("stilt1000.20", "tour", 1), ("stilt1000.20", "fixed", 1)]
+    calls = run_asym_with(cells, lambda *_: 1e6, short=True)
+    assert [len(c) for c in calls] == [20, 20]
+    assert {job[1:4] for job in calls[1]} == {cells[0]}
+
+
+def test_a_new_best_tour_in_a_repeat_can_call_for_another_round():
+    one, ten = ("stilt1000.20", "tour", 1), ("stilt1000.20", "tour", 10)
+
+    def cost(solver, budget, seed):
+        if budget == 1:  # 0.09999 points above the prototype: passes by a hair
+            return 1_000_999.9 if solver == "new" else 1e6
+        if solver == "new":
+            return 1_010_000  # misses
+        return 999_000 if seed in gate.REPEAT else 1e6  # the repeat finds a better tour
+
+    calls = run_asym_with([one, ten], cost)
+    assert [{job[1:4] for job in c} for c in calls] == [{one, ten}, {ten}, {one}]
