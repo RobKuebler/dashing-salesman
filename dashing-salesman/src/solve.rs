@@ -27,6 +27,11 @@ impl Instance {
     /// cities. Everything else runs on one, whatever `threads` says.
     ///
     /// The same `seed` need not give the same result twice, because the search depends on the clock.
+    /// Setting `stop` from another thread ends the call. Returns the trip.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] if `threads` is 0, and [`Error::Stopped`] if `stop` was set.
     pub fn solve(
         &self,
         time_budget: Duration,

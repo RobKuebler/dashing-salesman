@@ -5,6 +5,7 @@ build-backend = "maturin"
 [project]
 name = "dashing-salesman"
 description = "A fast traveling salesman solver"
+readme = "README.md"
 dynamic = ["version"]
 requires-python = ">=3.11"
 license = "MIT OR Apache-2.0"

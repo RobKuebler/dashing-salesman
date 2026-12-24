@@ -21,6 +21,10 @@ An instance where travelling from A to B always costs the same as from B to A.
 An instance where travelling from A to B may cost something different than from B to A.
 _Avoid_: Directed instance
 
+**Arc**:
+The direct connection from one city to another, in that direction only. In an asymmetric instance, the arc from A to B and the arc from B to A may cost different amounts.
+_Avoid_: Directed edge
+
 **Tour**:
 A closed round trip that visits every city exactly once.
 _Avoid_: Route, solution, cycle

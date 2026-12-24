@@ -9,6 +9,7 @@ pub struct Trip {
     /// Round trips begin at city 0. On symmetric instances they go to the lower-numbered
     /// neighbour of city 0 first, and paths with both ends free begin at the lower-numbered end.
     pub order: Vec<usize>,
+    /// The sum of the costs along `order`, including the way back in a round trip.
     pub cost: f64,
 }
 

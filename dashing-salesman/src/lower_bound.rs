@@ -38,6 +38,12 @@ impl Instance {
     /// cities, and asymmetric instances take longer. Even an optimal tour is typically 0.5 to 0.9%
     /// above the lower bound, on some instances more. If the cities lie along a line or in a long,
     /// narrow strip, the bound can be as low as half the optimum.
+    ///
+    /// Returns the bound. Setting `stop` from another thread ends the call.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Stopped`] if `stop` was set.
     pub fn lower_bound(&self, stop: &AtomicBool) -> Result<f64, Error> {
         check_stop(stop)?;
         match &self.costs {

@@ -12,6 +12,12 @@ use crate::trip::Trip;
 impl Instance {
     /// Builds a tour or path by repeatedly inserting the city that makes it grow least, at the
     /// position where it does so.
+    ///
+    /// `initial_city` is where building begins. Returns the trip. Setting `stop` from another thread ends the call.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`nearest_city`](Self::nearest_city).
     pub fn cheapest_insertion(
         &self,
         initial_city: InitialCity,
@@ -28,6 +34,13 @@ impl Instance {
     /// its cheapest position. Equal regrets go to the city that is cheapest to insert, then to
     /// the lowest number. While there are fewer than `k` positions, it takes the cheapest
     /// insertion.
+    ///
+    /// `k` is at least 2, and `initial_city` is where building begins. Returns the trip. Setting `stop` from another thread ends the call.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] if `k` is below 2, and otherwise the same as
+    /// [`nearest_city`](Self::nearest_city).
     pub fn regret_insertion(
         &self,
         k: usize,

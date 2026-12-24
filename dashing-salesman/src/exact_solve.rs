@@ -22,6 +22,7 @@ const SHORT_START: Duration = Duration::from_millis(25);
 pub struct ExactTrip {
     /// The cities as they are visited, in the same form as in [`Trip::order`].
     pub order: Vec<usize>,
+    /// The sum of the costs along `order`, including the way back in a round trip.
     pub cost: f64,
     /// A cost that no tour of the instance can beat. Equals `cost` if that is proven optimal and all
     /// costs are whole numbers.
@@ -61,7 +62,11 @@ impl Instance {
     /// better tour that a proof is out of reach, it stops early. That is typical for instances with
     /// more than about 1,000 cities.
     ///
-    /// Works only for round trips of symmetric instances so far.
+    /// Setting `stop` from another thread ends the call.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Stopped`] if `stop` was set.
     pub fn solve_exact(
         &self,
         time_budget: Option<Duration>,

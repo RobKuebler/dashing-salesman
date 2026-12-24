@@ -9,6 +9,13 @@ use crate::trip::Trip;
 impl Instance {
     /// Builds a tour or path by going to the nearest unvisited city, the lowest-numbered one
     /// among equals. A fixed end comes last.
+    ///
+    /// `initial_city` is where building begins. Returns the trip. Setting `stop` from another thread ends the call.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] if `initial_city` names a city that does not exist, or is not
+    /// [`InitialCity::First`] although the start is fixed. [`Error::Stopped`] if `stop` was set.
     pub fn nearest_city(
         &self,
         initial_city: InitialCity,
