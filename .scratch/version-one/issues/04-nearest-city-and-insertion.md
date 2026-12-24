@@ -25,4 +25,10 @@
 - **`k` above the number of cities** never has enough positions, so it runs cheapest insertion.
 - **Ctrl-C** is tested with `nearest_city(initial_city="all")` on 20,000 cities. `_wait_for_ctrl_c` is gone.
 
-**Build times are not measured** yet: run nothing else while measuring.
+**2026-12-24, build times.** Uniform cities, release build on the laptop, one core, nothing else running. The two insertion methods ran only once at 10,000 cities:
+
+| Method | 1,000 cities | 10,000 cities |
+|---|---|---|
+| `nearest_city` | 0.001 s | 0.086 s |
+| `cheapest_insertion` | 0.023 s | 2.9 s |
+| `regret_insertion` | 0.023 s | 2.5 s |

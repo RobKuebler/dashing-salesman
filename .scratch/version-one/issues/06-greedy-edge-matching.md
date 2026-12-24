@@ -6,7 +6,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The method always takes the cheapest edge that still fits, until one tour or path is left, for symmetric and asymmetric instances in all endpoint modes.
 - [x] A fixed end gets only one edge, the two fixed ends are never joined too early, and no dummy city is used. Asymmetric instances give each city at most one edge in and one out.
@@ -14,11 +14,18 @@
 - [x] Coordinates are never turned into a matrix, and the result is the same as for the matching matrix when no costs tie.
 - [x] The k-d tree is tested against checking all pairs, including duplicates and cities on a line.
 - [x] On symmetric round trips with whole-number costs, results match a corrected copy of the user's notebook function if there is one. Everything else is checked against a brute-force version of the rule on tiny instances.
-- [ ] The time for 100,000 uniform cities and for 50,000 cities on a line is noted under `## Comments`.
+- [x] The time for 100,000 uniform cities and for 50,000 cities on a line is noted under `## Comments`.
 
 ## Comments
 
-**2026-12-24, built, times still open.** The last checkbox needs these two commands, one after the other with nothing else running. Each builds the package, then repeats the method for about 20 s:
+**2026-12-24, times.** Release build on the laptop, called from Python, one core, no session, build or solver running (other programs used at most 0.2 cores):
+
+| Instance | Median | Range | Runs |
+|---|---|---|---|
+| 100,000 uniform cities | 0.283 s | 0.275 to 0.322 s | 43 |
+| 50,000 cities on a line | 0.068 s | 0.067 to 0.078 s | 100 |
+
+To repeat them, one after the other with nothing else running:
 
 ```bash
 uv venv --python 3.11 --clear && uv pip install . numpy && uv run --no-project python - <<'PY'
