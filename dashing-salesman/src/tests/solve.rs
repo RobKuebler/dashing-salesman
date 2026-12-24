@@ -182,7 +182,12 @@ fn finds_the_best_route_between_clusters() {
         let cities = (0..600).map(|city| clusters[city % 12].map(|x| x + random.up_to(1e-3)));
         let instance = euclidean(cities.collect());
         let optimum = solve(&euclidean(clusters)).unwrap().cost;
-        if instance.search(Limit::Kicks(100), 0, go).unwrap().cost > optimum + 1.0 {
+        if instance
+            .search(Limit::Kicks(100), 0, Some(1), go)
+            .unwrap()
+            .cost
+            > optimum + 1.0
+        {
             missed.push(number);
         }
         // Without route kicks, 3 s is not enough here.
@@ -276,7 +281,7 @@ fn finds_the_best_path_on_a_line() {
     }
     for (endpoints, steps) in modes {
         for instance in both_kinds(&xy, endpoints) {
-            let trip = instance.search(Limit::Kicks(300), 0, &AtomicBool::new(false));
+            let trip = instance.search(Limit::Kicks(300), 0, Some(1), &AtomicBool::new(false));
             assert_close(trip.unwrap().cost, 5.0 * steps, &format!("{endpoints:?}"));
         }
     }
@@ -294,7 +299,7 @@ fn start_and_end_may_be_in_the_same_place() {
     for (start, end) in [(0, 30), (30, 0)] {
         let endpoints = EndpointMode::FixedStartAndEnd { start, end };
         for instance in both_kinds(&xy, endpoints) {
-            let trip = instance.search(Limit::Kicks(300), 0, &AtomicBool::new(false));
+            let trip = instance.search(Limit::Kicks(300), 0, Some(1), &AtomicBool::new(false));
             let trip = trip.unwrap();
             assert_eq!([trip.order[0], trip.order[30]], [start, end]);
             assert!((trip.cost - around).abs() < 1e-12, "{}", trip.cost);
@@ -323,7 +328,7 @@ fn finds_the_best_path_whatever_the_way_back_and_the_unit_cost() {
             costs[start * cities + end] = way_back;
             costs[end * cities + start] = way_back;
             let instance = Instance::from_matrix(costs, endpoints).unwrap();
-            let trip = instance.search(Limit::Kicks(500), 0, &AtomicBool::new(false));
+            let trip = instance.search(Limit::Kicks(500), 0, Some(1), &AtomicBool::new(false));
             let AnyCosts::Symmetric(costs) = &instance.costs else {
                 unreachable!()
             };
@@ -356,7 +361,7 @@ fn the_unit_of_coordinates_does_not_matter() {
         let order = |unit: f64| {
             let xy = xy.iter().map(|city| city.map(|x| x * unit)).collect();
             let instance = Instance::from_coordinates(xy, Metric::Euclidean, endpoints).unwrap();
-            let trip = instance.search(Limit::Kicks(300), 0, &AtomicBool::new(false));
+            let trip = instance.search(Limit::Kicks(300), 0, Some(1), &AtomicBool::new(false));
             trip.unwrap().order
         };
         for power in [-400, 500] {
@@ -376,6 +381,54 @@ fn asymmetric_instances_with_more_than_14_cities_have_to_wait() {
             "solve cannot handle asymmetric instances with more than 14 cities yet, and there are \
              15"
         );
+    }
+}
+
+/// Half of the cities lie in clusters, so there are long edges too.
+fn large_instance(cities: usize, metric: Metric, endpoints: EndpointMode) -> Instance {
+    let mut random = Random(5);
+    let centers = [0; 20].map(|_| [0; 2].map(|_| random.up_to(1e6)));
+    let xy = (0..cities).map(|city| match city % 40 {
+        cluster @ 0..20 => centers[cluster].map(|center| center + random.up_to(1e4)),
+        _ => [0; 2].map(|_| random.up_to(1e6)),
+    });
+    Instance::from_coordinates(xy.collect(), metric, endpoints).unwrap()
+}
+
+#[test]
+fn several_threads_find_a_better_tour_with_as_many_kicks_each() {
+    let instance = large_instance(10_000, Metric::Rounded, EndpointMode::RoundTrip);
+    let [one, three] = [1, 3].map(|threads| {
+        let limit = Limit::Kicks(2_000);
+        let trip = instance.search(limit, 1, Some(threads), &AtomicBool::new(false));
+        let trip = trip.unwrap();
+        let mut cities = trip.order;
+        cities.sort_unstable();
+        assert!(cities.into_iter().eq(0..10_000), "{threads} threads");
+        trip.cost
+    });
+    assert!(three < one, "{three} with 3 threads, {one} with 1");
+}
+
+#[test]
+fn only_large_round_trips_with_coordinates_use_several_threads() {
+    let round_trip = EndpointMode::RoundTrip;
+    for metric in [Metric::Euclidean, Metric::Rounded, Metric::RoundedUp] {
+        let instance = large_instance(10_000, metric, round_trip);
+        assert_eq!(
+            [1, 2, 10, 11, usize::MAX].map(|n| instance.threads(Some(n))),
+            [1, 2, 10, 10, 10]
+        );
+        let by_default = instance.threads(None);
+        let logical = thread::available_parallelism().unwrap().get();
+        assert!((1..=logical.min(10)).contains(&by_default), "{by_default}");
+    }
+    let paths = ENDPOINT_MODES[1..].iter();
+    let paths = paths.map(|&ends| large_instance(10_000, Metric::Euclidean, ends));
+    let small = large_instance(9_999, Metric::Euclidean, round_trip);
+    let matrix = Instance::from_matrix(vec![1.0; 20 * 20], round_trip).unwrap();
+    for instance in paths.chain([small, matrix]) {
+        assert_eq!([Some(4), None].map(|n| instance.threads(n)), [1, 1]);
     }
 }
 

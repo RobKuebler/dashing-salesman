@@ -17,6 +17,8 @@ import dashing_salesman as ds
         (20_000, False, "nearest_city", ["all"]),
         (1_000, False, "solve", [3600]),
         (1_000, True, "solve", [3600]),
+        # On several threads, if there are several cores.
+        (10_000, False, "solve", [3600]),
         # Still builds the starting tour when Ctrl-C comes.
         (500_000, False, "solve", [3600]),
         (100_000, False, "lower_bound", []),

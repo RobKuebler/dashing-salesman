@@ -31,8 +31,14 @@ pub(crate) struct LongEdges<'a, C> {
 }
 
 impl<'a, C: Costs> LongEdges<'a, C> {
-    /// `order` is a tour, with the dummy city if there is one.
-    pub(crate) fn new(costs: &'a C, candidates: &'a Candidates, order: &[u32]) -> Self {
+    /// `order` is a tour, with the dummy city if there is one. If it is only a piece of the tour,
+    /// `mean_edge` is the one of the whole tour.
+    pub(crate) fn new(
+        costs: &'a C,
+        candidates: &'a Candidates,
+        order: &[u32],
+        mean_edge: Option<f64>,
+    ) -> Self {
         let edges = || {
             let next = order.iter().cycle().skip(1);
             let edges = order.iter().zip(next).map(|(&a, &b)| [a, b]);
@@ -46,8 +52,13 @@ impl<'a, C: Costs> LongEdges<'a, C> {
             kept: Vec::new(),
             changed: true,
         };
-        let cost: f64 = edges().map(|[a, b]| long_edges.distance(a, b)).sum();
-        long_edges.limit = MEAN_EDGES * cost / order.len() as f64;
+        long_edges.limit = match mean_edge {
+            Some(mean_edge) => MEAN_EDGES * mean_edge,
+            None => {
+                let cost: f64 = edges().map(|[a, b]| long_edges.distance(a, b)).sum();
+                MEAN_EDGES * cost / order.len() as f64
+            }
+        };
         long_edges.edges = edges().filter(|&edge| long_edges.is_long(edge)).collect();
         long_edges.keep();
         long_edges

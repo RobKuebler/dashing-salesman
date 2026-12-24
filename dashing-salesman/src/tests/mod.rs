@@ -14,6 +14,7 @@ mod long_edges;
 mod lower_bound;
 mod measure;
 mod nearest_city;
+mod pieces;
 mod search;
 mod solve;
 mod tour;
