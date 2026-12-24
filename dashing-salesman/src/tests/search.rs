@@ -237,6 +237,7 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
         let Guide {
             prices: improved,
             unit,
+            ..
         } = guide;
         // Also with prices that say nothing, which leave the search much more to do.
         let none = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities], &GO).unwrap();
@@ -275,8 +276,8 @@ fn every_move_with_reversals_matches_a_full_recalculation_in_asymmetric_instance
             |count: usize| -> Vec<_> { (0..count).map(|_| 9.0 * random.unit()).collect() };
         let (first, second) = (prices(2 * cities), prices(2 * cities));
         let one = Ends::new(original, case.endpoints);
-        let merged = one.merged(working_copy(original, &one, Vec::new())).cities;
-        let guiding = prices(2 * merged);
+        let merged = one.merged(working_copy(original, &one, Vec::new()));
+        let guiding = prices(2 * merged.cities);
         let mut variants = vec![
             (one, prices_for_path(&first, &second, &one)),
             (one, one.prices_before_merging(&guiding)),

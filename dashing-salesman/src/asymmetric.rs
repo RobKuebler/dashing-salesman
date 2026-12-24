@@ -33,7 +33,8 @@ const ABSURD_DETOUR: f64 = 30.0;
 
 /// If the bound from the assignment problem is more than this below the value of the 1-tree, both searches
 /// are tried. It is per city, in [units](Guide::unit) of how much the arcs of a city differ, because what
-/// every tour has to pay raises both bounds alike and must not matter.
+/// every tour has to pay raises both bounds alike and must not matter. If most cities have few connections,
+/// there is no such unit, and both are always tried.
 ///
 /// Where the costs are nearly symmetric, a cheapest assignment mostly goes back and forth between two
 /// cities, so its bound is low. On generated instances with 20 to 200 cities, distances of any kind gave
@@ -92,7 +93,7 @@ fn find_order_of<const PATH: bool>(
         Choice::WithoutReversals(guide) => (guide, false),
         Choice::Both(guide) => (guide, true),
     };
-    let Guide { prices, unit } = guide;
+    let Guide { prices, unit, .. } = guide;
     let candidates = Candidates::from_arcs(&prices.cheapest);
     let costs = PricedArcs::new(merged, prices.prices.clone(), unit, stop)?;
     let mut arcs: Vec<_> = prices.cheapest.arcs().collect();
@@ -195,7 +196,8 @@ impl Ends {
         }
     }
 
-    /// Only needed if one price per city makes the matrix symmetric, see [`prices_for_path`].
+    /// Only used if one price per city makes the matrix symmetric, see [`prices_for_path`]. Otherwise the
+    /// search without reversals is tried too, and it does see the direction.
     ///
     /// Has a dummy city for each end if both are free, with a locked edge from the one after the end to
     /// the one before the start. So the costs of beginning and of ending in a city can differ, although
@@ -328,11 +330,14 @@ pub(crate) enum Choice {
     Both(Guide),
 }
 
-/// What the search without reversals needs to know.
+/// What guides both searches, and which of them run.
 pub(crate) struct Guide {
     pub(crate) prices: GuidingPrices,
-    /// The unit for the temperature.
+    /// How much the arcs of a city differ. For the choice, and for the temperature without reversals.
     pub(crate) unit: f64,
+    /// Whether most cities have few connections. The unit is the mean edge then, which grows with what
+    /// every tour has to pay.
+    pub(crate) few_connections: bool,
 }
 
 impl Choice {
@@ -350,8 +355,9 @@ impl Choice {
         let (prices, bound) = GuidingPrices::of_assignment(costs, watch.stop)?;
         let (guide, value) = prices.improved(costs, watch)?;
         let far_below = (value - bound) / costs.cities as f64 > FAR_BELOW * guide.unit;
+        let try_both = far_below || guide.few_connections;
         // The search with reversals needs 4 cities.
-        Ok(if far_below && costs.cities > 3 {
+        Ok(if try_both && costs.cities > 3 {
             Self::Both(guide)
         } else {
             Self::WithoutReversals(guide)
@@ -457,9 +463,13 @@ impl GuidingPrices {
         // The graph holds all candidates by now.
         let detour = graph.typical_detour(&prices.prices);
         let smaller = graph.first_step(&prices.prices, value / costs.cities as f64);
-        let absurd = detour > ABSURD_DETOUR * smaller;
-        let unit = if absurd { smaller } else { detour };
-        Ok((Guide { prices, unit }, value))
+        let few_connections = detour > ABSURD_DETOUR * smaller;
+        let guide = Guide {
+            prices,
+            unit: if few_connections { smaller } else { detour },
+            few_connections,
+        };
+        Ok((guide, value))
     }
 }
 
