@@ -1,13 +1,12 @@
 use crate::costs::Costs;
 use crate::error::Error;
-use crate::kd_tree::KdTree;
+use crate::kd_tree::{KdTree, QUADRANTS};
 use crate::watch::Watch;
 
 /// How many candidates a city has, unless there are fewer other cities.
 const PER_CITY: usize = 8;
 /// How many of them come from each quadrant around the city, if it has that many cities.
 const PER_QUADRANT: usize = 2;
-const QUADRANTS: [[bool; 2]; 4] = [[false, false], [false, true], [true, false], [true, true]];
 
 /// The candidate set: the few cities that the search considers joining directly to each city.
 pub(crate) struct Candidates {
@@ -19,6 +18,16 @@ pub(crate) struct Candidates {
 impl Candidates {
     /// Returns `None` if the time is up before every city has its candidates. Needs 2 cities.
     pub(crate) fn new<C: Costs>(costs: &C, watch: &mut Watch) -> Result<Option<Self>, Error> {
+        Self::starting_with(costs, |_| Vec::new(), watch)
+    }
+
+    /// Like [`new`](Self::new), but each city first gets those that `preferred` returns for it, at
+    /// most 8. Only for coordinates.
+    pub(crate) fn starting_with<C: Costs>(
+        costs: &C,
+        preferred: impl Fn(usize) -> Vec<usize>,
+        watch: &mut Watch,
+    ) -> Result<Option<Self>, Error> {
         let cities = costs.cities();
         let per_city = PER_CITY.min(cities - 1);
         let tree = costs.coordinates().map(KdTree::new);
@@ -28,7 +37,7 @@ impl Candidates {
                 return Ok(None);
             }
             let chosen = match &tree {
-                Some(tree) => around(tree, city, per_city),
+                Some(tree) => around(costs, tree, city, preferred(city), per_city),
                 None => spread_out(costs, city, per_city),
             };
             let first = all.len();
@@ -48,15 +57,44 @@ impl Candidates {
         let first = city as usize * self.per_city;
         &self.all[first..first + self.per_city]
     }
+
+    /// All pairs of a city and its candidate, cheapest first. Each pair appears once.
+    pub(crate) fn edges(&self) -> Vec<[u32; 2]> {
+        let mut edges = Vec::with_capacity(self.all.len());
+        for (row, city) in self.all.chunks(self.per_city).zip(0..) {
+            let new = |&&(_, other): &&(f64, u32)| {
+                city < other || self.of(other).iter().all(|&(_, back)| back != city)
+            };
+            edges.extend(
+                row.iter()
+                    .filter(new)
+                    .map(|&(cost, other)| (cost, [city, other])),
+            );
+        }
+        edges.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        edges.into_iter().map(|(_, edge)| edge).collect()
+    }
 }
 
-/// The nearest cities in each quadrant, and then the nearest of all others.
-fn around(tree: &KdTree, city: usize, count: usize) -> Vec<usize> {
-    let mut chosen: Vec<_> = QUADRANTS
+/// The preferred cities, then the nearest ones in each quadrant, and then the nearest of all others.
+fn around<C: Costs>(
+    costs: &C,
+    tree: &KdTree,
+    city: usize,
+    preferred: Vec<usize>,
+    count: usize,
+) -> Vec<usize> {
+    let mut chosen = preferred;
+    let mut spread: Vec<_> = QUADRANTS
         .into_iter()
         .flat_map(|quadrant| tree.nearest(city, PER_QUADRANT, Some(quadrant)))
         .collect();
-    fill_up(&mut chosen, tree.nearest(city, count, None), count);
+    let distance = |other: usize| costs.cost_without_prices(city, other);
+    spread.sort_by(|&a, &b| distance(a).total_cmp(&distance(b)));
+    fill_up(&mut chosen, spread, count);
+    if chosen.len() < count {
+        fill_up(&mut chosen, tree.nearest(city, count, None), count);
+    }
     chosen
 }
 

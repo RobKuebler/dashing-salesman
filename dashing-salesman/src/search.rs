@@ -5,9 +5,10 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use crate::candidates::Candidates;
-use crate::costs::Costs;
+use crate::city_prices::city_prices;
+use crate::costs::{Costs, Priced};
 use crate::error::Error;
-use crate::greedy_edge_matching::greedy_edge_matching;
+use crate::greedy_edge_matching::{greedy_edge_matching, greedy_edge_matching_after};
 use crate::instance::EndpointMode;
 use crate::random::Random;
 use crate::tour::{Exchange, MAX_EDGES, Tour};
@@ -42,10 +43,35 @@ pub(crate) fn find_tour<C: Costs>(
     if costs.cities() <= 3 {
         return Ok(start);
     }
-    let Some(candidates) = Candidates::new(costs, watch)? else {
+    let Some(xy) = costs.coordinates() else {
+        return match Candidates::new(costs, watch)? {
+            Some(candidates) => improve_tour(costs, &candidates, start, watch, seed),
+            None => Ok(start),
+        };
+    };
+    let Some((prices, closest)) = city_prices(costs, xy, watch)? else {
         return Ok(start);
     };
-    let mut search = Search::new(costs, &candidates, start);
+    let priced = &Priced::new(costs, prices);
+    let closest = move |city| closest.of(city).collect();
+    let Some(candidates) = Candidates::starting_with(priced, closest, watch)? else {
+        return Ok(start);
+    };
+    // Prices make a much better start than distances alone. The first one was only for the case that
+    // the time runs out.
+    let edges = &candidates.edges();
+    let start = greedy_edge_matching_after(costs, EndpointMode::RoundTrip, edges, watch.stop)?;
+    improve_tour(priced, &candidates, start, watch, seed)
+}
+
+fn improve_tour<C: Costs>(
+    costs: &C,
+    candidates: &Candidates,
+    start: Vec<usize>,
+    watch: &mut Watch,
+    seed: u64,
+) -> Result<Vec<usize>, Error> {
+    let mut search = Search::new(costs, candidates, start);
     search.run(watch, &mut Random(seed))?;
     Ok(search.tour().map(|city| city as usize).collect())
 }
@@ -59,7 +85,8 @@ pub(crate) struct Search<'a, C> {
     queued: Vec<bool>,
     /// The edges that the move being tried takes out, in the order it does so.
     removed: [Removed; MAX_EDGES],
-    /// What the tour cost at the last [`keep`](Self::keep), apart from rounding errors.
+    /// What the tour cost at the last [`keep`](Self::keep), without prices and apart from rounding
+    /// errors.
     cost: f64,
     /// What it costs more now.
     change: f64,
@@ -84,7 +111,10 @@ impl<'a, C: Costs> Search<'a, C> {
     pub(crate) fn new(costs: &'a C, candidates: &'a Candidates, start: Vec<usize>) -> Self {
         let cities = start.len();
         let tour = Tour::new(start.into_iter().map(|city| city as u32).collect());
-        let cost = |&city: &u32| costs.cost(city as usize, tour.next(city) as usize);
+        let cost = |&city: &u32| {
+            // The changes are the same with and without prices, so the total stays without them.
+            costs.cost_without_prices(city as usize, tour.next(city) as usize)
+        };
         let mut search = Self {
             costs,
             candidates,
@@ -100,8 +130,8 @@ impl<'a, C: Costs> Search<'a, C> {
         search
     }
 
-    /// What an edge of the tour cost on average at the last [`keep`](Self::keep).
-    fn mean_edge(&self) -> f64 {
+    /// What an edge of the tour cost on average at the last [`keep`](Self::keep), without prices.
+    pub(crate) fn mean_edge(&self) -> f64 {
         self.cost / self.queued.len() as f64
     }
 

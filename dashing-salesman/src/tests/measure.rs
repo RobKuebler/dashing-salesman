@@ -4,7 +4,9 @@
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-use crate::watch::Limit;
+use crate::city_prices::city_prices;
+use crate::costs::{Costs, with_costs};
+use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Instance, Metric};
 
 static GO: AtomicBool = AtomicBool::new(false);
@@ -57,16 +59,37 @@ fn measure_speed() {
     });
 }
 
-/// Prints the cost after a fixed number of kicks for three seeds. It does not depend on the clock,
-/// so other programs may run.
+/// Prints how much of the time budget the prices take. It should be at most 20%, unless preparing
+/// the graph alone takes longer. Nothing else may run at the same time.
+#[test]
+#[ignore = "a measurement"]
+fn measure_prices() {
+    for_each_file(|file, instance| {
+        with_costs!(&instance.costs, costs => {
+            let xy = costs.coordinates().unwrap();
+            for budget in [1, 10].map(Duration::from_secs) {
+                let began = Instant::now();
+                let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
+                city_prices(costs, xy, watch).unwrap();
+                let share = began.elapsed().div_duration_f64(budget);
+                println!("{file}: {:.1}% of {budget:?}", 100.0 * share);
+            }
+        });
+    });
+}
+
+/// Prints the cost after about 1 s and 10 s worth of kicks for three seeds. It does not depend on
+/// the clock, so other programs may run.
 #[test]
 #[ignore = "a measurement"]
 fn measure_cost() {
     for_each_file(|file, instance| {
-        let cost = |seed| {
-            let trip = instance.search(Limit::Kicks(KICKS), seed, &GO);
-            trip.unwrap().cost
-        };
-        println!("{file}: {:?} after {KICKS} kicks", [1, 2, 3].map(cost));
+        for kicks in [KICKS / 10, KICKS] {
+            let cost = |seed| {
+                let trip = instance.search(Limit::Kicks(kicks), seed, &GO);
+                trip.unwrap().cost
+            };
+            println!("{file}: {:?} after {kicks} kicks", [1, 2, 3].map(cost));
+        }
     });
 }

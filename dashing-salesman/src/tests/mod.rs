@@ -3,6 +3,7 @@
 
 mod candidates;
 mod cases;
+mod city_prices;
 mod greedy_edge_matching;
 mod hilbert_curve;
 mod improvement;

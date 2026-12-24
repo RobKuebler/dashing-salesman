@@ -15,6 +15,7 @@
 //! ```
 
 mod candidates;
+mod city_prices;
 mod costs;
 mod dynamic_programming;
 mod error;

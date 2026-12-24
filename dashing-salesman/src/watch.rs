@@ -42,16 +42,22 @@ impl<'a> Watch<'a> {
     #[inline]
     pub(crate) fn time_is_up(&mut self) -> Result<bool, Error> {
         if self.calls % CALLS_PER_LOOK == 0 {
-            check_stop(self.stop)?;
-            if let Limit::Time { began, .. } = self.limit {
-                self.elapsed = began.elapsed();
-            }
+            self.look()?;
         }
         self.calls = self.calls.wrapping_add(1);
         Ok(match self.limit {
             Limit::Time { budget, .. } => self.elapsed >= budget,
             Limit::Kicks(_) => false,
         })
+    }
+
+    /// Looks at the clock and the stop flag at once. Meant for loops with few long steps.
+    pub(crate) fn look(&mut self) -> Result<(), Error> {
+        check_stop(self.stop)?;
+        if let Limit::Time { began, .. } = self.limit {
+            self.elapsed = began.elapsed();
+        }
+        Ok(())
     }
 
     /// The share of the kicks that is still to come, from 1 down to 0. `began` is when the first

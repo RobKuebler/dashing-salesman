@@ -1,6 +1,8 @@
 use std::sync::atomic::AtomicBool;
 
-use super::cases::{Case, for_each_case, for_each_permutation};
+use super::cases::{Case, Random, for_each_case, for_each_permutation};
+use crate::costs::with_costs;
+use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::{EndpointMode, Error, Instance, Metric, Trip};
 
 fn greedy_edge_matching(instance: &Instance) -> Trip {
@@ -58,7 +60,48 @@ fn always_takes_the_cheapest_edge_that_still_fits() {
     });
 }
 
-/// The same for instances with too many orders to try. An edge that was not taken must not fit
+/// If the edges to try first are all there are, the result is the same as if their order came from
+/// the costs. If they are only some, the others fill up the rest.
+#[test]
+fn tries_the_given_edges_first() {
+    let mut random = Random(4);
+    let ranks: Vec<Vec<_>> = (0..12)
+        .map(|_| (0..12).map(|_| random.up_to(1.0)).collect())
+        .collect();
+    let rank = |a: usize, b: usize| ranks[a.max(b)][a.min(b)];
+    for_each_case(2..=12, |case| {
+        if !case.symmetric() {
+            return;
+        }
+        let cities = 0..case.costs.len();
+        let mut all: Vec<_> = cities
+            .clone()
+            .flat_map(|a| (0..a).map(move |b| [a as u32, b as u32]))
+            .collect();
+        all.sort_by(|a, b| {
+            let [a, b] = [a, b].map(|edge| rank(edge[0] as usize, edge[1] as usize));
+            a.total_cmp(&b)
+        });
+        let after = |first: &[[u32; 2]]| {
+            let stop = &AtomicBool::new(false);
+            let order = with_costs!(&case.instance.costs, costs => {
+                greedy_edge_matching_after(costs, case.endpoints, first, stop)
+            });
+            let trip = case.instance.trip(order.unwrap());
+            case.check(&trip);
+            trip.order
+        };
+        let by_rank = cities
+            .clone()
+            .map(|a| cities.clone().map(|b| rank(a, b)).collect());
+        let by_rank = Case::from_matrix(case.name.clone(), by_rank.collect(), case.endpoints);
+        let expected = greedy_edge_matching(&by_rank.instance).order;
+        assert_eq!(after(&all), expected, "{}", case.name);
+        after(&all[..all.len() / 3]);
+    });
+}
+
+/// The rule for instances with too many orders to try. An edge that was not taken must not fit
 /// next to the edges of the trip that cost at most as much: one of its cities has no free side
 /// left, both are in the same piece, or it joins the pieces of the two fixed ends.
 #[test]

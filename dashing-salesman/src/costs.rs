@@ -14,6 +14,12 @@ pub(crate) trait Costs {
     /// The cost of travelling from one city to a different one.
     fn cost(&self, from: usize, to: usize) -> f64;
 
+    /// The same without city prices. Anything that is measured as a length needs this one.
+    #[inline]
+    fn cost_without_prices(&self, from: usize, to: usize) -> f64 {
+        self.cost(from, to)
+    }
+
     /// About the largest cost there is. Rounding errors grow with it.
     fn largest(&self) -> f64;
 
@@ -142,6 +148,52 @@ impl<const SYMMETRIC: bool> Costs for Matrix<SYMMETRIC> {
 
     fn largest(&self) -> f64 {
         self.largest
+    }
+}
+
+/// Other costs plus the prices of both cities, for symmetric instances. They may be negative. Every
+/// tour costs more by the same amount.
+pub(crate) struct Priced<'a, C> {
+    costs: &'a C,
+    prices: Vec<f64>,
+    largest: f64,
+}
+
+impl<'a, C: Costs> Priced<'a, C> {
+    pub(crate) fn new(costs: &'a C, prices: Vec<f64>) -> Self {
+        let largest_price = prices.iter().fold(0.0, |a: f64, b| a.max(b.abs()));
+        Self {
+            costs,
+            prices,
+            largest: costs.largest() + 2.0 * largest_price,
+        }
+    }
+}
+
+impl<C: Costs> Costs for Priced<'_, C> {
+    const SYMMETRIC: bool = C::SYMMETRIC;
+
+    fn cities(&self) -> usize {
+        self.costs.cities()
+    }
+
+    #[inline]
+    fn cost(&self, from: usize, to: usize) -> f64 {
+        // Adding the prices first rounds the same way in both directions.
+        self.costs.cost(from, to) + (self.prices[from] + self.prices[to])
+    }
+
+    #[inline]
+    fn cost_without_prices(&self, from: usize, to: usize) -> f64 {
+        self.costs.cost(from, to)
+    }
+
+    fn largest(&self) -> f64 {
+        self.largest
+    }
+
+    fn coordinates(&self) -> Option<&[[f64; 2]]> {
+        self.costs.coordinates()
     }
 }
 

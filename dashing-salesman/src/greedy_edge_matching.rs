@@ -33,6 +33,16 @@ pub(crate) fn greedy_edge_matching<C: Costs>(
     endpoints: EndpointMode,
     stop: &AtomicBool,
 ) -> Result<Vec<usize>, Error> {
+    greedy_edge_matching_after(costs, endpoints, &[], stop)
+}
+
+/// Like [`greedy_edge_matching`], but first tries the edges in `first`, in their order.
+pub(crate) fn greedy_edge_matching_after<C: Costs>(
+    costs: &C,
+    endpoints: EndpointMode,
+    first: &[[u32; 2]],
+    stop: &AtomicBool,
+) -> Result<Vec<usize>, Error> {
     let cities = costs.cities();
     if cities == 1 {
         return Ok(vec![0]);
@@ -44,6 +54,20 @@ pub(crate) fn greedy_edge_matching<C: Costs>(
         found: vec![Vec::new().into_iter(); cities],
         size: vec![FIRST_LOOKUP; cities],
     };
+    // The exception is the edge that joins the pieces of two fixed ends: it only fits as the last
+    // one, and then it is the only one left.
+    let last_by_itself = matches!(endpoints, EndpointMode::FixedStartAndEnd { .. });
+    let mut missing = cities - 1 - usize::from(last_by_itself);
+    for edge in first {
+        check_stop(stop)?;
+        let [from, to] = edge.map(|city| city as usize);
+        if missing > 0 && pieces.fits(from, to) {
+            pieces.join(from, to);
+            missing -= 1;
+            lookups.remove_if_full(&pieces, [from, to]);
+        }
+    }
+
     // Costs are never negative, so their bits sort like the numbers. Adding 0 turns -0 into 0.
     // Among equal costs, a city keeps its turn until it is done. Otherwise, many cities in one
     // place would all look for a new edge after every single one taken.
@@ -54,23 +78,13 @@ pub(crate) fn greedy_edge_matching<C: Costs>(
         queue.extend(lookups.next(&pieces, from).map(|to| entry(from, to)));
     }
 
-    // The exception is the edge that joins the pieces of two fixed ends: it only fits as the last
-    // one, and then it is the only one left.
-    let last_by_itself = matches!(endpoints, EndpointMode::FixedStartAndEnd { .. });
-    let mut missing = cities - 1 - usize::from(last_by_itself);
     while missing > 0 {
         check_stop(stop)?;
         let Reverse((_, from, to)) = queue.pop().expect("some edge always fits");
         if pieces.fits(from, to) {
             pieces.join(from, to);
             missing -= 1;
-            if let Some(tree) = &mut lookups.tree {
-                for city in [from, to] {
-                    if pieces.free_side(city, ENTER).is_none() {
-                        tree.remove(city);
-                    }
-                }
-            }
+            lookups.remove_if_full(&pieces, [from, to]);
         }
         queue.extend(lookups.next(&pieces, from).map(|to| entry(from, to)));
     }
@@ -92,6 +106,17 @@ struct Lookups<'a, C> {
 }
 
 impl<C: Costs> Lookups<'_, C> {
+    /// No later lookup finds those of the cities that have no free side any more.
+    fn remove_if_full(&mut self, pieces: &Pieces, cities: [usize; 2]) {
+        if let Some(tree) = &mut self.tree {
+            for city in cities {
+                if pieces.free_side(city, ENTER).is_none() {
+                    tree.remove(city);
+                }
+            }
+        }
+    }
+
     /// Where the cheapest edge from `from` leads that fits and was not returned before.
     fn next(&mut self, pieces: &Pieces, from: usize) -> Option<usize> {
         pieces.free_side(from, LEAVE)?;

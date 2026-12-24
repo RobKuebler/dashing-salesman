@@ -1,6 +1,9 @@
 /// Boxes with at most this many cities are not split further.
 const LEAF_CITIES: usize = 6;
 
+pub(crate) const QUADRANTS: [[bool; 2]; 4] =
+    [[false, false], [false, true], [true, false], [true, true]];
+
 /// Finds the nearest cities without looking at all of them, by sorting them into nested boxes.
 ///
 /// It compares squared straight-line distances, calculated with the same steps as the costs. Every
