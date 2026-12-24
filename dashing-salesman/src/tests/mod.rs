@@ -1,6 +1,7 @@
 //! Tests go through the public [`Instance`](crate::Instance) wherever they can. They live inside
 //! the crate so that tests of the search itself can share [`cases`].
 
+mod assignment;
 mod candidates;
 mod cases;
 mod city_prices;

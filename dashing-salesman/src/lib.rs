@@ -14,7 +14,9 @@
 //! # Ok::<(), dashing_salesman::Error>(())
 //! ```
 
+mod assignment;
 mod candidates;
+mod cheapest_arcs;
 mod city_prices;
 mod costs;
 mod dynamic_programming;
