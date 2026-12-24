@@ -85,6 +85,22 @@ const PATHS: [EndpointMode; 5] = [
 
 const MODES: [EndpointMode; 4] = [EndpointMode::RoundTrip, PATHS[1], PATHS[3], PATHS[4]];
 
+/// The same with a random service time per city of up to `most`, which every tour has to pay. Also returns
+/// what they add up to.
+fn with_service_times(case: &Case, most: f64) -> (Case, f64) {
+    let mut random = Random(9);
+    let mut costs = case.costs.clone();
+    let times: Vec<_> = costs.iter().map(|_| random.up_to(most)).collect();
+    for row in &mut costs {
+        row.iter_mut()
+            .zip(&times)
+            .for_each(|(cost, time)| *cost += time);
+    }
+    let name = format!("{}, service times up to {most}", case.name);
+    let case = Case::from_matrix(name, costs, case.endpoints);
+    (case, times.iter().sum())
+}
+
 /// The same costs in another endpoint mode.
 fn with_ends(case: Case, endpoints: EndpointMode) -> Case {
     let name = format!("{}, {endpoints:?}", case.name);
@@ -234,15 +250,14 @@ fn knows_what_a_reversal_changes_before_making_it() {
     }
 }
 
-/// Which searches a matrix gets.
+/// Which searches a matrix gets. Service times cost every tour the same, so they must not change it.
 #[test]
 fn chooses_the_search_by_the_costs() {
-    let choice = |kind, seed, endpoints| {
-        let case = case(kind, 200, seed);
-        let ends = Ends::new(matrix(&case), endpoints);
-        let changed = ends.merged(working_copy(matrix(&case), &ends, Vec::new()));
+    let choice = |case: &Case| {
+        let ends = Ends::new(matrix(case), case.endpoints);
+        let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new()));
         let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-        match Choice::new(matrix(&case), &changed, watch).unwrap() {
+        match Choice::new(matrix(case), &changed, watch).unwrap() {
             Choice::Symmetric { .. } => "symmetric",
             Choice::WithoutReversals(_) => "without reversals",
             Choice::Both(_) => "both",
@@ -253,19 +268,16 @@ fn chooses_the_search_by_the_costs() {
         ("nearly symmetric", "both"),
         ("clusters", "both"),
         ("random costs", "without reversals"),
-        ("distances with a share per city", "without reversals"),
+        ("few connections", "without reversals"),
+        ("distances with a share per city", "both"),
     ] {
-        for seed in 0..5 {
-            let found = choice(kind, seed, EndpointMode::RoundTrip);
-            assert_eq!(found, expected, "{kind}, seed {seed}");
-        }
-        // For paths between clusters, the two bounds are about 7% apart, so it can be either.
-        for endpoints in PATHS.into_iter().filter(|_| kind != "clusters") {
-            assert_eq!(
-                choice(kind, 0, endpoints),
-                expected,
-                "{kind}, {endpoints:?}"
-            );
+        let round_trips = (0..3).map(|seed| case(kind, 100, seed));
+        let paths = PATHS.map(|endpoints| with_ends(case(kind, 100, 0), endpoints));
+        for case in round_trips.chain(paths) {
+            for service in [0.0, 1e5] {
+                let (case, _) = with_service_times(&case, service);
+                assert_eq!(choice(&case), expected, "{}", case.name);
+            }
         }
     }
 }

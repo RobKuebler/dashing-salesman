@@ -31,10 +31,14 @@ const ROUNDS: usize = 300;
 /// seen were about 20, with whole-number costs that are often 0.
 const ABSURD_DETOUR: f64 = 30.0;
 
-/// If the bound from the assignment problem is more than this share below the value of the 1-tree, both
-/// searches are tried. Where the costs are nearly symmetric, a cheapest assignment mostly goes back and
-/// forth between two cities, so its bound is low.
-const FAR_BELOW: f64 = 0.07;
+/// If the bound from the assignment problem is more than this below the value of the 1-tree, both searches
+/// are tried. It is per city, in [units](Guide::unit) of how much the arcs of a city differ, because what
+/// every tour has to pay raises both bounds alike and must not matter.
+///
+/// Where the costs are nearly symmetric, a cheapest assignment mostly goes back and forth between two
+/// cities, so its bound is low. On generated instances with 20 to 200 cities, distances of any kind gave
+/// 0.08 or more, and random costs at most 0.07, or 0.03 from 50 cities on.
+const FAR_BELOW: f64 = 0.05;
 
 /// Finds a very good tour or path. Holds one copy of the matrix, which it rewrites for each search: more
 /// numbers per arc would slow the searches down.
@@ -323,7 +327,7 @@ impl Choice {
         }
         let (prices, bound) = GuidingPrices::of_assignment(costs, watch.stop)?;
         let (guide, value) = prices.improved(costs, watch)?;
-        let far_below = value - bound > FAR_BELOW * value;
+        let far_below = (value - bound) / costs.cities as f64 > FAR_BELOW * guide.unit;
         // The search with reversals needs 4 cities.
         Ok(if far_below && costs.cities > 3 {
             Self::Both(guide)
