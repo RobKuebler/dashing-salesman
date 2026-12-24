@@ -157,7 +157,10 @@ impl<C: Costs> Lookups<'_, C> {
             edges.truncate(count);
         }
         edges.sort_unstable_by(by_cost);
-        edges.into_iter().map(|(_, to)| to).collect()
+        let mut found: Vec<_> = edges.into_iter().map(|(_, to)| to).collect();
+        // It took over the memory of all edges. Kept for every city, that is more than the matrix.
+        found.shrink_to_fit();
+        found
     }
 }
 

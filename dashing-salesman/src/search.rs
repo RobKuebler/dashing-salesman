@@ -625,14 +625,10 @@ impl<'a, C: Costs> Search<'a, C> {
         }
     }
 
-    /// The skew of the edge that begins at `position`. Nobody pays for the locked one.
+    /// The skew of the edge that begins at `position`.
     fn skew_at(&self, position: usize) -> f64 {
         let city = self.tour.city_at(position as u32);
-        let next = self.tour.next(city);
-        if self.is_locked(city, next) {
-            return 0.0;
-        }
-        self.skew(city, next)
+        self.skew(city, self.tour.next(city))
     }
 
     /// What a move that [makes one tour](Exchange::makes_one_tour) saves on top of the mean costs of

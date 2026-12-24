@@ -336,6 +336,33 @@ fn local_kicks_stay_local_despite_the_dummy_city() {
     }
 }
 
+/// The same with a dummy city for each end.
+#[test]
+fn kicks_stay_local_despite_two_dummy_cities() {
+    let costs = (0..400).flat_map(|a| (0..400).map(move |b| f64::from(i32::abs(a - b))));
+    let line = Matrix {
+        costs: costs.collect(),
+        cities: 400,
+        largest: 399.0,
+    };
+    let ends = Ends::new(&line, EndpointMode::FreeEnds).told_apart();
+    let costs = working_copy(&line, &ends, Vec::new());
+    let costs = AveragedArcs::<true>::new(costs, ends, &GO).unwrap();
+    let mut watch = Watch::new(Limit::Kicks(0), &GO);
+    let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
+    let mut search = Search::new(&costs, &candidates, (0..400).chain([401, 400]).collect());
+    while search.next_in_queue().is_some() {}
+    let mut random = Random(1);
+    for _ in 0..1_000 {
+        search.kick(&mut random);
+        let changed = std::iter::from_fn(|| search.next_in_queue()).filter(|&city| city < 400);
+        let changed: Vec<_> = changed.collect();
+        let (first, last) = (changed.iter().min(), changed.iter().max());
+        assert!(last.unwrap() - first.unwrap() < 200, "{changed:?}");
+        search.undo();
+    }
+}
+
 #[test]
 fn a_fixed_number_of_kicks_gives_the_same_result_twice() {
     for_each_case(60..=60, |case| {

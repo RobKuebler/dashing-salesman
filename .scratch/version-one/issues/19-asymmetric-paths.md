@@ -45,6 +45,12 @@ The rule is built as in the spec. Ticket 18 found the same for clusters with ser
 
 **Known weak spot:** if skipping cities forwards costs nothing extra, as on a one-way circle where each step costs the same, a path with free ends and an extra cost per city can end slightly above the optimum. The assignment problem then has several best prices, and may return some that make all forward arcs look equally good.
 
+**Arcs that no path can use can hide a symmetry.** Whether one price per city makes the matrix symmetric is checked on the original matrix, as section 7 says for the choice. If only the arcs into the start or out of the end break that, for example because the user set them to 1e9 one by one, the bounds decide instead. The path stays valid and good, but it can meet the weak spot between clusters above, although a symmetric search would solve it easily. Fixing this needs a check in `equalizing_prices` that leaves out those arcs and does not compare every city with city 0.
+
+**Service times in clusters:** the same weak spot as for round trips, left to ticket 27.
+
+**The glossary** says that the dummy city costs nothing to travel to or from. That stays true for what a path costs, but in the search its edges hold prices, and there can be two dummy cities.
+
 **Optimum missed on small instances** (6 to 14 cities), against dynamic programming:
 
 | | Random costs, 216 cases | Service times, 180 | Nearly symmetric, 180 | Clusters, 180 |

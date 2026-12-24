@@ -6,6 +6,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::cases::{Case, Random, for_each_case};
+use super::memory::most_held;
 use super::tour::random_exchange;
 use crate::asymmetric::{
     AveragedArcs, Choice, Ends, GuidingPrices, PricedArcs, add_prices, prices_for_path,
@@ -301,7 +302,8 @@ fn a_dear_start_does_not_make_the_dummy_city_dear() {
     assert!(costs.largest() < 1e7, "{}", costs.largest());
 }
 
-/// Whatever the user enters for arcs that no path can use, the result stays the same.
+/// Whatever the user enters for arcs that no path can use, the result stays the same. The exception, which
+/// is not tested here: they can hide that one price per city makes the matrix symmetric.
 #[test]
 fn arcs_into_the_start_and_out_of_the_end_do_not_matter() {
     for kind in ["nearly symmetric", "random costs"] {
@@ -381,6 +383,27 @@ fn all_searches_share_one_matrix() {
         let last = ends.merged(working_copy(original, &ends, averaged.into_memory()));
         assert_eq!(last.costs.as_ptr(), place, "{endpoints:?}");
         assert!(bits(&last.costs) == expected, "{endpoints:?}");
+    }
+}
+
+/// In the whole search, on top of the one of the instance. The rest needs little.
+#[test]
+fn the_search_holds_one_matrix() {
+    for (kind, endpoints) in [
+        "distances with a service time",
+        "nearly symmetric",
+        "random costs",
+    ]
+    .into_iter()
+    .flat_map(|kind| MODES.map(|mode| (kind, mode)))
+    {
+        let case = with_ends(case(kind, 300, 0), endpoints);
+        let most = most_held(|| {
+            let trip = case.instance.search(Limit::Kicks(20), 1, None, &GO);
+            case.check(&trip.unwrap());
+        });
+        let matrices = most as f64 / (8.0 * 300.0 * 300.0);
+        assert!((1.0..1.7).contains(&matrices), "{}: {matrices}", case.name);
     }
 }
 
@@ -548,5 +571,28 @@ fn stops_during_setup_and_search() {
             search.join().unwrap()
         });
         assert_eq!(result, Err(Error::Stopped));
+    }
+}
+
+/// Every kind of search has to notice it. Otherwise this test would never end.
+#[test]
+fn stops_every_search_for_paths() {
+    for (kind, endpoints) in [
+        "distances with a service time",
+        "nearly symmetric",
+        "random costs",
+    ]
+    .into_iter()
+    .flat_map(|kind| PATHS.map(|mode| (kind, mode)))
+    {
+        let case = with_ends(case(kind, 100, 0), endpoints);
+        let stop = AtomicBool::new(false);
+        let result = thread::scope(|scope| {
+            let search = scope.spawn(|| case.instance.solve(Duration::MAX, 0, None, &stop));
+            thread::sleep(Duration::from_millis(300));
+            stop.store(true, Ordering::Relaxed);
+            search.join().unwrap()
+        });
+        assert_eq!(result, Err(Error::Stopped), "{}", case.name);
     }
 }
