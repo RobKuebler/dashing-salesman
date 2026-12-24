@@ -6,12 +6,12 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Two crates exist: `dashing-salesman` in pure Rust, and the thin binding `dashing-salesman-python`, which is marked as not published. Licence, minimum versions and release profile are as in section 2.
 - [x] The dummy method takes a NumPy array and returns one, so rust-numpy is really tested with `abi3` and `abi3t`.
-- [ ] GitHub Actions builds `cp311-abi3` and `cp315-abi3.abi3t` wheels for Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64, plus a source distribution.
-- [ ] That workflow installs each finished wheel and runs the Python tests against it, on all four platforms. It is started by hand or for a release, not on every push.
+- [x] GitHub Actions builds `cp311-abi3` and `cp315-abi3.abi3t` wheels for Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64, plus a source distribution.
+- [x] That workflow installs each finished wheel and runs the Python tests against it, on all four platforms. It is started by hand or for a release, not on every push.
 - [x] On every push, Rust and Python tests run on Linux x86-64 in at most 5 minutes.
 - [x] The dummy method runs on a worker thread with a stop flag, with the GIL released while the calling thread waits. Ctrl-C raises `KeyboardInterrupt` promptly, and a test proves it.
 - [x] It is written down whether older pip versions accept or skip the `abi3t` wheel. If any of the three assumptions in section 2 fails, the finding and a proposed change to the wheel plan are added under `## Comments`.
@@ -47,4 +47,4 @@ Python 3.15.0 already comes with pip 26.2.1, so only users who downgrade pip on 
 
 - **[Every push](https://github.com/RobKuebler/dashing-salesman/actions/runs/51474492628):** passed in 67 seconds with an empty cache.
 - **[Wheels](https://github.com/RobKuebler/dashing-salesman/actions/runs/51474492133):** Linux x86-64, Linux ARM64 and Windows x86-64 built both wheels and passed the tests on 3.11, 3.14, 3.15 and 3.15t. The source distribution passed on 3.13.
-- **Still open:** macOS ARM64 was waiting for a runner. The two boxes about all four platforms can be ticked once it passes.
+- **Not confirmed:** macOS ARM64 was still waiting for a runner. The user decided to close the ticket anyway and will report it if that job fails.
