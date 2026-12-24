@@ -244,6 +244,18 @@ struct PricedSearch {
     limit: f64,
 }
 
+/// Collects all edges up to a limit from one city to those in a stretch of the list.
+struct Collection<'a> {
+    city: u32,
+    at: [f64; 2],
+    price: f64,
+    within: Range<u32>,
+    limit: f64,
+    /// Stops once there are more than this many in `found`.
+    most: usize,
+    found: &'a mut Vec<[u32; 2]>,
+}
+
 impl<'a> PricedKdTree<'a> {
     /// `places` says where each city is in the list. No city may have been removed from `tree`.
     pub(crate) fn new(tree: &'a KdTree, prices: &[f64], places: &[u32]) -> Self {
@@ -293,6 +305,58 @@ impl<'a> PricedKdTree<'a> {
         search.found
     }
 
+    /// Adds every edge from `city` to a city in the stretch `within` to `found` that costs at most
+    /// `limit` with prices. Stops once there are more than `most` in `found`. `city` itself must not be
+    /// in the stretch.
+    pub(crate) fn edges_up_to<R: Rounding>(
+        &self,
+        city: usize,
+        within: Range<u32>,
+        limit: f64,
+        most: usize,
+        found: &mut Vec<[u32; 2]>,
+    ) {
+        let place = self.tree.places[city];
+        debug_assert!(!within.contains(&self.cities[place].places[0]));
+        let mut collection = Collection {
+            city: city as u32,
+            at: self.tree.cities[place].0,
+            price: self.cities[place].lowest_price,
+            within,
+            limit,
+            most,
+            found,
+        };
+        self.collect::<R>(0, &mut collection);
+    }
+
+    fn collect<R: Rounding>(&self, region: usize, collection: &mut Collection) {
+        if collection.found.len() > collection.most {
+            return;
+        }
+        let offset = self.tree.regions[region].offset_from(collection.at);
+        if collection.cost::<R>(offset, self.regions[region]) > collection.limit {
+            return;
+        }
+        let region = &self.tree.regions[region];
+        if let Some(halves) = region.halves {
+            halves
+                .into_iter()
+                .for_each(|half| self.collect::<R>(half, collection));
+            return;
+        }
+        for place in region.first..region.first + region.left {
+            let (position, city) = self.tree.cities[place];
+            let offset = [0, 1].map(|axis| position[axis] - collection.at[axis]);
+            let label = self.cities[place];
+            // Outside of the stretch the cost is infinite, but the limit can be too.
+            let inside = collection.within.contains(&label.places[0]);
+            if inside && collection.cost::<R>(offset, label) <= collection.limit {
+                collection.found.push([collection.city, city as u32]);
+            }
+        }
+    }
+
     fn look_into<R: Rounding>(&self, region: usize, search: &mut PricedSearch) {
         let region = &self.tree.regions[region];
         let Some(halves) = region.halves else {
@@ -330,6 +394,18 @@ impl PricedSearch {
     fn cost<R: Rounding>(&self, offset: [f64; 2], label: Label) -> f64 {
         let [first, last] = label.places;
         if self.left_out.start <= first && last < self.left_out.end {
+            return f64::INFINITY;
+        }
+        length::<R>(offset) + (self.price + label.lowest_price)
+    }
+}
+
+impl Collection<'_> {
+    /// The same as [`PricedSearch::cost`], but infinite outside of the stretch.
+    #[inline]
+    fn cost<R: Rounding>(&self, offset: [f64; 2], label: Label) -> f64 {
+        let [first, last] = label.places;
+        if last < self.within.start || self.within.end <= first {
             return f64::INFINITY;
         }
         length::<R>(offset) + (self.price + label.lowest_price)

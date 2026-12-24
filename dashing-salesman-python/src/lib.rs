@@ -66,6 +66,16 @@ where
     })
 }
 
+/// Reads the argument `time_budget`.
+fn seconds(value: &Bound<'_, PyAny>) -> PyResult<Duration> {
+    let seconds: f64 = number("time_budget", value)?;
+    Duration::try_from_secs_f64(seconds).map_err(|_| {
+        PyValueError::new_err(format!(
+            "time_budget is {seconds}, but must be a finite number of seconds from 0"
+        ))
+    })
+}
+
 /// Turns the argument `name` into an array of `f64` whose rows lie one after the other. It only
 /// copies if the argument is not such an array already.
 fn array<'py>(name: &str, value: &Bound<'py, PyAny>) -> PyResult<PyReadonlyArrayDyn<'py, f64>> {
@@ -170,16 +180,14 @@ fn move_rule(name: &str) -> PyResult<Move> {
 
 #[pymodule(name = "dashing_salesman")]
 mod python {
-    use std::time::Duration;
-
     use dashing_salesman::Metric;
     use numpy::{IntoPyArray, PyArray1, PyUntypedArrayMethods};
     use pyo3::exceptions::PyValueError;
     use pyo3::prelude::*;
 
     use super::{
-        array, city_numbers, endpoint_mode, initial, interruptible, move_rule, number, to_python,
-        wrong_shape,
+        array, city_numbers, endpoint_mode, initial, interruptible, move_rule, number, seconds,
+        to_python, wrong_shape,
     };
 
     /// A set of cities, the cost of travelling between each pair, and an endpoint mode.
@@ -280,18 +288,40 @@ mod python {
             seed: Option<Bound<'_, PyAny>>,
             threads: Option<Bound<'_, PyAny>>,
         ) -> PyResult<Trip> {
-            let seconds: f64 = number("time_budget", time_budget)?;
-            let time_budget = Duration::try_from_secs_f64(seconds).map_err(|_| {
-                PyValueError::new_err(format!(
-                    "time_budget is {seconds}, but must be a finite number of seconds from 0"
-                ))
-            })?;
+            let time_budget = seconds(time_budget)?;
             let seed = seed.map_or(Ok(0), |seed| number("seed", &seed))?;
             let threads = threads
                 .map(|threads| number("threads", &threads))
                 .transpose()?;
             let trip = interruptible(py, |stop| self.0.solve(time_budget, seed, threads, stop))?;
             Ok(Trip::new(py, trip))
+        }
+
+        /// Looks for an optimal tour and a proof that no cheaper one exists. If time_budget, in
+        /// seconds, runs out before that, it returns the best tour so far, a lower bound and the gap
+        /// between them. If the time is too short to build any tour and to compare all pairs of
+        /// cities once, it takes longer.
+        ///
+        /// Without a time_budget, it runs until there is a proof. Only if so many edges could be part
+        /// of a better tour that a proof is out of reach, it stops early. That is typical for
+        /// instances with more than about 1,000 cities.
+        ///
+        /// Works only for round trips of symmetric instances so far.
+        #[pyo3(signature = (time_budget=None))]
+        fn solve_exact(
+            &self,
+            py: Python<'_>,
+            time_budget: Option<Bound<'_, PyAny>>,
+        ) -> PyResult<ExactTrip> {
+            let time_budget = time_budget.map(|budget| seconds(&budget)).transpose()?;
+            let trip = interruptible(py, |stop| self.0.solve_exact(time_budget, stop))?;
+            Ok(ExactTrip {
+                order: city_array(py, trip.order),
+                cost: trip.cost,
+                lower_bound: trip.lower_bound,
+                gap_percent: trip.gap_percent,
+                proven_optimal: trip.proven_optimal,
+            })
         }
 
         /// Calculates a cost that no tour or path of this instance can beat. The same instance always
@@ -402,11 +432,36 @@ mod python {
 
     impl Trip {
         fn new(py: Python<'_>, trip: dashing_salesman::Trip) -> Self {
-            let order: Vec<i64> = trip.order.into_iter().map(|city| city as i64).collect();
             Self {
-                order: order.into_pyarray(py).unbind(),
+                order: city_array(py, trip.order),
                 cost: trip.cost,
             }
         }
+    }
+
+    /// The best tour that an exact solve found, and what it could prove about it.
+    #[pyclass(frozen, module = "dashing_salesman")]
+    struct ExactTrip {
+        /// The cities as they are visited, without the first city repeated at the end.
+        #[pyo3(get)]
+        order: Py<PyArray1<i64>>,
+        #[pyo3(get)]
+        cost: f64,
+        /// A cost that no tour of the instance can beat.
+        #[pyo3(get)]
+        lower_bound: f64,
+        /// How far cost is above lower_bound, as a percentage of lower_bound. Infinite if only
+        /// lower_bound is 0.
+        #[pyo3(get)]
+        gap_percent: f64,
+        /// Whether it is proven that no cheaper tour exists. With fractional costs, or if a tour costs
+        /// 2**53 or more, it means that none is cheaper by more than one billionth of cost.
+        #[pyo3(get)]
+        proven_optimal: bool,
+    }
+
+    fn city_array(py: Python<'_>, order: Vec<usize>) -> Py<PyArray1<i64>> {
+        let order: Vec<i64> = order.into_iter().map(|city| city as i64).collect();
+        order.into_pyarray(py).unbind()
     }
 }
