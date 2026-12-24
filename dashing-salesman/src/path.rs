@@ -108,6 +108,8 @@ impl<C, const LOCKED: bool, const DUMMY: bool> Path<'_, C, LOCKED, DUMMY> {
 }
 
 impl<C: Costs, const LOCKED: bool, const DUMMY: bool> Costs for Path<'_, C, LOCKED, DUMMY> {
+    type Rounding = C::Rounding;
+
     const SYMMETRIC: bool = C::SYMMETRIC;
 
     fn cities(&self) -> usize {

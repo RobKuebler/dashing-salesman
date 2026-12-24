@@ -266,8 +266,12 @@ mod python {
         /// returns at once, otherwise it uses all the time. If that is too short to build any
         /// tour, it takes longer.
         ///
-        /// threads is the number of threads to use, by default one per physical core. The same
-        /// seed need not give the same result twice, because the search depends on the clock.
+        /// threads is the number of threads to use, by default one per physical core. Only round
+        /// trips given as coordinates with at least 10,000 cities use more than one, and at most
+        /// one per 1,000 cities. Everything else runs on one, whatever threads says.
+        ///
+        /// The same seed need not give the same result twice, because the search depends on the
+        /// clock.
         #[pyo3(signature = (time_budget, seed=None, threads=None), text_signature = "($self, time_budget, seed=0, threads=None)")]
         fn solve(
             &self,

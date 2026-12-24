@@ -29,6 +29,8 @@ mod kd_tree;
 mod long_edges;
 mod nearest_city;
 mod path;
+mod physical_cores;
+mod pieces;
 mod random;
 mod search;
 mod solve;

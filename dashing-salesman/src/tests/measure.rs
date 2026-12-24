@@ -45,7 +45,9 @@ fn measure_speed() {
     for_each_file(|file, instance| {
         let time = |kicks| {
             let began = Instant::now();
-            instance.search(Limit::Kicks(kicks), 1, &GO).unwrap();
+            instance
+                .search(Limit::Kicks(kicks), 1, Some(1), &GO)
+                .unwrap();
             began.elapsed().as_secs_f64()
         };
         let setup = time(0);
@@ -87,7 +89,7 @@ fn measure_cost() {
     for_each_file(|file, instance| {
         for kicks in [KICKS / 10, KICKS] {
             let cost = |seed| {
-                let trip = instance.search(Limit::Kicks(kicks), seed, &GO);
+                let trip = instance.search(Limit::Kicks(kicks), seed, Some(1), &GO);
                 trip.unwrap().cost
             };
             println!("{file}: {:?} after {kicks} kicks", [1, 2, 3].map(cost));

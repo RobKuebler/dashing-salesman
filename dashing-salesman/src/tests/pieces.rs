@@ -1,0 +1,392 @@
+//! Calls the search on several threads directly, because `solve` only uses it from 10,000 cities on.
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use super::cases::Random as Coordinate;
+use crate::candidates::Candidates;
+use crate::costs::{Coordinates, Costs, Priced, Rounding, ToNearest, Unrounded, Up};
+use crate::path::Path;
+use crate::pieces::{improve_pieces, search_in_pieces};
+use crate::random::Random;
+use crate::search::{Cooling, Search, find_order};
+use crate::watch::{Limit, Watch};
+use crate::{EndpointMode, Error};
+
+static GO: AtomicBool = AtomicBool::new(false);
+const HOUR: Duration = Duration::from_secs(3600);
+
+/// Cities all over the place, in 5 clusters, in 7 places, and on a line.
+fn instances(cities: usize) -> [Vec<[f64; 2]>; 4] {
+    let mut random = Coordinate(cities as u64);
+    let centers = [0; 5].map(|_| [0; 2].map(|_| random.up_to(1e6)));
+    let mut place = |city: usize| [0; 2].map(|axis| random.up_to(1e6) + (axis * city) as f64);
+    let anywhere = (0..cities).map(&mut place).collect();
+    let clusters = (0..cities).map(|city| {
+        let ([x, y], [dx, dy]) = (centers[city % 5], place(city));
+        [x + dx / 100.0, y + dy / 100.0]
+    });
+    let clusters = clusters.collect();
+    let few_places = (0..cities).map(|city| [(city % 7) as f64, 0.0]).collect();
+    let line = (0..cities).map(|city| [city as f64, 0.0]).collect();
+    [anywhere, clusters, few_places, line]
+}
+
+fn costs_of<R: Rounding>(xy: &[[f64; 2]]) -> Coordinates<R> {
+    Coordinates::new(xy.to_vec(), 2e6)
+}
+
+fn solve<R: Rounding>(
+    xy: &[[f64; 2]],
+    threads: usize,
+    limit: Limit,
+    stop: &AtomicBool,
+) -> Result<Vec<usize>, Error> {
+    let watch = &mut Watch::new(limit, stop);
+    find_order(
+        &costs_of::<R>(xy),
+        EndpointMode::RoundTrip,
+        threads,
+        watch,
+        1,
+    )
+}
+
+fn cost(costs: &impl Costs, order: &[usize]) -> f64 {
+    let next = order.iter().cycle().skip(1);
+    let edges = order.iter().zip(next);
+    edges.map(|(&a, &b)| costs.cost_without_prices(a, b)).sum()
+}
+
+fn sorted(order: &[usize]) -> Vec<usize> {
+    let mut cities = order.to_vec();
+    cities.sort_unstable();
+    cities
+}
+
+fn priced<R: Rounding>(costs: &Coordinates<R>) -> Priced<'_, Coordinates<R>> {
+    let mut random = Random(2);
+    let prices = (0..costs.cities()).map(|_| 1e4 * random.unit());
+    Priced::new(costs, prices.collect())
+}
+
+/// Always at the same temperature, in mean edges.
+fn cooling(start: f64) -> Cooling {
+    Cooling {
+        began: Duration::ZERO,
+        start,
+    }
+}
+
+fn check_pieces<R: Rounding>(xy: &[[f64; 2]], threads: usize, order: &[usize]) {
+    let costs = &costs_of::<R>(xy);
+    let priced = &priced(costs);
+    let watch = &mut Watch::new(Limit::Kicks(100), &GO);
+    let candidates = Candidates::new(priced, watch).unwrap().unwrap();
+    // At half of the time, and only gains count.
+    let (random, cold) = (&mut Random(3), cooling(1e-9));
+    let pieces = improve_pieces(
+        priced,
+        &candidates,
+        order,
+        threads,
+        cold,
+        20,
+        0.5,
+        watch,
+        random,
+    );
+    let (found, kicks) = pieces.unwrap();
+    assert_eq!(kicks, 50);
+    assert_eq!(found.len(), xy.len());
+    for piece in 0..threads {
+        let cut = |piece| piece * xy.len() / threads;
+        let range = cut(piece)..cut(piece + 1);
+        let (before, after) = (&order[range.clone()], &found[range]);
+        assert_eq!(sorted(before), sorted(after));
+        assert_eq!((before[0], before.last()), (after[0], after.last()));
+    }
+    let (before, after) = (cost(costs, order), cost(costs, &found));
+    assert!(after <= before * (1.0 + 1e-12), "from {before} to {after}");
+}
+
+#[test]
+fn pieces_keep_their_cities_and_ends_and_get_cheaper() {
+    for (cities, threads) in [(10, 1), (20, 2), (97, 4), (300, 7), (300, 30)] {
+        for xy in instances(cities) {
+            let mut order: Vec<_> = (0..cities).collect();
+            check_pieces::<Unrounded>(&xy, threads, &order);
+            check_pieces::<ToNearest>(&xy, threads, &order);
+            check_pieces::<Up>(&xy, threads, &order);
+            // Cities with similar numbers then lie in different pieces.
+            order.sort_by_key(|city| (city * 37) % 101);
+            check_pieces::<Unrounded>(&xy, threads, &order);
+        }
+    }
+}
+
+#[test]
+fn pieces_keep_the_candidates_inside_and_get_others_close_by() {
+    for (cities, count) in [(300, 100), (300, 10)] {
+        // On a circle, the ends of a piece with 100 cities are close together.
+        let circle = (0..cities).map(|city| {
+            let angle = std::f64::consts::TAU * city as f64 / cities as f64;
+            [1e6 * angle.cos(), 1e6 * angle.sin()]
+        });
+        for xy in instances(cities).into_iter().chain([circle.collect()]) {
+            let costs = &costs_of::<Unrounded>(&xy);
+            let priced = &priced(costs);
+            let watch = &mut Watch::new(Limit::Kicks(0), &GO);
+            let whole = Candidates::new(priced, watch).unwrap().unwrap();
+            // Every third city from the back, so that own numbers and places differ.
+            let inside: Vec<_> = (0..count as u32).map(|number| 3 * number).collect();
+            let order: Vec<_> = (0..count).rev().collect();
+            let (part, prices) = priced.part(&inside);
+            let part = &Priced::new(&part, prices);
+            let path = &Path::between(part, count - 1, 0);
+            let number =
+                |city: u32| (city % 3 == 0 && city < 3 * count as u32).then_some(city as usize / 3);
+            let piece = whole.within(path, &inside, number, &order);
+            for city in 0..count {
+                let row = piece.of(city as u32);
+                assert_eq!(row.len(), 8);
+                assert!(row.is_sorted_by(|a, b| a.0 <= b.0));
+                let others: Vec<_> = row.iter().map(|&(_, other)| other as usize).collect();
+                let locked = [count - 1, 0].contains(&city).then(|| count - 1 - city);
+                for (i, &(cost, other)) in row.iter().enumerate() {
+                    let other = other as usize;
+                    assert!(
+                        other != city && Some(other) != locked && !others[..i].contains(&other)
+                    );
+                    assert_eq!(cost, priced.cost(3 * city, 3 * other));
+                }
+                let kept = whole
+                    .of(3 * city as u32)
+                    .iter()
+                    .filter_map(|&(_, other)| number(other));
+                let kept: Vec<_> = kept.filter(|&other| Some(other) != locked).collect();
+                assert!(kept.iter().all(|other| others.contains(other)));
+                // Everything else is at most 8 steps away, or 9 with the locked edge between.
+                let far = |other: &&usize| !kept.contains(other) && other.abs_diff(city) > 9;
+                assert_eq!(others.iter().find(far), None);
+            }
+        }
+    }
+}
+
+#[test]
+fn every_piece_has_its_own_seed() {
+    // Three times the same 200 cities, far apart.
+    let [xy, ..] = instances(200);
+    let copies = (0..600).map(|city| {
+        let [x, y] = xy[city % 200].map(f64::floor);
+        [x + 1e8 * (city / 200) as f64, y]
+    });
+    let costs = &Coordinates::<Unrounded>::new(copies.collect(), 3e8);
+    let priced = &Priced::new(costs, vec![0.0; 600]);
+    // More would lead to the best order each time.
+    let watch = &mut Watch::new(Limit::Kicks(1), &GO);
+    // All of the same copy, so that the copies do not differ.
+    let nearest = |city: usize| {
+        let first = city - city % 200;
+        let mut others: Vec<_> = (first..first + 200)
+            .filter(|&other| other != city)
+            .collect();
+        others.sort_by(|&a, &b| priced.cost(city, a).total_cmp(&priced.cost(city, b)));
+        others.truncate(8);
+        others
+    };
+    let candidates = Candidates::starting_with(priced, nearest, watch);
+    let candidates = candidates.unwrap().unwrap();
+    let order: Vec<_> = (0..600).collect();
+    let (random, cold) = (&mut Random(3), cooling(1e-9));
+    let found = improve_pieces(priced, &candidates, &order, 3, cold, 0, 0.0, watch, random);
+    let (found, _) = found.unwrap();
+    let mut copies: Vec<Vec<_>> = (found.chunks(200))
+        .map(|piece| piece.iter().map(|city| city % 200).collect())
+        .collect();
+    copies.sort_unstable();
+    copies.dedup();
+    assert_eq!(copies.len(), 3);
+}
+
+/// With fewer than 8 candidates for each city, the search would mix up their costs. It then repairs a
+/// kick without end, and remembers every step of that until the memory is full.
+#[test]
+#[should_panic(expected = "a piece needs at least 10 cities")]
+fn refuses_pieces_that_are_too_small() {
+    let [xy, ..] = instances(29);
+    let _ = solve::<Unrounded>(&xy, 3, Limit::Kicks(5), &GO);
+}
+
+/// The first piece is a millionth of the size of the second one. Compared to the whole tour, all of
+/// its edges cost nothing, so it accepts every kick.
+#[test]
+fn all_pieces_measure_in_mean_edges_of_the_whole_tour() {
+    let [xy, ..] = instances(100);
+    let good = solve::<Unrounded>(&xy, 1, Limit::Kicks(200), &GO).unwrap();
+    let small = xy.iter().map(|&place| place.map(|x| x / 1e6));
+    let large = xy.iter().map(|&[x, y]| [x + 1e7, y]);
+    let costs = &Coordinates::<Unrounded>::new(small.chain(large).collect(), 2e7);
+    let priced = &Priced::new(costs, vec![0.0; 200]);
+    let watch = &mut Watch::new(Limit::Kicks(100), &GO);
+    let candidates = Candidates::new(priced, watch).unwrap().unwrap();
+    let order = [good.clone(), good.iter().map(|city| city + 100).collect()].concat();
+    let (random, cool) = (&mut Random(3), cooling(1e-3));
+    let found = improve_pieces(priced, &candidates, &order, 2, cool, 0, 0.5, watch, random);
+    let (found, _) = found.unwrap();
+    let growth = |piece: std::ops::Range<usize>| {
+        let cost = |order: &[usize]| {
+            let edges = order.windows(2).map(|edge| costs.cost(edge[0], edge[1]));
+            edges.sum::<f64>()
+        };
+        cost(&found[piece.clone()]) / cost(&order[piece])
+    };
+    let [small, large] = [growth(0..100), growth(100..200)];
+    assert!(small > 1.01 && large < 1.001, "{small} and {large}");
+}
+
+#[test]
+fn long_edges_of_a_piece_are_long_for_the_whole_tour() {
+    let [_, clusters, ..] = instances(100);
+    let costs = &costs_of::<Unrounded>(&clusters);
+    let watch = &mut Watch::new(Limit::Kicks(0), &GO);
+    let candidates = Candidates::new(costs, watch).unwrap().unwrap();
+    // One cluster after the other.
+    let mut order: Vec<_> = (0..100).collect();
+    order.sort_by_key(|city| city % 5);
+    let mut search = Search::new(costs, &candidates, order);
+    search.find_long_edges();
+    assert!(!search.long_edges().is_empty());
+    // The other 100 edges are much longer.
+    search.belongs_to(1e9, 200);
+    search.find_long_edges();
+    assert!(search.long_edges().is_empty());
+}
+
+/// With 2 kicks, the pieces get one in the first round and one in the third, and the whole tour gets
+/// none. So if the cuts stayed in one place, no edge there could change.
+#[test]
+fn every_round_cuts_at_new_places() {
+    let [xy, ..] = instances(300);
+    let costs = &costs_of::<Unrounded>(&xy);
+    let priced = &priced(costs);
+    let watch = &mut Watch::new(Limit::Kicks(2), &GO);
+    let candidates = Candidates::new(priced, watch).unwrap().unwrap();
+    let start: Vec<_> = (0..300).collect();
+    let (random, cold) = (&mut Random(1), cooling(1e-9));
+    let order = search_in_pieces(priced, &candidates, start, 30, cold, watch, random).unwrap();
+    let next = order.iter().cycle().skip(1);
+    let edges: Vec<_> = order.iter().zip(next).map(|(&a, &b)| [a, b]).collect();
+    let kept = |cut: &usize| {
+        let edge = [(cut + 299) % 300, *cut];
+        edges.contains(&edge) || edges.contains(&[edge[1], edge[0]])
+    };
+    let count = (0..300).step_by(10).filter(kept).count();
+    assert!(count < 25, "{count} of 30");
+}
+
+/// Some costs take longer than others, so the threads finish in any order.
+struct Uneven;
+
+impl Rounding for Uneven {
+    fn round(distance: f64) -> f64 {
+        static CALLS: AtomicUsize = AtomicUsize::new(0);
+        if CALLS.fetch_add(1, Ordering::Relaxed) % 5_000 == 0 {
+            thread::sleep(Duration::from_millis(1));
+        }
+        distance
+    }
+}
+
+#[test]
+fn a_fixed_number_of_kicks_and_threads_gives_the_same_result_twice() {
+    for xy in instances(300) {
+        // Down to fewer kicks than there are steps.
+        for kicks in [0, 1, 3, 200] {
+            let limit = Limit::Kicks(kicks);
+            let order = solve::<Unrounded>(&xy, 3, limit, &GO).unwrap();
+            assert!(sorted(&order).into_iter().eq(0..300));
+            assert_eq!(solve::<Uneven>(&xy, 3, limit, &GO), Ok(order));
+        }
+    }
+}
+
+/// So hot that every kick counts, until the last one.
+#[test]
+fn never_returns_a_worse_tour_than_the_one_before_the_pieces() {
+    for xy in instances(200) {
+        let costs = &costs_of::<Unrounded>(&xy);
+        let priced = &priced(costs);
+        for kicks in [2, 50, 200] {
+            let watch = &mut Watch::new(Limit::Kicks(kicks), &GO);
+            let start = find_order(costs, EndpointMode::RoundTrip, 1, watch, 1).unwrap();
+            let candidates = Candidates::new(priced, watch).unwrap().unwrap();
+            let before = cost(costs, &start);
+            let (random, hot) = (&mut Random(1), cooling(1e9));
+            let order =
+                search_in_pieces(priced, &candidates, start, 3, hot, watch, random).unwrap();
+            assert!(sorted(&order).into_iter().eq(0..200));
+            assert!(cost(costs, &order) <= before * (1.0 + 1e-12));
+        }
+    }
+}
+
+#[test]
+fn the_time_budget_and_the_stop_flag_end_all_threads() {
+    let [xy, ..] = instances(300);
+    let (began, budget) = (Instant::now(), Duration::from_millis(500));
+    let order = solve::<Unrounded>(&xy, 3, Limit::Time { began, budget }, &GO).unwrap();
+    assert!(sorted(&order).into_iter().eq(0..300));
+    let elapsed = began.elapsed();
+    assert!(budget <= elapsed && elapsed < 2 * budget, "{elapsed:?}");
+
+    let stop = AtomicBool::new(false);
+    let began = Instant::now();
+    let budget_of_an_hour = Limit::Time {
+        began,
+        budget: HOUR,
+    };
+    let result = thread::scope(|scope| {
+        let search = scope.spawn(|| solve::<Unrounded>(&xy, 3, budget_of_an_hour, &stop));
+        // By now, the threads search their pieces.
+        thread::sleep(budget);
+        stop.store(true, Ordering::Relaxed);
+        search.join().unwrap()
+    });
+    assert_eq!(result, Err(Error::Stopped));
+    assert!(began.elapsed() < 2 * budget);
+}
+
+/// Panics once in the middle of the search, on one of the threads.
+struct Panics;
+
+impl Rounding for Panics {
+    fn round(distance: f64) -> f64 {
+        static CALLS: AtomicUsize = AtomicUsize::new(0);
+        // The threads for the pieces have no name.
+        if thread::current().name().is_none() && CALLS.fetch_add(1, Ordering::Relaxed) == 100_000 {
+            panic!("this panic belongs to the test");
+        }
+        distance
+    }
+}
+
+#[test]
+fn a_panic_on_one_thread_ends_the_call() {
+    let [xy, ..] = instances(300);
+    let began = Instant::now();
+    let limit = Limit::Time {
+        began,
+        budget: HOUR,
+    };
+    let result = catch_unwind(AssertUnwindSafe(|| solve::<Panics>(&xy, 3, limit, &GO)));
+    let message = result.unwrap_err();
+    assert_eq!(
+        message.downcast_ref(),
+        Some(&"this panic belongs to the test")
+    );
+    assert!(began.elapsed() < Duration::from_secs(30));
+}

@@ -5,7 +5,10 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 
 /// Cost access for algorithms, resolved at compile time.
-pub(crate) trait Costs {
+pub(crate) trait Costs: Sync {
+    /// What the metric does with distances. Means nothing for a matrix.
+    type Rounding: Rounding;
+
     /// Whether both directions between two cities always cost the same.
     const SYMMETRIC: bool;
 
@@ -80,6 +83,8 @@ impl<R> Coordinates<R> {
 }
 
 impl<R: Rounding> Costs for Coordinates<R> {
+    type Rounding = R;
+
     const SYMMETRIC: bool = true;
 
     fn cities(&self) -> usize {
@@ -103,7 +108,7 @@ impl<R: Rounding> Costs for Coordinates<R> {
 }
 
 /// What a metric does with the straight-line distance.
-pub(crate) trait Rounding {
+pub(crate) trait Rounding: Sync {
     fn round(distance: f64) -> f64;
 }
 
@@ -160,6 +165,8 @@ pub(crate) struct Matrix<const SYMMETRIC: bool> {
 }
 
 impl<const SYMMETRIC: bool> Costs for Matrix<SYMMETRIC> {
+    type Rounding = Unrounded;
+
     const SYMMETRIC: bool = SYMMETRIC;
 
     fn cities(&self) -> usize {
@@ -193,9 +200,21 @@ impl<'a, C: Costs> Priced<'a, C> {
             largest: costs.largest() + 2.0 * largest_price,
         }
     }
+
+    /// The costs and prices of some real cities. City `i` is the one that was `cities[i]`. Only for
+    /// coordinates.
+    pub(crate) fn part(&self, cities: &[u32]) -> (Coordinates<C::Rounding>, Vec<f64>) {
+        let xy = self.costs.coordinates().expect("there are coordinates");
+        let xy = cities.iter().map(|&city| xy[city as usize]).collect();
+        let prices = cities.iter().map(|&city| self.prices[city as usize]);
+        let costs = Coordinates::new(xy, self.costs.largest());
+        (costs, prices.collect())
+    }
 }
 
 impl<C: Costs> Costs for Priced<'_, C> {
+    type Rounding = C::Rounding;
+
     const SYMMETRIC: bool = C::SYMMETRIC;
 
     fn cities(&self) -> usize {

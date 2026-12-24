@@ -13,6 +13,7 @@ use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::instance::EndpointMode;
 use crate::long_edges::LongEdges;
 use crate::path::with_round_trip;
+use crate::pieces::search_in_pieces;
 use crate::random::Random;
 use crate::tour::{Exchange, MAX_EDGES, Tour};
 use crate::watch::{Limit, Watch};
@@ -42,9 +43,12 @@ const KICKS_PER_MILLISECOND: f64 = 20.0;
 
 /// Finds a very good tour or path for a symmetric instance. Paths need at least 6 cities,
 /// because a kick would not find four places to cut in shorter ones.
+///
+/// Several `threads` only work for round trips with coordinates and at least 10 cities per thread.
 pub(crate) fn find_order<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,
+    threads: usize,
     watch: &mut Watch,
     seed: u64,
 ) -> Result<Vec<usize>, Error> {
@@ -53,7 +57,7 @@ pub(crate) fn find_order<C: Costs>(
         greedy_edge_matching_after(costs, endpoints, first, stop)
     };
     with_round_trip!(costs, endpoints, tour_costs, open => {
-        find_tour(tour_costs, start, watch, seed).map(open)
+        find_tour(tour_costs, start, threads, watch, seed).map(open)
     })
 }
 
@@ -62,6 +66,7 @@ pub(crate) fn find_order<C: Costs>(
 fn find_tour<C: Costs>(
     costs: &C,
     start: impl Fn(&[[u32; 2]], &AtomicBool) -> Result<Vec<usize>, Error>,
+    threads: usize,
     watch: &mut Watch,
     seed: u64,
 ) -> Result<Vec<usize>, Error> {
@@ -72,13 +77,17 @@ fn find_tour<C: Costs>(
         Ok(order)
     };
     let first = start(&[], watch)?;
+    let random = &mut Random(seed);
     // Up to 3 cities, all tours cost the same.
     if costs.cities() <= 3 {
         return Ok(first);
     }
     let Some(xy) = costs.coordinates() else {
         return match Candidates::new(costs, watch)? {
-            Some(candidates) => improve_tour(costs, &candidates, first, watch, seed),
+            Some(candidates) => {
+                let (search, cooling) = Search::improved(costs, &candidates, first, watch)?;
+                search.finish(cooling, watch, random)
+            }
             None => Ok(first),
         };
     };
@@ -97,19 +106,22 @@ fn find_tour<C: Costs>(
         edges.retain(|edge| !edge.contains(&(dummy as u32)));
     }
     let start = start(&edges, watch)?;
-    improve_tour(priced, &candidates, start, watch, seed)
+    let (search, cooling) = Search::improved(priced, &candidates, start, watch)?;
+    if threads == 1 {
+        return search.finish(cooling, watch, random);
+    }
+    let order = search.order();
+    drop(search);
+    search_in_pieces(priced, &candidates, order, threads, cooling, watch, random)
 }
 
-fn improve_tour<C: Costs>(
-    costs: &C,
-    candidates: &Candidates,
-    start: Vec<usize>,
-    watch: &mut Watch,
-    seed: u64,
-) -> Result<Vec<usize>, Error> {
-    let mut search = Search::new(costs, candidates, start);
-    search.run(watch, &mut Random(seed))?;
-    Ok(search.tour().map(|city| city as usize).collect())
+/// How the temperature falls: evenly from the first kick to the last one.
+#[derive(Clone, Copy)]
+pub(crate) struct Cooling {
+    /// When the first kick came, counted from the beginning of the call.
+    pub(crate) began: Duration,
+    /// The temperature then, in mean edges.
+    pub(crate) start: f64,
 }
 
 pub(crate) struct Search<'a, C> {
@@ -124,8 +136,10 @@ pub(crate) struct Search<'a, C> {
     /// The edges that the move being tried takes out, in the order it does so.
     removed: [Removed; MAX_EDGES],
     /// What the tour cost at the last [`keep`](Self::keep), without prices and the locked edge, and
-    /// apart from rounding errors.
+    /// apart from rounding errors. For a piece of a tour, this is the cost of the whole one.
     cost: f64,
+    /// How many edges cost that much.
+    edges: usize,
     /// What it costs more now.
     change: f64,
     /// A move has to gain more than this, so that rounding errors never look like a gain.
@@ -163,6 +177,7 @@ impl<'a, C: Costs> Search<'a, C> {
             queue: tour.order().iter().copied().collect(),
             queued: vec![true; cities],
             cost: tour.order().iter().map(cost).sum(),
+            edges: cities,
             tour,
             long_edges: None,
             removed: Default::default(),
@@ -173,9 +188,53 @@ impl<'a, C: Costs> Search<'a, C> {
         search
     }
 
+    /// Runs the first local search from the order `start` of at least 4 cities.
+    fn improved(
+        costs: &'a C,
+        candidates: &'a Candidates,
+        start: Vec<usize>,
+        watch: &mut Watch,
+    ) -> Result<(Self, Cooling), Error> {
+        let mut search = Self::new(costs, candidates, start);
+        search.improve_all(watch, true)?;
+        let cooling = Cooling {
+            began: watch.elapsed,
+            start: search.start_temperature(watch.limit),
+        };
+        Ok((search, cooling))
+    }
+
+    /// Kicks the tour until the time is up, and returns it.
+    fn finish(
+        mut self,
+        cooling: Cooling,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<Vec<usize>, Error> {
+        self.run(cooling, 0, |left| left <= 0.0, watch, random)?;
+        Ok(self.order())
+    }
+
+    /// For a tour that is locally optimal already.
+    pub(crate) fn skip_local_search(&mut self) {
+        self.queue.clear();
+        self.queued.fill(false);
+    }
+
+    /// Makes this tour a piece of one with `edges` edges that cost `cost`. All pieces measure in
+    /// mean edges of the whole one.
+    pub(crate) fn belongs_to(&mut self, cost: f64, edges: usize) {
+        (self.cost, self.edges) = (cost, edges);
+        self.keep();
+    }
+
+    pub(crate) fn order(&self) -> Vec<usize> {
+        self.tour().map(|city| city as usize).collect()
+    }
+
     /// What an edge of the tour cost on average at the last [`keep`](Self::keep), without prices.
     pub(crate) fn mean_edge(&self) -> f64 {
-        self.cost / self.queued.len() as f64
+        self.cost / self.edges as f64
     }
 
     pub(crate) fn tour(&self) -> impl Iterator<Item = u32> {
@@ -186,7 +245,14 @@ impl<'a, C: Costs> Search<'a, C> {
     pub(crate) fn find_long_edges(&mut self) {
         if self.costs.coordinates().is_some() {
             let order = self.tour.order();
-            self.long_edges = Some(LongEdges::new(self.costs, self.candidates, order));
+            let piece = self.edges != order.len();
+            let mean_edge = piece.then(|| self.mean_edge());
+            self.long_edges = Some(LongEdges::new(
+                self.costs,
+                self.candidates,
+                order,
+                mean_edge,
+            ));
         }
     }
 
@@ -201,19 +267,28 @@ impl<'a, C: Costs> Search<'a, C> {
         self.change
     }
 
-    fn run(&mut self, watch: &mut Watch, random: &mut Random) -> Result<(), Error> {
-        self.improve_all(watch, true)?;
+    /// Kicks the tour until `done`, which gets the share of the time that is left. There were
+    /// `kicks` before, and the return value counts them too.
+    pub(crate) fn run(
+        &mut self,
+        cooling: Cooling,
+        kicks: u64,
+        done: impl Fn(f64) -> bool,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<u64, Error> {
         self.find_long_edges();
-        let began = watch.elapsed;
+        let began = watch.now();
         // The time that route kicks took so far.
         let mut route_kicks = Duration::ZERO;
-        let start = self.start_temperature(watch.limit);
-        for kicks in 0.. {
+        let mut kicks = kicks;
+        loop {
             watch.time_is_up()?;
-            let temperature = start * watch.share_left(began, kicks);
-            if temperature <= 0.0 {
-                break;
+            let left = watch.share_left(cooling.began, kicks);
+            if done(left) {
+                return Ok(kicks);
             }
+            let temperature = cooling.start * left;
             // With a fixed number of kicks this clock stands still, so every local kick follows a
             // route kick.
             let now = watch.now();
@@ -223,8 +298,8 @@ impl<'a, C: Costs> Search<'a, C> {
             }
             self.kick(random);
             self.finish_kick(temperature, watch, random)?;
+            kicks += 1;
         }
-        Ok(())
     }
 
     /// Repairs the tour after a kick, and keeps or undoes the result.

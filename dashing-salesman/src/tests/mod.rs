@@ -13,6 +13,7 @@ mod kd_tree;
 mod long_edges;
 mod measure;
 mod nearest_city;
+mod pieces;
 mod search;
 mod solve;
 mod tour;

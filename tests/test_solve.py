@@ -49,6 +49,15 @@ def test_accepts_seed_and_threads():
     assert instance.solve(1, seed=2**64 - 1, threads=None).cost == 14
 
 
+@pytest.mark.parametrize("threads", [1, 2, 3, 10**6, None])
+def test_solves_large_round_trips_on_any_number_of_threads(threads):
+    xy = np.random.default_rng(0).random((10_000, 2))
+    trip = ds.Instance.from_coordinates(xy).solve(1, threads=threads)
+    assert np.array_equal(np.sort(trip.order), np.arange(10_000))
+    steps = xy[trip.order] - xy[np.roll(trip.order, -1)]
+    assert trip.cost == pytest.approx(np.hypot(*steps.T).sum())
+
+
 def test_needs_a_time_budget():
     with pytest.raises(TypeError, match="time_budget"):
         ds.Instance.from_matrix(CIRCLE).solve()

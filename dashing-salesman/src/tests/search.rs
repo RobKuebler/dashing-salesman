@@ -18,7 +18,7 @@ static GO: AtomicBool = AtomicBool::new(false);
 fn search(case: &Case, kicks: u64, seed: u64) -> Trip {
     let trip = case
         .instance
-        .search(Limit::Kicks(kicks), seed, &GO)
+        .search(Limit::Kicks(kicks), seed, Some(1), &GO)
         .unwrap();
     case.check(&trip);
     trip
