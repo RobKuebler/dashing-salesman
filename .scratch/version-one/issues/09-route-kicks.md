@@ -6,7 +6,7 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Route kicks pick a long edge and 1 to 3 of the 8 long edges closest to it, and reconnect them in the cheapest of 4 random ways. "Long" is defined as in section 5.
 - [x] They get at most 60% of the time, and a local kick always follows.
@@ -15,7 +15,7 @@
 - [x] In fixed-kicks mode the number of route kicks is fixed too, so results stay repeatable.
 - [x] Every route kick and its undo is checked against a full recalculation.
 - [x] On generated clustered instances of about 10,000 cities, the median excess is lower than without route kicks, and uniform instances do not get noticeably worse. The numbers are noted under `## Comments`.
-- [ ] At equal time, generated clustered instances of 10,000 cities end no further behind the prototype than rule 1 of the gate allows (0.10 points or 25% of its excess, whichever is larger).
+- [x] At equal time, generated clustered instances of 10,000 cities end no further behind the prototype than rule 1 of the gate allows (0.10 points or 25% of its excess, whichever is larger).
 
 ## Comments
 
@@ -92,3 +92,13 @@ Tried as improvements and not adopted: route kicks with 3, 10 or 30 times the te
 **What this means for the check at equal time.** On a single clustered instance the two programs differ by 0.3 to 0.4 points (standard deviation), in either direction. More seeds hardly help, because all of them begin with the same starting tour. With two seeds, ours is over the limit of rule 1 on 27 of 60 instances, and the prototype would be on 18 if the roles were swapped. By simulation, a solver just as good as the prototype misses the rule in 28% of the cases when the median is taken over 5 instances, in 14% over 20 and in 6% over 40. So the open box needs about 40 instances. The gate has the same problem on C10k.0, C31k.0 and C100k.0, where each is judged on its own.
 
 `portcgen 10000 SEED` makes the instances. The runner, all results and the patches for both programs are in the notes folder of the sessions, in `09-gap-to-prototype/`.
+
+**2026-12-24, at equal time on fresh instances: passed.** `portcgen 10000 SEED` with seeds 41 to 80, 10 s and solver seed 1 each, both programs in turn on the same core of an otherwise idle machine. The pass mark was set before the run. Excess in % of the best tour that any run of this ticket found:
+
+| | Here | Prototype |
+|---|---|---|
+| Median | 0.249 | 0.235 |
+| Mean | 0.310 | 0.288 |
+| Largest | 1.15 | 0.93 |
+
+The limit for the median was 0.335. The mean difference is 0.02 ± 0.05 points, and ours is better on 22 of 40 instances. On C10000.11 to .15 the gap measured before stays.
