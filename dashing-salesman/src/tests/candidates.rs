@@ -193,7 +193,7 @@ fn every_city_has_8_different_candidates_or_all_others() {
                 assert!(!locked.is_some_and(is_locked), "{}", case.name);
             }
             let has_dummy = found.iter().any(|&(_, other)| other as usize == real);
-            let expected = city != real && !locked.is_some_and(|[a, b]| (a, b) == (real, city));
+            let expected = city != real && locked.is_none_or(|[a, b]| (a, b) != (real, city));
             assert_eq!(has_dummy, expected && dummy.is_some(), "{}", case.name);
         }
     };
