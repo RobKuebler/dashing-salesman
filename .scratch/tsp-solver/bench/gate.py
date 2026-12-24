@@ -1,7 +1,9 @@
-"""The release gate for coordinates and for the lower bound (section 11 of the spec): measures an installed wheel
-against the prototype, linkern, fast-tsp and the best known tours, applies the rules and says for each whether it passed.
+"""The release gate for coordinates, for the lower bound and for asymmetric instances (section 11 of the spec):
+measures an installed wheel against the prototype, linkern, fast-tsp and the best known tours, applies the rules and
+says for each whether it passed.
 
-    uv run --no-project --with numpy gate.py --wheel WHEEL [--part coordinates|lower-bound] [--short] [--data DIR] [--work DIR]
+    uv run --no-project --with numpy gate.py --wheel WHEEL [--part coordinates|lower-bound|asymmetric] [--short]
+                                             [--data DIR] [--work DIR]
 
 --data holds what setup.sh made (inst/ and the linkern binary); nothing is written there. --work gets the fresh
 environment, the prototype builds and the results. Runs are always fresh, one at a time, on one core.
@@ -17,6 +19,10 @@ import bench
 LOCK = Path("/tmp/dashing-salesman-bench.lock")  # one per machine, whatever --work and the checkout are
 PROTOTYPE = {"tour": "d1d3fbe", "path": "9486fc7"}
 PATHS = ("fixed", "start", "free")
+ASYM_PROTOTYPE = "dc9f9aa"  # run with --mode mix
+ASYM_EXTRA = ["code253", "stilt1000.20"]  # round trips and paths, no limit
+MATRICES = bench.ASYM + ASYM_EXTRA
+ASYM_LIMIT = {1: 0.35, 10: 0.10}  # median excess in percent on bench.ASYM, by budget
 FAST = ["pcb3038", "fnl4461", "xmc10150", "d18512"]  # fast-tsp takes distances up to 65,535 only
 EXEMPT = {("linkern", "pla85900"), ("fast-tsp", "pla85900"), ("fast-tsp", "xmc10150")}
 FIRST, REPEAT = range(1, 6), range(6, 16)
@@ -60,7 +66,7 @@ def jobs(todo, seeds):
     return [(s, *cell, seed) for seed in seeds for cell, solvers in todo for s in solvers]
 
 
-def evaluate(todo_cells, runs, unavailable=()):
+def evaluate(todo_cells, runs, unavailable=(), others=references):
     """One comparison per cell and reference. runs are records with solver, instance, mode, budget, seed and
     either cost or error; unavailable holds the path modes the version under test does not have."""
     index, best = {}, {}
@@ -77,13 +83,14 @@ def evaluate(todo_cells, runs, unavailable=()):
         failed = any(r is not None and "cost" not in r for r in found)
         if failed or None in found:
             return None, failed
-        ref = bench.REF[instance] if mode == "tour" else best[instance, mode]
+        ref = bench.REF.get(instance) if mode == "tour" else None
+        ref = best[instance, mode] if ref is None else ref  # no optimum known: the best of all runs
         return statistics.median(100 * (r["cost"] / ref - 1) for r in found), False
 
     out = []
     for cell in todo_cells:
         instance, mode, budget = cell
-        for other in references(instance, mode):
+        for other in others(instance, mode):
             within = within_prototype if other == "proto" else within_rival
             c = dict(rule=3 if mode != "tour" else 1 if other == "proto" else 2,
                      instance=instance, mode=mode, budget=budget, other=other)
@@ -179,7 +186,64 @@ def cost_of(data, metric, order, mode):
         raise ValueError("does not start at the first city")
     if mode == "fixed" and last != len(data) - 1:
         raise ValueError("does not end at the last city")
-    return closed - int(bench.rounded(np.hypot(*(data[first] - data[last])), metric))
+    back = data[last, first] if metric == "ATSP" else bench.rounded(np.hypot(*(data[first] - data[last])), metric)
+    return closed - int(back)
+
+
+# ---- The asymmetric gate ----
+
+def file_of(name):
+    return f"{name}.mat" if name in MATRICES else f"{name}.tsp"
+
+
+def asym_cells(short):
+    if short:
+        return [("ftv170", "tour", 1)] + [("code253", mode, 1) for mode in ("tour", *PATHS)]
+    return ([(i, "tour", b) for b in ASYM_LIMIT for i in bench.ASYM]
+            + [(i, mode, b) for b in ASYM_LIMIT for i in ASYM_EXTRA for mode in ("tour", *PATHS)])
+
+
+def evaluate_asym(todo_cells, runs):
+    """Rule 1: on bench.ASYM at most the limit, and no worse than the prototype. Rule 2: on the others, no worse than
+    the prototype. A miss against the prototype is repeated like any other; the limit is judged on the first five seeds."""
+    out = evaluate(todo_cells, runs, others=lambda instance, mode: ["proto"])
+    for c in list(out):
+        c["rule"] = 1 if c["instance"] in bench.ASYM else 2
+        if c["rule"] == 2:
+            continue
+        cell = c["instance"], c["mode"], c["budget"]
+        new, limit = c["first"][0], ASYM_LIMIT.get(c["budget"])
+        broken = any(r["solver"] == "new" and "cost" not in r and (r["instance"], r["mode"], r["budget"]) == cell
+                     for r in runs)
+        status = ("FAILED" if broken else "not evaluated" if new is None or limit is None
+                  else "passed" if new <= limit + EPS else "FAILED")
+        out.append({**c, "other": "limit", "first": (new, limit), "repeat": (None, None), "status": status})
+    return out
+
+
+def report_asym(meta, comparisons, runs, repeated):
+    lines = head(meta, "asymmetric instances")
+    lines += [f"Prototype {ASYM_PROTOTYPE} with --mode mix.", ""]
+    lines += measurements(comparisons, runs, repeated)
+    names = {1: "within the limit and no worse than the prototype", 2: "code253 and stilt1000.20, no worse than the prototype"}
+    return conclude(meta, lines, comparisons, names, "asymmetric instances")
+
+
+def run_asym(meta, todo, measure, runs):
+    """measure runs jobs and appends the records to runs."""
+    start = len(runs)
+    measure(jobs([(c, ["proto", "new"]) for c in todo], FIRST))
+    repeat = misses(evaluate_asym(todo, runs[start:]))
+    if meta["short"] and todo[0] not in dict(repeat):  # tries the step
+        repeat.append((todo[0], ["new", "proto"]))
+    while repeat:
+        measure(jobs(repeat, REPEAT))
+        # Another round only if a new best tour or path turned an earlier pass into a miss.
+        done = {(r["instance"], r["mode"], r["budget"]) for r in runs[start:] if r["seed"] in REPEAT}
+        repeat = [(c, s) for c, s in misses(evaluate_asym(todo, runs[start:])) if c not in done]
+    mine = runs[start:]
+    repeated = len({(r["instance"], r["mode"], r["budget"]) for r in mine if r["seed"] in REPEAT})
+    return report_asym(meta, evaluate_asym(todo, mine), mine, repeated)
 
 
 # ---- In the fresh environment: python -I gate.py probe | child ... ----
@@ -195,6 +259,8 @@ def installed():
 def instance_of(ds, data, metric, mode):
     ends = {"tour": {}, "free": {"path": True}, "start": {"path": True, "start": 0},
             "fixed": {"path": True, "start": 0, "end": len(data) - 1}}[mode]
+    if metric == "ATSP":
+        return ds.Instance.from_matrix(data, **ends)
     return ds.Instance.from_coordinates(data, metric={"EUC_2D": "rounded", "CEIL_2D": "rounded_up"}[metric], **ends)
 
 
@@ -345,12 +411,17 @@ def load(name):
 
 
 def run(ctx, solver, name, mode, budget, seed):
-    out, path = ctx["tmp"] / "tour", bench.INST / f"{name}.tsp"
+    out, path = ctx["tmp"] / "tour", bench.INST / file_of(name)
     out.unlink(missing_ok=True)
     data, metric = load(name)
     slack = 0
     if solver == "linkern":
         cmd = [ctx["linkern"], "-Q", "-s", seed, "-t", budget, "-R", 2_000_000_000, "-o", out, path]
+    elif solver == "proto" and name in MATRICES:
+        cmd = ["prlimit", "--as=1500000000", ctx["proto"]["mix"], path, "--budget", budget, "--seed", seed,
+               "--out", out, "--cand", 8, "--mode", "mix"]
+        if mode != "tour":
+            cmd += ["--path", mode, "--s", 0, "--e", len(data) - 1]
     elif solver == "proto":
         cmd = ["prlimit", "--as=1500000000", ctx["proto"]["tour" if mode == "tour" else "path"], path,
                "--budget", budget, "--seed", seed, "--out", out, *array_flags(budget, len(data))]
@@ -444,12 +515,17 @@ def report_bounds(meta, comparisons, runs):
 
 
 def report(meta, comparisons, runs, repeated):
-    short = meta["short"]
     lines = head(meta, "coordinates")
     lines += [f"Prototype {PROTOTYPE['tour']}, paths {PROTOTYPE['path']}.", ""]
-    lines += ["Median excess in percent over five seeds; after a miss, over ten new ones.", "",
-              "| Rule | Instance | Mode | Budget | Against | New | Theirs | New, repeat | Theirs, repeat | Result |",
-              "|---|---|---|---|---|---|---|---|---|---|"]
+    lines += measurements(comparisons, runs, repeated)
+    names = {1: "no worse than the prototype", 2: "level with linkern and fast-tsp", 3: "path modes"}
+    return conclude(meta, lines, comparisons, names, "coordinates")
+
+
+def measurements(comparisons, runs, repeated):
+    lines = ["Median excess in percent over five seeds; after a miss, over ten new ones.", "",
+             "| Rule | Instance | Mode | Budget | Against | New | Theirs | New, repeat | Theirs, repeat | Result |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     number = lambda x: "-" if x is None else f"{x:.3f}"
     for c in sorted(comparisons, key=lambda c: c["rule"]):
         values = [number(x) for pair in ("first", "repeat") for x in c.get(pair, (None, None))]
@@ -470,13 +546,17 @@ def report(meta, comparisons, runs, repeated):
         lines += [f"- {r['solver']} {r['instance']} {r['mode']} {r['budget']} s seed {r['seed']}: "
                   + " ".join(r["error"].split()) for r in errors[:20]]
     lines += ["", f"Rule 4, cases (instance, mode, budget) repeated with ten new seeds: {repeated}.", ""]
-    names = {1: "no worse than the prototype", 2: "level with linkern and fast-tsp", 3: "path modes"}
+    return lines
+
+
+def conclude(meta, lines, comparisons, names, part):
+    short = meta["short"]
     verdicts = {rule: verdict(rule, comparisons) for rule in names}
     lines += [f"- Rule {rule}, {names[rule]}: **{v}**" + (" (short mode, not a gate result)" if short else "")
               for rule, v in verdicts.items()]
     passed = not short and all(v == "PASSED" for v in verdicts.values())
     overall = "no gate verdict (short mode)" if short else "PASSED" if passed else "NOT PASSED"
-    lines += ["", f"**Gate for coordinates: {overall}**"]
+    lines += ["", f"**Gate for {part}: {overall}**"]
     return "\n".join(lines) + "\n", passed
 
 
@@ -485,7 +565,7 @@ def main():
     ap.add_argument("--wheel", type=Path, required=True, help="the version under test")
     ap.add_argument("--data", type=Path, default=HERE / "work", help="setup.sh's folder, only read (default: %(default)s)")
     ap.add_argument("--work", type=Path, default=HERE / "gate-work", help="default: %(default)s")
-    ap.add_argument("--part", choices=("coordinates", "lower-bound"), help="only this part (default: both)")
+    ap.add_argument("--part", choices=("coordinates", "lower-bound", "asymmetric"), help="only this part (default: all)")
     ap.add_argument("--short", action="store_true", help="one small instance, 1 s: tries every step, proves nothing")
     ap.add_argument("--budget", type=float, help="with --short only: seconds instead of 1")
     args = ap.parse_args()
@@ -494,13 +574,15 @@ def main():
     wheel, data, work = args.wheel.resolve(), args.data.resolve(), args.work.resolve()
     if data == work or data in work.parents or work in data.parents:
         sys.exit("--work and --data must not contain each other: nothing may be written into --data")
-    todo = [] if args.part == "lower-bound" else cells(args.short)
-    todo_bounds = [] if args.part == "coordinates" else bound_cells(args.short)
+    todo = cells(args.short) if args.part in (None, "coordinates") else []
+    todo_bounds = bound_cells(args.short) if args.part in (None, "lower-bound") else []
+    todo_asym = asym_cells(args.short) if args.part in (None, "asymmetric") else []
     if args.budget is not None:
         todo = [(i, mode, args.budget) for i, mode, _ in todo]
-    instances = sorted({c[0] for c in todo + todo_bounds})
+        todo_asym = [(i, mode, args.budget) for i, mode, _ in todo_asym]
+    instances = sorted({c[0] for c in todo + todo_bounds + todo_asym})
     linkern = data / "concorde/concorde/LINKERN/linkern"
-    missing = [p for p in [wheel, *([linkern] if todo else []), *(data / f"inst/{i}.tsp" for i in instances)] if not p.is_file()]
+    missing = [p for p in [wheel, *([linkern] if todo else []), *(data / "inst" / file_of(i) for i in instances)] if not p.is_file()]
     if missing:
         sys.exit("Missing (run setup.sh, or pass --data):\n" + "\n".join(map(str, missing)))
 
@@ -520,12 +602,14 @@ def main():
     # Solvers get copies, checked against the committed checksums.
     sums = dict(line.split()[::-1] for line in (HERE / "INSTANCES.sha256").read_text().splitlines())
     for i in instances:
-        copy = Path(shutil.copyfile(data / f"inst/{i}.tsp", work / f"inst/{i}.tsp"))
-        if hashlib.sha256(copy.read_bytes()).hexdigest() != sums[f"{i}.tsp"]:
-            sys.exit(f"{data}/inst/{i}.tsp does not have the checksum in INSTANCES.sha256")
+        copy = Path(shutil.copyfile(data / "inst" / file_of(i), work / "inst" / file_of(i)))
+        if hashlib.sha256(copy.read_bytes()).hexdigest() != sums[file_of(i)]:
+            sys.exit(f"{data}/inst/{file_of(i)} does not have the checksum in INSTANCES.sha256")
     bench.INST = work / "inst"
 
     proto = {kind: build_prototype(commit, work) for kind, commit in PROTOTYPE.items()} if todo else {}
+    if todo_asym:
+        proto["mix"] = build_prototype(ASYM_PROTOTYPE, work)
     python, found = install(wheel, work)
     unavailable = found["unavailable"]
     if unavailable:
@@ -575,6 +659,8 @@ def main():
             paths = [save(run(ctx, "new", name, mode, BOUND_PATH_BUDGET, 1)) for name, mode in todo_bounds if mode != "tour"]
             parts.append(report_bounds(meta, evaluate_bounds(todo_bounds, bounds, paths), bounds + paths))
             runs += bounds + paths
+        if todo_asym:
+            parts.append(run_asym(meta, todo_asym, measure, runs))
 
     text, passed = "\n".join(text for text, _ in parts), all(passed for _, passed in parts)
     Path(f"{stem}.md").write_text(text)
