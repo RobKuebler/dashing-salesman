@@ -1,11 +1,16 @@
 //! Tests go through the public [`Instance`](crate::Instance) wherever they can. They live inside
 //! the crate so that tests of the search itself can share [`cases`].
 
+mod candidates;
 mod cases;
 mod greedy_edge_matching;
+mod hilbert_curve;
 mod improvement;
 mod insertion;
 mod instance;
 mod kd_tree;
+mod measure;
 mod nearest_city;
+mod search;
 mod solve;
+mod tour;

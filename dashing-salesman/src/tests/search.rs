@@ -1,0 +1,171 @@
+//! Calls the search directly, because `solve` uses dynamic programming for so few cities.
+
+use std::cell::Cell;
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
+
+use super::cases::{Case, for_each_case};
+use crate::candidates::Candidates;
+use crate::costs::{Costs, with_costs};
+use crate::greedy_edge_matching::greedy_edge_matching;
+use crate::random::Random;
+use crate::search::Search;
+use crate::watch::{Limit, Watch};
+use crate::{EndpointMode, Error, Trip};
+
+static GO: AtomicBool = AtomicBool::new(false);
+
+fn search(case: &Case, kicks: u64, seed: u64) -> Trip {
+    let trip = case
+        .instance
+        .search(Limit::Kicks(kicks), seed, &GO)
+        .unwrap();
+    case.check(&trip);
+    trip
+}
+
+fn supported(case: &Case) -> bool {
+    case.symmetric() && case.endpoints == EndpointMode::RoundTrip
+}
+
+/// Runs the search step by step and compares each one with a full recalculation.
+fn check_steps<C: Costs>(costs: &C, case: &Case) {
+    let name = &case.name;
+    let cost = |search: &Search<C>| {
+        let order: Vec<_> = search.tour().map(|city| city as usize).collect();
+        let mut cities = order.clone();
+        cities.sort_unstable();
+        assert!(
+            cities.into_iter().eq(0..case.costs.len()),
+            "{name}: {order:?}"
+        );
+        case.cost(&order)
+    };
+    let assert_change = |search: &Search<C>, before: f64| {
+        let (after, change) = (cost(search), search.change());
+        let rounding = 1e-12 * before.max(after);
+        assert!(
+            (before + change - after).abs() <= rounding,
+            "{name}: from {before} to {after}, but the change is {change}"
+        );
+        after
+    };
+
+    let mut watch = Watch::new(Limit::Kicks(0), &GO);
+    let candidates = Candidates::new(costs, &mut watch).unwrap().unwrap();
+    let start = greedy_edge_matching(costs, EndpointMode::RoundTrip, &GO).unwrap();
+    let mut random = Random(1);
+    let mut search = Search::new(costs, &candidates, start);
+    for kick in 0..30 {
+        let order: Vec<_> = search.tour().collect();
+        let before = cost(&search);
+        let mut now = before;
+        if kick > 0 {
+            search.kick(&mut random);
+            now = assert_change(&search, before);
+        }
+        while let Some(city) = search.next_in_queue() {
+            while search.improve(city) {
+                let after = assert_change(&search, before);
+                assert!(after < now, "{name}: from {now} to {after}");
+                now = after;
+            }
+        }
+        if kick % 2 == 0 {
+            search.keep();
+        } else {
+            search.undo();
+            assert!(search.tour().eq(order), "{name}");
+        }
+        assert_eq!(search.change(), 0.0);
+    }
+}
+
+#[test]
+fn every_move_kick_and_undo_matches_a_full_recalculation() {
+    let test = |case: &Case| {
+        if supported(case) {
+            with_costs!(&case.instance.costs, costs => check_steps(costs, case));
+        }
+    };
+    for_each_case(4..=14, test);
+    for_each_case(60..=60, test);
+}
+
+#[test]
+fn a_fixed_number_of_kicks_gives_the_same_result_twice() {
+    for_each_case(60..=60, |case| {
+        if supported(case) {
+            assert_eq!(search(case, 50, 3), search(case, 50, 3), "{}", case.name);
+        }
+    });
+}
+
+/// The quality limit of the spec: the optimum may be missed at most twice as often as when this
+/// test was written, or in 1 of 100 cases if that is more.
+///
+/// Then it was missed in 5 of 7,500 cases, with `DASHING_SALESMAN_TEST_REPEATS=50`, and the worst
+/// tour was 2.3% too long. Many more kicks would hide a weaker local search.
+#[test]
+fn rarely_misses_the_optimum_of_small_instances() {
+    const KICKS: u64 = 20;
+    const MISSED_BEFORE: f64 = 5.0 / 7_500.0;
+    let (cases, missed) = (Cell::new(0), Cell::new(0));
+    for_each_case(1..=14, |case| {
+        if !supported(case) {
+            return;
+        }
+        // Up to 14 cities, this is dynamic programming.
+        let optimum = case.instance.solve(Duration::ZERO, 0, None, &GO).unwrap();
+        let excess = search(case, KICKS, 1).cost - optimum.cost;
+        assert!(excess <= 0.05 * optimum.cost, "{}: {excess}", case.name);
+        // The search ignores gains below 1e-7 mean edges, which matters if a tour needs missing
+        // connections.
+        if case.costs.len() >= 5 {
+            cases.set(cases.get() + 1);
+            missed.set(missed.get() + usize::from(excess > 1e-7 * optimum.cost));
+        }
+    });
+    let (cases, missed) = (cases.get() as f64, missed.get() as f64);
+    let allowed = cases * f64::max(2.0 * MISSED_BEFORE, 0.01);
+    assert!(missed <= allowed, "missed {missed} of {cases}");
+}
+
+/// With 1 million cities, remembering all of them took several GB.
+#[test]
+fn the_first_local_search_remembers_no_moves() {
+    for_each_case(60..=60, |case| {
+        if !supported(case) {
+            return;
+        }
+        with_costs!(&case.instance.costs, costs => {
+            let mut watch = Watch::new(Limit::Kicks(0), &GO);
+            let candidates = Candidates::new(costs, &mut watch).unwrap().unwrap();
+            let mut search = Search::new(costs, &candidates, (0..60).collect());
+            search.improve_all(&mut watch, true).unwrap();
+            let improved: Vec<_> = search.tour().collect();
+            search.undo();
+            assert!(search.tour().eq(improved), "{}", case.name);
+        });
+    });
+}
+
+#[test]
+fn stops_when_told_to_during_setup_and_search() {
+    let stop = &AtomicBool::new(true);
+    for_each_case(20..=20, |case| {
+        if !supported(case) {
+            return;
+        }
+        with_costs!(&case.instance.costs, costs => {
+            let mut stopped = Watch::new(Limit::Kicks(0), stop);
+            assert_eq!(Candidates::new(costs, &mut stopped).err(), Some(Error::Stopped));
+
+            let candidates = Candidates::new(costs, &mut Watch::new(Limit::Kicks(0), &GO));
+            let candidates = candidates.unwrap().unwrap();
+            let mut search = Search::new(costs, &candidates, (0..20).collect());
+            let mut stopped = Watch::new(Limit::Kicks(0), stop);
+            assert_eq!(search.improve_all(&mut stopped, false), Err(Error::Stopped));
+        });
+    });
+}

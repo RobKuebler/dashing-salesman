@@ -14,6 +14,9 @@ pub(crate) trait Costs {
     /// The cost of travelling from one city to a different one.
     fn cost(&self, from: usize, to: usize) -> f64;
 
+    /// About the largest cost there is. Rounding errors grow with it.
+    fn largest(&self) -> f64;
+
     /// Where the cities are, unless the costs come from a matrix.
     fn coordinates(&self) -> Option<&[[f64; 2]]> {
         None
@@ -24,15 +27,24 @@ pub(crate) trait Costs {
 #[derive(Clone, Debug)]
 pub(crate) struct Coordinates<R> {
     pub(crate) xy: Vec<[f64; 2]>,
+    largest: f64,
     rounding: PhantomData<R>,
 }
 
 impl<R> Coordinates<R> {
-    pub(crate) fn new(xy: Vec<[f64; 2]>) -> Self {
+    /// No two cities are farther apart than `largest`.
+    pub(crate) fn new(xy: Vec<[f64; 2]>, largest: f64) -> Self {
         Self {
             xy,
+            largest,
             rounding: PhantomData,
         }
+    }
+
+    /// The same cities with new numbers: city `i` is the one that was `order[i]`.
+    pub(crate) fn renumbered(&self, order: &[usize]) -> Self {
+        let xy = order.iter().map(|&city| self.xy[city]).collect();
+        Self::new(xy, self.largest)
     }
 }
 
@@ -48,6 +60,10 @@ impl<R: Rounding> Costs for Coordinates<R> {
         let ([x1, y1], [x2, y2]) = (self.xy[from], self.xy[to]);
         let (width, height) = (x1 - x2, y1 - y2);
         R::round((width * width + height * height).sqrt())
+    }
+
+    fn largest(&self) -> f64 {
+        self.largest
     }
 
     fn coordinates(&self) -> Option<&[[f64; 2]]> {
@@ -109,6 +125,7 @@ impl Rounding for Up {
 pub(crate) struct Matrix<const SYMMETRIC: bool> {
     pub(crate) costs: Vec<f64>,
     pub(crate) cities: usize,
+    pub(crate) largest: f64,
 }
 
 impl<const SYMMETRIC: bool> Costs for Matrix<SYMMETRIC> {
@@ -121,6 +138,10 @@ impl<const SYMMETRIC: bool> Costs for Matrix<SYMMETRIC> {
     #[inline]
     fn cost(&self, from: usize, to: usize) -> f64 {
         self.costs[from * self.cities + to]
+    }
+
+    fn largest(&self) -> f64 {
+        self.largest
     }
 }
 

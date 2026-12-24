@@ -263,7 +263,8 @@ mod python {
         }
 
         /// Finds a very good tour or path within time_budget seconds. With up to 14 cities it
-        /// returns at once.
+        /// returns at once, otherwise it uses all the time. If that is too short to build any
+        /// tour, it takes longer.
         ///
         /// threads is the number of threads to use, by default one per physical core. The same
         /// seed need not give the same result twice, because the search depends on the clock.

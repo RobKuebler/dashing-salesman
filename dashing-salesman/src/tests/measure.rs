@@ -1,0 +1,72 @@
+//! Measurements for tuning, run by hand on TSPLIB files. They are not checks, and `cargo test`
+//! leaves them out. `DASHING_SALESMAN_FILES` names the files, separated by spaces.
+
+use std::sync::atomic::AtomicBool;
+use std::time::{Duration, Instant};
+
+use crate::watch::Limit;
+use crate::{EndpointMode, Instance, Metric};
+
+static GO: AtomicBool = AtomicBool::new(false);
+
+/// About 10 s for 10,000 cities.
+const KICKS: u64 = 200_000;
+
+fn for_each_file(measure: impl Fn(&str, &Instance)) {
+    let files = std::env::var("DASHING_SALESMAN_FILES").expect("DASHING_SALESMAN_FILES is set");
+    for file in files.split_whitespace() {
+        let text = std::fs::read_to_string(file).expect(file);
+        let metric = if text.contains("CEIL_2D") {
+            Metric::RoundedUp
+        } else {
+            Metric::Rounded
+        };
+        let cities = text
+            .lines()
+            .skip_while(|line| !line.starts_with("NODE_COORD_SECTION"))
+            .skip(1)
+            .map(|line| line.split_whitespace().collect::<Vec<_>>())
+            .take_while(|city| city.len() == 3)
+            .map(|city| [city[1].parse().expect(file), city[2].parse().expect(file)]);
+        let instance =
+            Instance::from_coordinates(cities.collect(), metric, EndpointMode::RoundTrip);
+        measure(file, &instance.expect(file));
+    }
+}
+
+/// Prints the kicks per second without setup and first local search, and the cost after 10 s.
+/// Nothing else may run at the same time.
+#[test]
+#[ignore = "a measurement"]
+fn measure_speed() {
+    for_each_file(|file, instance| {
+        let time = |kicks| {
+            let began = Instant::now();
+            instance.search(Limit::Kicks(kicks), 1, &GO).unwrap();
+            began.elapsed().as_secs_f64()
+        };
+        let setup = time(0);
+        let kicks = time(KICKS) - setup;
+        let trip = instance.solve(Duration::from_secs(10), 1, Some(1), &GO);
+        println!(
+            "{file}: {:.0} kicks per second, setup and first local search {setup:.3} s, cost {} \
+             after 10 s",
+            KICKS as f64 / kicks,
+            trip.unwrap().cost
+        );
+    });
+}
+
+/// Prints the cost after a fixed number of kicks for three seeds. It does not depend on the clock,
+/// so other programs may run.
+#[test]
+#[ignore = "a measurement"]
+fn measure_cost() {
+    for_each_file(|file, instance| {
+        let cost = |seed| {
+            let trip = instance.search(Limit::Kicks(KICKS), seed, &GO);
+            trip.unwrap().cost
+        };
+        println!("{file}: {:?} after {KICKS} kicks", [1, 2, 3].map(cost));
+    });
+}

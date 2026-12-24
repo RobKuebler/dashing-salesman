@@ -1,7 +1,8 @@
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
-use super::cases::{assert_close, for_each_case};
+use super::cases::{Case, Random, assert_close, for_each_case};
 use crate::{EndpointMode, Error, Instance, Metric, Trip};
 
 const ENDPOINT_MODES: [EndpointMode; 4] = [
@@ -105,14 +106,115 @@ fn nearly_equal_costs_become_the_same_in_both_directions() {
 }
 
 #[test]
-fn more_than_14_cities_have_to_wait() {
-    for endpoints in ENDPOINT_MODES {
-        let instance = Instance::from_matrix(vec![1.0; 15 * 15], endpoints).unwrap();
-        assert_eq!(
-            solve(&instance).unwrap_err().to_string(),
-            "solve cannot handle more than 14 cities yet, and there are 15"
+fn finds_valid_round_trips_from_15_cities_on() {
+    let test = |case: &Case| {
+        if !case.symmetric() || case.endpoints != EndpointMode::RoundTrip {
+            return;
+        }
+        let stop = &AtomicBool::new(false);
+        let trip = case.instance.solve(Duration::from_millis(5), 0, None, stop);
+        let trip = trip.unwrap();
+        case.check(&trip);
+    };
+    for_each_case(15..=16, test);
+    for_each_case(100..=100, test);
+}
+
+/// 30 cities on a circle, in random order. The way around it is the only optimum.
+#[test]
+fn finds_the_way_around_a_circle() {
+    let angle = |city: usize| (city * 7 % 30) as f64 / 30.0 * std::f64::consts::TAU;
+    let xy: Vec<_> = (0..30)
+        .map(|city| [100.0 * angle(city).cos(), 100.0 * angle(city).sin()])
+        .collect();
+    let distance = |a: &[f64; 2], b: &[f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let matrix = xy.iter().flat_map(|a| xy.iter().map(|b| distance(a, b)));
+    let round_trip = EndpointMode::RoundTrip;
+    for instance in [
+        Instance::from_matrix(matrix.collect(), round_trip),
+        Instance::from_coordinates(xy.clone(), Metric::Euclidean, round_trip),
+    ] {
+        let budget = Duration::from_millis(50);
+        let trip = instance
+            .unwrap()
+            .solve(budget, 0, None, &AtomicBool::new(false));
+        // Going around by one step of the circle each time: 13 * 7 = 91 = 1 modulo 30.
+        assert!(
+            trip.unwrap()
+                .order
+                .into_iter()
+                .eq((0..30).map(|i| i * 13 % 30))
         );
     }
+}
+
+fn random_instance(cities: usize) -> Instance {
+    let mut random = Random(5);
+    let xy = (0..cities).map(|_| [random.up_to(1e3), random.up_to(1e3)]);
+    Instance::from_coordinates(xy.collect(), Metric::Euclidean, EndpointMode::RoundTrip).unwrap()
+}
+
+#[test]
+fn uses_the_time_budget_and_no_more() {
+    let instance = random_instance(1_000);
+    let budget = Duration::from_millis(500);
+    let began = Instant::now();
+    instance
+        .solve(budget, 0, None, &AtomicBool::new(false))
+        .unwrap();
+    let time = began.elapsed();
+    // Leaves room for slow machines.
+    assert!(time >= budget && time < 3 * budget, "took {time:?}");
+}
+
+#[test]
+fn returns_the_starting_tour_if_there_is_no_time_for_more() {
+    let instance = random_instance(1_000);
+    let start = instance.greedy_edge_matching(&AtomicBool::new(false));
+    assert!(solve(&instance) == start);
+}
+
+/// Nothing can be improved here, but the kicks still have to end.
+#[test]
+fn many_cities_in_one_place_end_in_time() {
+    let xy = vec![[1.0, 2.0]; 5_000];
+    let instance = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip);
+    let budget = Duration::from_millis(200);
+    let trip = instance
+        .unwrap()
+        .solve(budget, 0, None, &AtomicBool::new(false));
+    assert_eq!(trip.unwrap().cost, 0.0);
+}
+
+#[test]
+fn paths_and_asymmetric_instances_with_more_than_14_cities_have_to_wait() {
+    for endpoints in &ENDPOINT_MODES[1..] {
+        let instance = Instance::from_matrix(vec![1.0; 15 * 15], *endpoints).unwrap();
+        assert_eq!(
+            solve(&instance).unwrap_err().to_string(),
+            "solve cannot handle paths with more than 14 cities yet, and there are 15"
+        );
+    }
+    let mut costs = vec![1.0; 15 * 15];
+    costs[1] = 2.0;
+    let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
+    assert_eq!(
+        solve(&instance).unwrap_err().to_string(),
+        "solve cannot handle asymmetric instances with more than 14 cities yet, and there are 15"
+    );
+}
+
+#[test]
+fn stops_during_the_search() {
+    let instance = random_instance(1_000);
+    let stop = AtomicBool::new(false);
+    let result = thread::scope(|scope| {
+        let search = scope.spawn(|| instance.solve(Duration::MAX, 0, None, &stop));
+        thread::sleep(Duration::from_millis(500));
+        stop.store(true, Ordering::Relaxed);
+        search.join().unwrap()
+    });
+    assert_eq!(result, Err(Error::Stopped));
 }
 
 #[test]

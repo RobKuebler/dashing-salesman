@@ -14,18 +14,24 @@
 //! # Ok::<(), dashing_salesman::Error>(())
 //! ```
 
+mod candidates;
 mod costs;
 mod dynamic_programming;
 mod error;
 mod greedy_edge_matching;
+mod hilbert_curve;
 mod improvement;
 mod initial_city;
 mod insertion;
 mod instance;
 mod kd_tree;
 mod nearest_city;
+mod random;
+mod search;
 mod solve;
+mod tour;
 mod trip;
+mod watch;
 
 pub use error::Error;
 pub use improvement::Move;
