@@ -2,7 +2,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use crate::branch_and_bound::{Outcome, Until, branch_and_bound};
-use crate::costs::{AnyCosts, Coordinates, Rounding};
+use crate::costs::{AnyCosts, Coordinates, Matrix, Rounding};
 use crate::error::{Error, check_stop};
 use crate::hilbert_curve::along_hilbert_curve;
 use crate::instance::{EndpointMode, Instance};
@@ -74,11 +74,6 @@ impl Instance {
     ) -> Result<ExactTrip, Error> {
         let began = Instant::now();
         check_stop(stop)?;
-        if !self.symmetric() {
-            return Err(Error::Invalid(
-                "solve_exact cannot handle asymmetric instances yet".into(),
-            ));
-        }
         if self.endpoints != EndpointMode::RoundTrip {
             return Err(Error::Invalid(
                 "solve_exact cannot handle paths yet, only round trips".into(),
@@ -109,7 +104,7 @@ impl Instance {
         stop: &AtomicBool,
     ) -> Result<ExactTrip, Error> {
         // Then there is only one tour.
-        if self.cities() <= 3 {
+        if self.cities() <= 2 || self.cities() == 3 && self.symmetric() {
             let cost = start.cost;
             return Ok(ExactTrip::new(start, cost, true));
         }
@@ -121,14 +116,22 @@ impl Instance {
             AnyCosts::Euclidean(costs) => self.with_coordinates(costs, start, until, stop),
             AnyCosts::Rounded(costs) => self.with_coordinates(costs, start, until, stop),
             AnyCosts::RoundedUp(costs) => self.with_coordinates(costs, start, until, stop),
-            AnyCosts::Symmetric(costs) => {
-                let whole = has_whole_costs(costs);
-                let check = RowCheck { costs, whole, stop };
-                branch_and_bound(&check, &|order| self.trip(order), start, until)
-            }
-            AnyCosts::Asymmetric(_) => unreachable!("solve_exact rejects them"),
+            AnyCosts::Symmetric(costs) => self.with_matrix(costs, start, until, stop),
+            AnyCosts::Asymmetric(costs) => self.with_matrix(costs, start, until, stop),
         }?;
         Ok(ExactTrip::new(best, lower_bound, proven))
+    }
+
+    fn with_matrix<const SYMMETRIC: bool>(
+        &self,
+        costs: &Matrix<SYMMETRIC>,
+        start: Trip,
+        until: Until,
+        stop: &AtomicBool,
+    ) -> Result<Outcome, Error> {
+        let whole = has_whole_costs(costs);
+        let check = RowCheck { costs, whole, stop };
+        branch_and_bound::<_, SYMMETRIC>(&check, &|order| self.trip(order), start, until)
     }
 
     fn with_coordinates<R: Rounding>(
@@ -147,6 +150,6 @@ impl Instance {
             let order = order.into_iter().map(|city| cities[city]);
             self.trip(order.collect())
         };
-        branch_and_bound(&check, &trip, start, until)
+        branch_and_bound::<_, true>(&check, &trip, start, until)
     }
 }

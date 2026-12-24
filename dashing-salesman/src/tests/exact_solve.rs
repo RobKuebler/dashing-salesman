@@ -1,3 +1,4 @@
+use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -97,7 +98,7 @@ fn has_whole_costs(case: &Case) -> bool {
 #[test]
 fn proves_the_same_optimum_as_dynamic_programming() {
     for_each_case(1..=9, |case| {
-        if case.endpoints != EndpointMode::RoundTrip || !case.instance.symmetric() {
+        if case.endpoints != EndpointMode::RoundTrip {
             return;
         }
         compare_with_dynamic_programming(&case.instance, &case.name);
@@ -116,14 +117,14 @@ fn proves_the_same_optimum_as_dynamic_programming() {
 #[test]
 fn proves_the_same_optimum_with_a_few_more_cities() {
     for_each_case(13..=13, |case| {
-        if case.endpoints == EndpointMode::RoundTrip && case.instance.symmetric() {
+        if case.endpoints == EndpointMode::RoundTrip {
             compare_with_dynamic_programming(&case.instance, &case.name);
         }
     });
 }
 
 /// A symmetric matrix with a cost for each pair of cities.
-fn matrix(cities: usize, mut cost: impl FnMut(usize, usize) -> f64) -> Instance {
+fn matrix(cities: usize, cost: &mut dyn FnMut(usize, usize) -> f64) -> Instance {
     let mut costs = vec![f64::NAN; cities * cities];
     for (a, b) in (0..cities).flat_map(|a| (0..a).map(move |b| (a, b))) {
         let cost = cost(a, b);
@@ -133,9 +134,28 @@ fn matrix(cities: usize, mut cost: impl FnMut(usize, usize) -> f64) -> Instance 
     Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap()
 }
 
-/// Large costs, or those of very different sizes, leave few digits for what matters.
+/// The same with a cost for each direction.
+fn asymmetric_matrix(cities: usize, cost: &mut dyn FnMut(usize, usize) -> f64) -> Instance {
+    let pairs = (0..cities).flat_map(|a| (0..cities).map(move |b| (a, b)));
+    let costs = pairs.map(|(a, b)| if a == b { f64::NAN } else { cost(a, b) });
+    Instance::from_matrix(costs.collect(), EndpointMode::RoundTrip).unwrap()
+}
+
 #[test]
-fn never_wrong_with_extreme_matrices() {
+fn never_wrong_with_extreme_symmetric_matrices() {
+    never_wrong_with_extreme_matrices(4..=9, matrix);
+}
+
+#[test]
+fn never_wrong_with_extreme_asymmetric_matrices() {
+    never_wrong_with_extreme_matrices(3..=8, asymmetric_matrix);
+}
+
+/// Large costs, or those of very different sizes, leave few digits for what matters.
+fn never_wrong_with_extreme_matrices(
+    sizes: RangeInclusive<usize>,
+    matrix: impl Fn(usize, &mut dyn FnMut(usize, usize) -> f64) -> Instance,
+) {
     /// Rounding errors are larger than the differences, so only trying all tours is a proof.
     const HARDLY_DIFFERENT: &str = "whole, hardly different, close to 2^53";
     type Cost = fn(&mut Random, f64) -> f64;
@@ -163,7 +183,7 @@ fn never_wrong_with_extreme_matrices() {
         }),
         ("nearly equal", |r, _| 1.0 + r.up_to(1e-9)),
     ];
-    for cities in 4..=9 {
+    for cities in sizes {
         let largest = 0.999 * f64::MAX / cities as f64;
         for (kind, cost) in kinds {
             if kind == HARDLY_DIFFERENT && cities > 7 {
@@ -171,7 +191,7 @@ fn never_wrong_with_extreme_matrices() {
             }
             for seed in 0..3 {
                 let random = &mut Random((seed << 8) | cities as u64);
-                let instance = matrix(cities, |_, _| cost(random, largest));
+                let instance = matrix(cities, &mut |_, _| cost(random, largest));
                 let name = format!("{kind}, {cities} cities, seed {seed}");
                 compare_with_dynamic_programming(&instance, &name);
             }
@@ -209,7 +229,7 @@ fn never_wrong_with_extreme_coordinates() {
 fn proves_whole_costs_exactly_despite_a_huge_first_tour() {
     const CITIES: usize = 8;
     let around = |a: usize, b: usize| a - b == 1 || a - b == CITIES - 1;
-    let instance = matrix(CITIES, |a, b| if around(a, b) { 5e8 } else { 1e16 });
+    let instance = matrix(CITIES, &mut |a, b| if around(a, b) { 5e8 } else { 1e16 });
     let start = instance.trip(vec![0, 2, 4, 6, 1, 3, 5, 7]);
     assert!(start.cost > 2f64.powi(53));
     let result = improve(&instance, start, usize::MAX);
@@ -228,7 +248,7 @@ fn proves_instances_of_30_to_60_cities() {
         let xy = random_places(cities, clusters);
         let from_coordinates =
             Instance::from_coordinates(xy.clone(), metric, EndpointMode::RoundTrip).unwrap();
-        let from_matrix = matrix(cities, |a, b| {
+        let from_matrix = matrix(cities, &mut |a, b| {
             let distance = ((xy[a][0] - xy[b][0]).powi(2) + (xy[a][1] - xy[b][1]).powi(2)).sqrt();
             match metric {
                 Metric::Euclidean => distance,
@@ -248,6 +268,33 @@ fn proves_instances_of_30_to_60_cities() {
             };
             assert!((other.cost - result.cost).abs() <= tolerance, "{name}");
             assert!(result.cost - other.lower_bound <= tolerance, "{name}");
+        }
+    }
+}
+
+/// Amounts for leaving and for entering each city change no order, so the optimum is known.
+#[test]
+fn proves_asymmetric_instances_of_20_to_40_cities() {
+    for cities in [20, 30, 40] {
+        let random = &mut Random(cities as u64);
+        let distances: Vec<_> = (0..cities * cities).map(|_| random.whole(1_000)).collect();
+        let distance = |a: usize, b: usize| distances[a.max(b) * cities + a.min(b)];
+        let leaving: Vec<_> = (0..cities).map(|_| random.whole(500)).collect();
+        let entering: Vec<_> = (0..cities).map(|_| random.whole(500)).collect();
+        let symmetric = matrix(cities, &mut |a, b| distance(a, b));
+        let asymmetric = asymmetric_matrix(cities, &mut |a, b| {
+            distance(a, b) + leaving[a] + entering[b]
+        });
+        let expected = symmetric.solve_exact(None, &GO).unwrap();
+        let more = leaving.iter().chain(&entering).sum::<f64>();
+        let bad = bad_tour(&asymmetric, random);
+        for result in [
+            asymmetric.solve_exact(None, &GO).unwrap(),
+            improve(&asymmetric, bad, usize::MAX),
+        ] {
+            assert!(expected.proven_optimal && result.proven_optimal);
+            assert_eq!(result.cost, expected.cost + more, "{cities} cities");
+            assert_eq!(result.lower_bound, result.cost, "{cities} cities");
         }
     }
 }
@@ -298,24 +345,12 @@ fn stops_after_the_root_if_too_many_edges_remain() {
 }
 
 #[test]
-fn asymmetric_instances_and_paths_have_to_wait() {
-    let costs = vec![0.0, 1.0, 2.0, 0.0];
-    let asymmetric = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
+fn paths_have_to_wait() {
     let xy = vec![[0.0, 0.0], [1.0, 0.0]];
     let path = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::FreeEnds).unwrap();
-    for (instance, problem) in [
-        (
-            asymmetric,
-            "solve_exact cannot handle asymmetric instances yet",
-        ),
-        (
-            path,
-            "solve_exact cannot handle paths yet, only round trips",
-        ),
-    ] {
-        let error = instance.solve_exact(None, &GO).unwrap_err();
-        assert_eq!(error, Error::Invalid(problem.into()));
-    }
+    let problem = "solve_exact cannot handle paths yet, only round trips";
+    let error = path.solve_exact(None, &GO).unwrap_err();
+    assert_eq!(error, Error::Invalid(problem.into()));
 }
 
 #[test]

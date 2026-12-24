@@ -10,10 +10,19 @@ fn costs_of_all_tours(cities: usize, cost: impl Fn(usize, usize) -> f64) -> Vec<
     tours
 }
 
-/// With any prices, however bad, and for tours that have to contain some edges and must not contain
-/// others.
 #[test]
-fn never_loses_a_better_tour() {
+fn never_loses_a_better_symmetric_tour() {
+    never_loses_a_better_tour::<true>();
+}
+
+#[test]
+fn never_loses_a_better_asymmetric_tour() {
+    never_loses_a_better_tour::<false>();
+}
+
+/// With any prices, however bad, and for tours that have to contain some edges and must not contain
+/// others. In asymmetric instances, each edge has a direction.
+fn never_loses_a_better_tour<const SYMMETRIC: bool>() {
     let (mut excluded, mut required, mut bounds) = (0, 0, 0);
     for seed in 0..3_000 {
         let random = &mut Random(seed);
@@ -26,10 +35,15 @@ fn never_loses_a_better_tour() {
             } else {
                 random.up_to(10.0)
             };
-            costs[b][a] = costs[a][b];
+            costs[b][a] = match (SYMMETRIC, ties) {
+                (true, _) => costs[a][b],
+                (false, true) => random.whole(5),
+                (false, false) => random.up_to(10.0),
+            };
         }
         let size = [0.0, 1.0, 5.0, 100.0][random.whole(4) as usize];
-        let prices: Vec<_> = (0..cities)
+        let kinds = if SYMMETRIC { 1 } else { 2 };
+        let prices: Vec<_> = (0..kinds * cities)
             .map(|_| random.up_to(2.0 * size) - size)
             .collect();
 
@@ -38,14 +52,13 @@ fn never_loses_a_better_tour() {
         let kept = &all[random.whole(all.len()) as usize].0;
         let contains = |order: &[usize], [a, b]: [u32; 2]| {
             let place = order.iter().position(|&city| city == a as usize).unwrap();
-            let next = [
-                order[(place + 1) % cities],
-                order[(place + cities - 1) % cities],
-            ];
-            next.contains(&(b as usize))
+            let after = order[(place + 1) % cities];
+            let before = order[(place + cities - 1) % cities];
+            after == b as usize || SYMMETRIC && before == b as usize
         };
         let mut edges = Vec::new();
-        for (a, b) in (0..cities as u32).flat_map(|a| (0..a).map(move |b| (a, b))) {
+        let pairs = (0..cities as u32).flat_map(|a| (0..cities as u32).map(move |b| (a, b)));
+        for (a, b) in pairs.filter(|&(a, b)| b < a || !SYMMETRIC && a != b) {
             let keep = contains(kept, [a, b]);
             if keep || random.whole(5) > 0.0 {
                 edges.push(Edge {
@@ -73,7 +86,7 @@ fn never_loses_a_better_tour() {
         let costs = tours.iter().map(|(_, cost)| *cost);
         let cheapest = costs.fold(f64::INFINITY, f64::min);
 
-        let mut tree = OneTree::new(cities);
+        let mut tree = OneTree::<SYMMETRIC>::new(cities);
         tree.load(&edges);
         let bound = tree.build(&edges, &prices).expect("there is a tour");
         assert!(bound <= cheapest, "seed {seed}: {bound} > {cheapest}");

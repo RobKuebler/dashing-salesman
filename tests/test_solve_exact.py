@@ -80,13 +80,12 @@ def test_tiny_instances(cities, cost):
 @pytest.mark.parametrize(
     ("ends", "costs", "message"),
     [
-        ({}, [[0, 1], [2, 0]], "asymmetric instances yet"),
         ({"path": True}, [[0, 1], [1, 0]], "paths yet"),
         ({"path": True, "start": 1}, [[0, 1], [1, 0]], "paths yet"),
         ({"path": True, "start": 1, "end": 0}, [[0, 1], [1, 0]], "paths yet"),
     ],
 )
-def test_asymmetric_instances_and_paths_have_to_wait(ends, costs, message):
+def test_paths_have_to_wait(ends, costs, message):
     with pytest.raises(ValueError, match=f"solve_exact cannot handle {message}"):
         ds.Instance.from_matrix(costs, **ends).solve_exact()
 
