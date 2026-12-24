@@ -107,13 +107,9 @@ That is slower than the 70 s in the design, but with half the memory. The docs n
 - **Cause:** the sparse graph has few edges between clusters, and the price rounds push prices up against the pairs it lacks. With 400 cities in 10 clusters, the value on the graph is 3.447 million after the last round (good tour: 3.454 million). Then the last check finds 82 missing pairs, and 2.338 million are left. The tree without prices gives more, so its 2.727 million are returned. This is what design ticket 18 describes in "When the last check takes the bound away".
 - **What does not help:** repeating the check halfway until no pair is missing, and more edges between clusters from the start, as for matrices. The second makes coordinates worse.
 - **What helps:** if the last check takes away more than 0.1%, run the 100 rounds once more on the graph with the added edges, with a check every 10 rounds, and return the higher bound. The mean gap over 13 sizes from 150 to 3,000 cities falls from 11.0 to 1.0% with 5 clusters, and from 9.5 to 1.1% with 3. No bound gets lower. On the gate's 12 instances, the bounds are the same to the last digit, because the last check takes away at most 0.028% there.
-- **Open: the decision.** This adds a step to section 9 of the spec, so it is not built in. It is ready as a patch with a test, docs and the spec text. The notes next to it have all numbers:
+- **Decided with the user on 2026-12-24:** this is built in, as step 6 in section 9 of the spec. All numbers are in `/home/robert/.config/Claude/side-session-notes/local_1690ef88-f535-4af9-a682-aa928e49bad3/lower-bound-clusters.md`. They come from an experimental version that does the same steps.
 
-```bash
-git apply /home/robert/.config/Claude/side-session-notes/local_1690ef88-f535-4af9-a682-aa928e49bad3/lower-bound-clusters-fix.patch
-```
-
-- **Open: the time,** which roughly doubles where the second pass runs. To measure on an idle machine, build the wheel once with and once without the patch, and after each build run (the script has not been run yet):
+- **Open: the time,** which roughly doubles where the second pass runs. To measure on an idle machine, build the wheel once with and once without this change, and after each build run (the script has not been run yet):
 
 ```bash
 uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python /home/robert/.config/Claude/side-session-notes/local_1690ef88-f535-4af9-a682-aa928e49bad3/clustered-time.py

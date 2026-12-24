@@ -21,6 +21,11 @@ const SHRINK: f64 = 0.943_563_673_557_572_3;
 const ROUNDS_WITH_DIRECTIONS: usize = 1_000;
 /// Also makes 0.3% after all rounds.
 const SHRINK_WITH_DIRECTIONS: f64 = 0.994_207_697_455_527_6;
+/// How often edges that the graph lacks are added: once halfway, or 9 times.
+pub(crate) const PARTS: usize = 2;
+const MORE_PARTS: usize = 10;
+/// If the last check takes away more than this share of the bound, the rounds start again.
+const LARGEST_LOSS: f64 = 0.001;
 /// How fast the prices of whole clusters move, compared with those of single cities.
 const CLUSTER_WEIGHT: f64 = 0.2;
 
@@ -28,10 +33,11 @@ impl Instance {
     /// Calculates a cost that no tour or path of this instance can beat. The same instance always
     /// gives the same result.
     ///
-    /// It takes about 6 seconds per 100,000 cities given as coordinates. For a matrix, the time grows
-    /// with the square of the number of cities, and asymmetric instances take longer. Even an optimal
-    /// tour is typically 0.5 to 0.9% above the lower bound, on some instances more. If the cities lie
-    /// along a line or in a long, narrow strip, the bound can be as low as half the optimum.
+    /// It takes about 6 seconds per 100,000 cities given as coordinates, and can take twice as long if
+    /// they lie in clusters far apart. For a matrix, the time grows with the square of the number of
+    /// cities, and asymmetric instances take longer. Even an optimal tour is typically 0.5 to 0.9%
+    /// above the lower bound, on some instances more. If the cities lie along a line or in a long,
+    /// narrow strip, the bound can be as low as half the optimum.
     pub fn lower_bound(&self, stop: &AtomicBool) -> Result<f64, Error> {
         check_stop(stop)?;
         match &self.costs {
@@ -74,8 +80,8 @@ pub(crate) struct Proof {
 
 impl Proof {
     /// Takes the highest of several bounds, each with its prices.
-    pub(crate) fn highest<const N: usize>(
-        bounds: [(f64, Vec<f64>); N],
+    pub(crate) fn highest(
+        bounds: impl IntoIterator<Item = (f64, Vec<f64>)>,
         graph: SparseGraph,
     ) -> Self {
         let highest = bounds.into_iter().max_by(|a, b| a.0.total_cmp(&b.0));
@@ -88,20 +94,25 @@ impl Proof {
     }
 }
 
-/// The bound after all price rounds, or after those until the time is up, and its prices. The first
-/// round moves the prices by `first_step`. If there is no such step or no time, the bound is 0 and the
-/// prices are those that `rounds` began with, so the caller has to have checked these before.
+/// The value on the graph after all price rounds, or after those until the time is up. Then the bound
+/// that is left of it after the last check, with its prices. Between any two of the `parts`, the graph
+/// gets edges that it lacks.
+///
+/// The first round moves the prices by `first_step`. If there is no such step or no time, value and
+/// bound are 0 and the prices are those that `rounds` began with, so the caller has to have checked
+/// these before.
 pub(crate) fn improved<K: Check>(
     check: &K,
     graph: &mut SparseGraph,
     endpoints: EndpointMode,
     mut rounds: PriceRounds,
     first_step: f64,
+    parts: usize,
     time_is_up: &mut dyn FnMut() -> bool,
-) -> Result<(f64, Vec<f64>), Error> {
+) -> Result<(f64, (f64, Vec<f64>)), Error> {
     // If all cities are in one place or all costs are the same, there is nothing to find.
     if first_step <= 0.0 || time_is_up() {
-        return Ok((0.0, rounds.best));
+        return Ok((0.0, (0.0, rounds.best)));
     }
     let (count, shrink) = if graph.has_directions() {
         (ROUNDS_WITH_DIRECTIONS, SHRINK_WITH_DIRECTIONS)
@@ -115,8 +126,8 @@ pub(crate) fn improved<K: Check>(
         if time_is_up() {
             break;
         }
-        if round == count / 2 {
-            // The other half can then adapt to edges that the graph lacks.
+        if round > 0 && round % (count / parts) == 0 {
+            // The other rounds can then adapt to edges that the graph lacks.
             let tree = graph.cheapest_tree(&rounds.best);
             add_all(graph, check.costs(), check.missing(&tree, &rounds.best)?);
             rounds.go_on_from_best(graph);
@@ -126,7 +137,7 @@ pub(crate) fn improved<K: Check>(
         step *= shrink;
     }
     let bound = check.bound(graph, endpoints, &rounds.best)?;
-    Ok((bound, rounds.best))
+    Ok((rounds.best_value, (bound, rounds.best)))
 }
 
 /// The edges for the sparse graph. Many appear twice.
@@ -578,10 +589,21 @@ impl<R: Rounding> Check for NearCheck<'_, R> {
         // If the prices turn out bad, this bound can be the better one. It also joins the graph if it
         // consists of several parts.
         let none = vec![0.0; cities];
-        let without_prices = (self.bound(&mut graph, endpoints, &none)?, none);
-        let rounds = PriceRounds::new(&mut graph);
-        let step = rounds.mean_edge;
-        let with_prices = improved(self, &mut graph, endpoints, rounds, step, time_is_up)?;
-        Ok(Proof::highest([without_prices, with_prices], graph))
+        let mut bounds = vec![(self.bound(&mut graph, endpoints, &none)?, none)];
+        // Between clusters far apart, the graph has few edges. The rounds then push up the prices
+        // against those that it lacks, until the last check takes that away again. It also adds these
+        // edges, so starting again helps.
+        for parts in [PARTS, MORE_PARTS] {
+            let rounds = PriceRounds::new(&mut graph);
+            let step = rounds.mean_edge;
+            let (on_graph, with_prices) =
+                improved(self, &mut graph, endpoints, rounds, step, parts, time_is_up)?;
+            let bound = with_prices.0;
+            bounds.push(with_prices);
+            if bound >= (1.0 - LARGEST_LOSS) * on_graph {
+                break;
+            }
+        }
+        Ok(Proof::highest(bounds, graph))
     }
 }
