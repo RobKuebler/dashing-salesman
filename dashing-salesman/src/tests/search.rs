@@ -271,17 +271,22 @@ fn every_move_with_reversals_matches_a_full_recalculation_in_asymmetric_instance
     fn check<const PATH: bool>(case: &Case, original: &Matrix<false>, exchanged: &Exchanged) {
         let mut random = Random(3);
         let cities = original.cities;
-        let mut prices = || -> Vec<_> { (0..2 * cities).map(|_| 9.0 * random.unit()).collect() };
-        let (first, second) = (prices(), prices());
-        let nothing = vec![0.0; 2 * cities];
+        let mut prices =
+            |count: usize| -> Vec<_> { (0..count).map(|_| 9.0 * random.unit()).collect() };
+        let (first, second) = (prices(2 * cities), prices(2 * cities));
         let one = Ends::new(original, case.endpoints);
-        let mut variants = vec![(one, &nothing, &nothing), (one, &first, &second)];
+        let merged = one.merged(working_copy(original, &one, Vec::new())).cities;
+        let guiding = prices(2 * merged);
+        let mut variants = vec![
+            (one, prices_for_path(&first, &second, &one)),
+            (one, one.prices_before_merging(&guiding)),
+        ];
         if case.endpoints == EndpointMode::FreeEnds {
-            variants.push((one.told_apart(), &first, &second));
+            let two = one.told_apart();
+            variants.push((two, prices_for_path(&first, &second, &two)));
         }
-        for (ends, first, second) in variants {
+        for (ends, prices) in variants {
             let mut matrix = working_copy(original, &ends, Vec::new());
-            let prices = prices_for_path(first, second, &ends);
             add_prices(&mut matrix, &prices, &GO).unwrap();
             // Every tour uses each price once. Those of the locked edge are 0.
             let added = prices.iter().sum();

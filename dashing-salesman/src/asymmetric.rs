@@ -107,7 +107,13 @@ fn find_order_of<const PATH: bool>(
     let tenth = watch.tenth_for_two()?;
     let trial = &mut Watch::new(tenth.starting_now(), stop);
     let never_reversed = search_from(start, &costs, &candidates, trial, random)?;
-    let matrix = working_copy(original, &ends, costs.into_memory());
+    let mut matrix = working_copy(original, &ends, costs.into_memory());
+    // What every tour has to pay would hide the distances from this search too.
+    add_prices(
+        &mut matrix,
+        &ends.prices_before_merging(&prices.prices),
+        stop,
+    )?;
     let costs = AveragedArcs::<PATH>::new(matrix, ends, stop)?;
     // Without any time left, the first tour has to do.
     let Some(candidates_both_ways) = Candidates::new(&costs, watch)? else {
@@ -228,6 +234,22 @@ impl Ends {
         matrix.costs.truncate(kept);
         matrix.cities -= 1;
         matrix
+    }
+
+    /// Turns prices for the [merged](Self::merged) cities into those for a [`working_copy`]. Every path costs
+    /// more by the same amount, because it only leaves the start and only enters the last city.
+    pub(crate) fn prices_before_merging(&self, prices: &[f64]) -> Vec<f64> {
+        let Some([last, start]) = self.locked else {
+            return prices.to_vec();
+        };
+        let (leaving, entering) = prices.split_at(prices.len() / 2);
+        let [mut leaving, mut entering] = [leaving.to_vec(), entering.to_vec()];
+        // Never used.
+        leaving.insert(last, 0.0);
+        entering.insert(last, 0.0);
+        entering.swap(last, start);
+        leaving.append(&mut entering);
+        leaving
     }
 
     /// Gives every arc that no path can use the cost of its way back. Then the mean of both is what the

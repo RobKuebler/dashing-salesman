@@ -140,12 +140,11 @@ fn comes_close_to_the_lower_bound() {
     }
 }
 
-/// The same for paths, also with limits about twice the largest gap. If the start and the end lie in
-/// different clusters, nearly any path will do: both bounds are then too close to each other for trying both
-/// searches, and the one without reversals often gets trapped. With few connections, the gaps say little.
+/// The same for paths, also with limits about twice the largest gap. With few connections, the gaps say
+/// little.
 #[test]
 fn paths_come_close_to_the_lower_bound() {
-    for (kind, limit) in KINDS.into_iter().zip([3.5, 0.12, 3.0, 0.02, 1.0]) {
+    for (kind, limit) in KINDS.into_iter().zip([3.5, 0.12, 3.0, 0.02, 0.5]) {
         for endpoints in PATHS {
             let case = with_ends(case(kind, 100, 0), endpoints);
             let trip = case.instance.search(Limit::Kicks(2_000), 1, None, &GO);
@@ -153,8 +152,6 @@ fn paths_come_close_to_the_lower_bound() {
             case.check(&trip);
             let bound = case.instance.lower_bound(&GO).unwrap();
             let gap = 100.0 * (trip.cost / bound - 1.0);
-            let trapped = kind == "clusters" && endpoints == PATHS[1];
-            let limit = if trapped { 100.0 } else { limit };
             assert!(gap < limit, "{}: {gap}%", case.name);
         }
     }
@@ -372,6 +369,24 @@ fn service_times_do_not_make_the_tour_longer() {
         };
         let (with, without) = (length(&service), length(&[0.0; 200]));
         assert!(with < 1.02 * without, "seed {seed}: {with} and {without}");
+    }
+}
+
+/// The same where the costs are not symmetric apart from that, so both searches are tried. The one with
+/// reversals needs prices then, and is the better one here. The lower bound is that without service times.
+#[test]
+fn service_times_do_not_make_asymmetric_tours_longer() {
+    for (kind, seeds, limit) in [("nearly symmetric", 3, 2.6), ("clusters", 4, 1.0)] {
+        for seed in 0..seeds {
+            let plain = case(kind, 100, seed);
+            let bound = plain.instance.lower_bound(&GO).unwrap();
+            let (case, times) = with_service_times(&plain, 1e5);
+            let trip = case.instance.search(Limit::Kicks(1_000), 1, None, &GO);
+            let trip = trip.unwrap();
+            case.check(&trip);
+            let gap = 100.0 * ((trip.cost - times) / bound - 1.0);
+            assert!(gap < limit, "{}: {gap}%", case.name);
+        }
     }
 }
 
