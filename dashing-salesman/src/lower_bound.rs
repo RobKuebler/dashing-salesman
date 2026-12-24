@@ -21,9 +21,9 @@ const SHRINK: f64 = 0.943_563_673_557_572_3;
 const ROUNDS_WITH_DIRECTIONS: usize = 1_000;
 /// Also makes 0.3% after all rounds.
 const SHRINK_WITH_DIRECTIONS: f64 = 0.994_207_697_455_527_6;
-/// How often edges that the graph lacks are added: once halfway, or 9 times.
-pub(crate) const PARTS: usize = 2;
-const MORE_PARTS: usize = 10;
+/// How often all pairs are checked: halfway and at the end, or 10 times.
+pub(crate) const CHECKS: usize = 2;
+const MORE_CHECKS: usize = 10;
 /// If the last check takes away more than this share of the bound, the rounds start again.
 const LARGEST_LOSS: f64 = 0.001;
 /// How fast the prices of whole clusters move, compared with those of single cities.
@@ -95,8 +95,8 @@ impl Proof {
 }
 
 /// The value on the graph after all price rounds, or after those until the time is up. Then the bound
-/// that is left of it after the last check, with its prices. Between any two of the `parts`, the graph
-/// gets edges that it lacks.
+/// that is left of it after the last check, with its prices. After each of the `checks`, the graph gets
+/// edges that it lacks.
 ///
 /// The first round moves the prices by `first_step`. If there is no such step or no time, value and
 /// bound are 0 and the prices are those that `rounds` began with, so the caller has to have checked
@@ -107,7 +107,7 @@ pub(crate) fn improved<K: Check>(
     endpoints: EndpointMode,
     mut rounds: PriceRounds,
     first_step: f64,
-    parts: usize,
+    checks: usize,
     time_is_up: &mut dyn FnMut() -> bool,
 ) -> Result<(f64, (f64, Vec<f64>)), Error> {
     // If all cities are in one place or all costs are the same, there is nothing to find.
@@ -126,7 +126,7 @@ pub(crate) fn improved<K: Check>(
         if time_is_up() {
             break;
         }
-        if round > 0 && round % (count / parts) == 0 {
+        if round > 0 && round % (count / checks) == 0 {
             // The other rounds can then adapt to edges that the graph lacks.
             let tree = graph.cheapest_tree(&rounds.best);
             add_all(graph, check.costs(), check.missing(&tree, &rounds.best)?);
@@ -593,11 +593,12 @@ impl<R: Rounding> Check for NearCheck<'_, R> {
         // Between clusters far apart, the graph has few edges. The rounds then push up the prices
         // against those that it lacks, until the last check takes that away again. It also adds these
         // edges, so starting again helps.
-        for parts in [PARTS, MORE_PARTS] {
+        for checks in [CHECKS, MORE_CHECKS] {
             let rounds = PriceRounds::new(&mut graph);
             let step = rounds.mean_edge;
-            let (on_graph, with_prices) =
-                improved(self, &mut graph, endpoints, rounds, step, parts, time_is_up)?;
+            let (on_graph, with_prices) = improved(
+                self, &mut graph, endpoints, rounds, step, checks, time_is_up,
+            )?;
             let bound = with_prices.0;
             bounds.push(with_prices);
             if bound >= (1.0 - LARGEST_LOSS) * on_graph {

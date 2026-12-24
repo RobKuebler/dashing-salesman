@@ -9,7 +9,7 @@ use crate::city_prices::{PriceRounds, SparseGraph, Tree, center};
 use crate::costs::{Costs, Matrix};
 use crate::error::{Error, check_stop};
 use crate::instance::EndpointMode;
-use crate::lower_bound::{Check, PARTS, PartList, Proof, add_all, improved};
+use crate::lower_bound::{CHECKS, Check, PartList, Proof, add_all, improved};
 
 /// How many of the cheapest edges of each city the sparse graph starts with, or how many out of and
 /// into each city.
@@ -109,7 +109,7 @@ fn prove<const SYMMETRIC: bool>(
     }
     let step = graph.first_step(&rounds.prices, rounds.mean_edge);
     let (_, with_prices) = improved(
-        check, &mut graph, endpoints, rounds, step, PARTS, time_is_up,
+        check, &mut graph, endpoints, rounds, step, CHECKS, time_is_up,
     )?;
     let mut proof = Proof::highest([without_prices, at_first, with_prices], graph);
     proof.bound = proof.bound.max(of_assignment);
