@@ -102,8 +102,9 @@ fn leaves_no_improving_move() {
 fn notebook(method: &str, case: &Case, start: &[usize], rule: Move) -> Vec<usize> {
     let mut best = start.to_vec();
     loop {
+        let before = best.clone();
         let mut step = best.clone();
-        'pairs: for j in 0..best.len() {
+        for j in 0..best.len() {
             for i in 0..j {
                 let mut next = best.clone();
                 if method == "swap" {
@@ -114,15 +115,15 @@ fn notebook(method: &str, case: &Case, start: &[usize], rule: Move) -> Vec<usize
                 if case.cost(&next) < case.cost(&step) {
                     step = next;
                     if rule == Move::First {
-                        break 'pairs;
+                        best = step.clone();
                     }
                 }
             }
         }
-        if step == best {
+        best = step;
+        if best == before {
             return best;
         }
-        best = step;
     }
 }
 
