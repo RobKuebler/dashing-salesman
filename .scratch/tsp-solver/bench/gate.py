@@ -727,7 +727,8 @@ def main():
     ap.add_argument("--wheel", type=Path, required=True, help="the version under test")
     ap.add_argument("--data", type=Path, default=HERE / "work", help="setup.sh's folder, only read (default: %(default)s)")
     ap.add_argument("--work", type=Path, default=HERE / "gate-work", help="default: %(default)s")
-    ap.add_argument("--part", choices=("coordinates", "lower-bound", "asymmetric", "exact"), help="only this part (default: all)")
+    ap.add_argument("--part", choices=("coordinates", "lower-bound", "asymmetric", "exact"),
+                    help="only this part (default: all)")
     ap.add_argument("--short", action="store_true", help="one small instance, 1 s: tries every step, proves nothing")
     ap.add_argument("--budget", type=float, help="with --short only: seconds instead of 1")
     args = ap.parse_args()

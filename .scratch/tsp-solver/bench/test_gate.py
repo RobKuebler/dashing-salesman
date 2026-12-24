@@ -2,7 +2,8 @@
 
     uv run --no-project --with numpy --with pytest pytest .scratch/tsp-solver/bench/test_gate.py
 """
-import signal, subprocess, sys, time, zipfile
+import json, signal, subprocess, sys, time, zipfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -356,10 +357,10 @@ def test_matrix_paths_and_the_prototype_command(monkeypatch, tmp_path):
 
 # ---- The exact solve ----
 
-def exact_run(row, symmetric=True, proven=True, goal=False, budget=10, **kw):
+def exact_run(row, symmetric=True, proven=True, goal=False, budget=10):
     ref = row["reference"]
     return dict(solver="exact", instance=row["file"], budget=budget, goal=goal, symmetric=symmetric, wall=1.0,
-                cost=ref, reported=ref, bound=ref if proven else ref - 1, proven=proven, **kw)
+                cost=ref, reported=ref, bound=ref if proven else ref - 1, proven=proven)
 
 
 def row(file="a.tsp", cities=50, reference=1000, optimal=True):
@@ -456,3 +457,86 @@ def test_a_whole_exact_part(proven):
         # pr76 and every asymmetric instance of 100 to 200 cities that was not proven at 10 s
         assert goals == ["pr76.tsp", "big.mat"]
         assert "2 of 2 proven within 60 s" in text
+
+
+def test_a_wrong_proof_is_not_counted_in_its_group():
+    symmetric, low, high, size, least = gate.GROUPS[0]
+    rows = made_up_group(symmetric, low, high, size)
+    runs = [exact_run(r, symmetric, i < least) for i, r in enumerate(rows)]
+    assert gate.verdict(2, gate.evaluate_exact(rows, runs)) == "PASSED"
+    runs[0].update(cost=1001, reported=1001, bound=999)
+    assert gate.verdict(2, gate.evaluate_exact(rows, runs)) == "FAILED"
+
+
+@pytest.mark.parametrize(("cities", "goal"), [(99, False), (100, True), (200, True), (201, False)])
+def test_the_asymmetric_goals_are_those_of_100_to_200_cities(cities, goal):
+    assert gate.is_goal(row("a.mat", cities), {"symmetric": False}) == goal
+    assert not gate.is_goal(row("a.tsp", cities), {"symmetric": True})
+
+
+def test_the_short_mode_has_its_own_budget_and_tries_the_goal_step():
+    meta = dict(short=True, budget=2, date="d", version="v", wheel="w", sha256="s", machine="m", runner="r", busy=[])
+    rows, done = [row("berlin52.tsp", 52), row("br17.mat", 17)], []
+
+    def solve(r, budget, goal):
+        done.append((r["file"], budget, goal))
+        return exact_run(r, goal=goal, budget=budget)
+
+    text, passed = gate.run_exact(meta, rows, solve)
+    assert done == [("berlin52.tsp", 2, False), ("br17.mat", 2, False), ("berlin52.tsp", 2, True)]
+    assert not passed and "no gate verdict (short mode)" in text
+
+
+def test_a_late_run_is_warned_about():
+    meta = dict(short=False, date="d", version="v", wheel="w", sha256="s", machine="m", runner="r", busy=[])
+    for wall, warned in [(10.7, False), (10.8, True)]:
+        text, _ = gate.run_exact(meta, [row()], lambda r, budget, goal: {**exact_run(r, goal=goal), "wall": wall})
+        assert ("WARNING" in text) == warned
+
+
+@pytest.mark.parametrize(("name", "text", "tour", "cost", "symmetric"), [
+    ("s.mat", "3 0\n0 2 3\n2 0 4\n3 4 0\n", [0, 1, 2], 9, True),
+    ("a.mat", "3 0\n0 2 3\n5 0 4\n6 7 0\n", [0, 1, 2], 12, False),
+    ("s.tsp", "EDGE_WEIGHT_TYPE : EUC_2D\nNODE_COORD_SECTION\n1 0 0\n2 3 0\n3 3 4\nEOF\n", [2, 0, 1], 12, True),
+])
+def test_an_exact_run_is_scored_from_its_tour(monkeypatch, tmp_path, name, text, tour, cost, symmetric):
+    (tmp_path / name).write_text(text)
+    ctx = dict(tmp=tmp_path, exact=tmp_path, python=sys.executable, locks=[7])
+    inst = bench.INST
+
+    def fake(cmd, **kw):
+        cmd = [str(c) for c in cmd]
+        assert cmd[cmd.index("exact-child") + 1:-1] == [str(tmp_path), name, "10"]
+        assert kw["pass_fds"] == [7]  # the solver must hold the lock
+        # The package claims a cost that is not the tour's.
+        Path(cmd[-1]).write_text(json.dumps(dict(wall=1, tour=tour, reported=1, bound=1, proven=True)))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    found = gate.solve_one(ctx, row(name, 3), 10, False)
+    assert (found["cost"], found["reported"], found["symmetric"], bench.INST) == (cost, 1, symmetric, inst)
+
+
+def test_an_exact_run_without_a_valid_tour_is_an_error(monkeypatch, tmp_path):
+    (tmp_path / "s.mat").write_text("3 0\n0 2 3\n2 0 4\n3 4 0\n")
+
+    def fake(cmd, **kw):
+        Path(cmd[-1]).write_text(json.dumps(dict(wall=1, tour=[0, 1, 1], reported=9, bound=9, proven=True)))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    found = gate.solve_one(dict(tmp=tmp_path, exact=tmp_path, python="p", locks=[]), row("s.mat", 3), 10, False)
+    assert "not a valid tour" in found["error"]
+
+
+def test_refuses_an_exact_instance_with_another_checksum(monkeypatch, tmp_path):
+    (tmp_path / "data/exact").mkdir(parents=True)
+    for r in gate.exact_rows(short=True):
+        (tmp_path / "data/exact" / r["file"]).write_text("changed")
+    (tmp_path / "w.whl").write_text("")
+    monkeypatch.setattr(gate, "LOCK", tmp_path / "lock")
+    monkeypatch.setattr(gate, "busy", lambda: [])
+    monkeypatch.setattr(sys, "argv", ["gate.py", "--part", "exact", "--short", "--wheel", str(tmp_path / "w.whl"),
+                                      "--data", str(tmp_path / "data"), "--work", str(tmp_path / "work")])
+    with pytest.raises(SystemExit, match="EXACT.sha256"):
+        gate.main()

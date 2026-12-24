@@ -33,16 +33,18 @@ cp -n .scratch/tsp-solver/bench/work/t16/tsplib/*.tsp.gz .scratch/tsp-solver/ben
 ```
 
 ```bash
-bash .scratch/tsp-solver/bench/setup.sh
+systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 bash .scratch/tsp-solver/bench/setup.sh
 ```
 
 ```bash
-rm -rf dist && uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist
+rm -rf dist && systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist
 ```
 
 ```bash
-uv run --no-project --python 3.14 --with numpy .scratch/tsp-solver/bench/gate.py --wheel dist/dashing_salesman-*.whl --part exact
+systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 uv run --no-project --python 3.14 --with numpy .scratch/tsp-solver/bench/gate.py --wheel dist/dashing_salesman-*.whl --part exact
 ```
+
+The 3 GB limit is for the machine's sake. The gate does not check that a solve stays below the 1.5 GB of spec section 8 (ticket 16 measured with that limit).
 
 The report is the `.md` in `.scratch/tsp-solver/bench/gate-work/results/` (Git-ignored): copy it here, then commit.
 
