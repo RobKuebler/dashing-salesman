@@ -1,9 +1,12 @@
-"""The quick benchmark's comparison and warning, with made-up numbers:
+"""The quick benchmark's comparison and warning, with made-up numbers, and its refusal to start:
 
     python -m unittest discover -s .scratch/tsp-solver/bench -p test_quick_benchmark.py
 """
-import unittest
+import fcntl, tempfile, unittest
+from pathlib import Path
+from unittest import mock
 
+import quick_benchmark
 from quick_benchmark import compare
 
 
@@ -34,6 +37,28 @@ class Compare(unittest.TestCase):
         line, = compare(runs)[0]
         self.assertIn("peak 20 / 30 MB", line)
         self.assertIn("different results", line)
+
+
+class Refusal(unittest.TestCase):
+    """Holds a lock as another benchmark would. The script's own is moved, so that a real benchmark is left alone."""
+
+    def refusal(self, held):
+        with tempfile.TemporaryDirectory() as data:
+            lock, older = Path(data, "lock"), Path(data, "bench.lock")
+            older.touch()
+            with open(Path(data, held), "a") as f:
+                fcntl.flock(f, fcntl.LOCK_EX)
+                argv = ["quick_benchmark.py", "HEAD", "HEAD", "--data", data]
+                with mock.patch.object(quick_benchmark, "LOCK", lock), mock.patch("sys.argv", argv):
+                    with self.assertRaises(SystemExit) as refused:
+                        quick_benchmark.main()
+        return str(refused.exception)
+
+    def test_refuses_while_the_gate_or_another_quick_benchmark_runs(self):
+        self.assertIn("Another benchmark is running", self.refusal("lock"))
+
+    def test_refuses_while_an_older_script_runs(self):
+        self.assertIn("Another benchmark is running", self.refusal("bench.lock"))
 
 
 if __name__ == "__main__":
