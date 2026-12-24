@@ -17,7 +17,9 @@
 mod costs;
 mod dynamic_programming;
 mod error;
+mod greedy_edge_matching;
 mod instance;
+mod kd_tree;
 mod solve;
 mod trip;
 

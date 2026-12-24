@@ -197,7 +197,7 @@ impl Case {
         assert_close(trip.cost, self.cost(order), name);
     }
 
-    fn has_right_ends(&self, order: &[usize]) -> bool {
+    pub fn has_right_ends(&self, order: &[usize]) -> bool {
         match self.endpoints {
             EndpointMode::RoundTrip => order[0] == 0,
             EndpointMode::FixedStartAndEnd { start, end } => {
@@ -217,7 +217,11 @@ pub fn assert_close(actual: f64, expected: f64, name: &str) {
     );
 }
 
-fn for_each_permutation(order: &mut Vec<usize>, settled: usize, visit: &mut impl FnMut(&[usize])) {
+pub fn for_each_permutation(
+    order: &mut Vec<usize>,
+    settled: usize,
+    visit: &mut impl FnMut(&[usize]),
+) {
     if settled == order.len() {
         return visit(order);
     }

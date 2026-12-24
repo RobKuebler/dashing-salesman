@@ -13,6 +13,11 @@ pub(crate) trait Costs {
 
     /// The cost of travelling from one city to a different one.
     fn cost(&self, from: usize, to: usize) -> f64;
+
+    /// Where the cities are, unless the costs come from a matrix.
+    fn coordinates(&self) -> Option<&[[f64; 2]]> {
+        None
+    }
 }
 
 /// Costs calculated from coordinates whenever they are needed.
@@ -43,6 +48,10 @@ impl<R: Rounding> Costs for Coordinates<R> {
         let ([x1, y1], [x2, y2]) = (self.xy[from], self.xy[to]);
         let (width, height) = (x1 - x2, y1 - y2);
         R::round((width * width + height * height).sqrt())
+    }
+
+    fn coordinates(&self) -> Option<&[[f64; 2]]> {
+        Some(&self.xy)
     }
 }
 
