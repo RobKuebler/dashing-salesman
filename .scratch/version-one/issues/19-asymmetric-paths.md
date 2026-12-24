@@ -49,6 +49,8 @@ The rule is built as in the spec. Ticket 18 found the same for clusters with ser
 
 **Service times in clusters:** the same weak spot as for round trips, left to ticket 27.
 
+**Memory, found while testing the box "only one matrix":** greedy edge matching kept room for all other cities at every city, although it only needs a few at a time. `solve` on an asymmetric matrix then held about 4.4 matrices instead of 1, so more than 3 GB at 10,000 cities by calculation, besides the `Instance`. Only instances that never try the search with reversals had no such problem. Symmetric matrices go through the same function, but were not counted. Fixed in `Lookups::look_up`, without any change to the results. The new test `the_search_holds_one_matrix` counts what the whole search allocates: now 1.1 to 1.2 matrices with 300 to 600 cities. **Memory of `solve` on matrices measured before this fix no longer counts.**
+
 **The glossary** says that the dummy city costs nothing to travel to or from. That stays true for what a path costs, but in the search its edges hold prices, and there can be two dummy cities.
 
 **Optimum missed on small instances** (6 to 14 cities), against dynamic programming:
@@ -59,4 +61,6 @@ The rule is built as in the spec. Ticket 18 found the same for clusters with ser
 | Fixed start | 1 | 0 | 0 | 1 |
 | Both ends free | 0 | 0 | 2 | 2 |
 
-**Checked:** symmetric instances in all endpoint modes and asymmetric round trips return the same results as `fb9c7d0` with fixed kicks, to the last bit: 8,370 results with up to 1,500 cities, half of them from greedy edge matching.
+**Checked:** symmetric instances in all endpoint modes and asymmetric round trips return the same results as `fb9c7d0` with fixed kicks, to the last bit: 8,370 results with up to 1,500 cities, half of them from greedy edge matching. Checked again after merging `main` at `0806989`.
+
+**Built test first or not:** the prices at the ends (a dear start), the memory fix and the two dummy cities for service times came after a failing test. The first version of the rest, so the lock's direction, the merged city and the candidates for two dummy cities, was written together with its tests. For those, each behaviour was broken on purpose afterwards to see a test fail.
