@@ -3,11 +3,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use super::cases::{Case, Random, for_each_case};
+use super::cases::{Random, for_each_case};
 use crate::city_prices::{SparseGraph, Tree};
 use crate::costs::{AnyCosts, Coordinates, Costs, Rounding};
 use crate::kd_tree::KdTree;
-use crate::lower_bound::Check;
+use crate::lower_bound::{Check, NearCheck};
+use crate::matrix_lower_bound::RowCheck;
 use crate::watch::Limit;
 use crate::{EndpointMode, Error, Instance, Metric};
 
@@ -26,19 +27,10 @@ fn checked_bound(instance: &Instance, name: &str) -> f64 {
     bound
 }
 
-fn has_coordinates(case: &Case) -> bool {
-    !matches!(
-        case.instance.costs,
-        AnyCosts::Symmetric(_) | AnyCosts::Asymmetric(_)
-    )
-}
-
 #[test]
 fn never_above_the_optimum() {
     for_each_case(1..=11, |case| {
-        if has_coordinates(case) {
-            checked_bound(&case.instance, &case.name);
-        }
+        checked_bound(&case.instance, &case.name);
     });
 }
 
@@ -82,13 +74,15 @@ fn never_above_the_optimum_with_extreme_coordinates() {
 fn is_the_optimum_with_up_to_three_cities() {
     for_each_case(1..=3, |case| {
         let few = case.costs.len() < 3 || case.endpoints == EndpointMode::RoundTrip;
-        if !has_coordinates(case) || !few {
+        let bound = checked_bound(&case.instance, &case.name);
+        if !few || !case.instance.symmetric() {
             return;
         }
-        let bound = checked_bound(&case.instance, &case.name);
         let optimum = case.brute_force();
         // Rounding up makes up for the margin.
-        let whole = !matches!(case.instance.costs, AnyCosts::Euclidean(_));
+        let mut costs = case.costs.iter().flatten();
+        let whole = costs.all(|cost| cost.is_nan() || cost.fract() == 0.0);
+        let whole = whole && !matches!(case.instance.costs, AnyCosts::Euclidean(_));
         let margin = if whole { 0.0 } else { 1e-12 * optimum };
         assert!(bound >= optimum - margin, "{}: {bound}", case.name);
     });
@@ -96,7 +90,7 @@ fn is_the_optimum_with_up_to_three_cities() {
 
 fn with_check(instance: &Instance, test: impl FnOnce(&dyn AnyCheck)) {
     fn check<R: Rounding>(costs: &Coordinates<R>, test: impl FnOnce(&dyn AnyCheck)) {
-        test(&Check {
+        test(&NearCheck {
             costs,
             near: &KdTree::new(&costs.xy),
             stop: &GO,
@@ -106,19 +100,33 @@ fn with_check(instance: &Instance, test: impl FnOnce(&dyn AnyCheck)) {
         AnyCosts::Euclidean(costs) => check(costs, test),
         AnyCosts::Rounded(costs) => check(costs, test),
         AnyCosts::RoundedUp(costs) => check(costs, test),
-        AnyCosts::Symmetric(_) | AnyCosts::Asymmetric(_) => {}
+        AnyCosts::Symmetric(costs) => test(&RowCheck {
+            costs,
+            whole: false,
+            stop: &GO,
+        }),
+        AnyCosts::Asymmetric(costs) => test(&RowCheck {
+            costs,
+            whole: false,
+            stop: &GO,
+        }),
     }
 }
 
-/// The check of all pairs in any metric.
+/// The check of all pairs for any kind of costs.
 trait AnyCheck {
+    fn symmetric(&self) -> bool;
     fn missing(&self, tree: &Tree, prices: &[f64]) -> Vec<[usize; 2]>;
     fn bound(&self, graph: &mut SparseGraph, endpoints: EndpointMode, prices: &[f64]) -> f64;
     fn add(&self, graph: &mut SparseGraph, pair: [usize; 2]);
     fn priced(&self, prices: &[f64], pair: [usize; 2]) -> f64;
 }
 
-impl<R: Rounding> AnyCheck for Check<'_, R> {
+impl<K: Check> AnyCheck for K {
+    fn symmetric(&self) -> bool {
+        K::Costs::SYMMETRIC
+    }
+
     fn missing(&self, tree: &Tree, prices: &[f64]) -> Vec<[usize; 2]> {
         let missing = self.missing(tree, prices).unwrap();
         missing
@@ -132,11 +140,37 @@ impl<R: Rounding> AnyCheck for Check<'_, R> {
     }
 
     fn add(&self, graph: &mut SparseGraph, [a, b]: [usize; 2]) {
-        graph.add(self.costs, a, b);
+        graph.add(self.costs(), a, b);
     }
 
     fn priced(&self, prices: &[f64], [a, b]: [usize; 2]) -> f64 {
-        self.costs.cost(a, b) + (prices[a] + prices[b])
+        let entering = prices.len() - self.costs().cities();
+        self.costs().cost(a, b) + (prices[a] + prices[entering + b])
+    }
+}
+
+impl dyn AnyCheck + '_ {
+    /// All pairs, in both directions if these may cost differently.
+    fn pairs(&self, cities: usize) -> impl Iterator<Item = [usize; 2]> {
+        let both = !self.symmetric();
+        let pairs = (0..cities).flat_map(move |a| (0..cities).map(move |b| [a, b]));
+        pairs.filter(move |[a, b]| b < a || (both && a != b))
+    }
+
+    /// Prices up to `size`, separate for leaving and entering if directions matter.
+    fn random_prices(&self, cities: usize, size: f64, whole: bool) -> Vec<f64> {
+        let mut random = Random(cities as u64);
+        let kinds = if self.symmetric() { 1 } else { 2 };
+        let prices = (0..kinds * cities).map(|_| random.up_to(2.0 * size) - size);
+        prices.map(|p| if whole { p.floor() } else { p }).collect()
+    }
+
+    fn graph(&self, mut graph: SparseGraph, edges: &[[usize; 2]]) -> SparseGraph {
+        if !self.symmetric() {
+            graph = graph.with_directions();
+        }
+        edges.iter().for_each(|&edge| self.add(&mut graph, edge));
+        graph
     }
 }
 
@@ -144,56 +178,63 @@ impl<R: Rounding> AnyCheck for Check<'_, R> {
 /// tree again and joining whole groups.
 fn missing_directly(
     check: &dyn AnyCheck,
+    cities: usize,
     prices: &[f64],
     mut edges: Vec<[usize; 2]>,
 ) -> Vec<[usize; 2]> {
     let priced = |pair| check.priced(prices, pair);
     edges.sort_by(|&a, &b| priced(a).total_cmp(&priced(b)));
-    let mut group: Vec<_> = (0..prices.len()).collect();
+    let mut group: Vec<_> = (0..cities).collect();
     let mut missing = Vec::new();
     let mut join = |[a, b]: [usize; 2], cost: f64, group: &mut Vec<usize>| {
         let (one, other) = (group[a], group[b]);
-        for x in (0..group.len()).filter(|&x| group[x] == one && one != other) {
-            let cheaper = (0..group.len()).filter(|&y| group[y] == other && priced([x, y]) < cost);
-            missing.extend(cheaper.map(|y| [x, y]));
+        if one == other {
+            return;
         }
-        group
-            .iter_mut()
-            .filter(|g| **g == other)
-            .for_each(|g| *g = one);
+        missing.extend(check.pairs(cities).filter(|&[x, y]| {
+            let joined = [group[x], group[y]];
+            (joined == [one, other] || joined == [other, one]) && priced([x, y]) < cost
+        }));
+        let others = group.iter_mut().filter(|g| **g == other);
+        others.for_each(|g| *g = one);
     };
     for edge in edges {
         join(edge, priced(edge), &mut group);
     }
     // Between parts that no edge joins, every pair is missing.
-    for city in 1..prices.len() {
+    for city in 1..cities {
         join([0, city], f64::INFINITY, &mut group);
     }
     missing
 }
 
 /// Compares the check of all pairs with looking at each of them. It need not name every missing pair
-/// at once, but for each one at least one that is as cheap and has an end in common. Returns whether
-/// any was missing.
+/// at once, but for each one at least one that is as cheap and has an end in common, or five others
+/// of the same city. Returns whether any was missing.
 fn compare_with_every_pair(
     check: &dyn AnyCheck,
+    cities: usize,
     prices: &[f64],
     edges: Vec<[usize; 2]>,
     name: &str,
 ) -> bool {
-    let mut graph = SparseGraph::new(prices.len());
-    edges.iter().for_each(|&edge| check.add(&mut graph, edge));
+    let mut graph = check.graph(SparseGraph::new(cities), &edges);
     let found = check.missing(&graph.cheapest_tree(prices), prices);
-    let expected = missing_directly(check, prices, edges);
+    let expected = missing_directly(check, cities, prices, edges);
     for &[a, b] in &found {
-        let missing = expected.contains(&[a, b]) || expected.contains(&[b, a]);
+        let either_way = check.symmetric() && expected.contains(&[b, a]);
+        let missing = expected.contains(&[a, b]) || either_way;
         assert!(missing, "{name}: {a} to {b} is not missing");
     }
     for &pair in &expected {
         let cost = check.priced(prices, pair);
         let covers =
             |other: &[usize; 2]| pair.contains(&other[0]) && check.priced(prices, *other) <= cost;
-        assert!(found.iter().any(covers), "{name}: {pair:?} is missing");
+        let five = |city: &usize| found.iter().filter(|other| other[0] == *city).count() == 5;
+        assert!(
+            found.iter().any(covers) || pair.iter().any(five),
+            "{name}: {pair:?} is missing"
+        );
     }
     !expected.is_empty()
 }
@@ -208,13 +249,12 @@ fn the_check_finds_the_same_as_looking_at_every_pair() {
             let mut random = Random(cities as u64);
             // Large prices leave few digits for the costs. Whole ones give many ties.
             for size in [0.0, 1.0, 100.0, 1e14] {
-                let price = |random: &mut Random| random.up_to(2.0 * size).floor() - size;
-                let prices: Vec<_> = (0..cities).map(|_| price(&mut random)).collect();
+                let prices = check.random_prices(cities, size, true);
                 for &share in shares {
-                    let pairs = (0..cities).flat_map(|a| (0..a).map(move |b| [a, b]));
+                    let pairs = check.pairs(cities);
                     let edges = pairs.filter(|_| random.up_to(1.0) < share).collect();
                     let name = format!("{name}, prices {size}, {share} of the edges");
-                    let missing = compare_with_every_pair(check, &prices, edges, &name);
+                    let missing = compare_with_every_pair(check, cities, &prices, edges, &name);
                     let seen = &seen[usize::from(missing)];
                     seen.set(seen.get() + 1);
                 }
@@ -244,12 +284,10 @@ fn never_above_the_optimum_from_a_graph_that_lacks_nearly_all_edges() {
             let optimum = trip.unwrap().cost;
             for size in [0.0, 5.0, 50.0, 1e14] {
                 let cities = case.costs.len();
-                let mut random = Random(cities as u64);
-                let prices: Vec<_> = (0..cities)
-                    .map(|_| random.up_to(2.0 * size) - size)
-                    .collect();
-                let mut graph = SparseGraph::closed_for(case.endpoints, cities);
-                (1..cities).for_each(|city| check.add(&mut graph, [city - 1, city]));
+                let prices = check.random_prices(cities, size, false);
+                let chain: Vec<_> = (1..cities).map(|city| [city - 1, city]).collect();
+                let graph = SparseGraph::closed_for(case.endpoints, cities);
+                let mut graph = check.graph(graph, &chain);
                 let bound = check.bound(&mut graph, case.endpoints, &prices);
                 assert!(bound <= optimum, "{}: {bound} > {optimum}", case.name);
             }
@@ -366,14 +404,4 @@ fn stops_when_told_to() {
             assert_eq!(call.join().unwrap(), Err(Error::Stopped));
         });
     }
-}
-
-#[test]
-fn matrices_have_to_wait() {
-    let instance = Instance::from_matrix(vec![1.0; 9], EndpointMode::RoundTrip).unwrap();
-    let error = instance.lower_bound(&GO).unwrap_err().to_string();
-    assert_eq!(
-        error,
-        "lower_bound cannot handle instances from a matrix yet"
-    );
 }
