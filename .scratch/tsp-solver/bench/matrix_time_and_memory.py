@@ -23,11 +23,12 @@ if not args.child:
     core = os.environ.get("CORE", "2")
     cities = ["--cities", str(args.cities)] if args.cities else []
     solve = ["--solve", str(args.solve)] if args.solve is not None else []
+    failed = False
     for file in args.files:
         for kind in KINDS:
             child = [sys.executable, __file__, "--child", kind, *cities, *solve, file]
-            subprocess.run(["taskset", "-c", core, *child], check=True)
-    sys.exit()
+            failed |= subprocess.run(["taskset", "-c", core, *child]).returncode != 0
+    sys.exit(failed)
 
 import numpy as np
 import dashing_salesman as ds

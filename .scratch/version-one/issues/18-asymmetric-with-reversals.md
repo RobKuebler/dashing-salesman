@@ -58,3 +58,5 @@ uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python .scra
 ```
 
 The rows "asymmetric" try both searches, the rows "service" are the symmetric case. The script was tried on tiny instances only.
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `matrix-solve`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.

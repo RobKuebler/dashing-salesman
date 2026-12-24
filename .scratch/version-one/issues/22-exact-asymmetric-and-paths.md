@@ -53,3 +53,5 @@ for run in 1 2 3; do for side in before after; do echo "$run $side"; systemd-run
 ```
 
 The start depends on the clock, so single times vary. Compare the medians.
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `exact-before-and-after`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet. It compares with the version under test instead of this ticket's merge.

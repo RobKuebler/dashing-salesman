@@ -116,3 +116,5 @@ uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python /home
 ```
 
 - **Matrices** with 2 to 5 clusters had bounds up to 25% too low for another reason, see ticket [16](16-lower-bound-matrices.md).
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `bound-of-clusters`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet. It compares `6249d8f`, the commit before the second pass, with the version under test.

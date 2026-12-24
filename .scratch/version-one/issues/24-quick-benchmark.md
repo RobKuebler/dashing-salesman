@@ -52,3 +52,5 @@ Compare with it, which should warn for the four cases with kicks:
 ```bash
 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 python3 .scratch/tsp-solver/bench/quick_benchmark.py main "$slow"
 ```
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `quick-with-itself` and `quick-with-slowed`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet. The script no longer built, because ticket 19 gave `Choice::new` one more argument. That is fixed.

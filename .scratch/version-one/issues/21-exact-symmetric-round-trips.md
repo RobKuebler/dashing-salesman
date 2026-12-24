@@ -65,3 +65,5 @@ Memory with many open parts, for 60 s:
 ```bash
 uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python .scratch/tsp-solver/bench/exact_time_and_memory.py --budget 60 .scratch/tsp-solver/bench/work/exact/{pr76,kroA200,C200.4}.tsp
 ```
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `exact-without-budget` and `exact-many-parts`, and the instances of about 100 cities are part of `gate-exact`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.

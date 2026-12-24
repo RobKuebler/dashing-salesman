@@ -30,3 +30,5 @@ bash .scratch/tsp-solver/bench/setup.sh && rm -rf dist && uvx --from 'maturin>=1
 ```
 
 **Duration,** from the budgets: 26 minutes of solver time, about 35 minutes with loading and the prototype's build. Each repeated miss adds up to 20 times its budget (20 s or 200 s). Setup's time was not measured.
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `gate-asymmetric`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.

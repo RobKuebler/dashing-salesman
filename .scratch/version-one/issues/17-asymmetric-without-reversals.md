@@ -52,3 +52,5 @@
 ```
 
 It compares the commit before this ticket with the one after, as coordinates and as matrices, and prints the difference in percent. The script was tried in a debug build on 60 cities only. What could cost time is little: a move can hold five edges instead of four.
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `time-per-kick`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet. It compares with the version under test instead of `e89baec`, so it also covers the tickets after this one.

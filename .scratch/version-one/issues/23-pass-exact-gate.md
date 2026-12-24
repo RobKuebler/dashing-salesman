@@ -49,3 +49,5 @@ The 3 GB limit is for the machine's sake. The gate does not check that a solve s
 The report is the `.md` in `.scratch/tsp-solver/bench/gate-work/results/` (Git-ignored): copy it here, then commit.
 
 **Duration,** from the budgets: at most 24 minutes for the 143 runs (a proof ends a run early) plus at most 37 minutes for the goals, so about 30 to 60 minutes. Setup and the wheel were not timed.
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `gate-exact`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.

@@ -18,6 +18,7 @@ ROOT = HERE.parents[2]
 WORK = HERE / "night-work"
 UNIT = "dashing-salesman-night"
 LOCK = "/tmp/dashing-salesman-bench.lock"  # the gate's and the quick benchmark's
+BENCH_LOCKS = [Path(LOCK), HERE / "work/bench.lock"]  # the second one is the older scripts'
 BUILD_LOCKS = [Path.home() / f".cache/dashing-salesman-build{i}.lock" for i in ("", "-2", "-3")]
 
 # The version under test is main with ticket 27. The others are the versions just before a ticket.
@@ -124,8 +125,21 @@ def execute(step, command, folder, env):
     if "Finished with result: timeout" in text:
         return f"STOPPED after {step.minutes} minutes"
     outcome = f"exit code {code}" if code else "done"
+    if code == 1 and "Saved as " in text:  # the gate's last words, whether it passed or not
+        outcome = "finished, a rule is NOT MET"
     killed = re.search(r"KILLED FOR MEMORY (\d+)", text)
     return outcome + (", BUT a program ran out of memory" if killed and int(killed[1]) else "")
+
+
+def hold(locks):
+    """The open lock files, or None if someone else holds one. They are held until they are closed."""
+    held = [open(path, "a") for path in locks]
+    try:
+        for file in held:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return None
+    return held
 
 
 def free_gb():
@@ -162,12 +176,13 @@ def machine():
     rows = [line.split() for line in top.split("PID USER")[-1].splitlines()[1:] if line.strip()]
     data = ["inst/E100k.0.tsp", "inst/code253.mat", "exact/pr152.tsp", "tune/C3000.11.tsp", "t20/small", "t20/mid",
             "concorde/concorde/LINKERN/linkern"]
-    needed = [HERE / "work" / file for file in data] + [CLUSTERED, WORK / "slowed", WORK / "tried"]
-    needed += [WORK / "env" / name / "bin/python" for name in WHEELS]
+    needed = [HERE / "work" / file for file in data] + [CLUSTERED, WORK / "slowed", WORK / f"tried-{WHEELS['new']}"]
+    needed += [WORK / "env" / name / commit for name, commit in WHEELS.items()]
+    others = [what for what, locks in [("a build", BUILD_LOCKS), ("another benchmark", BENCH_LOCKS)] if not hold(locks)]
     return dict(on_mains=not supplies or any((p / "online").read_text().strip() == "1" for p in supplies),
                 free_gb=free_gb(), disk_gb=shutil.disk_usage(HERE).free / 1e9,
-                busy=[f"{row[11]} ({float(row[8].replace(',', '.')):.0f}% of a core)" for row in rows
-                      if float(row[8].replace(",", ".")) > 20 and row[11] != "top"],
+                busy=others + [f"{row[11]} ({float(row[8].replace(',', '.')):.0f}% of a core)" for row in rows
+                               if float(row[8].replace(",", ".")) > 20 and row[11] != "top"],
                 missing=[str(p) for p in needed if not p.exists()])
 
 
@@ -213,9 +228,6 @@ def slowed():
 
 def run(steps, trial):
     """Runs the steps with a summary that is up to date after each. Returns whether all of them finished."""
-    held = [open(path, "a") for path in BUILD_LOCKS]  # no session builds meanwhile
-    for file in held:
-        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
     out = WORK / (time.strftime("%Y%m%d-%H%M%S") + ("-trial" if trial else ""))
     out.mkdir(parents=True)
     latest = WORK / ("latest-trial" if trial else "latest")
@@ -238,7 +250,7 @@ def run(steps, trial):
 
     outcomes = run_all(steps, one, enough)
     skipped = [f"{name}: {outcome}" for name, outcome in outcomes.items() if outcome.startswith("SKIPPED")]
-    summary.write_text("\n".join([*lines, "", *skipped, "", "Finished. A gate ends with exit code 1 if one of its rules is not met, see its log.", ""]))
+    summary.write_text("\n".join([*lines, "", *skipped, "", "Finished. What was measured is in the logs. \"done\" only says that nothing went wrong.", ""]))
     return all(outcome == "done" for outcome in outcomes.values())
 
 
@@ -249,17 +261,22 @@ def main():
     ap.add_argument("--anyway", action="store_true", help="start despite problems")
     args = ap.parse_args()
     steps = [step for step in STEPS if not args.only or step.name in args.only]
+    if args.action != "start":
+        held = hold(BUILD_LOCKS)  # until this program ends, so that no session builds meanwhile
+        if not held:
+            sys.exit("NOT STARTED: another session is building.")
     if args.action == "inside":
         sys.exit(not run(steps, trial=False))
     if args.action == "prepare":
-        (WORK / "tried").unlink(missing_ok=True)
+        tried = WORK / f"tried-{WHEELS['new']}"
+        tried.unlink(missing_ok=True)
         for name, commit in WHEELS.items():
             build(name, commit)
         slowed()
         if not run(steps, trial=True):
             sys.exit(f"A step failed, see {WORK}/latest-trial/")
         if not args.only:
-            (WORK / "tried").touch()
+            tried.touch()
         return
     print("Checking the machine ...", flush=True)
     found = problems(**machine())
@@ -270,6 +287,9 @@ def main():
          f"--working-directory={HERE}", f"--setenv=PATH={os.environ['PATH']}",
          "systemd-inhibit", "--what=sleep:idle", f"--who={UNIT}", "--why=Benchmarks",
          sys.executable, __file__, "inside", *only)
+    time.sleep(3)
+    if subprocess.run(["systemctl", "--user", "is-active", "-q", UNIT]).returncode:
+        sys.exit(f"NOT STARTED, it ended at once. See: journalctl --user -u {UNIT}")
     print(f"Started. You can close everything, but don't log out.\nProgress: {WORK}/latest/summary.md\nStop: systemctl --user stop {UNIT}")
 
 

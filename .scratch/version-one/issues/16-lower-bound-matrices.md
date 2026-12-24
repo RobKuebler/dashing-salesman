@@ -75,3 +75,5 @@ Uniform cities and 10 or 20 clusters are at worst 0.022% lower than without a li
 - **Open: cheap cities are still a weak spot,** and were before the limit too. The bound is valid, but can be far too low:
   - 300 uniform cities and a dummy city: 7.1% gap to a good path (59.1% with the limit of 8). For 200 cities in 5 clusters and a dummy city, the gap is 195%. The path modes do not have this problem.
   - 3 cities that cost 1 to 201 to reach, and 297 that cost 1,000 to 1,200 from each other: about 62,700, and 30,777 without any limit. Every tour costs at least 294,000.
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `matrix-lower-bound`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.

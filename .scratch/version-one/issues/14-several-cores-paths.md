@@ -50,3 +50,5 @@ rm -rf dist && uvx --from 'maturin>=1.16,<2' maturin build --release --locked --
 ```
 
 2 instances x 4 modes x 3 seeds x 2 thread counts x 10 s = 8 minutes of solving. With loading and checking, about 10 to 12 minutes, plus building the wheel. `--short` tries every step on E10k.0 at 1 s in about a minute. From a checkout without `bench/work/`, add `--data FOLDER`. The machine needs at least 4 physical cores.
+
+**2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `gate-several-cores`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.

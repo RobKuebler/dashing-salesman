@@ -4,6 +4,7 @@
 """
 import tempfile, unittest
 from pathlib import Path
+from unittest import mock
 
 import night
 from night import Step, problems, run_all
@@ -63,6 +64,17 @@ class Problems(unittest.TestCase):
         self.assertEqual(len(problems(**{**READY, "free_gb": float(largest)})), 1)
 
 
+class Hold(unittest.TestCase):
+    def test_says_whether_someone_else_holds_a_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            locks = [Path(folder) / "a", Path(folder) / "b"]
+            held = night.hold(locks[1:])
+            self.assertTrue(held)
+            self.assertIsNone(night.hold(locks))
+            held[0].close()
+            self.assertTrue(night.hold(locks))
+
+
 class Steps(unittest.TestCase):
     def test_names_are_unique_and_the_longest_comes_last(self):
         names = [step.name for step in night.STEPS]
@@ -74,7 +86,7 @@ class Execute(unittest.TestCase):
     """Real services with small limits."""
 
     def execute(self, command, **limits):
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(night, "LOCK", f"{folder}/lock"):
             step = Step("test", "", command, "", **limits)
             outcome = night.execute(step, command, Path(folder), {})
             return outcome, (Path(folder) / "test.log").read_text()
@@ -84,6 +96,10 @@ class Execute(unittest.TestCase):
         outcome, log = self.execute("echo hello; exit 3")
         self.assertEqual(outcome, "exit code 3")
         self.assertIn("hello", log)
+
+    def test_a_missed_rule_is_not_mistaken_for_a_crash(self):
+        self.assertEqual(self.execute("echo Saved as x.md; exit 1")[0], "finished, a rule is NOT MET")
+        self.assertEqual(self.execute("echo Traceback; exit 1")[0], "exit code 1")
 
     def test_a_failure_in_the_middle_counts(self):
         self.assertEqual(self.execute("false | cat; echo later")[0], "exit code 1")
@@ -97,6 +113,15 @@ class Execute(unittest.TestCase):
 
     def test_a_step_that_hangs_is_stopped(self):
         self.assertEqual(self.execute("sleep 60", minutes=0.02)[0], "STOPPED after 0.02 minutes")
+
+
+class OneAtATime(unittest.TestCase):
+    def test_a_step_does_not_run_beside_another_benchmark(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(night, "LOCK", f"{folder}/lock"):
+            held = night.hold([Path(folder) / "lock"])
+            self.assertEqual(night.execute(Step("test", "", "", ""), "echo hello", Path(folder), {}), "exit code 1")
+            self.assertNotIn("hello", (Path(folder) / "test.log").read_text())
+            held[0].close()
 
 
 if __name__ == "__main__":
