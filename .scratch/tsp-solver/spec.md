@@ -262,7 +262,7 @@ Edges are marked as free, required or excluded. Costs never change.
 `lower_bound()` needs no tour and gives the same result on every run.
 
 1. Sparse graph: the 8 nearest cities plus 2 per quadrant. For matrices: the 8 cheapest per row (asymmetric: 8 out and 8 in), plus each city's 5 most promising edges to the groups that Kruskal joined later.
-2. 100 rounds, or 1,000 for asymmetric instances. Steps start at the mean edge and shrink to 0.3% of it. For symmetric matrices, a price rises as if its city had at most 8 edges in the tree. Otherwise it can jump too high to come back.
+2. 100 rounds, or 1,000 for asymmetric instances. Steps start at the mean edge and shrink to 0.3% of it. For symmetric matrices, from the second round on, a city counts with at most 8 edges or twice as many as it counted with in the tree before, whichever is more. Otherwise a price can jump too high to come back.
 3. Extra steps for whole clusters: each part Kruskal joins on the way to the first tree is priced like one big city, with weight 0.2 and its degree limited to -1 to 1. `solve` does not use these (ticket 21).
 4. Check all pairs, once halfway and at the end, and repeat until no pair is missing. Use the k-d tree for coordinates, and go row by row for matrices.
 5. Subtract the margin from section 8. Round up for whole-number costs.
