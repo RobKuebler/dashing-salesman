@@ -373,6 +373,7 @@ def test_the_instances_and_groups_of_the_exact_gate():
     assert {r["file"] for r in gate.exact_rows(short=True)} == {"berlin52.tsp", "br17.mat"}
     assert {r["file"] for r in rows if not r["optimal"]} == {"E200.4.tsp", "C200.4.tsp"}
     assert set(gate.GOAL_FILES) <= {r["file"] for r in rows}
+    # The table and budgets of spec section 11, so that nobody lowers a minimum in passing.
     assert gate.GROUPS == [(True, 0, 107, 55, 51), (True, 108, 160, 19, 14), (False, 0, 60, 13, 10),
                            (False, 61, 107, 26, 20), (False, 253, 443, 6, 4)]
     assert (gate.EXACT_BUDGET, gate.GOAL_BUDGET) == (10, 60)
