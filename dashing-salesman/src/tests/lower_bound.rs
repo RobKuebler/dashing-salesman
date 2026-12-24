@@ -605,6 +605,26 @@ fn bounds_of_matrices_are_close_to_good_tours() {
     }
 }
 
+/// With few clusters far apart, hundreds of edges between them can meet at one city in some rounds. Its
+/// price must not jump too high to come back.
+#[test]
+fn bounds_of_matrices_with_few_clusters_are_close_to_good_tours() {
+    for (cities, clusters) in [(201, 3), (600, 2)] {
+        let xy = random_places(cities, clusters);
+        let costs = matrix(cities, |a, b| {
+            f64::hypot(xy[a][0] - xy[b][0], xy[a][1] - xy[b][1])
+        });
+        let instance = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip);
+        let trip = instance
+            .unwrap()
+            .search(Limit::Kicks(300), 1, Some(1), &GO)
+            .unwrap();
+        let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
+        let gap = 100.0 * (trip.cost / instance.lower_bound(&GO).unwrap() - 1.0);
+        assert!((0.0..3.0).contains(&gap), "{cities}, {clusters}: {gap}%");
+    }
+}
+
 /// The cost of a cheapest spanning tree, which any trip contains, by Prim's method.
 fn cheapest_tree_directly(costs: &[Vec<f64>]) -> f64 {
     let mut left: Vec<_> = (1..costs.len()).map(|city| (f64::INFINITY, city)).collect();

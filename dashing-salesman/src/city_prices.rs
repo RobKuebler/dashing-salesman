@@ -137,6 +137,8 @@ pub(crate) struct PriceRounds {
     /// The prices of the tree with the highest value so far.
     pub(crate) best: Vec<f64>,
     pub(crate) best_value: f64,
+    /// Prices rise as if no city had more edges in the tree than this.
+    pub(crate) highest_degree: f64,
 }
 
 impl PriceRounds {
@@ -168,6 +170,7 @@ impl PriceRounds {
             degrees_before: vec![graph.degree_in_tours(); prices.len()],
             best: prices.clone(),
             best_value: tree.value,
+            highest_degree: f64::INFINITY,
             prices,
             tree,
         }
@@ -182,7 +185,7 @@ impl PriceRounds {
         let in_tours = f64::from(graph.degree_in_tours());
         let degrees = self.tree.degrees.iter().zip(&self.degrees_before);
         for (price, (&last, &before)) in self.prices.iter_mut().zip(degrees) {
-            *price += step * (smoothed(last, before) - in_tours);
+            *price += step * (smoothed(last, before).min(self.highest_degree) - in_tours);
         }
         if graph.has_directions() {
             // Otherwise the two kinds of prices could drift apart without end.

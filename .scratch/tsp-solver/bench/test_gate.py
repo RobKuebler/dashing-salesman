@@ -190,7 +190,7 @@ CORES_CELL = ("E100k.0", "free", 10)
 
 def cores_runs(threads, costs, cell=CORES_CELL):
     instance, mode, budget = cell
-    return [dict(instance=instance, mode=mode, budget=budget, threads=threads, seed=seed, cost=cost)
+    return [dict(solver="new", instance=instance, mode=mode, budget=budget, threads=threads, seed=seed, wall=budget, cost=cost)
             for seed, cost in zip(gate.CORES_SEEDS, costs)]
 
 
@@ -226,14 +226,19 @@ def test_the_report_on_several_cores_names_every_mode():
     cells = gate.cores_cells(short=False)
     records = [r for cell in cells for threads, cost in ((1, 1000), (4, 990)) for r in cores_runs(threads, [cost] * 3, cell)]
     text, passed = gate.report_cores(meta, gate.evaluate_cores(cells, records), records)
-    assert "core 2" not in text
+    assert "core 2" not in text and "WARNING" not in text
     assert passed and "| pla85900 | free | 10 s | 1000 | 990 | -1.000% | passed |" in text
     records[-1] = {**records[-1], "error": "no tour"}
     del records[-1]["cost"]
     text, passed = gate.report_cores(meta, gate.evaluate_cores(cells, records), records)
-    assert not passed and "- free: **FAILED**" in text and "- start: **PASSED**" in text
+    assert not passed
+    for mode, found in (("free", "FAILED"), ("start", "PASSED")):
+        assert f"- Rule {mode}, lower median cost with 4 threads than with 1: **{found}**" in text
     assert "- pla85900 free, threads 4, seed 3: no tour" in text
     assert not gate.report_cores({**meta, "short": True}, gate.evaluate_cores(cells, records), records)[1]
+    # If paths use one core after all, round trips are all that is checked.
+    tours = [cell for cell in cells if cell[1] == "tour"]
+    assert gate.report_cores(meta, gate.evaluate_cores(tours, records), records)[1]
 
 
 def test_only_runs_on_several_cores_may_leave_the_one_core(monkeypatch, tmp_path):
@@ -316,3 +321,105 @@ def test_lock_refuses_a_second_start_and_does_not_stay_behind(tmp_path, how):
         holder.wait(10)
     gate.lock(path).close()
     assert path.exists()  # the file may stay; only the lock counts
+
+
+FTV = ("ftv170", "tour", 1)
+
+
+def asym(records, cell):
+    return {(c["rule"], c["other"]): c["status"] for c in gate.evaluate_asym([cell], records)}
+
+
+def asym_runs(new, proto, cell=FTV, ref=bench.REF["ftv170"], seeds=gate.FIRST):
+    return runs("new", new, seeds, cell, ref) + runs("proto", proto, seeds, cell, ref)
+
+
+@pytest.mark.parametrize(("budget", "limit"), [(1, 0.35), (10, 0.10)])
+def test_the_limit_of_the_asymmetric_gate(budget, limit):
+    cell = ("ftv170", "tour", budget)
+    assert asym(asym_runs(limit, limit, cell), cell) == {(1, "proto"): "passed", (1, "limit"): "passed"}
+    # A miss of the limit fails even if the prototype is just as bad, and is not repeated.
+    over = asym(asym_runs(limit + 0.001, limit, cell), cell)
+    assert over == {(1, "proto"): "passed", (1, "limit"): "FAILED"}
+    assert gate.misses(gate.evaluate_asym([cell], asym_runs(limit + 0.001, limit, cell))) == []
+
+
+def test_a_miss_against_the_prototype_on_the_six():
+    first = asym_runs(0.3, 0.0)
+    found = gate.evaluate_asym([FTV], first)
+    assert gate.misses(found) == [(FTV, ["new", "proto"])]
+    assert gate.verdict(1, found) == "NOT EVALUATED"
+    again = asym_runs(0.3, 0.0, seeds=gate.REPEAT)
+    assert asym(first + again, FTV) == {(1, "proto"): "FAILED", (1, "limit"): "passed"}
+    assert gate.verdict(1, gate.evaluate_asym([FTV], first + again)) == "FAILED"
+
+
+def test_the_additions_have_no_limit_and_their_own_rule():
+    for cell, ref in [(("code253", "tour", 10), bench.REF["code253"]), (("stilt1000.20", "tour", 10), 1e6),
+                      (("code253", "fixed", 1), 1e6)]:
+        assert asym(asym_runs(5.0, 5.0, cell, ref), cell) == {(2, "proto"): "passed"}
+        assert asym(asym_runs(7.0, 5.0, cell, ref), cell) == {(2, "proto"): "missed, not repeated"}
+    # code253 is measured against its optimum, the others against the best of all runs.
+    cell = ("code253", "tour", 10)
+    assert gate.evaluate_asym([cell], asym_runs(5.0, 5.0, cell, bench.REF["code253"]))[0]["first"] == pytest.approx((5, 5))
+    cell = ("stilt1000.20", "tour", 10)
+    assert gate.evaluate_asym([cell], asym_runs(5.0, 5.0, cell, 1e6))[0]["first"] == pytest.approx((0, 0))
+
+
+def test_a_path_the_new_version_cannot_solve_fails():
+    cell = ("code253", "free", 1)
+    broken = [dict(solver="new", instance="code253", mode="free", budget=1, seed=s, error="cannot handle paths")
+              for s in gate.FIRST]
+    found = gate.evaluate_asym([cell], broken + runs("proto", 0.0, cell=cell, ref=1e6))
+    assert gate.verdict(2, found) == "FAILED"
+    six = gate.evaluate_asym([FTV], broken + runs("proto", 0.0, cell=FTV))
+    assert gate.verdict(1, six) == "NOT EVALUATED"  # no runs of the new version on this cell
+
+
+def test_the_asymmetric_check_is_the_one_in_section_11():
+    cells = gate.asym_cells(short=False)
+    assert len(cells) == 6 * 2 + 2 * 4 * 2
+    assert {c[0] for c in cells} == {"ftv170", "rbg443", "rtilt1000.20", "disk1000.20", "shop1000.20", "super1000.20",
+                                     "code253", "stilt1000.20"}
+    assert {(c[1], c[2]) for c in cells if c[0] == "stilt1000.20"} == {(m, b) for m in ("tour", *gate.PATHS) for b in (1, 10)}
+    assert sum(c[2] * 2 * len(gate.FIRST) for c in cells) == 1540
+
+
+@pytest.mark.parametrize("new", [0.0, 1.0])
+def test_a_whole_asymmetric_part(new):
+    meta = dict(short=False, date="d", version="v", wheel="w", sha256="s", machine="m", runner="r", busy=[])
+    done = []
+
+    def measure(todo):
+        for solver, instance, mode, budget, seed in todo:
+            x = new if solver == "new" else 0.0
+            done.append(dict(solver=solver, instance=instance, mode=mode, budget=budget, seed=seed, wall=budget,
+                             cost=bench.REF.get(instance, 1e6) * (1 + x / 100) if mode == "tour" else 1e6 * (1 + x / 100)))
+
+    text, passed = gate.run_asym(meta, gate.asym_cells(False), measure, done)
+    assert passed == (new == 0.0)
+    assert f"Gate for asymmetric instances: {'PASSED' if passed else 'NOT PASSED'}" in text
+    assert len(done) == (280 if passed else 280 * 3)
+
+
+def test_matrix_paths_and_the_prototype_command(monkeypatch, tmp_path):
+    matrix = np.array([[0, 1, 9], [9, 0, 1], [5, 9, 0]])
+    assert gate.cost_of(matrix, "ATSP", [0, 1, 2], "tour") == 7
+    assert gate.cost_of(matrix, "ATSP", [0, 1, 2], "fixed") == 2  # without the way back from 2 to 0
+    called = []
+
+    def fake(cmd, **kw):
+        called.append([str(c) for c in cmd])
+        raise RuntimeError("not run")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    monkeypatch.setattr(bench, "INST", tmp_path)
+    monkeypatch.setattr(bench, "load", lambda name: (matrix, "ATSP"))
+    gate.load.cache_clear()
+    ctx = dict(tmp=tmp_path, proto={"mix": "proto"}, python=sys.executable, locks=[])
+    for mode, path in [("tour", []), ("start", ["--path", "start", "--s", "0", "--e", "2"])]:
+        gate.run(ctx, "proto", "code253", mode, 1, 3)
+        cmd = called.pop()
+        assert cmd[cmd.index("proto") + 1] == str(tmp_path / "code253.mat")
+        assert cmd[cmd.index("--cand"):] == ["--cand", "8", "--mode", "mix", *path]
+    gate.load.cache_clear()

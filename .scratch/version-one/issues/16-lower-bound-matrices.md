@@ -52,3 +52,7 @@ uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python .scra
 ```
 
 The prototype took 2.5 and 3.6 s for the symmetric ones, and 16 s for C10k.0 as an asymmetric one. The full check without prices comes on top here. The docstrings of `lower_bound` give no time for matrices yet, so add it there afterwards.
+
+**2026-12-24, clusters far apart.** Bounds of symmetric matrices with 2 to 5 clusters were up to 25% too low, because prices of single cities ran away. The steps of whole clusters overshoot now and then, and for a round or two the tree has up to 208 edges between two clusters instead of 1 or 2. A city where many of these meet got a price that the shrinking steps of all later rounds could not take back. A price now rises as if its city had at most 8 edges. Gaps to a tour from 300 kicks: 201 cities in 3 clusters 11.2 → 1.8%, 600 in 2 clusters 19.1 → 1.9%, 1,001 in 5 clusters 25.4 → 0.9%. Uniform matrices keep their bounds. Asymmetric matrices, also those with service times, have no such limit. With service times, limits from 5 to 8 moved the bounds of clustered ones by anything from 0.8% down to 4.2% up. Without, a limit changed next to nothing (at most 0.03%).
+
+**2026-12-24, decided by the user:** the limit is built in, as a new rule in section 9 of the spec. The running time has not been measured with it. The commands above, under "To measure on an idle machine", cover it.
