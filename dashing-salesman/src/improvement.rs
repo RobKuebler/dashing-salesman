@@ -24,11 +24,29 @@ enum Kind {
 
 impl Instance {
     /// Exchanges two cities of `order` until no exchange helps. Fixed cities never move.
+    ///
+    /// `order` holds every city exactly once and fits the fixed ends. `rule` says which improving
+    /// exchange to take in each step. Returns the improved trip. Setting `stop` from another thread
+    /// ends the call.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] if `order` does not fit the instance, and [`Error::Stopped`] if `stop`
+    /// was set.
     pub fn swap(&self, order: &[usize], rule: Move, stop: &AtomicBool) -> Result<Trip, Error> {
         self.improve(Kind::Swap, order, rule, stop)
     }
 
     /// Reverses a stretch of `order` until no reversal helps. Fixed cities never move.
+    ///
+    /// `order` holds every city exactly once and fits the fixed ends. `rule` says which improving
+    /// reversal to take in each step. Returns the improved trip. Setting `stop` from another thread
+    /// ends the call.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] if `order` does not fit the instance, and [`Error::Stopped`] if `stop`
+    /// was set.
     pub fn two_opt(&self, order: &[usize], rule: Move, stop: &AtomicBool) -> Result<Trip, Error> {
         self.improve(Kind::TwoOpt, order, rule, stop)
     }

@@ -33,11 +33,17 @@ impl Instance {
     /// Calculates a cost that no tour or path of this instance can beat. The same instance always
     /// gives the same result.
     ///
-    /// It takes about 6 seconds per 100,000 cities given as coordinates, and can take twice as long if
-    /// they lie in clusters far apart. For a matrix, the time grows with the square of the number of
+    /// It takes about 6 seconds per 100,000 cities given as coordinates, and can take longer if they
+    /// lie in clusters far apart. For a matrix, the time grows with the square of the number of
     /// cities, and asymmetric instances take longer. Even an optimal tour is typically 0.5 to 0.9%
     /// above the lower bound, on some instances more. If the cities lie along a line or in a long,
     /// narrow strip, the bound can be as low as half the optimum.
+    ///
+    /// Returns the bound. Setting `stop` from another thread ends the call.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Stopped`] if `stop` was set.
     pub fn lower_bound(&self, stop: &AtomicBool) -> Result<f64, Error> {
         check_stop(stop)?;
         match &self.costs {

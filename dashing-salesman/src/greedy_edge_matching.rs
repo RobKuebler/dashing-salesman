@@ -18,6 +18,12 @@ const FIRST_LOOKUP: usize = 8;
 impl Instance {
     /// Builds a tour or path by always taking the cheapest edge that still fits, until all cities
     /// are joined. If several edges cost the same, it may take any of them first.
+    ///
+    /// Returns the trip. Setting `stop` from another thread ends the call.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Stopped`] if `stop` was set.
     pub fn greedy_edge_matching(&self, stop: &AtomicBool) -> Result<Trip, Error> {
         let order =
             with_costs!(&self.costs, costs => greedy_edge_matching(costs, self.endpoints, stop))?;

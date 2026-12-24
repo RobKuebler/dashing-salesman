@@ -60,7 +60,14 @@ pub struct Instance {
 }
 
 impl Instance {
-    /// Creates an instance from the x and y of each city.
+    /// Creates an instance from the x and y of each city. `metric` says how costs follow from
+    /// them, and `endpoints` which ends of the trip are prescribed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] if there are no cities, a coordinate is not finite, the cities are so
+    /// far apart that a tour's total would overflow, or `endpoints` names a city that does not
+    /// exist or has the same start and end with 2 or more cities.
     pub fn from_coordinates(
         xy: Vec<[f64; 2]>,
         metric: Metric,
@@ -96,7 +103,14 @@ impl Instance {
     /// Creates an instance from a square matrix, given row by row: the cost of travelling from
     /// city `a` to city `b` is at `a * cities + b`. The diagonal is never read.
     ///
-    /// For a missing connection, enter a large finite cost.
+    /// For a missing connection, enter a large finite cost. `endpoints` says which ends of the
+    /// trip are prescribed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] if the number of costs is not a square, there are no cities, a cost is
+    /// NaN, infinite, negative or so large that a tour's total would overflow, or `endpoints`
+    /// names a city that does not exist or has the same start and end with 2 or more cities.
     pub fn from_matrix(mut costs: Vec<f64>, endpoints: EndpointMode) -> Result<Self, Error> {
         let cities = costs.len().isqrt();
         if cities * cities != costs.len() {
