@@ -77,6 +77,12 @@ fn matrix(cities: usize, mut cost: impl FnMut(usize, usize) -> f64) -> Vec<f64> 
     cost.collect()
 }
 
+fn distances(xy: &[[f64; 2]]) -> Vec<f64> {
+    matrix(xy.len(), |a, b| {
+        f64::hypot(xy[a][0] - xy[b][0], xy[a][1] - xy[b][1])
+    })
+}
+
 #[test]
 fn never_above_the_optimum_with_extreme_matrices() {
     for cities in 1..=9 {
@@ -579,9 +585,7 @@ fn is_close_to_good_tours() {
 fn bounds_of_matrices_are_close_to_good_tours() {
     for (cities, clusters) in [(300, 0), (400, 10)] {
         let xy = random_places(cities, clusters);
-        let costs = matrix(cities, |a, b| {
-            f64::hypot(xy[a][0] - xy[b][0], xy[a][1] - xy[b][1])
-        });
+        let costs = distances(&xy);
         let mut random = Random(1);
         let service: Vec<_> = (0..cities).map(|_| random.up_to(1e6)).collect();
         let with_service = matrix(cities, |a, b| costs[a * cities + b] + service[a]);
@@ -611,9 +615,7 @@ fn bounds_of_matrices_are_close_to_good_tours() {
 fn bounds_of_matrices_with_few_clusters_are_close_to_good_tours() {
     for (cities, clusters) in [(201, 3), (600, 2)] {
         let xy = random_places(cities, clusters);
-        let costs = matrix(cities, |a, b| {
-            f64::hypot(xy[a][0] - xy[b][0], xy[a][1] - xy[b][1])
-        });
+        let costs = distances(&xy);
         let instance = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip);
         let trip = instance
             .unwrap()
@@ -623,6 +625,53 @@ fn bounds_of_matrices_with_few_clusters_are_close_to_good_tours() {
         let gap = 100.0 * (trip.cost / instance.lower_bound(&GO).unwrap() - 1.0);
         assert!((0.0..3.0).contains(&gap), "{cities}, {clusters}: {gap}%");
     }
+}
+
+/// Such a city has an edge to nearly all others in the first trees, and its price has to rise a lot.
+#[test]
+fn bounds_of_matrices_with_one_cheap_city_are_close_to_the_optimum() {
+    let cities = 300;
+    let costs = matrix(cities, |a, b| if a.min(b) == 0 { 1.0 } else { 1_000.0 });
+    let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
+    // Every tour has 2 edges at city 0.
+    let optimum = 2.0 + 298.0 * 1_000.0;
+    let gap = 100.0 * (optimum / instance.lower_bound(&GO).unwrap() - 1.0);
+    assert!((0.0..0.1).contains(&gap), "{gap}%");
+}
+
+/// Three such cities need their prices to rise for longer than one tree. The bound is still some way
+/// below the optimum here, so the limit is only about 2% below the bound when this was written. If the
+/// edges that count could not double, the bound would be 4% lower.
+#[test]
+fn prices_rise_ever_faster_at_cheap_cities() {
+    let costs = matrix(300, |a, b| match a.min(b) < 3 {
+        true => 1.0 + (a.max(b) % 7) as f64,
+        false => 1_000.0 + ((a * b) % 50) as f64,
+    });
+    let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
+    let bound = instance.lower_bound(&GO).unwrap();
+    assert!((278_600.0..300_000.0).contains(&bound), "{bound}");
+}
+
+/// Adding a city that costs nothing to reach is a common way to ask for a path. The bound is weaker
+/// than that of a path, but must not fall far behind it.
+#[test]
+fn bound_of_a_matrix_with_a_dummy_city_is_not_far_below_a_good_path() {
+    let cities = 300;
+    let xy = random_places(cities, 0);
+    let costs = distances(&xy);
+    let with_dummy = matrix(cities + 1, |a, b| match a.max(b) == cities {
+        true => 0.0,
+        false => costs[a * cities + b],
+    });
+    let instance = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::FreeEnds);
+    let path = instance
+        .unwrap()
+        .search(Limit::Kicks(300), 1, Some(1), &GO)
+        .unwrap();
+    let instance = Instance::from_matrix(with_dummy, EndpointMode::RoundTrip).unwrap();
+    let gap = 100.0 * (path.cost / instance.lower_bound(&GO).unwrap() - 1.0);
+    assert!((0.0..10.0).contains(&gap), "{gap}%");
 }
 
 /// The cost of a cheapest spanning tree, which any trip contains, by Prim's method.
