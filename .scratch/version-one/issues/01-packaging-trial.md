@@ -48,3 +48,5 @@ Python 3.15.0 already comes with pip 26.2.1, so only users who downgrade pip on 
 - **[Every push](https://github.com/RobKuebler/dashing-salesman/actions/runs/51474492628):** passed in 67 seconds with an empty cache.
 - **[Wheels](https://github.com/RobKuebler/dashing-salesman/actions/runs/51474492133):** Linux x86-64, Linux ARM64 and Windows x86-64 built both wheels and passed the tests on 3.11, 3.14, 3.15 and 3.15t. The source distribution passed on 3.13.
 - **Not confirmed:** macOS ARM64 was still waiting for a runner. The user decided to close the ticket anyway and will report it if that job fails.
+
+**2026-12-24, macOS confirmed** (commit `ed1acde`): macOS ARM64 builds both wheels too. On [all four platforms](https://github.com/RobKuebler/dashing-salesman/actions/runs/51666620417), the tests pass on 3.11 with NumPy 1.23.2, 3.14, 3.15 and 3.15t. The source distribution passes on 3.13.
