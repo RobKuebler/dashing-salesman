@@ -72,7 +72,7 @@ pub(crate) fn greedy_edge_matching_after<C: Costs>(
     // and those sort the right way with all other bits flipped. Adding 0 turns -0 into 0.
     let sortable = |cost: f64| {
         let bits = (cost + 0.0).to_bits() as i64;
-        bits ^ (bits >> 63 & i64::MAX)
+        bits ^ ((bits >> 63) & i64::MAX)
     };
     // Among equal costs, a city keeps its turn until it is done. Otherwise, many cities in one
     // place would all look for a new edge after every single one taken.
