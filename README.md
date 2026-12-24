@@ -202,7 +202,7 @@ The methods are the same as in Python. A matrix is one `Vec<f64>`, row by row. E
 ## Known limits
 
 - **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
-- **Asymmetric matrices with clustered cities** can end with a far too long tour or path: a path from one cluster to another, or any trip if each city adds its own cost, such as a service time. <!-- TODO ticket 27: remove or reword this once the choice between the two searches is fixed -->
+- **Asymmetric matrices with clustered cities** can end with a far too long tour or path. This happens to paths from one cluster to another. It also happens to any trip if each city adds its own cost, such as a service time. <!-- TODO ticket 27: remove or reword this once the choice between the two searches is fixed -->
 - **Matrices with random costs** stayed far above the lower bound in tests of the prototype, when they were large. <!-- TODO no ticket yet: check this with the release -->
 - **No real road matrix** was measured.
 - **Metrics:** only the three above. For any other, pass a matrix.
