@@ -1,0 +1,353 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use super::cases::{Case, Random, for_each_case};
+use crate::branch_and_bound::Until;
+use crate::watch::Limit;
+use crate::{EndpointMode, Error, ExactTrip, Instance, Metric, Trip};
+
+static GO: AtomicBool = AtomicBool::new(false);
+
+/// Improves on a tour without a time budget, but splits at most `parts` parts.
+fn improve(instance: &Instance, start: Trip, parts: usize) -> ExactTrip {
+    let until = Until {
+        began: Instant::now(),
+        budget: Duration::MAX,
+        parts,
+    };
+    instance.prove_optimal(start, until, &GO).unwrap()
+}
+
+/// The dearest of many random tours.
+fn bad_tour(instance: &Instance, random: &mut Random) -> Trip {
+    let tours = (0..20).map(|_| {
+        let mut order: Vec<_> = (0..instance.cities()).collect();
+        for place in (1..order.len()).rev() {
+            order.swap(place, random.whole(place + 1) as usize);
+        }
+        instance.trip(order)
+    });
+    tours.max_by(|a, b| a.cost.total_cmp(&b.cost)).unwrap()
+}
+
+/// Proves the optimum from a very bad and from an optimal tour, and stops early as well. `solve` finds
+/// the optimum by dynamic programming.
+fn compare_with_dynamic_programming(instance: &Instance, name: &str) {
+    let random = &mut Random(instance.cities() as u64);
+    let optimal = instance.solve(Duration::ZERO, 0, None, &GO).unwrap();
+    let optimum = optimal.cost;
+    let bad = bad_tour(instance, random);
+    for (start, parts) in [
+        (&bad, usize::MAX),
+        (&optimal, usize::MAX),
+        (&bad, 0),
+        (&bad, 1),
+        (&bad, 4),
+        (&optimal, 1),
+    ] {
+        let name = format!("{name}, from {} with {parts} parts", start.cost);
+        let result = improve(instance, start.clone(), parts);
+        let ExactTrip {
+            order,
+            cost,
+            lower_bound,
+            gap_percent,
+            proven_optimal,
+        } = result;
+        assert_eq!(instance.trip(order.clone()), Trip { order, cost }, "{name}");
+        // No tolerance: the bound has to allow for its own rounding errors.
+        assert!(
+            lower_bound <= optimum,
+            "{name}: bound {lower_bound}, optimum {optimum}"
+        );
+        assert!(lower_bound >= 0.0, "{name}: {lower_bound}");
+        assert!(cost <= start.cost, "{name}: {cost}");
+        assert!(proven_optimal || parts < usize::MAX, "{name}");
+        if proven_optimal {
+            // Dynamic programming adds up the same costs in another order.
+            let tolerance = 1e-9 + 1e-14;
+            assert!(
+                cost - tolerance * cost <= optimum,
+                "{name}: {cost}, but {optimum} is possible"
+            );
+            assert!(lower_bound >= cost - 1.000_001e-9 * cost, "{name}");
+        }
+        if cost == 0.0 {
+            assert_eq!(gap_percent, 0.0, "{name}");
+        } else {
+            let expected = 100.0 * (cost / lower_bound - 1.0);
+            let close = (gap_percent - expected).abs() <= 1e-9 * (1.0 + expected.abs());
+            assert!(close || gap_percent == expected, "{name}: {gap_percent}");
+        }
+    }
+}
+
+fn has_whole_costs(case: &Case) -> bool {
+    let mut costs = case.costs.iter().flatten();
+    costs.all(|cost| cost.is_nan() || cost.fract() == 0.0)
+}
+
+#[test]
+fn proves_the_same_optimum_as_dynamic_programming() {
+    for_each_case(1..=9, |case| {
+        if case.endpoints != EndpointMode::RoundTrip || !case.instance.symmetric() {
+            return;
+        }
+        compare_with_dynamic_programming(&case.instance, &case.name);
+        let result = case.instance.solve_exact(None, &GO).unwrap();
+        assert!(result.proven_optimal, "{}", case.name);
+        if has_whole_costs(case) {
+            assert_eq!(result.lower_bound, result.cost, "{}", case.name);
+            assert_eq!(result.gap_percent, 0.0, "{}", case.name);
+        }
+        let ExactTrip { order, cost, .. } = result;
+        case.check(&Trip { order, cost });
+    });
+}
+
+/// A symmetric matrix with a cost for each pair of cities.
+fn matrix(cities: usize, mut cost: impl FnMut(usize, usize) -> f64) -> Instance {
+    let mut costs = vec![f64::NAN; cities * cities];
+    for (a, b) in (0..cities).flat_map(|a| (0..a).map(move |b| (a, b))) {
+        let cost = cost(a, b);
+        costs[a * cities + b] = cost;
+        costs[b * cities + a] = cost;
+    }
+    Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap()
+}
+
+/// Large costs, or those of very different sizes, leave few digits for what matters.
+#[test]
+fn never_wrong_with_extreme_matrices() {
+    /// Rounding errors are larger than the differences, so only trying all tours is a proof.
+    const HARDLY_DIFFERENT: &str = "whole, hardly different, close to 2^53";
+    type Cost = fn(&mut Random, f64) -> f64;
+    let kinds: [(&str, Cost); 12] = [
+        ("all equal", |_, _| 0.1),
+        ("all as large as allowed", |_, largest| largest),
+        ("up to the largest", |r, largest| r.up_to(largest)),
+        ("tiny", |r, _| r.up_to(1e-310)),
+        ("of very different sizes", |r, _| {
+            10f64.powf(r.up_to(40.0) - 20.0)
+        }),
+        ("whole, of very different sizes", |r, _| {
+            10f64.powf(r.up_to(15.0)).round()
+        }),
+        ("whole beyond 2^53", |r, _| r.up_to(1e18).round()),
+        ("whole, close to 2^53", |r, _| r.up_to(2e15).round()),
+        (HARDLY_DIFFERENT, |r, _| 1e15 + r.whole(3)),
+        ("fractional, mostly missing", |r, _| match r.whole(3) {
+            0.0 => r.up_to(1.0),
+            _ => 1e9,
+        }),
+        ("whole, many missing at 1e16", |r, _| match r.whole(2) {
+            0.0 => r.whole(100),
+            _ => 1e16,
+        }),
+        ("nearly equal", |r, _| 1.0 + r.up_to(1e-9)),
+    ];
+    for cities in 4..=9 {
+        let largest = 0.999 * f64::MAX / cities as f64;
+        for (kind, cost) in kinds {
+            if kind == HARDLY_DIFFERENT && cities > 7 {
+                continue;
+            }
+            for seed in 0..3 {
+                let random = &mut Random((seed << 8) | cities as u64);
+                let instance = matrix(cities, |_, _| cost(random, largest));
+                let name = format!("{kind}, {cities} cities, seed {seed}");
+                compare_with_dynamic_programming(&instance, &name);
+            }
+        }
+    }
+}
+
+#[test]
+fn never_wrong_with_extreme_coordinates() {
+    let mut random = Random(5);
+    for (size, offset) in [
+        (1e153, 0.0),
+        (1e18, 0.0),
+        (3e15, 0.0),
+        (1.0, 1e15),
+        (0.3, 1e8),
+        (1e-160, 0.0),
+        (1e-320, 0.0),
+    ] {
+        for cities in [4, 7, 9] {
+            let mut place = || [0; 2].map(|_| offset + random.up_to(size));
+            let xy: Vec<_> = (0..cities).map(|_| place()).collect();
+            for metric in [Metric::Euclidean, Metric::Rounded, Metric::RoundedUp] {
+                let round_trip = EndpointMode::RoundTrip;
+                let instance = Instance::from_coordinates(xy.clone(), metric, round_trip);
+                let name = format!("{xy:?}, {metric:?}");
+                compare_with_dynamic_programming(&instance.unwrap(), &name);
+            }
+        }
+    }
+}
+
+/// The first tour costs too much for exact sums, but the best one does not.
+#[test]
+fn proves_whole_costs_exactly_despite_a_huge_first_tour() {
+    const CITIES: usize = 8;
+    let around = |a: usize, b: usize| a - b == 1 || a - b == CITIES - 1;
+    let instance = matrix(CITIES, |a, b| if around(a, b) { 5e8 } else { 1e16 });
+    let start = instance.trip(vec![0, 2, 4, 6, 1, 3, 5, 7]);
+    assert!(start.cost > 2f64.powi(53));
+    let result = improve(&instance, start, usize::MAX);
+    assert!(result.proven_optimal);
+    assert_eq!((result.cost, result.lower_bound), (4e9, 4e9));
+}
+
+/// Anywhere in a square, or in clusters if `clusters` is not 0.
+fn places(cities: usize, clusters: usize, seed: u64) -> Vec<[f64; 2]> {
+    let mut random = Random(seed);
+    let mut anywhere = || [random.up_to(1e4), random.up_to(1e4)];
+    let middles: Vec<_> = (0..clusters).map(|_| anywhere()).collect();
+    let place = |city: usize| match middles.get(city % clusters.max(1)) {
+        Some([x, y]) => {
+            let [right, up] = anywhere();
+            [x + 0.03 * right, y + 0.03 * up]
+        }
+        None => anywhere(),
+    };
+    (0..cities).map(place).collect()
+}
+
+/// Whatever the first tour is and wherever the costs come from, there is only one optimum.
+#[test]
+fn proves_instances_of_30_to_60_cities() {
+    for (cities, clusters, metric) in [
+        (30, 0, Metric::Euclidean),
+        (40, 5, Metric::Rounded),
+        (60, 0, Metric::RoundedUp),
+    ] {
+        let xy = places(cities, clusters, 1);
+        let from_coordinates =
+            Instance::from_coordinates(xy.clone(), metric, EndpointMode::RoundTrip).unwrap();
+        let from_matrix = matrix(cities, |a, b| {
+            let distance = ((xy[a][0] - xy[b][0]).powi(2) + (xy[a][1] - xy[b][1]).powi(2)).sqrt();
+            match metric {
+                Metric::Euclidean => distance,
+                Metric::Rounded => distance.round(),
+                Metric::RoundedUp => distance.ceil(),
+            }
+        });
+        let result = from_coordinates.solve_exact(None, &GO).unwrap();
+        let bad = bad_tour(&from_matrix, &mut Random(1));
+        for other in [&result, &improve(&from_matrix, bad, usize::MAX)] {
+            let name = format!("{cities} cities, {metric:?}: {other:?}");
+            assert!(other.proven_optimal, "{name}");
+            let tolerance = if metric == Metric::Euclidean {
+                1.1e-9 * result.cost
+            } else {
+                0.0
+            };
+            assert!((other.cost - result.cost).abs() <= tolerance, "{name}");
+            assert!(result.cost - other.lower_bound <= tolerance, "{name}");
+        }
+    }
+}
+
+/// Even without any time, there is a bound that is not far off.
+#[test]
+fn returns_a_tour_a_bound_and_the_gap_if_the_time_runs_out() {
+    let xy = places(200, 0, 1);
+    let instance =
+        Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip).unwrap();
+    let good = instance.search(Limit::Kicks(2_000), 1, Some(1), &GO);
+    let good = good.unwrap().cost;
+    for milliseconds in [0, 300] {
+        let budget = Duration::from_millis(milliseconds);
+        let began = Instant::now();
+        let result = instance.solve_exact(Some(budget), &GO).unwrap();
+        let took = began.elapsed();
+        assert!(took >= budget && took < Duration::from_secs(5), "{took:?}");
+        let ExactTrip {
+            order,
+            cost,
+            lower_bound,
+            gap_percent,
+            proven_optimal,
+        } = result;
+        assert_eq!(instance.trip(order.clone()), Trip { order, cost });
+        assert!(!proven_optimal);
+        assert!(
+            0.6 * good < lower_bound && lower_bound <= good,
+            "{lower_bound}"
+        );
+        assert_eq!(gap_percent, (cost - lower_bound) / lower_bound * 100.0);
+    }
+}
+
+/// So many edges could belong to a better tour than a very bad one that there is no point in going on.
+#[test]
+fn stops_after_the_root_if_too_many_edges_remain() {
+    let xy = places(700, 0, 1);
+    let instance =
+        Instance::from_coordinates(xy, Metric::Rounded, EndpointMode::RoundTrip).unwrap();
+    let bad = bad_tour(&instance, &mut Random(1));
+    let result = improve(&instance, bad.clone(), usize::MAX);
+    assert_eq!((result.order, result.cost), (bad.order, bad.cost));
+    assert!(!result.proven_optimal);
+    // The bound of `lower_bound` comes from the same rounds.
+    assert_eq!(result.lower_bound, instance.lower_bound(&GO).unwrap());
+}
+
+#[test]
+fn asymmetric_instances_and_paths_have_to_wait() {
+    let costs = vec![0.0, 1.0, 2.0, 0.0];
+    let asymmetric = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
+    let xy = vec![[0.0, 0.0], [1.0, 0.0]];
+    let path = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::FreeEnds).unwrap();
+    for (instance, problem) in [
+        (
+            asymmetric,
+            "solve_exact cannot handle asymmetric instances yet",
+        ),
+        (
+            path,
+            "solve_exact cannot handle paths yet, only round trips",
+        ),
+    ] {
+        let error = instance.solve_exact(None, &GO).unwrap_err();
+        assert_eq!(error, Error::Invalid(problem.into()));
+    }
+}
+
+#[test]
+fn stops_when_told_to() {
+    let xy = places(150, 0, 3);
+    let instance =
+        Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip).unwrap();
+    assert_eq!(
+        instance.solve_exact(None, &AtomicBool::new(true)),
+        Err(Error::Stopped)
+    );
+    // In the search for the first tour, and later.
+    for after in [50, 1_000].map(Duration::from_millis) {
+        let stop = AtomicBool::new(false);
+        thread::scope(|scope| {
+            let call = scope.spawn(|| instance.solve_exact(None, &stop));
+            thread::sleep(after);
+            stop.store(true, Ordering::Relaxed);
+            let stopped = Instant::now();
+            assert_eq!(call.join().unwrap(), Err(Error::Stopped));
+            assert!(stopped.elapsed() < Duration::from_millis(500));
+        });
+    }
+}
+
+#[test]
+fn the_gap_is_relative_to_the_lower_bound() {
+    let gap = |cost, lower_bound| {
+        let order = vec![0, 1];
+        ExactTrip::new(Trip { order, cost }, lower_bound, false).gap_percent
+    };
+    assert_eq!(gap(120.0, 100.0), 20.0);
+    assert_eq!(gap(100.0, 100.0), 0.0);
+    assert_eq!(gap(0.0, 0.0), 0.0);
+    assert_eq!(gap(5.0, 0.0), f64::INFINITY);
+}

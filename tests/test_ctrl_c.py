@@ -21,6 +21,8 @@ import dashing_salesman as ds
         (10_000, False, "solve", [3600]),
         # Still builds the starting tour when Ctrl-C comes.
         (500_000, False, "solve", [3600]),
+        # Proving anything about this many takes hours.
+        (200, False, "solve_exact", []),
         (100_000, False, "lower_bound", []),
         (100_000, True, "lower_bound", []),
     ],

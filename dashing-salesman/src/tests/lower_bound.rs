@@ -217,6 +217,13 @@ trait AnyCheck {
     fn symmetric(&self) -> bool;
     fn missing(&self, tree: &Tree, prices: &[f64]) -> Vec<[usize; 2]>;
     fn bound(&self, graph: &mut SparseGraph, endpoints: EndpointMode, prices: &[f64]) -> f64;
+    fn cheap_edges(
+        &self,
+        tree: &Tree,
+        prices: &[f64],
+        limit: &dyn Fn(f64) -> f64,
+        most: usize,
+    ) -> Option<Vec<[usize; 2]>>;
     fn add(&self, graph: &mut SparseGraph, pair: [usize; 2]);
     fn priced(&self, prices: &[f64], pair: [usize; 2]) -> f64;
 }
@@ -236,6 +243,18 @@ impl<K: Check> AnyCheck for K {
 
     fn bound(&self, graph: &mut SparseGraph, endpoints: EndpointMode, prices: &[f64]) -> f64 {
         self.bound(graph, endpoints, prices).unwrap()
+    }
+
+    fn cheap_edges(
+        &self,
+        tree: &Tree,
+        prices: &[f64],
+        limit: &dyn Fn(f64) -> f64,
+        most: usize,
+    ) -> Option<Vec<[usize; 2]>> {
+        let found = self.cheap_edges(tree, prices, limit, most).unwrap()?;
+        let found = found.iter();
+        Some(found.map(|pair| pair.map(|city| city as usize)).collect())
     }
 
     fn add(&self, graph: &mut SparseGraph, [a, b]: [usize; 2]) {
@@ -369,6 +388,75 @@ fn the_check_finds_the_same_as_looking_at_every_pair() {
         let instance = Instance::from_coordinates(xy, metric, EndpointMode::RoundTrip);
         let name = format!("150 cities in clusters, {metric:?}");
         test(&instance.unwrap(), &[0.02, 0.9, 1.0], &name);
+    }
+    let seen = seen.map(|count| count.get());
+    assert!(seen.iter().all(|&count| count > 100), "{seen:?}");
+}
+
+/// The dearest edge between any two cities in the cheapest tree, found by joining whole groups.
+fn dearest_between(check: &dyn AnyCheck, cities: usize, prices: &[f64]) -> Vec<Vec<f64>> {
+    let mut edges: Vec<_> = check.pairs(cities).collect();
+    edges.sort_by(|&a, &b| check.priced(prices, a).total_cmp(&check.priced(prices, b)));
+    let mut group: Vec<_> = (0..cities).collect();
+    let mut dearest = vec![vec![f64::NAN; cities]; cities];
+    for [a, b] in edges {
+        let (one, other) = (group[a], group[b]);
+        if one == other {
+            continue;
+        }
+        for (x, y) in (0..cities).flat_map(|x| (0..cities).map(move |y| (x, y))) {
+            if [group[x], group[y]] == [one, other] {
+                dearest[x][y] = check.priced(prices, [a, b]);
+                dearest[y][x] = dearest[x][y];
+            }
+        }
+        let others = group.iter_mut().filter(|group| **group == other);
+        others.for_each(|group| *group = one);
+    }
+    dearest
+}
+
+/// The exact solve relies on that: an edge that is not named never comes back.
+#[test]
+fn finds_every_edge_up_to_a_limit_exactly_once() {
+    let seen = [Cell::new(0), Cell::new(0)];
+    let test = |instance: &Instance, name: &str| {
+        with_check(instance, |check| {
+            let cities = instance.cities();
+            for size in [0.0, 100.0] {
+                let prices = check.random_prices(cities, size, true);
+                let pairs: Vec<_> = check.pairs(cities).collect();
+                let mut graph = check.graph(SparseGraph::new(cities), &pairs);
+                let tree = graph.cheapest_tree(&prices);
+                let dearest = dearest_between(check, cities, &prices);
+                for slack in [0.0, 1.0, 40.0, f64::INFINITY] {
+                    let limit = |dearest: f64| dearest + slack;
+                    let sorted = |[a, b]: [usize; 2]| match check.symmetric() {
+                        true => [a.max(b), a.min(b)],
+                        false => [a, b],
+                    };
+                    let cheap = |&[a, b]: &[usize; 2]| {
+                        check.priced(&prices, [a, b]) <= limit(dearest[a][b])
+                    };
+                    let expected: Vec<_> = pairs.iter().copied().filter(cheap).collect();
+                    let find = |most| check.cheap_edges(&tree, &prices, &limit, most);
+                    let found = find(expected.len()).expect(name);
+                    let mut found: Vec<_> = found.into_iter().map(sorted).collect();
+                    found.sort_unstable();
+                    assert_eq!(found, expected, "{name}, prices {size}, slack {slack}");
+                    assert_eq!(find(expected.len() - 1), None, "{name}");
+                    let all = expected.len() == pairs.len();
+                    let seen = &seen[usize::from(all)];
+                    seen.set(seen.get() + 1);
+                }
+            }
+        });
+    };
+    for_each_case(16..=16, |case| test(&case.instance, &case.name));
+    for metric in METRICS {
+        let xy = random_places(100, 5);
+        let instance = Instance::from_coordinates(xy, metric, EndpointMode::RoundTrip);
+        test(&instance.unwrap(), &format!("100 cities, {metric:?}"));
     }
     let seen = seen.map(|count| count.get());
     assert!(seen.iter().all(|&count| count > 100), "{seen:?}");

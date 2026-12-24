@@ -9,7 +9,7 @@ use crate::city_prices::{PriceRounds, SparseGraph, Tree, center};
 use crate::costs::{Costs, Matrix};
 use crate::error::{Error, check_stop};
 use crate::instance::EndpointMode;
-use crate::lower_bound::{Check, PartList, add_all, improved};
+use crate::lower_bound::{Check, PartList, Proof, add_all, improved};
 
 /// How many of the cheapest edges of each city the sparse graph starts with, or how many out of and
 /// into each city.
@@ -41,6 +41,17 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
         whole: has_whole_costs(costs),
         stop,
     };
+    Ok(prove(&check, endpoints, &mut || false)?.bound)
+}
+
+/// [`Check::prove`] for matrices.
+fn prove<const SYMMETRIC: bool>(
+    check: &RowCheck<SYMMETRIC>,
+    endpoints: EndpointMode,
+    time_is_up: &mut dyn FnMut() -> bool,
+) -> Result<Proof, Error> {
+    let RowCheck { costs, stop, .. } = *check;
+    let cities = costs.cities;
     let mut graph = SparseGraph::closed_for(endpoints, cities);
     let mut of_assignment = 0.0;
     let equalizing = if SYMMETRIC {
@@ -86,8 +97,10 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
     // If the prices turn out bad, one of these bounds can be the better one. The second is at least
     // what the first prices alone prove, also for paths. They also join the graph if it consists of
     // several parts.
-    let without_prices = check.bound(&mut graph, endpoints, &vec![0.0; prices.len()])?;
+    let none = vec![0.0; prices.len()];
+    let without_prices = (check.bound(&mut graph, endpoints, &none)?, none);
     let at_first = check.bound(&mut graph, endpoints, &prices)?;
+    let at_first = (at_first, prices.clone());
     let tree = graph.cheapest_tree(&prices);
     let pairs = check.edges_to_other_parts(&tree, &prices)?;
     add(&mut graph, pairs);
@@ -98,12 +111,13 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
     let sizes = [detour, rounds.mean_edge].into_iter();
     let step = sizes.filter(|&size| size > 0.0).reduce(f64::min);
     let step = step.unwrap_or(0.0);
-    let with_prices = improved(&check, &mut graph, endpoints, rounds, step)?;
-    let of_trees = without_prices.max(at_first).max(with_prices);
-    Ok(of_trees.max(of_assignment))
+    let with_prices = improved(check, &mut graph, endpoints, rounds, step, time_is_up)?;
+    let mut proof = Proof::highest([without_prices, at_first, with_prices], graph);
+    proof.bound = proof.bound.max(of_assignment);
+    Ok(proof)
 }
 
-fn has_whole_costs<const SYMMETRIC: bool>(costs: &Matrix<SYMMETRIC>) -> bool {
+pub(crate) fn has_whole_costs<const SYMMETRIC: bool>(costs: &Matrix<SYMMETRIC>) -> bool {
     let mut rows = costs.costs.chunks_exact(costs.cities).enumerate();
     rows.all(|(from, row)| {
         let mut row = row.iter().enumerate();
@@ -203,6 +217,10 @@ pub(crate) struct RowCheck<'a, const SYMMETRIC: bool> {
 }
 
 impl<const SYMMETRIC: bool> RowCheck<'_, SYMMETRIC> {
+    /// Whether to look at the cities after a place in the list, and at those before it. If both
+    /// directions cost the same, each pair needs to be looked at only once.
+    const SIDES: &'static [bool] = if SYMMETRIC { &[true] } else { &[true, false] };
+
     /// What the edges out of a city cost with prices, by the city they lead to.
     fn row<'a>(&'a self, city: u32, prices: &'a [f64]) -> impl Fn(u32) -> f64 + 'a {
         let cities = self.costs.cities;
@@ -282,13 +300,7 @@ impl<const SYMMETRIC: bool> Check for RowCheck<'_, SYMMETRIC> {
             check_stop(self.stop)?;
             let priced = self.row(city, prices);
             of_city.clear();
-            // If both directions cost the same, each pair needs to be looked at only once.
-            let sides = if SYMMETRIC {
-                &[true][..]
-            } else {
-                &[true, false]
-            };
-            for &after in sides {
+            for &after in Self::SIDES {
                 for (other, dearest) in list.others(place, after) {
                     let cost = priced(other);
                     if cost < dearest {
@@ -302,6 +314,38 @@ impl<const SYMMETRIC: bool> Check for RowCheck<'_, SYMMETRIC> {
             missing.extend(of_city.iter().map(|&(_, other)| [city, other]));
         }
         Ok(missing)
+    }
+
+    fn cheap_edges(
+        &self,
+        tree: &Tree,
+        prices: &[f64],
+        limit: &dyn Fn(f64) -> f64,
+        most: usize,
+    ) -> Result<Option<Vec<[u32; 2]>>, Error> {
+        let list = JoinedList::new(tree);
+        let mut found = Vec::new();
+        for (place, &city) in list.cities.iter().enumerate() {
+            check_stop(self.stop)?;
+            let priced = self.row(city, prices);
+            for &after in Self::SIDES {
+                let others = list.others(place, after);
+                let cheap = others.filter(|&(other, dearest)| priced(other) <= limit(dearest));
+                found.extend(cheap.map(|(other, _)| [city, other]));
+            }
+            if found.len() > most {
+                return Ok(None);
+            }
+        }
+        Ok(Some(found))
+    }
+
+    fn prove(
+        &self,
+        endpoints: EndpointMode,
+        time_is_up: &mut dyn FnMut() -> bool,
+    ) -> Result<Proof, Error> {
+        prove(self, endpoints, time_is_up)
     }
 }
 

@@ -15,12 +15,14 @@
 //! ```
 
 mod assignment;
+mod branch_and_bound;
 mod candidates;
 mod cheapest_arcs;
 mod city_prices;
 mod costs;
 mod dynamic_programming;
 mod error;
+mod exact_solve;
 mod greedy_edge_matching;
 mod hilbert_curve;
 mod improvement;
@@ -32,6 +34,7 @@ mod long_edges;
 mod lower_bound;
 mod matrix_lower_bound;
 mod nearest_city;
+mod one_tree;
 mod path;
 mod pieces;
 mod random;
@@ -42,6 +45,7 @@ mod trip;
 mod watch;
 
 pub use error::Error;
+pub use exact_solve::ExactTrip;
 pub use improvement::Move;
 pub use initial_city::InitialCity;
 pub use instance::{EndpointMode, Instance, Metric};
