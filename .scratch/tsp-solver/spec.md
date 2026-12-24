@@ -189,19 +189,19 @@ All pieces share one cooling schedule. Each piece has its own random seed.
 
 ## 7. Default solve, asymmetric
 
-(tickets 14, 17, 20, 25, 26)
+(tickets 14, 17, 20, 25, 26; version-one ticket 27 for steps 3 and 4)
 
 Always a matrix, always one core, worked on without conversion. There are two searches. Both share the array, the kick-and-undo loop and the time budget with the symmetric search.
 
 - **Without reversals:** exchanges 3 or 5 edges, trying 5, 5, 3 and 3 candidates. Kicks swap two neighbouring stretches, together at most 50 cities. Starting temperature 0.1, in units of how much dearer the fifth candidate is than the first, leaving out the largest tenth. If that is more than 30 mean edges of the 1-tree, it comes from missing connections, and the mean edge is the unit.
-- **With reversals:** the symmetric matrix search from section 5 on the average of both directions, after adding prices to every arc. Without them, large service times hide the distances. The exact cost of a reversal comes from running sums, kept in blocks of 128.
+- **With reversals:** the symmetric matrix search from section 5 on the average of both directions, after adding prices to every arc. Without them, large service times hide the distances. The mean edge that the temperature goes by is the one with prices. The exact cost of a reversal comes from running sums, kept in blocks of 128.
 
 **Which one runs**
 
 1. If one price per city makes the matrix symmetric, only the search with reversals runs, with the prices of the assignment problem. For round trips that is then the plain symmetric search.
 2. Otherwise calculate prices: first the assignment problem, then up to 300 rounds with 1-trees (at most 20% of the budget), with separate prices for leaving and entering a city.
 3. Take how far the assignment bound is below the 1-tree value, per city, in the unit of the temperature above. If that is at most 0.05, only the search without reversals runs. A service time per city raises both bounds alike, so it does not change this.
-4. If it is more, both run for a tenth of the remaining time each, with the prices from step 2. The better one continues from its tour.
+4. If it is more, or if the unit is the mean edge because most cities have few connections, both run for a tenth of the remaining time each, with the prices from step 2. The better one continues from its tour.
 
 **Details that matter**
 

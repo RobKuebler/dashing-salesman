@@ -385,11 +385,18 @@ fn service_times_do_not_make_the_tour_longer() {
 /// reversals needs prices then, and is the better one here.
 ///
 /// The gaps are in % of the lower bound without service times, and the limits about twice the largest one.
-/// These seeds include paths that the search without reversals alone makes up to 34% too long.
+/// These seeds include paths that the search without reversals alone makes up to 34% too long. With few
+/// connections, service times make the bound itself weak, so that limit only rules out missing ones at 1e9.
 #[test]
 fn service_times_do_not_make_asymmetric_tours_longer() {
     for (kind, endpoints, seeds, limit) in [
         ("nearly symmetric", EndpointMode::RoundTrip, 0..3, 2.6),
+        (
+            "nearly symmetric with few connections",
+            EndpointMode::RoundTrip,
+            3..5,
+            50.0,
+        ),
         ("clusters", EndpointMode::RoundTrip, 0..4, 0.7),
         ("clusters", PATHS[1], 0..1, 0.7),
         ("clusters", PATHS[3], 2..4, 0.7),

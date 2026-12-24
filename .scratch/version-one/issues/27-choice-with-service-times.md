@@ -28,15 +28,19 @@ The comparisons are benchmarks, so they need an idle machine.
 
 ## Comments
 
-**2026-12-24, built.** The new rule also solves what ticket 19 found for paths between clusters. Two boxes stay open because they need benchmarks, see the end. "Always try both" was not needed.
+**2026-12-24, built.** The new rule also solves what ticket 19 found for paths between clusters. Two boxes stay open because they need benchmarks, see the end. The one about always trying both does not apply, because a threshold works, except with few connections.
 
 **The rule:** both searches are tried if `(1-tree value - assignment bound) / cities` is more than 0.05 times `Guide::unit`. The search with reversals then gets the prices of the other one (`Ends::prices_before_merging` splits them up again if start and end are one city). Its temperature still goes by the mean edge, now with prices. `Guide::unit` was tried there and made a difference of at most 0.06% on average, better for clusters and worse for nearly symmetric costs.
+
+**Exception: few connections.** If most cities have few, `Guide::unit` is the mean edge (ticket 17), and service times raise that. Nothing else at hand is free of them, so both searches are always tried then. The review found this: with the threshold alone, 2 of 5 nearly symmetric matrices of that kind with service times ended with a missing connection at 1e9, now none does. On random costs with few connections, tours were between 0.4% better and 0.4% worse with the same number of kicks (10 cases).
+
+**Not covered:** if the unit is 0 because most arcs cost the same, a rounding margin in the bound can decide. That only costs time, because both are tried then.
 
 **The threshold,** set on generated instances with 100 cities (the `KINDS` in `tests/asymmetric.rs`, 4 seeds, all endpoint modes, service times up to 0, 10,000 and 100,000):
 
 | Kind | Difference by the new rule |
 |---|---|
-| Random costs, few connections | at most 0.024 |
+| Random costs, few connections (now always both) | at most 0.024 |
 | Nearly symmetric, distances with a share per city | 0.137 to 0.260 |
 | Clusters | 0.285 and more |
 
@@ -53,6 +57,7 @@ With 20, 50 and 200 cities (round trips and fixed ends, no service times), the f
 | Distances with a share per city, 12 instances | 0.00%, 0.00% | 0.00%, 0.00% |
 
 - **A small loss without service times:** the fourth row. The rule tries both there as before, so it comes from the prices in the search with reversals. That is the point from design ticket 14, and why the comparisons below matter.
+- **Free ends and a fixed start with a free end,** clusters and nearly symmetric costs with service times, 16 instances: where the old choice got trapped (4 cases), its paths cost 1 to 7% more, service times counted. Elsewhere the new one was at most 0.02% worse. With 6 to 14 cities, 3 of 720 missed the optimum.
 - **Distances with a share per city now try both searches.** They lose up to a fifth of their kicks. The tours above were no worse, but at 1,000 cities and more, that is not known. It could also hit disk1000.20, shop1000.20 and super1000.20 in the gate of ticket 20.
 - **Without prices,** the search with reversals alone made nearly symmetric tours 68% too long on average with service times up to 100,000.
 

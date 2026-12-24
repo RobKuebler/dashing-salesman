@@ -7,6 +7,8 @@ Map: ../map.md
 
 ## Answer
 
+**Changed by [version-one ticket 27](../../version-one/issues/27-choice-with-service-times.md):** the 7% were replaced by a difference that service times do not change.
+
 Decided with the user on 2026-12-23:
 
 1. **The rule no longer decides alone.** Where the assignment bound is more than 7% below the 1-tree bound, `solve` runs both searches for a tenth of the remaining time each, then the better one continues from its tour (`--mode mix`). Elsewhere nothing changes: the search without reversals, and the symmetric search where one price per city makes the matrix symmetric.

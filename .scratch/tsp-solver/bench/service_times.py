@@ -64,6 +64,7 @@ else:
         key = r["file"], r["matrix"]
         best[key] = min(best.get(key, r["cost"]), r["cost"])
     for r in runs:
+        # The file name without the number of cities and all that follows.
         kind = re.match(r"[^.]*?(?=\d*\.)", r["file"])[0]
         lowest = best[r["file"], r["matrix"]]
         key = r["budget"], kind, r["matrix"], r["service"], r["version"]
