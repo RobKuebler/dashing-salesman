@@ -65,9 +65,9 @@ fn solved(costs: &Matrix<false>, whole: bool, name: &str) -> Assignment {
     } else {
         1e-15 * sizes.sum::<f64>()
     };
-    for from in 0..cities {
+    for (from, leaving) in leaving.iter().enumerate() {
         for to in (0..cities).filter(|&to| to != from) {
-            let priced = costs.costs[from * cities + to] + (leaving[from] + entering[to]);
+            let priced = costs.costs[from * cities + to] + (leaving + entering[to]);
             assert!(priced >= -rounding, "{name}: {from} to {to} costs {priced}");
         }
     }
