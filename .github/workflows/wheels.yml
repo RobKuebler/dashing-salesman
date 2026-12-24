@@ -1,0 +1,71 @@
+name: Wheels
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  MATURIN: maturin[zig]>=1.16,<2
+
+jobs:
+  wheels:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86-64, os: ubuntu-latest, args: --zig --compatibility manylinux2014 }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, args: --zig --compatibility manylinux2014 }
+          - { name: macos-arm64, os: macos-latest, args: --compatibility pypi }
+          - { name: windows-x86-64, os: windows-latest, args: --compatibility pypi }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Build one wheel per stable ABI
+        run: |
+          uv python install 3.11 3.15 3.15t
+          for python in 3.11 3.15t; do
+            uvx --from "$MATURIN" maturin build --release --locked ${{ matrix.args }} \
+              --out dist -i "$(uv python find $python)"
+          done
+      - name: Test the finished wheels
+        run: |
+          test_wheel() { # Python version, wheel, NumPy
+            uv run --isolated --no-project --python "$1" --with "$2" --with "$3" --with pytest \
+              python -m pytest tests
+          }
+          test_wheel 3.11 dist/*-cp311-abi3-*.whl numpy==1.23.2 # the oldest NumPy we support
+          test_wheel 3.14 dist/*-cp311-abi3-*.whl numpy
+          # A plain "3.15" can pick the free-threaded build.
+          test_wheel 3.15+gil dist/*-cp315-abi3.abi3t-*.whl numpy
+          test_wheel 3.15t dist/*-cp315-abi3.abi3t-*.whl numpy
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: dist
+          if-no-files-found: error
+
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uvx --from "$MATURIN" maturin sdist --out dist
+      - name: Test the source distribution
+        run: |
+          uv run --isolated --no-project --python 3.13 --with dist/*.tar.gz --with pytest \
+            python -m pytest tests
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdist
+          path: dist
+          if-no-files-found: error

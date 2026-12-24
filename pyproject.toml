@@ -1,0 +1,22 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "dashing-salesman"
+description = "A fast traveling salesman solver"
+dynamic = ["version"]
+requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-*"]
+dependencies = ["numpy>=1.23.2"]
+
+[project.urls]
+Repository = "https://github.com/RobKuebler/dashing-salesman"
+
+[dependency-groups]
+test = ["pytest"]
+
+[tool.maturin]
+manifest-path = "dashing-salesman-python/Cargo.toml"
+module-name = "dashing_salesman"
