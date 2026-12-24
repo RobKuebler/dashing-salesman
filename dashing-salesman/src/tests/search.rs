@@ -80,7 +80,7 @@ fn check_steps<C: Costs>(
         };
         let kept = |&&city: &&u32| {
             let (now, then) = (next(after, city), next(before, city));
-            now == then || (costs_are_symmetric::<C>() && next(before, now) == city)
+            now == then || (C::SYMMETRIC && next(before, now) == city)
         };
         let mut counts = exchanged.get();
         counts[before.len() - after.iter().filter(kept).count()] += 1;
@@ -167,10 +167,6 @@ fn check_steps<C: Costs>(
         assert_long_edges(&search);
     }
     route_kicks
-}
-
-fn costs_are_symmetric<C: Costs>() -> bool {
-    C::SYMMETRIC
 }
 
 #[test]
@@ -274,8 +270,8 @@ fn a_fixed_number_of_kicks_gives_the_same_result_twice() {
 ///
 /// It is more in every endpoint mode. With `DASHING_SALESMAN_TEST_REPEATS=50`, 11 of 9,000 round
 /// trips missed the optimum, and of 8,100 paths each, 17 with a fixed start and end, 18 with a fixed
-/// start and 26 with free ends. The worst was 2.7% too long. Of 1,500 asymmetric round trips, 1
-/// missed it, by 0.2%. Many more kicks would hide a weaker local search.
+/// start and 26 with free ends. The worst was 2.7% too long. Of 1,500 asymmetric round trips, 2
+/// missed it, by at most 0.9%. Many more kicks would hide a weaker local search.
 #[test]
 fn rarely_misses_the_optimum_of_small_instances() {
     const KICKS: u64 = 20;

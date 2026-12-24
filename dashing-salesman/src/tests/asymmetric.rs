@@ -73,10 +73,10 @@ fn matrix(case: &Case) -> &Matrix<false> {
 ///
 /// The limits are about twice the largest gap when this was written. Clusters can trap the search in a
 /// wrong route between them. With hardly any connections, it does not always find a tour without a
-/// missing one, so there is no limit for them.
+/// missing one, so any valid tour will do for them.
 #[test]
 fn comes_close_to_the_lower_bound() {
-    for (kind, limit) in KINDS.into_iter().zip([2.0, 0.01, 3.0, 0.7]) {
+    for (kind, limit) in KINDS.into_iter().zip([2.0, 0.01, 3.0, 0.7, f64::INFINITY]) {
         for seed in 0..3 {
             let case = case(kind, 200, seed);
             let trip = case.instance.search(Limit::Kicks(3_000), 1, None, &GO);
@@ -140,6 +140,32 @@ fn finishes_the_setup_if_there_is_no_time() {
         for budget in [0, 1, 10].map(Duration::from_millis) {
             case.check(&case.instance.solve(budget, 0, None, &GO).unwrap());
         }
+    }
+}
+
+/// The temperature goes by how much dearer the fifth candidate is than the first. That fails if most
+/// cities have to use missing connections for it. A tree that costs nothing must not matter: with
+/// prices, its cost is a tiny number instead of 0.
+#[test]
+fn the_unit_of_the_temperature_fits_the_costs() {
+    let unit = |costs: &Matrix<false>| {
+        let prices = GuidingPrices::of_assignment(costs, &GO).unwrap();
+        let mut watch = Watch::new(Limit::Kicks(0), &GO);
+        prices.improved(costs, &mut watch).unwrap().1
+    };
+    for seed in 0..20 {
+        let few = unit(matrix(&case("hardly any connections", 60, seed)));
+        assert!((1.0..1e3).contains(&few), "seed {seed}: {few}");
+
+        let mut random = Random(seed);
+        let costs = (0..60 * 60).map(|_| (random.whole(60) - 5.0).clamp(0.0, 9.0));
+        let costs = Matrix {
+            costs: costs.collect(),
+            cities: 60,
+            largest: 9.0,
+        };
+        let free = unit(&costs);
+        assert!((0.01..9.0).contains(&free), "seed {seed}: {free}");
     }
 }
 

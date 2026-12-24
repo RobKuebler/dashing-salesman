@@ -87,7 +87,7 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
     let pairs = check.edges_to_other_parts(&tree, &prices)?;
     add(&mut graph, pairs);
     let rounds = PriceRounds::starting_from(&mut graph, prices);
-    let step = graph.unit(&rounds.prices, rounds.mean_edge);
+    let step = graph.first_step(&rounds.prices, rounds.mean_edge);
     let with_prices = improved(&check, &mut graph, endpoints, rounds, step)?;
     let of_trees = without_prices.max(at_first).max(with_prices);
     Ok(of_trees.max(of_assignment))

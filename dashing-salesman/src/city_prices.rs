@@ -62,8 +62,9 @@ pub(crate) fn best_prices(
     best_prices_from(graph, rounds, first_step, ROUNDS, [began, before], watch)
 }
 
-/// Runs up to `count` more rounds. The first one moves the prices by `first_step`. `before` is when
-/// building the tree in `rounds` began, which tells how long a round takes.
+/// Runs up to `count` more rounds. The first one moves the prices by `first_step`. `began` is
+/// when the share of the time budget starts to count, and `before` when building the tree in `rounds`
+/// started, which tells how long a round takes.
 pub(crate) fn best_prices_from(
     graph: &mut SparseGraph,
     mut rounds: PriceRounds,
@@ -107,7 +108,8 @@ pub(crate) fn best_prices_from(
 
 /// How many of the `planned` rounds are still to come, if each takes `per_round`.
 pub(crate) fn rounds_left(planned: usize, per_round: Duration, time_left: Duration) -> usize {
-    /// Choosing the closest cities afterwards takes about as long as this many rounds.
+    /// Choosing the closest cities afterwards takes about as long as this many rounds. In a matrix it
+    /// takes longer, but the budget may be overrun there.
     const AFTERWARDS: usize = 2;
     let fit = time_left.div_duration_f64(per_round) as usize;
     fit.saturating_sub(AFTERWARDS).min(planned)
@@ -224,7 +226,8 @@ pub(crate) struct SparseGraph {
     /// The locked edge is part of every tree, and not among `edges`.
     locked: Option<[u32; 2]>,
     dummy: Option<usize>,
-    /// Which trips the trees are closed for, see [`Tree::closing`]. Only the lower bound needs this.
+    /// Which trips the trees are closed for, see [`Tree::closing`]. The lower bound and
+    /// asymmetric instances need this.
     closed_for: Option<EndpointMode>,
 }
 
@@ -358,17 +361,18 @@ impl SparseGraph {
         }
     }
 
-    /// How large the differences are that matter in a matrix: how far the first price round should move
-    /// the prices, and what the kicks of an asymmetric search measure in. `mean_edge` is that of the
+    /// How far the first price round of a matrix should move the prices. `mean_edge` is that of the
     /// tree with these prices. Zero if there is nothing to go by.
     ///
     /// Each of the two sizes can be far too large: the mean edge if it consists mostly of a share
     /// that every tour has to pay, and the detour if most cities have few connections and 1e9 for the
     /// others.
-    pub(crate) fn unit(&self, prices: &[f64], mean_edge: f64) -> f64 {
+    pub(crate) fn first_step(&self, prices: &[f64], mean_edge: f64) -> f64 {
+        // What should be 0 is about this large after adding and subtracting the prices.
+        let rounding = 1e-15 * prices.iter().fold(0.0, |a: f64, b| a.max(b.abs()));
         let sizes = [self.typical_detour(prices), mean_edge].into_iter();
-        let unit = sizes.filter(|&size| size > 0.0).reduce(f64::min);
-        unit.unwrap_or(0.0)
+        let step = sizes.filter(|&size| size > rounding).reduce(f64::min);
+        step.unwrap_or(0.0)
     }
 
     /// Without edges yet, but with the locked edge and the dummy city of `costs`.

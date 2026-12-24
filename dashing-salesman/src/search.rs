@@ -45,10 +45,10 @@ const WAYS_TO_RECONNECT: usize = 4;
 
 /// The temperature the kicks start with, in mean edges.
 const MATRIX_TEMPERATURE: f64 = 0.3;
-/// The same for asymmetric instances, in the [unit](Costs::temperature_unit) of those costs.
-const ASYMMETRIC_TEMPERATURE: f64 = 0.1;
 /// The same for coordinates, for each millisecond of time budget per city.
 const TEMPERATURE_PER_MILLISECOND: f64 = 0.1;
+/// The same for asymmetric instances, but in the [unit](Costs::temperature_unit) of their costs.
+const ASYMMETRIC_TEMPERATURE: f64 = 0.1;
 /// Stands in for the clock if the number of kicks is fixed.
 const KICKS_PER_MILLISECOND: f64 = 20.0;
 

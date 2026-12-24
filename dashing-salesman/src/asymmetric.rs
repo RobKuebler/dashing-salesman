@@ -20,6 +20,9 @@ use crate::watch::Watch;
 const PER_CITY: usize = 8;
 /// How many price rounds there are, unless the time runs out.
 const ROUNDS: usize = 300;
+/// A detour of more mean edges than this must come from missing connections. Without any, the most
+/// seen were about 20, with whole-number costs that are often 0.
+const ABSURD_DETOUR: f64 = 30.0;
 
 /// Finds a very good round trip. `matrix` is a copy because the prices are added to it in place: two
 /// more numbers per arc would slow the search down.
@@ -69,8 +72,8 @@ impl GuidingPrices {
     }
 
     /// Improves the prices with 1-trees. Also returns the unit for the temperature: how much dearer the
-    /// fifth candidate of a city typically is than the first, or the mean edge of the tree if that is
-    /// less.
+    /// fifth candidate of a city typically is than the first. If most cities have few connections, that
+    /// is about 1e9, and the search would accept everything. The mean edge of the tree replaces it then.
     ///
     /// The rounds only know few arcs per city, and the prices can make others cheap. So the new prices
     /// only count if their tree is still better than the first one after adding the arcs that are
@@ -91,7 +94,7 @@ impl GuidingPrices {
         let before = watch.elapsed;
         let rounds = PriceRounds::starting_from(&mut graph, self.prices.clone());
         let mut value = rounds.tree.value;
-        let step = graph.unit(&rounds.prices, rounds.mean_edge);
+        let step = graph.first_step(&rounds.prices, rounds.mean_edge);
         let best = best_prices_from(&mut graph, rounds, step, ROUNDS, [began, before], watch)?;
         let mut prices = self;
         // Otherwise no round helped, or there was no time for any.
@@ -106,8 +109,10 @@ impl GuidingPrices {
             }
         }
         // The graph holds all candidates by now.
-        let unit = graph.unit(&prices.prices, value / costs.cities as f64);
-        Ok((prices, unit))
+        let detour = graph.typical_detour(&prices.prices);
+        let smaller = graph.first_step(&prices.prices, value / costs.cities as f64);
+        let absurd = detour > ABSURD_DETOUR * smaller;
+        Ok((prices, if absurd { smaller } else { detour }))
     }
 }
 
