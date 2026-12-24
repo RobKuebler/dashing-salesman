@@ -34,7 +34,7 @@ const ABSURD_DETOUR: f64 = 30.0;
 /// If the bound from the assignment problem is more than this share below the value of the 1-tree, both
 /// searches are tried. Where the costs are nearly symmetric, a cheapest assignment mostly goes back and
 /// forth between two cities, so its bound is low.
-const GAP_FOR_BOTH: f64 = 0.07;
+const FAR_BELOW: f64 = 0.07;
 
 /// Finds a very good round trip. Holds one copy of the matrix, which it rewrites for each search: more
 /// numbers per arc would slow the searches down.
@@ -74,31 +74,33 @@ pub(crate) fn find_round_trip(
     }
 
     let tenth = watch.tenth_for_two()?;
-    let trial = &mut Watch::new(tenth.from_now(), stop);
-    let without = search_from(start, &costs, &candidates, trial, random)?;
+    let trial = &mut Watch::new(tenth.starting_now(), stop);
+    let never_reversed = search_from(start, &costs, &candidates, trial, random)?;
     let costs = AveragedArcs::new(working_copy(original, costs.into_memory()), stop)?;
     // Without any time left, the first tour has to do.
-    let Some(around) = Candidates::new(&costs, watch)? else {
-        return Ok(without);
+    let Some(candidates_both_ways) = Candidates::new(&costs, watch)? else {
+        return Ok(never_reversed);
     };
     let start = greedy_edge_matching(&costs, round_trip, stop)?;
-    let trial = &mut Watch::new(tenth.from_now(), stop);
-    let with = search_from(start, &costs, &around, trial, random)?;
+    let trial = &mut Watch::new(tenth.starting_now(), stop);
+    let reversed = search_from(start, &costs, &candidates_both_ways, trial, random)?;
 
     let cost = |order: &[usize]| order_cost(original, round_trip, order);
-    let (before, after) = if cost(&with) < cost(&without) {
-        let after = search_from(with.clone(), &costs, &around, watch, random)?;
-        (with, after)
+    let (from_trial, in_the_end) = if cost(&reversed) < cost(&never_reversed) {
+        let start = reversed.clone();
+        let order = search_from(start, &costs, &candidates_both_ways, watch, random)?;
+        (reversed, order)
     } else {
         let costs = priced(costs.into_memory())?;
-        let after = search_from(without.clone(), &costs, &candidates, watch, random)?;
-        (without, after)
+        let start = never_reversed.clone();
+        let order = search_from(start, &costs, &candidates, watch, random)?;
+        (never_reversed, order)
     };
     // The search first accepts worse tours again.
-    Ok(if cost(&after) < cost(&before) {
-        after
+    Ok(if cost(&in_the_end) < cost(&from_trial) {
+        in_the_end
     } else {
-        before
+        from_trial
     })
 }
 
@@ -138,7 +140,7 @@ impl Choice {
         }
         let (prices, bound) = GuidingPrices::of_assignment(costs, watch.stop)?;
         let (guide, value) = prices.improved(costs, watch)?;
-        let far_below = value - bound > GAP_FOR_BOTH * value;
+        let far_below = value - bound > FAR_BELOW * value;
         // The search with reversals needs 4 cities.
         Ok(if far_below && costs.cities > 3 {
             Self::Both(guide)

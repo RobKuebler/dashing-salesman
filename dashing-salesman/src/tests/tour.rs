@@ -41,6 +41,33 @@ fn is_one_tour(edges: &[Edge], cities: usize) -> bool {
     city == 0 && left.is_empty()
 }
 
+/// Two to four edges at random places, with their ends joined at random. Also returns the positions of
+/// the edges, and the ends: the first two get joined, then the next two, and so on.
+pub(super) fn random_exchange(
+    random: &mut Random,
+    cities: usize,
+) -> (Exchange, Vec<u32>, Vec<usize>) {
+    let edges = 2 + random.whole(3) as usize;
+    let mut positions: Vec<u32> = Vec::new();
+    while positions.len() < edges {
+        let position = random.whole(cities) as u32;
+        if !positions.contains(&position) {
+            positions.push(position);
+        }
+    }
+    positions.sort_unstable();
+    let mut ends: Vec<_> = (0..2 * edges).collect();
+    for i in (1..ends.len()).rev() {
+        ends.swap(i, random.whole(i + 1) as usize);
+    }
+    let mut joined = vec![0; 2 * edges];
+    for pair in ends.chunks_exact(2) {
+        joined[pair[0]] = pair[1] as u8;
+        joined[pair[1]] = pair[0] as u8;
+    }
+    (Exchange::new(&positions, &joined), positions, ends)
+}
+
 /// Applies random moves of 2 to 4 edges, many of them with stretches of a single city or around the
 /// end of the array, and takes them all back.
 #[test]
@@ -53,29 +80,11 @@ fn exchanges_exactly_the_given_edges_and_takes_them_back() {
             let mut history = vec![start];
             while history.len() < 20 {
                 let before = history.last().unwrap();
-                let edges = 2 + random.whole(3) as usize;
-                let mut positions: Vec<u32> = Vec::new();
-                while positions.len() < edges {
-                    let position = random.whole(cities) as u32;
-                    if !positions.contains(&position) {
-                        positions.push(position);
-                    }
-                }
-                positions.sort_unstable();
-                // Pairs up the ends at random. `ends[2 * i]` and `ends[2 * i + 1]` get joined.
-                let mut ends: Vec<_> = (0..2 * edges).collect();
-                for i in (1..ends.len()).rev() {
-                    ends.swap(i, random.whole(i + 1) as usize);
-                }
-                let mut joined = vec![0; 2 * edges];
-                for pair in ends.chunks_exact(2) {
-                    joined[pair[0]] = pair[1] as u8;
-                    joined[pair[1]] = pair[0] as u8;
-                }
+                let (exchange, positions, ends) = random_exchange(&mut random, cities);
 
                 let city = |end: usize| before[(positions[end / 2] as usize + end % 2) % cities];
                 let mut expected = sorted_edges(before);
-                for i in 0..edges {
+                for i in 0..positions.len() {
                     let removed = edge(city(2 * i), city(2 * i + 1));
                     expected.swap_remove(expected.iter().position(|&e| e == removed).unwrap());
                 }
@@ -84,7 +93,6 @@ fn exchanges_exactly_the_given_edges_and_takes_them_back() {
                 }
                 expected.sort_unstable();
 
-                let exchange = Exchange::new(&positions, &joined);
                 assert_eq!(
                     exchange.makes_one_tour(),
                     is_one_tour(&expected, cities),

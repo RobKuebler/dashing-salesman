@@ -19,11 +19,11 @@ use crate::running_sums::RunningSums;
 use crate::tour::{Exchange, MAX_EDGES, Tour};
 use crate::watch::{Limit, Watch};
 
-/// The most edges a move exchanges in symmetric instances, where it may reverse stretches.
+/// The most edges a move exchanges if it may reverse stretches.
 pub(crate) const EDGES_WITH_REVERSALS: usize = 4;
 /// How many candidates such a move tries for its first, second and third new edge.
 const BREADTH: [usize; EDGES_WITH_REVERSALS - 1] = [8, 8, 3];
-/// The same for asymmetric instances, where moves exchange 3 or 5 edges and never reverse any.
+/// The same without reversals. Moves then exchange 3 or 5 edges.
 const BREADTH_ONE_WAY: [usize; MAX_EDGES - 1] = [5, 5, 3, 3];
 
 /// How many steps from candidate to candidate lie between the places that a kick changes.
@@ -33,8 +33,7 @@ const CITIES_TO_COMPARE: usize = 8;
 /// A kick cuts the tour into four stretches and visits them in the order 1, 4, 3, 2 without
 /// reversing any (a double bridge). This is the end that each end gets joined to.
 const DOUBLE_BRIDGE: [u8; 8] = [5, 4, 7, 6, 1, 0, 3, 2];
-/// In asymmetric instances, a kick swaps two neighbouring stretches with at most this many cities
-/// together.
+/// Without reversals, a kick swaps two neighbouring stretches with at most this many cities together.
 const CITIES_TO_SWAP: usize = 50;
 /// The end that each end gets joined to by that.
 const SWAP: [u8; 6] = [3, 4, 5, 0, 1, 2];
@@ -48,7 +47,7 @@ const WAYS_TO_RECONNECT: usize = 4;
 const MATRIX_TEMPERATURE: f64 = 0.3;
 /// The same for coordinates, for each millisecond of time budget per city.
 const TEMPERATURE_PER_MILLISECOND: f64 = 0.1;
-/// The same for asymmetric instances, but in the [unit](Costs::temperature_unit) of their costs.
+/// The same without reversals, but in the [unit](Costs::temperature_unit) of their costs.
 const ASYMMETRIC_TEMPERATURE: f64 = 0.1;
 /// Stands in for the clock if the number of kicks is fixed.
 const KICKS_PER_MILLISECOND: f64 = 20.0;
@@ -152,7 +151,7 @@ pub(crate) struct Search<'a, C> {
     removed: [Removed; MAX_EDGES],
     /// What the tour cost at the last [`keep`](Self::keep), without prices and the locked edge, and
     /// apart from rounding errors. For a piece of a tour, this is the cost of the whole one. If the
-    /// direction matters, the cheaper one counts.
+    /// costs are [skewed](Costs::SKEWED), the cheaper direction counts.
     cost: f64,
     /// How many edges cost that much.
     edges: usize,
@@ -175,7 +174,7 @@ struct Removed {
 }
 
 impl<'a, C: Costs> Search<'a, C> {
-    /// Starts from the order `start` of at least 4 cities, or 3 in asymmetric instances.
+    /// Starts from the order `start` of at least 4 cities, or 3 without reversals.
     pub(crate) fn new(costs: &'a C, candidates: &'a Candidates, start: Vec<usize>) -> Self {
         let cities = start.len();
         let tour = Tour::new(start.into_iter().map(|city| city as u32).collect());
@@ -249,7 +248,7 @@ impl<'a, C: Costs> Search<'a, C> {
         self.keep();
     }
 
-    /// The tour in its cheaper direction.
+    /// The tour, in its cheaper direction if the costs are [skewed](Costs::SKEWED).
     pub(crate) fn order(&self) -> Vec<usize> {
         let mut order: Vec<_> = self.tour().map(|city| city as usize).collect();
         if C::SKEWED && self.skews.total() > 0.0 {
@@ -448,14 +447,17 @@ impl<'a, C: Costs> Search<'a, C> {
                 self.removed[count] = edge;
                 let gain = gain + self.cost(edge.near, edge.far);
                 // If the move is back at its first city, no edge can close it.
-                if edge.far != first && gain - self.cost(edge.far, first) > self.tolerance {
-                    let exchange = self.exchange(count + 1);
-                    let gain = gain - self.cost(edge.far, first);
-                    if exchange.makes_one_tour()
-                        && (!C::SKEWED || gain + self.gain_from_skews(&exchange) > self.tolerance)
-                    {
-                        self.apply(&exchange);
-                        return true;
+                if edge.far != first {
+                    let closed = gain - self.cost(edge.far, first);
+                    if closed > self.tolerance {
+                        let exchange = self.exchange(count + 1);
+                        if exchange.makes_one_tour()
+                            && (!C::SKEWED
+                                || closed + self.gain_from_skews(&exchange) > self.tolerance)
+                        {
+                            self.apply(&exchange);
+                            return true;
+                        }
                     }
                 }
                 if count + 1 < EDGES_WITH_REVERSALS && self.extend(count + 1, gain) {
@@ -466,7 +468,7 @@ impl<'a, C: Costs> Search<'a, C> {
         false
     }
 
-    /// The same as [`extend`](Self::extend) for asymmetric instances. All removed edges go the same way
+    /// The same as [`extend`](Self::extend) without reversals. All removed edges go the same way
     /// along the tour, so the stretches between them only change places. No stretch is reversed.
     fn extend_one_way(&mut self, count: usize, gain: f64) -> bool {
         let Removed {
@@ -557,7 +559,7 @@ impl<'a, C: Costs> Search<'a, C> {
         Exchange::new(&positions[..count], &joined[..2 * count])
     }
 
-    fn apply(&mut self, exchange: &Exchange) {
+    pub(crate) fn apply(&mut self, exchange: &Exchange) {
         let ends = self.tour.ends(exchange);
         for (end, &other) in exchange.joined().iter().enumerate() {
             // Every edge has two ends, but counts once.
@@ -608,7 +610,7 @@ impl<'a, C: Costs> Search<'a, C> {
     /// What a move that [makes one tour](Exchange::makes_one_tour) saves on top of the mean costs of
     /// its edges. In every stretch it reverses, the skew changes its sign. The cheaper direction of a
     /// tour costs as much less than the mean as the skews add up to, so larger sums are better.
-    fn gain_from_skews(&self, exchange: &Exchange) -> f64 {
+    pub(crate) fn gain_from_skews(&self, exchange: &Exchange) -> f64 {
         let ends = self.tour.ends(exchange);
         let edges = exchange.edges();
         // The edges between two that are taken out.
@@ -665,7 +667,7 @@ impl<'a, C: Costs> Search<'a, C> {
         self.apply(&Exchange::new(&positions, &DOUBLE_BRIDGE));
     }
 
-    /// The kick for asymmetric instances: swaps two neighbouring stretches at a random place. Needs 3
+    /// The kick without reversals: swaps two neighbouring stretches at a random place. Needs 3
     /// cities.
     fn swap_stretches(&mut self, random: &mut Random) {
         let cities = self.queued.len();

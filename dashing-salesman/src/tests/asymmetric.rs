@@ -6,6 +6,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::cases::{Case, Random, for_each_case};
+use super::tour::random_exchange;
 use crate::asymmetric::{AveragedArcs, Choice, GuidingPrices, PricedArcs, working_copy};
 use crate::candidates::Candidates;
 use crate::city_prices::SparseGraph;
@@ -26,11 +27,13 @@ const KINDS: [&str; 7] = [
     "hardly any connections",
 ];
 
-/// A round trip with costs of one of the [`KINDS`]. `cities` must be a multiple of 20.
+/// A round trip with costs of one of the [`KINDS`].
 fn case(kind: &str, cities: usize, seed: u64) -> Case {
     let mut random = Random(seed);
     let place = |random: &mut Random| [0; 2].map(|_| random.up_to(1e3));
-    let centers: Vec<_> = (0..cities / 20).map(|_| place(&mut random)).collect();
+    let centers: Vec<_> = (0..cities.div_ceil(20))
+        .map(|_| place(&mut random))
+        .collect();
     let cluster = |city: usize| city % centers.len();
     let xy: Vec<_> = (0..cities).map(|_| place(&mut random)).collect();
     let shares: Vec<_> = (0..cities).map(|_| random.up_to(1e5)).collect();
@@ -92,6 +95,66 @@ fn comes_close_to_the_lower_bound() {
             let bound = case.instance.lower_bound(&GO).unwrap();
             let gap = 100.0 * (trip.cost / bound - 1.0);
             assert!(gap < limit, "{}: {gap}%", case.name);
+        }
+    }
+}
+
+/// `rarely_misses_the_optimum_of_small_instances` draws both directions apart from each other, so it
+/// hardly ever gets costs that are nearly symmetric.
+#[test]
+fn rarely_misses_the_optimum_of_nearly_symmetric_instances() {
+    for (kind, kicks) in [
+        ("distances with a service time", 20),
+        ("nearly symmetric", 300),
+    ] {
+        let mut missed = 0;
+        for cities in 5..=14 {
+            for seed in 0..20 {
+                let case = case(kind, cities, seed);
+                // Up to 14 cities, this is dynamic programming.
+                let optimum = case.instance.solve(Duration::ZERO, 0, None, &GO).unwrap();
+                let trip = case.instance.search(Limit::Kicks(kicks), 1, None, &GO);
+                let excess = trip.unwrap().cost - optimum.cost;
+                assert!(excess <= 0.05 * optimum.cost, "{}: {excess}", case.name);
+                missed += usize::from(excess > 1e-7 * optimum.cost);
+            }
+        }
+        assert!(missed <= 2, "{kind}: missed {missed} of 200");
+    }
+}
+
+/// If the search expected too little from a move, it would only find worse tours, and nothing else would
+/// fail.
+#[test]
+fn knows_what_a_reversal_changes_before_making_it() {
+    let mut random = Random(1);
+    for cities in [20, 300] {
+        let case = case("random costs", cities, 0);
+        let costs = AveragedArcs::new(working_copy(matrix(&case), Vec::new()), &GO).unwrap();
+        let mut watch = Watch::new(Limit::Kicks(0), &GO);
+        let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
+        let mut search = Search::new(&costs, &candidates, (0..cities).collect());
+        // How much the two directions of the tour differ from their mean.
+        let skew = |search: &Search<AveragedArcs>| {
+            let mut order: Vec<_> = search.tour().map(|city| city as usize).collect();
+            let there = case.cost(&order);
+            order.reverse();
+            (there - case.cost(&order)).abs() / 2.0
+        };
+        let mut moves = 0;
+        while moves < 500 {
+            let (exchange, ..) = random_exchange(&mut random, cities);
+            if !exchange.makes_one_tour() {
+                continue;
+            }
+            let (before, gain) = (skew(&search), search.gain_from_skews(&exchange));
+            search.apply(&exchange);
+            let after = skew(&search);
+            assert!(
+                (after - before - gain).abs() < 1e-6,
+                "{exchange:?}: from {before} to {after}, but expected {gain}"
+            );
+            moves += 1;
         }
     }
 }

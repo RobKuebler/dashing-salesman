@@ -13,8 +13,8 @@ const PER_QUADRANT: usize = 2;
 
 /// The candidate set: the few cities that the search considers joining directly to each city.
 pub(crate) struct Candidates {
-    /// The candidates of all cities, one city after the other, with what the way there costs. In
-    /// asymmetric instances, these are the arcs out of each city, and the arcs into each one follow.
+    /// The candidates of all cities, one city after the other, with what the way there costs. For the
+    /// search without reversals, these are the arcs out of each city, and the arcs into each one follow.
     all: Vec<(f64, u32)>,
     per_city: usize,
 }

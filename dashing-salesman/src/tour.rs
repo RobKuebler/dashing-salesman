@@ -1,7 +1,7 @@
 //! The tour that the search changes. The search only goes through the methods here, so another
 //! structure could take the place of the array.
 
-/// The most edges one move can exchange. In symmetric instances it is one less, see
+/// The most edges one move can exchange. If it may reverse stretches, it is one less, see
 /// [`EDGES_WITH_REVERSALS`](crate::search::EDGES_WITH_REVERSALS).
 pub(crate) const MAX_EDGES: usize = 5;
 
@@ -42,7 +42,7 @@ impl Exchange {
         self.edges
     }
 
-    /// Where edge `i` begins in the tour.
+    /// Where one of these edges begins in the tour.
     pub(crate) fn position(&self, edge: usize) -> usize {
         self.positions[..self.edges][edge] as usize
     }

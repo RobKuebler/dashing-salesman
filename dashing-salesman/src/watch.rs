@@ -10,7 +10,7 @@ const CALLS_PER_LOOK: u32 = 16;
 /// When a search ends.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Limit {
-    /// This long after the call began.
+    /// This long after the call began, or after the trial did if a search only gets a try.
     Time { began: Instant, budget: Duration },
     /// After this many kicks. Everything that otherwise goes by the clock then goes by the kicks,
     /// so the same seed gives the same result. For tests and benchmarks only.
@@ -20,7 +20,7 @@ pub(crate) enum Limit {
 
 impl Limit {
     /// The same limit for a search that begins now.
-    pub(crate) fn from_now(self) -> Self {
+    pub(crate) fn starting_now(self) -> Self {
         match self {
             Self::Time { budget, .. } => Self::Time {
                 began: Instant::now(),
@@ -74,7 +74,7 @@ impl<'a> Watch<'a> {
     }
 
     /// A tenth of the time that is left, or of the kicks. Two searches that get this much each are
-    /// taken off the kicks of this watch.
+    /// taken off the kicks of this watch. Call [`starting_now`](Limit::starting_now) when each begins.
     pub(crate) fn tenth_for_two(&mut self) -> Result<Limit, Error> {
         self.look()?;
         Ok(match &mut self.limit {
