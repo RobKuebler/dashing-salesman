@@ -69,3 +69,26 @@ jobs:
           name: sdist
           path: dist
           if-no-files-found: error
+
+  # PyPI trusted publishing: no token. PyPI checks this workflow's file name and the environment.
+  publish:
+    if: github.event_name == 'release'
+    needs: [wheels, sdist]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/dashing-salesman
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 .github/check_release_tag.py "$TAG"
+        env:
+          TAG: ${{ github.event.release.tag_name }} # not inside the script, where it could run as code
+      # The files the jobs above have tested, nothing built again.
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
