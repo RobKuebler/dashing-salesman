@@ -8,12 +8,42 @@
 
 **Status:** ready-for-agent
 
-- [ ] The bound is calculated as in section 9: sparse graph, 100 rounds with the price routine from ticket 08, extra steps for whole clusters, and the check of all pairs with the k-d tree.
-- [ ] The extra steps for clusters are not used by `solve`.
-- [ ] The rounding margin is subtracted, and the result is rounded up for whole-number costs. An edge's key is the same from both ends.
-- [ ] The fallback works: the tree without prices is also calculated after a full check, and the higher value is returned.
-- [ ] Paths leave the invented city out of the tree, as described in section 9.
-- [ ] The result is the same on every run. 1 city and all cities in one place work, and Ctrl-C works.
-- [ ] Tests on small instances show no bound above the optimum from dynamic programming, in any endpoint mode and with all three metrics. The k-d tree check is tested against checking every pair directly.
+- [x] The bound is calculated as in section 9: sparse graph, 100 rounds with the price routine from ticket 08, extra steps for whole clusters, and the check of all pairs with the k-d tree.
+- [x] The extra steps for clusters are not used by `solve`.
+- [x] The rounding margin is subtracted, and the result is rounded up for whole-number costs. An edge's key is the same from both ends.
+- [x] The fallback works: the tree without prices is also calculated after a full check, and the higher value is returned.
+- [x] Paths leave the invented city out of the tree, as described in section 9.
+- [x] The result is the same on every run. 1 city and all cities in one place work, and Ctrl-C works.
+- [x] Tests on small instances show no bound above the optimum from dynamic programming, in any endpoint mode and with all three metrics. The k-d tree check is tested against checking every pair directly.
 - [ ] The gate runner has the lower bound gate from section 11, and it passes.
 - [ ] Time and memory at 1 million cities are measured and noted under `## Comments`.
+
+## Comments
+
+**2026-12-24, built.** Two boxes stay open because they need the clock: the gate has not run on its instances, and time at 1 million cities is not measured.
+
+**Why no pair is missed and no bound is too high.** The full arguments stand in the code, at `Check::missing`, `Check::bound_from` (`lower_bound.rs`) and `PricedSearch::cost` (`kd_tree.rs`). In short:
+
+- The check looks at every pair of cities once, at the edge that joined their parts of the tree. If no pair is cheaper than that edge, the tree is the cheapest one.
+- Trees, check and closing edge all compare the same rounded number, cost + (price a + price b). It is the same from both ends, because the two prices are added first and coordinates are only used through squared differences.
+- A box is skipped by a number that goes through exactly the same steps, with the distance to the box instead of to the city, and the lowest price in the box instead of the city's. Subtracting, squaring, adding, the root, rounding and rounding up never turn a smaller input into a larger result, not even when the computer rounds. So the number for the box is never above that of a city in it.
+- What rounding can still add to the bound is less than the margin from section 8, for any prices. Rounding errors in the reported cost of a tour are included.
+
+**Decided while building:**
+
+- **What closes a round trip.** The prototype leaves out the leaf of the tree whose second cheapest edge costs most. Here it is any city, because the dearer of a tour's two edges at a city always costs at least as much as the second cheapest edge there. That is simpler, and the bound is never smaller.
+- **The tree without prices is checked first,** not last. This also joins the sparse graph if it falls into parts, so the price rounds start from the true cheapest tree.
+- **The factor from step to step is a constant,** because calculating it could differ in the last digit from machine to machine.
+- **Tests start with a graph that lacks nearly all edges,** besides the normal way. With few cities, the normal graph has almost all of them, and a missing check would go unnoticed.
+
+**Against the prototype** on six generated instances with 3,000 to 30,000 cities, uniform, clustered and circuit-like: the bounds are within 0.005%.
+
+**Weak spot besides lines:** many cities that share very few places. With 100 cities at each corner of a rectangle, the bound is 100 and the best tour costs 140. The prototype has the same weakness (103). The bound is valid, and with the 900 places of design ticket 18 the gap is 0.1%.
+
+**`solve` is unchanged:** with fixed kicks it returns the same orders and costs as 2e4a620 on 5,760 small instances and in 24 runs on 3,000 to 10,000 cities, in all endpoint modes. Its price rounds only check once per tree that nothing has to be closed.
+
+**The gate:** `gate.py --part lower-bound` runs it alone, `--part coordinates` runs what there was before, and without `--part` both run. It covers the 12 instances of design ticket 18, and the three path modes on E10k.0 and C10k.0. No optimal paths are known for these, so a path bound must not be above a path that the solver finds in 1 s. The time limit is 1 s up to 10,150 cities and 10 s above that. pla33810 was missing in `setup.sh` and `INSTANCES.sha256` and is there now. It comes out of the same download as the others.
+
+**To measure on an idle machine:**
+
+LONGRUN

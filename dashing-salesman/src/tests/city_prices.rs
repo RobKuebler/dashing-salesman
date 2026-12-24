@@ -104,6 +104,48 @@ fn the_tree_is_the_cheapest_with_prices() {
     });
 }
 
+/// One more edge at each end of a path, or at the ends of one edge of a round trip.
+#[test]
+fn closed_trees_have_what_every_trip_has() {
+    for_each_symmetric_case(3..=9, |case| {
+        let cities = case.costs.len();
+        let prices = random_prices(cities);
+        let tree_on = |mut graph: SparseGraph| {
+            for (a, b) in (0..cities).flat_map(|a| (0..a).map(move |b| (a, b))) {
+                with_costs!(&case.instance.costs, costs => graph.add(costs, a, b));
+            }
+            graph.cheapest_tree(&prices)
+        };
+        let tree = tree_on(SparseGraph::closed_for(case.endpoints, cities));
+        let second_cheapest = |city: usize| {
+            let others = (0..cities).filter(|&other| other != city);
+            let priced = others.map(|b| case.costs[city][b] + prices[city] + prices[b]);
+            let mut priced: Vec<_> = priced.collect();
+            priced.sort_by(f64::total_cmp);
+            priced[1]
+        };
+        let pairs = (0..cities).flat_map(|a| (0..cities).map(move |b| (a, b)));
+        let ends = pairs.filter(|&(a, b)| match case.endpoints {
+            EndpointMode::RoundTrip | EndpointMode::FreeEnds => a != b,
+            EndpointMode::FixedStart { start } => a == start && b != start,
+            EndpointMode::FixedStartAndEnd { start, end } => a == start && b == end,
+        });
+        let closing = match case.endpoints {
+            EndpointMode::RoundTrip => (0..cities).map(second_cheapest).fold(-1e9, f64::max),
+            _ => ends.map(|(a, b)| prices[a] + prices[b]).fold(1e9, f64::min),
+        };
+        let cost = tree_cost(&case.costs, &prices, &[]);
+        let expected = cost + closing - 2.0 * prices.iter().sum::<f64>();
+        let rounding = 1e-11 * (100.0 * cities as f64 + cost.abs() + closing.abs());
+        assert!((tree.value - expected).abs() <= rounding, "{}", case.name);
+        let mut degrees = tree_on(SparseGraph::new(cities)).degrees;
+        let [a, b] = tree.closing.unwrap();
+        degrees[a as usize] += 1;
+        degrees[b as usize] += 1;
+        assert_eq!(tree.degrees, degrees, "{}", case.name);
+    });
+}
+
 #[test]
 fn the_closest_edges_raise_the_cost_of_the_tree_least() {
     for_each_symmetric_case(3..=9, |case| {

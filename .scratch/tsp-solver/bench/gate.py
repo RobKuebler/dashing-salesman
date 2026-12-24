@@ -1,7 +1,7 @@
-"""The release gate for coordinates (section 11 of the spec): measures an installed wheel against the prototype,
-linkern and fast-tsp, applies the rules and says for each whether it passed.
+"""The release gate for coordinates and for the lower bound (section 11 of the spec): measures an installed wheel
+against the prototype, linkern, fast-tsp and the best known tours, applies the rules and says for each whether it passed.
 
-    uv run --no-project --with numpy gate.py --wheel WHEEL [--short] [--data DIR] [--work DIR]
+    uv run --no-project --with numpy gate.py --wheel WHEEL [--part coordinates|lower-bound] [--short] [--data DIR] [--work DIR]
 
 --data holds what setup.sh made (inst/ and the linkern binary); nothing is written there. --work gets the fresh
 environment, the prototype builds and the results. Runs are always fresh, one at a time, on one core.
@@ -20,6 +20,10 @@ PATHS = ("fixed", "start", "free")
 FAST = ["pcb3038", "fnl4461", "xmc10150", "d18512"]  # fast-tsp takes distances up to 65,535 only
 EXEMPT = {("linkern", "pla85900"), ("fast-tsp", "pla85900"), ("fast-tsp", "xmc10150")}
 FIRST, REPEAT = range(1, 6), range(6, 16)
+BOUND_REF = {**{i: bench.REF[i] for i in bench.SMALL + bench.MID + bench.LARGE},
+             "pla33810": 66048945}  # the optimum on the DIMACS page that setup.sh saves as opts.html
+BOUND_RULE = "lower bound"
+BOUND_PATH_BUDGET = 1  # seconds for the path that a bound in a path mode is compared with
 EPS = 1e-9  # a value exactly on a limit passes despite rounding; one unit of cost is far above this
 
 
@@ -126,6 +130,45 @@ def verdict(rule, comparisons):
     return "PASSED"
 
 
+def bound_cells(short):
+    """(instance, mode) of every lower bound the gate calculates. Path modes on the instances of rule 3."""
+    if short:
+        return [("pcb3038", mode) for mode in ("tour", *PATHS)]
+    return [(i, "tour") for i in BOUND_REF] + [(i, mode) for i in ("E10k.0", "C10k.0") for mode in PATHS]
+
+
+def evaluate_bounds(todo_cells, runs, paths):
+    """runs are records with instance, mode and either cities, bound and wall, or error. paths are runs of the solver:
+    no optimal path is known, but a bound above any path is wrong too."""
+    index, best = {(r["instance"], r["mode"]): r for r in runs}, {}
+    for r in paths:
+        if "cost" in r:
+            key = r["instance"], r["mode"]
+            best[key] = min(best.get(key, r["cost"]), r["cost"])
+    out = []
+    for instance, mode in todo_cells:
+        c = dict(rule=BOUND_RULE, instance=instance, mode=mode, why="", status="not evaluated")
+        out.append(c)
+        run, ref = index.get((instance, mode)), BOUND_REF[instance] if mode == "tour" else best.get((instance, mode))
+        if run is None:
+            continue
+        if "error" in run:
+            c.update(status="FAILED", why="no bound")
+            continue
+        bound, wall, cities = run["bound"], run["wall"], run["cities"]
+        c.update(bound=bound, wall=wall, limit=1 if cities <= 10_150 else 10, ref=ref)
+        why = ["too slow"] if wall > c["limit"] else []
+        if ref is not None:
+            c["gap"] = 100 * (ref / bound - 1) if bound > 0 else float("inf")
+            if not bound <= ref:  # also if it is NaN
+                why.append("above a known tour or path")
+            elif mode == "tour" and not c["gap"] <= (2 if instance == "xmc10150" else 1) + EPS:
+                why.append("gap too large")
+        c["why"] = ", ".join(why)
+        c["status"] = "FAILED" if why else "not evaluated" if ref is None else "passed"
+    return out
+
+
 def cost_of(data, metric, order, mode):
     """The scorer's cost of a tour, or of a path with the ends its mode prescribes."""
     closed = bench.score(data, metric, order)  # raises unless every city is there once
@@ -189,6 +232,15 @@ def child(solver, inst, name, mode, budget, seed, out):
     order = np.asarray(order)
     assert order.dtype.kind in "iu", f"the order holds {order.dtype}"
     Path(out).write_text(json.dumps(dict(wall=wall, tour=order.tolist())))
+
+
+def bound_child(inst, name, mode, out):
+    """Calculates one lower bound; only the call is timed."""
+    bench.INST = Path(inst)
+    instance = instance_of(installed(), *bench.load(name), mode)
+    t0 = time.perf_counter()
+    bound = instance.lower_bound()
+    Path(out).write_text(json.dumps(dict(wall=time.perf_counter() - t0, bound=bound)))
 
 
 # ---- Running ----
@@ -343,16 +395,58 @@ def run(ctx, solver, name, mode, budget, seed):
     return rec
 
 
-def report(meta, comparisons, runs, repeated):
-    short = meta["short"]
-    lines = [f"# Gate check, coordinates, {meta['date']}", ""]
-    if short:
+def run_bound(ctx, name, mode):
+    out = ctx["tmp"] / "bound"
+    out.unlink(missing_ok=True)
+    rec = dict(solver="lower_bound", instance=name, mode=mode, cities=len(load(name)[0]))
+    try:
+        p = subprocess.run(["taskset", "-c", str(bench.CORE), str(ctx["python"]), "-I", __file__, "bound-child",
+                            str(bench.INST), name, mode, str(out)], cwd=ctx["tmp"], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, errors="replace", timeout=120, pass_fds=ctx["locks"])
+        if p.returncode or not out.exists():
+            raise ValueError(f"no bound; exit {p.returncode}: {(p.stdout + p.stderr)[-300:]}")
+        rec.update(json.loads(out.read_text()))
+    except Exception as e:  # an unattended run must go on
+        rec["error"] = repr(e)
+    rec["load1"] = os.getloadavg()[0]
+    return rec
+
+
+def head(meta, part):
+    lines = [f"# Gate check, {part}, {meta['date']}", ""]
+    if meta["short"]:
         lines += ["**SHORT MODE: a trial of the script, not a gate result.**", ""]
     lines += [f"Version {meta['version']}, wheel `{meta['wheel']}` (sha256 {meta['sha256'][:16]}). "
-              f"{meta['machine']}, core {bench.CORE}. Runner at {meta['runner']}. Prototype {PROTOTYPE['tour']}, "
-              f"paths {PROTOTYPE['path']}.", ""]
+              f"{meta['machine']}, core {bench.CORE}. Runner at {meta['runner']}."]
     if meta["busy"]:
-        lines += ["**The machine was busy at the start:** " + "; ".join(meta["busy"]), ""]
+        lines += ["", "**The machine was busy at the start:** " + "; ".join(meta["busy"])]
+    return lines + [""]
+
+
+def report_bounds(meta, comparisons, runs):
+    lines = head(meta, "lower bound")
+    lines += [f"The gap is to the optimal or best known tour. In path modes it is to a path found in {BOUND_PATH_BUDGET} s, "
+              "and not judged.", "",
+              "| Instance | Mode | Time | At most | Bound | Tour or path | Gap | Result |", "|---|---|---|---|---|---|---|---|"]
+    show = lambda x, form: "-" if x is None else format(x, form)
+    for c in comparisons:
+        result = c["status"] + (f": {c['why']}" if c["why"] else "")
+        lines.append(f"| {c['instance']} | {c['mode']} | {show(c.get('wall'), '.2f')} s | {show(c.get('limit'), '')} s | "
+                     f"{show(c.get('bound'), '.0f')} | {show(c.get('ref'), '')} | {show(c.get('gap'), '.2f')}% | {result} |")
+    errors = [r for r in runs if "error" in r]
+    if errors:
+        lines += ["", f"{len(errors)} failed runs:"]
+        lines += [f"- {r['solver']} {r['instance']} {r['mode']}: " + " ".join(r["error"].split()) for r in errors]
+    found = verdict(BOUND_RULE, comparisons)
+    overall = "no gate verdict (short mode)" if meta["short"] else found
+    lines += ["", f"**Gate for the lower bound: {overall}**"]
+    return "\n".join(lines) + "\n", not meta["short"] and found == "PASSED"
+
+
+def report(meta, comparisons, runs, repeated):
+    short = meta["short"]
+    lines = head(meta, "coordinates")
+    lines += [f"Prototype {PROTOTYPE['tour']}, paths {PROTOTYPE['path']}.", ""]
     lines += ["Median excess in percent over five seeds; after a miss, over ten new ones.", "",
               "| Rule | Instance | Mode | Budget | Against | New | Theirs | New, repeat | Theirs, repeat | Result |",
               "|---|---|---|---|---|---|---|---|---|---|"]
@@ -391,6 +485,7 @@ def main():
     ap.add_argument("--wheel", type=Path, required=True, help="the version under test")
     ap.add_argument("--data", type=Path, default=HERE / "work", help="setup.sh's folder, only read (default: %(default)s)")
     ap.add_argument("--work", type=Path, default=HERE / "gate-work", help="default: %(default)s")
+    ap.add_argument("--part", choices=("coordinates", "lower-bound"), help="only this part (default: both)")
     ap.add_argument("--short", action="store_true", help="one small instance, 1 s: tries every step, proves nothing")
     ap.add_argument("--budget", type=float, help="with --short only: seconds instead of 1")
     args = ap.parse_args()
@@ -399,12 +494,13 @@ def main():
     wheel, data, work = args.wheel.resolve(), args.data.resolve(), args.work.resolve()
     if data == work or data in work.parents or work in data.parents:
         sys.exit("--work and --data must not contain each other: nothing may be written into --data")
-    todo = cells(args.short)
+    todo = [] if args.part == "lower-bound" else cells(args.short)
+    todo_bounds = [] if args.part == "coordinates" else bound_cells(args.short)
     if args.budget is not None:
         todo = [(i, mode, args.budget) for i, mode, _ in todo]
-    instances = sorted({c[0] for c in todo})
+    instances = sorted({c[0] for c in todo + todo_bounds})
     linkern = data / "concorde/concorde/LINKERN/linkern"
-    missing = [p for p in [wheel, linkern, *(data / f"inst/{i}.tsp" for i in instances)] if not p.is_file()]
+    missing = [p for p in [wheel, *([linkern] if todo else []), *(data / f"inst/{i}.tsp" for i in instances)] if not p.is_file()]
     if missing:
         sys.exit("Missing (run setup.sh, or pass --data):\n" + "\n".join(map(str, missing)))
 
@@ -429,7 +525,7 @@ def main():
             sys.exit(f"{data}/inst/{i}.tsp does not have the checksum in INSTANCES.sha256")
     bench.INST = work / "inst"
 
-    proto = {kind: build_prototype(commit, work) for kind, commit in PROTOTYPE.items()}
+    proto = {kind: build_prototype(commit, work) for kind, commit in PROTOTYPE.items()} if todo else {}
     python, found = install(wheel, work)
     unavailable = found["unavailable"]
     if unavailable:
@@ -442,37 +538,48 @@ def main():
                 runner=call(["git", "-C", HERE, "describe", "--always", "--dirty"]).decode().strip(), busy=warnings)
     stem = work / "results" / (time.strftime("%Y%m%d-%H%M%S") + ("-short" if args.short else ""))
     ctx = dict(tmp=work / "tmp", linkern=linkern, proto=proto, python=python, locks=[f.fileno() for f in locks])
-    runs = []
+    runs, parts = [], []
 
     with open(f"{stem}.jsonl", "x") as log:
+        def save(rec):
+            log.write(json.dumps(rec) + "\n")
+            log.flush()
+            print(json.dumps(rec), flush=True)
+            return rec
+
         def measure(todo_jobs):
             print(f"{len(todo_jobs)} runs, at least {sum(j[3] for j in todo_jobs) / 60:.0f} minutes", flush=True)
             for job in todo_jobs:
-                runs.append(run(ctx, *job))
-                log.write(json.dumps(runs[-1]) + "\n")
-                log.flush()
-                print(json.dumps(runs[-1]), flush=True)
+                runs.append(save(run(ctx, *job)))
 
         log.write(json.dumps(meta) + "\n")
         print(f"Runs are saved in {stem}.jsonl", flush=True)
-        # A path mode the version lacks is still run for the prototype.
-        measure(jobs([(c, references(c[0], c[1]) + ([] if c[1] in unavailable else ["new"])) for c in todo], FIRST))
-        repeat = misses(evaluate(todo, runs, unavailable))
-        if args.short and todo[0] not in dict(repeat):  # tries the step; a passed cell's verdict does not change
-            repeat.append((todo[0], ["new", "proto"]))
-        while repeat:
-            measure(jobs(repeat, REPEAT))
-            # Another round only if a new best path turned an earlier pass into a miss.
-            repeat = [(cell, s) for cell, s in misses(evaluate(todo, runs, unavailable))
-                      if not any(r["solver"] == "new" and r["seed"] in REPEAT
-                                 and (r["instance"], r["mode"], r["budget"]) == cell for r in runs)]
-        comparisons = evaluate(todo, runs, unavailable)
-        repeated = len({(r["instance"], r["mode"], r["budget"]) for r in runs if r["seed"] in REPEAT})
-        text, passed = report(meta, comparisons, runs, repeated)
+        if todo:
+            # A path mode the version lacks is still run for the prototype.
+            measure(jobs([(c, references(c[0], c[1]) + ([] if c[1] in unavailable else ["new"])) for c in todo], FIRST))
+            repeat = misses(evaluate(todo, runs, unavailable))
+            if args.short and todo[0] not in dict(repeat):  # tries the step; a passed cell's verdict does not change
+                repeat.append((todo[0], ["new", "proto"]))
+            while repeat:
+                measure(jobs(repeat, REPEAT))
+                # Another round only if a new best path turned an earlier pass into a miss.
+                repeat = [(cell, s) for cell, s in misses(evaluate(todo, runs, unavailable))
+                          if not any(r["solver"] == "new" and r["seed"] in REPEAT
+                                     and (r["instance"], r["mode"], r["budget"]) == cell for r in runs)]
+            comparisons = evaluate(todo, runs, unavailable)
+            repeated = len({(r["instance"], r["mode"], r["budget"]) for r in runs if r["seed"] in REPEAT})
+            parts.append(report(meta, comparisons, runs, repeated))
+        if todo_bounds:
+            print(f"{len(todo_bounds)} lower bounds, a few seconds each", flush=True)
+            bounds = [save(run_bound(ctx, *cell)) for cell in todo_bounds]
+            paths = [save(run(ctx, "new", name, mode, BOUND_PATH_BUDGET, 1)) for name, mode in todo_bounds if mode != "tour"]
+            parts.append(report_bounds(meta, evaluate_bounds(todo_bounds, bounds, paths), bounds + paths))
+            runs += bounds + paths
 
+    text, passed = "\n".join(text for text, _ in parts), all(passed for _, passed in parts)
     Path(f"{stem}.md").write_text(text)
     print("\n" + text + f"\nSaved as {stem}.md")
-    if args.short:  # succeeds if every step ran and every run gave a valid tour
+    if args.short:  # succeeds if every step ran and every run gave a valid tour or bound
         sys.exit(any("error" in r for r in runs))
     sys.exit(not passed)
 
@@ -482,5 +589,7 @@ if __name__ == "__main__":
         probe()
     elif sys.argv[1:2] == ["child"]:
         child(*sys.argv[2:])
+    elif sys.argv[1:2] == ["bound-child"]:
+        bound_child(*sys.argv[2:])
     else:
         main()
