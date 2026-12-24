@@ -6,11 +6,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `from_coordinates` and `from_matrix` work as in section 3, with the three metrics, copied `f64` input and `inst.symmetric`.
 - [x] Every rejected input listed under "Errors" raises `ValueError` or `TypeError` and names the problem, including the workaround for `end` without `start`. The `initial_city` and `order` checks come with tickets 04 and 05.
-- [ ] Dynamic programming returns the best order, not only its cost, for symmetric and asymmetric instances in all four endpoint modes. `solve` returns within about 10 ms.
+- [x] Dynamic programming returns the best order, not only its cost, for symmetric and asymmetric instances in all four endpoint modes. `solve` returns within about 10 ms.
 - [x] Results follow the promised order, and `cost` is recalculated from the final order and the original costs.
 - [x] 1 city gives `[0]` at cost 0, and a round trip of 2 cities counts both costs.
 - [x] `solve` requires `time_budget` and accepts `seed` and `threads`. Ctrl-C works as in ticket 01.
@@ -20,7 +20,16 @@
 
 ## Comments
 
-**2026-12-24.** Everything is built and tested, except that nobody has measured the 10 ms yet. That is why the box for dynamic programming is still open; the best order in every mode is tested. The measurement, to be run alone:
+**2026-12-24, time for 14 cities.** `solve` stays below 10 ms everywhere. Called from Python, 100 random instances per case, two runs one after the other, on the laptop with no build or solver running (all other processes together used at most 0.65 cores):
+
+| Costs | Median, by endpoint mode | Slowest single call |
+|---|---|---|
+| Euclidean | 0.9 to 1.6 ms | 3.0 ms |
+| Rounded | 2.0 to 3.4 ms | 4.7 ms |
+| Rounded up | 2.1 to 3.6 ms | 7.9 ms |
+| Matrix, symmetric or asymmetric | 0.6 to 1.0 ms | 1.7 ms |
+
+Both ends free has the highest median for every kind of costs. To repeat it, with nothing else running:
 
 ```bash
 uv venv --python 3.11 --clear && uv pip install . numpy && uv run --no-project python - <<'EOF'
