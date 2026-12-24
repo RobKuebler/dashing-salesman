@@ -1,0 +1,486 @@
+"""The release gate for coordinates (section 11 of the spec): measures an installed wheel against the prototype,
+linkern and fast-tsp, applies the rules and says for each whether it passed.
+
+    uv run --no-project --with numpy gate.py --wheel WHEEL [--short] [--data DIR] [--work DIR]
+
+--data holds what setup.sh made (inst/ and the linkern binary); nothing is written there. --work gets the fresh
+environment, the prototype builds and the results. Runs are always fresh, one at a time, on one core.
+"""
+import argparse, fcntl, functools, hashlib, json, os, platform, shutil, statistics, subprocess, sys, threading, time, zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE))  # the children run with -I; appended, so that nothing here shadows the installed wheel
+import numpy as np
+import bench
+
+LOCK = Path("/tmp/dashing-salesman-bench.lock")  # one per machine, whatever --work and the checkout are
+PROTOTYPE = {"tour": "d1d3fbe", "path": "9486fc7"}
+PATHS = ("fixed", "start", "free")
+FAST = ["pcb3038", "fnl4461", "xmc10150", "d18512"]  # fast-tsp takes distances up to 65,535 only
+EXEMPT = {("linkern", "pla85900"), ("fast-tsp", "pla85900"), ("fast-tsp", "xmc10150")}
+FIRST, REPEAT = range(1, 6), range(6, 16)
+EPS = 1e-9  # a value exactly on a limit passes despite rounding; one unit of cost is far above this
+
+
+# ---- The rules, as functions on numbers ----
+
+def within_prototype(new, proto):
+    """Rules 1 and 3, on median excess in percent."""
+    return new <= proto + max(0.10, 0.25 * proto) + EPS
+
+
+def within_rival(new, rival):
+    """Rule 2."""
+    return new <= rival + 0.10 + EPS
+
+
+def cells(short):
+    """(instance, mode, budget) of everything the check measures."""
+    if short:
+        return [("pcb3038", mode, 1) for mode in ("tour", *PATHS)]
+    return ([(i, "tour", b) for b in (1, 10, 60) for i in bench.SMALL]
+            + [(i, "tour", b) for b in (10, 60) for i in bench.MID + bench.LARGE]
+            + [(i, mode, b) for b in (1, 10) for i in ("E10k.0", "C10k.0") for mode in PATHS])
+
+
+def references(instance, mode):
+    """What the version under test is compared with."""
+    if mode != "tour":
+        return ["proto"]
+    return ["proto", "linkern"] + (["fast-tsp"] if instance in FAST else [])
+
+
+def jobs(todo, seeds):
+    """todo is a list of (cell, solvers). Solvers alternate inside each seed, so slow drifts hit all of them."""
+    return [(s, *cell, seed) for seed in seeds for cell, solvers in todo for s in solvers]
+
+
+def evaluate(todo_cells, runs, unavailable=()):
+    """One comparison per cell and reference. runs are records with solver, instance, mode, budget, seed and
+    either cost or error; unavailable holds the path modes the version under test does not have."""
+    index, best = {}, {}
+    for r in runs:
+        index[r["solver"], r["instance"], r["mode"], r["budget"], r["seed"]] = r
+        if "cost" in r:
+            key = r["instance"], r["mode"]
+            best[key] = min(best.get(key, r["cost"]), r["cost"])
+
+    def side(solver, cell, seeds):
+        """(median excess or None, whether a run gave no valid tour)"""
+        instance, mode, _ = cell
+        found = [index.get((solver, *cell, seed)) for seed in seeds]
+        failed = any(r is not None and "cost" not in r for r in found)
+        if failed or None in found:
+            return None, failed
+        ref = bench.REF[instance] if mode == "tour" else best[instance, mode]
+        return statistics.median(100 * (r["cost"] / ref - 1) for r in found), False
+
+    out = []
+    for cell in todo_cells:
+        instance, mode, budget = cell
+        for other in references(instance, mode):
+            within = within_prototype if other == "proto" else within_rival
+            c = dict(rule=3 if mode != "tour" else 1 if other == "proto" else 2,
+                     instance=instance, mode=mode, budget=budget, other=other)
+            out.append(c)
+            if mode in unavailable:
+                c["status"] = "not available"
+                continue
+            (new, failed), (theirs, _) = side("new", cell, FIRST), side(other, cell, FIRST)
+            (new2, failed2), (theirs2, _) = side("new", cell, REPEAT), side(other, cell, REPEAT)
+            c.update(first=(new, theirs), repeat=(new2, theirs2))
+            if (other, instance) in EXEMPT:
+                c["status"] = "exempt"
+            elif failed or failed2:
+                c["status"] = "FAILED"  # no tour or an invalid one is a failure, not a missing value
+            elif new is None or theirs is None:
+                c["status"] = "not evaluated"
+            elif within(new, theirs):
+                c["status"] = "passed"
+            elif new2 is None or theirs2 is None:
+                c["status"] = "missed, not repeated"
+            else:
+                c["status"] = "passed on repeat" if within(new2, theirs2) else "FAILED"
+    return out
+
+
+def misses(comparisons):
+    """What rule 4 repeats: both sides of every miss."""
+    todo = {}
+    for c in comparisons:
+        if c["status"] == "missed, not repeated":
+            todo.setdefault((c["instance"], c["mode"], c["budget"]), ["new"]).append(c["other"])
+    return list(todo.items())
+
+
+def verdict(rule, comparisons):
+    """PASSED only if every comparison of the rule that counts was measured and passed."""
+    found = {c["status"] for c in comparisons if c["rule"] == rule and c["status"] != "exempt"}
+    if "FAILED" in found:
+        return "FAILED"
+    if not found or found & {"not evaluated", "missed, not repeated"}:
+        return "NOT EVALUATED"
+    if "not available" in found:
+        return "NOT AVAILABLE"
+    return "PASSED"
+
+
+def cost_of(data, metric, order, mode):
+    """The scorer's cost of a tour, or of a path with the ends its mode prescribes."""
+    closed = bench.score(data, metric, order)  # raises unless every city is there once
+    if mode == "tour":
+        return closed
+    first, last = order[0], order[-1]
+    if mode in ("fixed", "start") and first != 0:
+        raise ValueError("does not start at the first city")
+    if mode == "fixed" and last != len(data) - 1:
+        raise ValueError("does not end at the last city")
+    return closed - int(bench.rounded(np.hypot(*(data[first] - data[last])), metric))
+
+
+# ---- In the fresh environment: python -I gate.py probe | child ... ----
+
+def installed():
+    """Imports the package under test and makes sure that it is the environment's own."""
+    import dashing_salesman
+    file = Path(dashing_salesman.__file__).resolve()
+    assert file.is_relative_to(Path(sys.prefix).resolve()), f"imported {file}, outside {sys.prefix}"
+    return dashing_salesman
+
+
+def instance_of(ds, data, metric, mode):
+    ends = {"tour": {}, "free": {"path": True}, "start": {"path": True, "start": 0},
+            "fixed": {"path": True, "start": 0, "end": len(data) - 1}}[mode]
+    return ds.Instance.from_coordinates(data, metric={"EUC_2D": "rounded", "CEIL_2D": "rounded_up"}[metric], **ends)
+
+
+def probe():
+    import importlib.metadata, sysconfig
+    ds, unavailable = installed(), []
+    xy = np.random.default_rng(1).integers(0, 1000, (20, 2)).astype(float)
+    for mode in PATHS:
+        try:
+            instance_of(ds, xy, "EUC_2D", mode).solve(0.1, threads=1)
+        except ValueError as e:  # any other error shows up in the runs, as a failure
+            if "cannot handle paths" in str(e):
+                unavailable.append(mode)
+        except Exception:
+            pass
+    print(json.dumps(dict(file=str(Path(ds.__file__).resolve()), site=sysconfig.get_paths()["platlib"],
+                          version=importlib.metadata.version("dashing-salesman"), unavailable=unavailable)))
+
+
+def child(solver, inst, name, mode, budget, seed, out):
+    """Runs one solver that is a Python package; only the call from coordinates or matrix to tour is timed."""
+    bench.INST = Path(inst)
+    budget, seed = float(budget), int(seed)
+    data, metric = bench.load(name)
+    if solver == "new":
+        ds = installed()
+        t0 = time.perf_counter()
+        order = instance_of(ds, data, metric, mode).solve(budget, seed=seed, threads=1).order
+    else:
+        import fast_tsp
+        matrix = bench.full_matrix(data, metric, np.uint16)
+        t0 = time.perf_counter()
+        order = fast_tsp.find_tour(matrix, duration_seconds=budget, max_threads=1, seed=seed)
+    wall = time.perf_counter() - t0
+    order = np.asarray(order)
+    assert order.dtype.kind in "iu", f"the order holds {order.dtype}"
+    Path(out).write_text(json.dumps(dict(wall=wall, tour=order.tolist())))
+
+
+# ---- Running ----
+
+def lock(path, mode="a"):
+    """Holds the file until the process ends, however it ends; the file may stay, the lock cannot."""
+    f = open(path, mode)
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"Another benchmark is running (lock {path}). Not starting.")
+    return f
+
+
+def busy():
+    """What else is using the machine, as warnings."""
+    def ticks():
+        found = {}
+        for p in Path("/proc").iterdir():
+            if p.name.isdigit() and int(p.name) != os.getpid():
+                try:
+                    text = (p / "stat").read_text()
+                except OSError:
+                    continue
+                rest = text[text.rindex(")") + 2:].split()
+                found[p.name] = text[text.index("(") + 1:text.rindex(")")], int(rest[11]) + int(rest[12])
+        return found
+
+    before = ticks()
+    time.sleep(2)
+    warnings = []
+    for pid, (name, t) in ticks().items():
+        share = (t - before.get(pid, (name, t))[1]) / os.sysconf("SC_CLK_TCK") / 2
+        if share > 0.2 or name in ("linkern", "LKH", "proto", "cargo", "rustc", "cc1", "cc1plus", "maturin"):
+            warnings.append(f"process {pid} ({name}) uses {share:.0%} of a core")
+    if os.getloadavg()[0] > 1:
+        warnings.append(f"load average {os.getloadavg()[0]:.2f}")
+    return warnings
+
+
+def call(cmd, **kw):
+    p = subprocess.run([str(c) for c in cmd], capture_output=True, **kw)
+    if p.returncode:
+        sys.exit(f"FAILED: {' '.join(map(str, cmd))}\n{p.stderr.decode(errors='replace')[-3000:]}")
+    return p.stdout
+
+
+def build_prototype(commit, work):
+    """A portable release build of the prototype as of that commit, from its own copy of the sources."""
+    src = work / f"proto-{commit}"
+    shutil.rmtree(src, ignore_errors=True)
+    src.mkdir()
+    # From the repository's root: started in a subfolder, git archive gives an empty archive without an error.
+    root = call(["git", "-C", HERE, "rev-parse", "--show-toplevel"]).decode().strip()
+    tar = call(["git", "-C", root, "archive", f"{commit}:.scratch/tsp-solver/prototype-core-search"])
+    call(["tar", "-x", "-C", src], input=tar)
+    if not (src / "Cargo.toml").is_file():  # cargo would build the surrounding project instead
+        sys.exit(f"FAILED: commit {commit} has no prototype")
+    # CARGO_ENCODED_RUSTFLAGS overrides every other source of flags, such as -C target-cpu=native.
+    env = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "", "CARGO_TARGET_DIR": str(src / "target")}
+    env.pop("CARGO_BUILD_TARGET", None)
+    print(f"Building the prototype of {commit} ...", flush=True)
+    p = subprocess.run(["cargo", "build", "--release", "--locked", "--offline"], cwd=src, env=env)
+    if p.returncode or not (src / "target/release/proto").is_file():
+        sys.exit(f"FAILED: the prototype of commit {commit} no longer builds (cargo output above).")
+    return src / "target/release/proto"
+
+
+def install(wheel, work):
+    """A fresh environment with the wheel and fast-tsp. Returns its Python and what the probe found."""
+    env = work / "env"
+    shutil.rmtree(env, ignore_errors=True)
+    call(["uv", "venv", "--python", sys.executable, env])
+    python = env / "bin/python"
+    # From uv's cache only; `uv pip install fast-tsp==0.2.3 numpy` in any environment fills it.
+    call(["uv", "pip", "install", "--offline", "--reinstall-package", "dashing-salesman",
+          "-p", python, wheel, "fast-tsp==0.2.3"])
+    found = json.loads(call([python, "-I", __file__, "probe"]))
+    check_installed(wheel, found)
+    return python, found
+
+
+def check_installed(wheel, found):
+    """What gets imported holds the very bytes of the wheel."""
+    with zipfile.ZipFile(wheel) as z:
+        names = [n for n in z.namelist() if ".dist-info/" not in n and not n.endswith("/")]
+        files = {Path(found["site"], n).resolve(): z.read(n) for n in names}
+    if Path(found["file"]) not in files or any(not f.is_file() or f.read_bytes() != b for f, b in files.items()):
+        sys.exit(f"FAILED: the imported package ({found['file']}) is not the one in {wheel}")
+
+
+def array_flags(budget, n):
+    """Solver proto-array of bench.py."""
+    return ["--cand", 8, "--quad", 2, "--breadth", "8,8,3", "--kick", "walk", "--steps", 10,
+            "--temp", min(1, max(0.1, 0.1 * budget * 1000 / n)), "--aim", 8, "--runs", 1,
+            "--ascent", 100, "--step", 1, "--decay", 0.01, "--hop", 0.6, "--repair", 0]
+
+
+@functools.lru_cache(maxsize=None)
+def load(name):
+    return bench.load(name)
+
+
+def run(ctx, solver, name, mode, budget, seed):
+    out, path = ctx["tmp"] / "tour", bench.INST / f"{name}.tsp"
+    out.unlink(missing_ok=True)
+    data, metric = load(name)
+    slack = 0
+    if solver == "linkern":
+        cmd = [ctx["linkern"], "-Q", "-s", seed, "-t", budget, "-R", 2_000_000_000, "-o", out, path]
+    elif solver == "proto":
+        cmd = ["prlimit", "--as=1500000000", ctx["proto"]["tour" if mode == "tour" else "path"], path,
+               "--budget", budget, "--seed", seed, "--out", out, *array_flags(budget, len(data))]
+        if mode != "tour":
+            cmd += ["--path", mode, "--s", 0, "--e", len(data) - 1]
+    else:
+        cmd = [ctx["python"], "-I", __file__, "child", solver, bench.INST, name, mode, budget, seed, out]
+        slack = 60  # untimed imports and matrix building
+    rec = dict(solver=solver, instance=name, mode=mode, budget=budget, seed=seed)
+    stop, mhz = threading.Event(), []
+    sampler = threading.Thread(target=bench.sample_mhz, args=(stop, mhz), daemon=True)
+    sampler.start()
+    t0 = time.perf_counter()
+    try:
+        # The solver inherits the locks: should the runner be killed, none starts while this one still runs.
+        p = subprocess.run(["taskset", "-c", str(bench.CORE), *map(str, cmd)], cwd=ctx["tmp"],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+                           timeout=2 * budget + slack, pass_fds=ctx["locks"])
+        rec["wall"] = time.perf_counter() - t0
+        if p.returncode or not out.exists():
+            raise ValueError(f"no tour; exit {p.returncode}: {(p.stdout + p.stderr)[-300:]}")
+        if solver == "linkern":
+            tour = [int(line.split()[0]) for line in out.read_text().splitlines()[1:]]
+        elif solver == "proto":
+            tour = [int(x) for x in out.read_text().split()]
+        else:
+            j = json.loads(out.read_text())
+            rec["wall"], tour = j["wall"], j["tour"]
+            if rec["wall"] > 2 * budget:
+                raise ValueError("no tour by twice the budget")
+        rec["cost"] = cost_of(data, metric, tour, mode)
+    except subprocess.TimeoutExpired:
+        rec["error"] = "no tour by twice the budget"
+    except Exception as e:  # an unattended run must go on
+        rec["error"] = repr(e)
+    finally:
+        stop.set()
+        sampler.join()
+    rec.setdefault("wall", time.perf_counter() - t0)
+    rec["mhz"] = round(statistics.mean(mhz)) if mhz else None
+    rec["load1"] = os.getloadavg()[0]
+    return rec
+
+
+def report(meta, comparisons, runs, repeated):
+    short = meta["short"]
+    lines = [f"# Gate check, coordinates, {meta['date']}", ""]
+    if short:
+        lines += ["**SHORT MODE: a trial of the script, not a gate result.**", ""]
+    lines += [f"Version {meta['version']}, wheel `{meta['wheel']}` (sha256 {meta['sha256'][:16]}). "
+              f"{meta['machine']}, core {bench.CORE}. Runner at {meta['runner']}. Prototype {PROTOTYPE['tour']}, "
+              f"paths {PROTOTYPE['path']}.", ""]
+    if meta["busy"]:
+        lines += ["**The machine was busy at the start:** " + "; ".join(meta["busy"]), ""]
+    lines += ["Median excess in percent over five seeds; after a miss, over ten new ones.", "",
+              "| Rule | Instance | Mode | Budget | Against | New | Theirs | New, repeat | Theirs, repeat | Result |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+    number = lambda x: "-" if x is None else f"{x:.3f}"
+    for c in sorted(comparisons, key=lambda c: c["rule"]):
+        values = [number(x) for pair in ("first", "repeat") for x in c.get(pair, (None, None))]
+        lines.append(f"| {c['rule']} | {c['instance']} | {c['mode']} | {c['budget']} s | {c['other']} | "
+                     f"{' | '.join(values)} | {c['status']} |")
+    exempt = [c for c in comparisons if c["status"] == "exempt" and None not in c["first"]]
+    if exempt:
+        lines += ["", "Exemptions, points we trail by (negative: we lead): "
+                  + ", ".join(f"{c['instance']} {c['budget']} s against {c['other']} {c['first'][0] - c['first'][1]:.3f}"
+                              for c in exempt)]
+    late = [r for r in runs if r["solver"] == "new" and r["wall"] > 1.05 * r["budget"] + 0.2]
+    if late:
+        lines += ["", f"**WARNING:** {len(late)} runs of the version under test took longer than their budget, "
+                  f"the worst {max(r['wall'] / r['budget'] for r in late):.2f} times. No rule covers this."]
+    errors = [r for r in runs if "error" in r]
+    if errors:
+        lines += ["", f"{len(errors)} runs without a valid tour:"]
+        lines += [f"- {r['solver']} {r['instance']} {r['mode']} {r['budget']} s seed {r['seed']}: "
+                  + " ".join(r["error"].split()) for r in errors[:20]]
+    lines += ["", f"Rule 4, cases (instance, mode, budget) repeated with ten new seeds: {repeated}.", ""]
+    names = {1: "no worse than the prototype", 2: "level with linkern and fast-tsp", 3: "path modes"}
+    verdicts = {rule: verdict(rule, comparisons) for rule in names}
+    lines += [f"- Rule {rule}, {names[rule]}: **{v}**" + (" (short mode, not a gate result)" if short else "")
+              for rule, v in verdicts.items()]
+    passed = not short and all(v == "PASSED" for v in verdicts.values())
+    overall = "no gate verdict (short mode)" if short else "PASSED" if passed else "NOT PASSED"
+    lines += ["", f"**Gate for coordinates: {overall}**"]
+    return "\n".join(lines) + "\n", passed
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--wheel", type=Path, required=True, help="the version under test")
+    ap.add_argument("--data", type=Path, default=HERE / "work", help="setup.sh's folder, only read (default: %(default)s)")
+    ap.add_argument("--work", type=Path, default=HERE / "gate-work", help="default: %(default)s")
+    ap.add_argument("--short", action="store_true", help="one small instance, 1 s: tries every step, proves nothing")
+    ap.add_argument("--budget", type=float, help="with --short only: seconds instead of 1")
+    args = ap.parse_args()
+    if args.budget is not None and not args.short:
+        ap.error("--budget only works with --short; the gate's budgets are fixed")
+    wheel, data, work = args.wheel.resolve(), args.data.resolve(), args.work.resolve()
+    if data == work or data in work.parents or work in data.parents:
+        sys.exit("--work and --data must not contain each other: nothing may be written into --data")
+    todo = cells(args.short)
+    if args.budget is not None:
+        todo = [(i, mode, args.budget) for i, mode, _ in todo]
+    instances = sorted({c[0] for c in todo})
+    linkern = data / "concorde/concorde/LINKERN/linkern"
+    missing = [p for p in [wheel, linkern, *(data / f"inst/{i}.tsp" for i in instances)] if not p.is_file()]
+    if missing:
+        sys.exit("Missing (run setup.sh, or pass --data):\n" + "\n".join(map(str, missing)))
+
+    locks = [lock(LOCK)]
+    if (data / "bench.lock").exists():  # the older scripts' lock; opened for reading, so nothing is written
+        locks.append(lock(data / "bench.lock", "r"))
+    warnings = busy()
+    for w in warnings:
+        print("WARNING, the machine is busy:", w, flush=True)
+
+    # The work folder gets deleted from, so it must be ours.
+    if work.exists() and any(work.iterdir()) and not (work / ".gate-work").exists():
+        sys.exit(f"{work} is not empty and not a work folder of this script")
+    for d in (work / "tmp", work / "inst", work / "results"):
+        d.mkdir(parents=True, exist_ok=True)
+    (work / ".gate-work").touch()
+    # Solvers get copies, checked against the committed checksums.
+    sums = dict(line.split()[::-1] for line in (HERE / "INSTANCES.sha256").read_text().splitlines())
+    for i in instances:
+        copy = Path(shutil.copyfile(data / f"inst/{i}.tsp", work / f"inst/{i}.tsp"))
+        if hashlib.sha256(copy.read_bytes()).hexdigest() != sums[f"{i}.tsp"]:
+            sys.exit(f"{data}/inst/{i}.tsp does not have the checksum in INSTANCES.sha256")
+    bench.INST = work / "inst"
+
+    proto = {kind: build_prototype(commit, work) for kind, commit in PROTOTYPE.items()}
+    python, found = install(wheel, work)
+    unavailable = found["unavailable"]
+    if unavailable:
+        print(f"Path modes not available in this version: {', '.join(unavailable)}", flush=True)
+
+    cpu = next((line.split(":")[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
+                if line.startswith("model name")), platform.machine())
+    meta = dict(date=time.strftime("%Y-%m-%d %H:%M"), short=args.short, version=found["version"], wheel=wheel.name,
+                sha256=hashlib.sha256(wheel.read_bytes()).hexdigest(), machine=f"{cpu}, Linux {platform.release()}",
+                runner=call(["git", "-C", HERE, "describe", "--always", "--dirty"]).decode().strip(), busy=warnings)
+    stem = work / "results" / (time.strftime("%Y%m%d-%H%M%S") + ("-short" if args.short else ""))
+    ctx = dict(tmp=work / "tmp", linkern=linkern, proto=proto, python=python, locks=[f.fileno() for f in locks])
+    runs = []
+
+    with open(f"{stem}.jsonl", "x") as log:
+        def measure(todo_jobs):
+            print(f"{len(todo_jobs)} runs, at least {sum(j[3] for j in todo_jobs) / 60:.0f} minutes", flush=True)
+            for job in todo_jobs:
+                runs.append(run(ctx, *job))
+                log.write(json.dumps(runs[-1]) + "\n")
+                log.flush()
+                print(json.dumps(runs[-1]), flush=True)
+
+        log.write(json.dumps(meta) + "\n")
+        print(f"Runs are saved in {stem}.jsonl", flush=True)
+        # A path mode the version lacks is still run for the prototype.
+        measure(jobs([(c, references(c[0], c[1]) + ([] if c[1] in unavailable else ["new"])) for c in todo], FIRST))
+        repeat = misses(evaluate(todo, runs, unavailable))
+        if args.short and todo[0] not in dict(repeat):  # tries the step; a passed cell's verdict does not change
+            repeat.append((todo[0], ["new", "proto"]))
+        while repeat:
+            measure(jobs(repeat, REPEAT))
+            # Another round only if a new best path turned an earlier pass into a miss.
+            repeat = [(cell, s) for cell, s in misses(evaluate(todo, runs, unavailable))
+                      if not any(r["solver"] == "new" and r["seed"] in REPEAT
+                                 and (r["instance"], r["mode"], r["budget"]) == cell for r in runs)]
+        comparisons = evaluate(todo, runs, unavailable)
+        repeated = len({(r["instance"], r["mode"], r["budget"]) for r in runs if r["seed"] in REPEAT})
+        text, passed = report(meta, comparisons, runs, repeated)
+
+    Path(f"{stem}.md").write_text(text)
+    print("\n" + text + f"\nSaved as {stem}.md")
+    if args.short:  # succeeds if every step ran and every run gave a valid tour
+        sys.exit(any("error" in r for r in runs))
+    sys.exit(not passed)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["probe"]:
+        probe()
+    elif sys.argv[1:2] == ["child"]:
+        child(*sys.argv[2:])
+    else:
+        main()
