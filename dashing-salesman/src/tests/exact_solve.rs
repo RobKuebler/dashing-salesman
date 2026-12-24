@@ -490,6 +490,25 @@ fn proves_paths_of_16_and_25_cities() {
     }
 }
 
+/// With more than 14 cities, the first path comes from the search and not from dynamic programming.
+#[test]
+fn proves_asymmetric_paths_from_the_heuristic_start() {
+    for cities in [16, 25] {
+        let random = &mut Random(100 + cities as u64);
+        let costs = asymmetric_matrix(cities, &mut |_, _| random.whole(1_000));
+        for endpoints in PATHS {
+            let round_trip = as_round_trip(&costs, endpoints);
+            let expected = improve(&round_trip, bad_tour(&round_trip, random), usize::MAX);
+            let path = with_endpoints(&costs, endpoints);
+            let result = path.solve_exact(None, &GO).unwrap();
+            let name = format!("{cities} cities, {endpoints:?}");
+            assert!(expected.proven_optimal && result.proven_optimal, "{name}");
+            assert_eq!(result.cost, expected.cost, "{name}");
+            assert_eq!(result.lower_bound, result.cost, "{name}");
+        }
+    }
+}
+
 /// Even without any time, there is a bound that is not far off.
 #[test]
 fn returns_a_tour_a_bound_and_the_gap_if_the_time_runs_out() {

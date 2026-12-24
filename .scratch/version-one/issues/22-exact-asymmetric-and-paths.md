@@ -10,16 +10,16 @@
 
 - [x] The same branch and bound handles asymmetric instances on the original costs, without conversion, starting from the assignment's prices.
 - [x] Paths use a locked edge that is required from the start at cost 0, and a dummy city with cost 0 to all others. Neither appears in cost, bound or gap, nor in the tolerance for fractional costs.
-- [ ] The start comes from the heuristic solve for that kind of instance and endpoint mode.
+- [x] The start comes from the heuristic solve for that kind of instance and endpoint mode.
 - [ ] Symmetric and asymmetric instances are told apart at compile time, so ticket 21's proofs do not get slower beyond measuring noise.
 - [x] Tests compare with dynamic programming for symmetric and asymmetric instances in all endpoint modes, and half of the cases start from a deliberately bad tour.
 - [x] 1 to 4 cities and all special cases from section 11 work in every mode. The temporary error from ticket 21 is gone.
 
 ## Comments
 
-**2026-12-24, built.** Two boxes are open:
+**2026-12-24, built.** One box is open:
 
-- **The start:** the code takes it from `solve` for every kind and mode. For asymmetric paths with more than 14 cities, `solve` raises an error until ticket 19 is merged. Tried with ticket 19's branch merged in a copy: it works. The test for that, `proves_asymmetric_paths_from_the_heuristic_start`, has to be added after the merge.
+- **The start** comes from `solve` for every kind and mode, also for asymmetric paths with more than 14 cities since ticket 19 is merged (`proves_asymmetric_paths_from_the_heuristic_start`).
 - **The speed of ticket 21's proofs** is not measured yet. Both kinds are told apart at compile time. On 924 symmetric round trips with 4 to 60 cities, all starting from a bad tour, the tours, costs, bounds and the total number of parts are exactly those of `main` without this ticket.
 
 **Where things are,** all in `dashing-salesman/src/`:
