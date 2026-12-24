@@ -34,9 +34,18 @@
 
 **The memory box depends on what "the user's own matrix" means.** `solve` holds one working copy, 0.8 GB at 10,000 cities by calculation. The `Instance` keeps its own copy, as section 3 asks. Besides that one, 0.8 GB is what `solve` adds. Besides the NumPy array it is 1.6 GB, unless the user deletes the array. Getting to 0.8 GB there would mean rewriting the `Instance`'s matrix during `solve`. This needs a decision.
 
-**Known weak spot:** large service times raise the value of the 1-tree and the assignment bound alike, so the share between them shrinks. Nearly symmetric costs with large service times can therefore stay below 7% and only get the search without reversals.
+**Clusters: ticket 17's failing test on GitHub.** `comes_close_to_the_lower_bound` failed there with a tour 15.6% above the bound. The tour was at fault, not the bound: clusters far apart trap the search without reversals in a wrong route between them. The three seeds of the test only passed by luck.
 
-**Checked:** searches with fixed kicks return the same results on symmetric instances as before, to the last bit: 5,151 results on up to 10,000 cities, also with two threads. On nearly symmetric costs with 200 cities, 2,000 kicks and 4 seeds, tours were 0.4 to 0.9% above the lower bound, against 0.7 to 2.2% without reversals.
+| Clusters, 200 cities, 3,000 kicks | Without reversals only (`main`) | With the choice |
+|---|---|---|
+| More than 5% above the bound | 98 of 200 | 0 of 200 |
+| Worst | 34.7% | 1.95% |
+
+These are 40 instances, each as it is and with 4 random changes to the last bits of its costs. The Rust version does not matter: 1.85 and 1.100 gave the same 80 tours. The maths library does. Without its FMA variants, the costs stay the same, but the last bits of the prices change, and other tours get trapped. The exact number from GitHub did not come up here. The test now has 10 seeds for clusters, with the same limit as before.
+
+**Known weak spot, not fixed: clusters with a service time per city.** Service times raise the value of the 1-tree and the assignment bound alike, so the share between them falls below 7%, and only the search without reversals runs. On 20 cluster instances with random service times up to 10,000 or 100,000 per city, both searches ran in none of 40 cases, and 22 tours were more than 5% above the bound (service times not counted), the worst 30.5%. That is what the rule in section 7 says, so it is built that way. A better rule would leave out what every tour has to pay. The search with reversals would then need prices too, as in the symmetric case. That is [ticket 27](27-choice-with-service-times.md).
+
+**Checked:** searches with fixed kicks return the same results on symmetric instances as before, to the last bit: 5,151 results on up to 10,000 cities, also with two threads. That was before the review; since then, only one repeated subtraction in `extend` was taken out. On nearly symmetric costs with 200 cities, 2,000 kicks and 4 seeds, tours were 0.4 to 0.9% above the lower bound, against 0.7 to 2.2% without reversals.
 
 **To measure on an idle machine.** From the root of the repository, with the instances in `.scratch/tsp-solver/bench/work/`:
 
