@@ -104,18 +104,7 @@ fn find_order_along_curve<R: Rounding>(
     seed: u64,
 ) -> Result<Vec<usize>, Error> {
     let cities = along_hilbert_curve(&costs.xy);
-    let new = |city| {
-        let place = cities.iter().position(|&other| other == city);
-        place.expect("the curve visits every city")
-    };
-    let endpoints = match endpoints {
-        EndpointMode::RoundTrip | EndpointMode::FreeEnds => endpoints,
-        EndpointMode::FixedStart { start } => EndpointMode::FixedStart { start: new(start) },
-        EndpointMode::FixedStartAndEnd { start, end } => EndpointMode::FixedStartAndEnd {
-            start: new(start),
-            end: new(end),
-        },
-    };
+    let endpoints = endpoints.renumbered(&cities);
     let order = find_order(&costs.renumbered(&cities), endpoints, threads, watch, seed)?;
     Ok(order.into_iter().map(|city| cities[city]).collect())
 }
