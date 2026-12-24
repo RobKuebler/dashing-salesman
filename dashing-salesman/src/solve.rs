@@ -1,4 +1,5 @@
 use std::sync::atomic::AtomicBool;
+use std::thread::available_parallelism;
 use std::time::{Duration, Instant};
 
 use crate::costs::{AnyCosts, Coordinates, Rounding, with_costs};
@@ -6,7 +7,6 @@ use crate::dynamic_programming::{MAX_CITIES, best_order};
 use crate::error::{Error, check_stop};
 use crate::hilbert_curve::along_hilbert_curve;
 use crate::instance::{EndpointMode, Instance};
-use crate::physical_cores::physical_cores;
 use crate::search::find_order;
 use crate::trip::Trip;
 use crate::watch::{Limit, Watch};
@@ -86,6 +86,13 @@ impl Instance {
         let threads = threads.unwrap_or_else(physical_cores);
         threads.min(cities / CITIES_PER_THREAD)
     }
+}
+
+/// The number of physical cores this program may use.
+fn physical_cores() -> usize {
+    // Only this one respects the limits of containers, but it counts logical cores.
+    let logical = available_parallelism().map_or(1, |count| count.get());
+    logical.min(num_cpus::get_physical())
 }
 
 /// Numbers the cities along a Hilbert curve during the search.
