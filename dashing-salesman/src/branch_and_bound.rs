@@ -156,11 +156,11 @@ pub(crate) fn branch_and_bound<K: Check>(
     };
     // The first check of all pairs comes before the first look at the clock. The second one takes about
     // as long, and has to fit in as well.
-    let began = until.began.elapsed();
+    let before = until.began.elapsed();
     let mut reserve = None;
     let mut time_is_up = || {
         let now = until.began.elapsed();
-        now + *reserve.get_or_insert(now - began) >= until.budget
+        now + *reserve.get_or_insert(now - before) >= until.budget
     };
     let mut proof = check.prove(EndpointMode::RoundTrip, &mut time_is_up)?;
     loop {
@@ -229,7 +229,13 @@ impl Solver<'_> {
             self.goal() - bound
         };
         let margin = 4.0 * rounding_margin(self.tree.cities());
-        move |old_key: f64| old_key + slack + margin * (slack + old_key.abs())
+        move |old_key: f64| {
+            // Without a bound, nothing can be ruled out.
+            if slack == f64::INFINITY {
+                return slack;
+            }
+            old_key + slack + margin * (slack + old_key.abs())
+        }
     }
 
     fn time_is_up(&self) -> Result<bool, Error> {
@@ -277,10 +283,8 @@ impl Solver<'_> {
                 return Ok(None);
             }
             self.until.parts -= 1;
-            if let Some([with, without]) = self.split(next.take_up(&list))? {
-                open.push(without.put_aside());
-                open.push(with.put_aside());
-            }
+            let parts = self.split(next.take_up(&list))?;
+            open.extend(parts.iter().map(Part::put_aside));
         }
         // Whatever is not in an open part was ruled out.
         let bounds = open.iter().map(|part| self.rounded_up(part.bound));
@@ -332,41 +336,41 @@ impl Solver<'_> {
         Ok(Some(edges.collect()))
     }
 
-    /// Splits a part in two, with and without some edge. Returns `None` if it holds no better tour, or
-    /// none any more because it was found.
-    fn split(&mut self, mut part: Part) -> Result<Option<[Part; 2]>, Error> {
+    /// Splits a part in two, without and with some edge. Returns nothing if it holds no better tour, or
+    /// none any more because it was found. If the time is up, returns the part with all that is known
+    /// about it by then.
+    fn split(&mut self, mut part: Part) -> Result<Vec<Part>, Error> {
         let cities = self.tree.cities();
         let mut repeats = 0;
         loop {
             if !self.ascend_from_last(&mut part, IN_PART)? {
-                return Ok(None);
+                return Ok(Vec::new());
             }
             // The only tour that is left was looked at in the ascent.
             if part.edges.len() == cities {
-                return Ok(None);
+                return Ok(Vec::new());
             }
             let Some(bound) = self.tree.build(&part.edges, &self.prices) else {
-                return Ok(None);
+                return Ok(Vec::new());
             };
             if self.rules_out(bound) {
-                return Ok(None);
+                return Ok(Vec::new());
             }
-            let mut changed = 0;
-            // Without a bound, nothing can be ruled out.
-            if bound.is_finite() {
-                changed = self.tree.settle(&mut part.edges, self.limit(bound));
-            }
+            let changed = self.tree.settle(&mut part.edges, self.limit(bound));
             let Some(more) = draw_conclusions(&mut part.edges, cities) else {
-                return Ok(None);
+                return Ok(Vec::new());
             };
             repeats += 1;
             if part.edges.len() == cities || (changed + more > 0 && repeats < REPEATS) {
                 continue;
             }
+            if self.time_is_up()? {
+                return Ok(vec![part]);
+            }
             match self.try_edges(&part)? {
-                Sides::None => return Ok(None),
+                Sides::None => return Ok(Vec::new()),
                 Sides::One(side) => part = side,
-                Sides::Both(sides) => return Ok(Some(sides)),
+                Sides::Both([with, without]) => return Ok(vec![without, with]),
             }
         }
     }

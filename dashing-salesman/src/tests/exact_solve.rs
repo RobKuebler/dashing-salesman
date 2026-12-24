@@ -3,7 +3,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::cases::{Case, Random, for_each_case};
+use super::lower_bound::random_places;
 use crate::branch_and_bound::Until;
+use crate::costs::AnyCosts;
 use crate::watch::Limit;
 use crate::{EndpointMode, Error, ExactTrip, Instance, Metric, Trip};
 
@@ -83,7 +85,11 @@ fn compare_with_dynamic_programming(instance: &Instance, name: &str) {
     }
 }
 
+/// Euclidean distances do not count, even if they happen to be whole numbers.
 fn has_whole_costs(case: &Case) -> bool {
+    if matches!(case.instance.costs, AnyCosts::Euclidean(_)) {
+        return false;
+    }
     let mut costs = case.costs.iter().flatten();
     costs.all(|cost| cost.is_nan() || cost.fract() == 0.0)
 }
@@ -103,6 +109,16 @@ fn proves_the_same_optimum_as_dynamic_programming() {
         }
         let ExactTrip { order, cost, .. } = result;
         case.check(&Trip { order, cost });
+    });
+}
+
+/// With so many cities, the root begins without some of the edges.
+#[test]
+fn proves_the_same_optimum_with_a_few_more_cities() {
+    for_each_case(13..=13, |case| {
+        if case.endpoints == EndpointMode::RoundTrip && case.instance.symmetric() {
+            compare_with_dynamic_programming(&case.instance, &case.name);
+        }
     });
 }
 
@@ -201,21 +217,6 @@ fn proves_whole_costs_exactly_despite_a_huge_first_tour() {
     assert_eq!((result.cost, result.lower_bound), (4e9, 4e9));
 }
 
-/// Anywhere in a square, or in clusters if `clusters` is not 0.
-fn places(cities: usize, clusters: usize, seed: u64) -> Vec<[f64; 2]> {
-    let mut random = Random(seed);
-    let mut anywhere = || [random.up_to(1e4), random.up_to(1e4)];
-    let middles: Vec<_> = (0..clusters).map(|_| anywhere()).collect();
-    let place = |city: usize| match middles.get(city % clusters.max(1)) {
-        Some([x, y]) => {
-            let [right, up] = anywhere();
-            [x + 0.03 * right, y + 0.03 * up]
-        }
-        None => anywhere(),
-    };
-    (0..cities).map(place).collect()
-}
-
 /// Whatever the first tour is and wherever the costs come from, there is only one optimum.
 #[test]
 fn proves_instances_of_30_to_60_cities() {
@@ -224,7 +225,7 @@ fn proves_instances_of_30_to_60_cities() {
         (40, 5, Metric::Rounded),
         (60, 0, Metric::RoundedUp),
     ] {
-        let xy = places(cities, clusters, 1);
+        let xy = random_places(cities, clusters);
         let from_coordinates =
             Instance::from_coordinates(xy.clone(), metric, EndpointMode::RoundTrip).unwrap();
         let from_matrix = matrix(cities, |a, b| {
@@ -254,7 +255,7 @@ fn proves_instances_of_30_to_60_cities() {
 /// Even without any time, there is a bound that is not far off.
 #[test]
 fn returns_a_tour_a_bound_and_the_gap_if_the_time_runs_out() {
-    let xy = places(200, 0, 1);
+    let xy = random_places(200, 0);
     let instance =
         Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip).unwrap();
     let good = instance.search(Limit::Kicks(2_000), 1, Some(1), &GO);
@@ -285,7 +286,7 @@ fn returns_a_tour_a_bound_and_the_gap_if_the_time_runs_out() {
 /// So many edges could belong to a better tour than a very bad one that there is no point in going on.
 #[test]
 fn stops_after_the_root_if_too_many_edges_remain() {
-    let xy = places(700, 0, 1);
+    let xy = random_places(700, 0);
     let instance =
         Instance::from_coordinates(xy, Metric::Rounded, EndpointMode::RoundTrip).unwrap();
     let bad = bad_tour(&instance, &mut Random(1));
@@ -319,7 +320,8 @@ fn asymmetric_instances_and_paths_have_to_wait() {
 
 #[test]
 fn stops_when_told_to() {
-    let xy = places(150, 0, 3);
+    // Far too many for a proof within a second.
+    let xy = random_places(300, 0);
     let instance =
         Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip).unwrap();
     assert_eq!(

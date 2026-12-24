@@ -483,7 +483,7 @@ fn never_above_the_optimum_from_a_graph_that_lacks_nearly_all_edges() {
 }
 
 /// Anywhere in a square, or in clusters if `clusters` is not 0.
-fn random_places(cities: usize, clusters: usize) -> Vec<[f64; 2]> {
+pub fn random_places(cities: usize, clusters: usize) -> Vec<[f64; 2]> {
     let mut random = Random(cities as u64);
     let mut anywhere = || [random.up_to(1e6), random.up_to(1e6)];
     let middles: Vec<_> = (0..clusters).map(|_| anywhere()).collect();

@@ -89,7 +89,8 @@ impl Proof {
 }
 
 /// The bound after all price rounds, or after those until the time is up, and its prices. The first
-/// round moves the prices by `first_step`. The bound is 0 if there is no such step or no time.
+/// round moves the prices by `first_step`. If there is no such step or no time, the bound is 0 and the
+/// prices are those that `rounds` began with, so the caller has to have checked these before.
 pub(crate) fn improved<K: Check>(
     check: &K,
     graph: &mut SparseGraph,

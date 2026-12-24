@@ -94,8 +94,8 @@ impl OneTree {
     /// Builds the cheapest 1-tree that contains all required edges, and returns what no tour of these
     /// edges can beat. Returns `None` if they allow no tour.
     ///
-    /// The required edges must not close a cycle, except for a whole tour, and there must be at most
-    /// two at a city.
+    /// There must be at most two required edges at a city, and they must not close a cycle, except for a
+    /// whole tour if there are no other edges left.
     ///
     /// Which city is left out makes a difference. This tries all leaves of the spanning tree of all
     /// cities: without a leaf, the rest is a cheapest spanning tree of the other cities. Its edge there
