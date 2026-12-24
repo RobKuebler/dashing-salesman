@@ -45,10 +45,10 @@
 uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist
 ```
 
-Then symmetric, asymmetric and with service times, for uniform and clustered cities. The script is in the notes folder of this group of sessions:
+Then symmetric, asymmetric and with service times, for uniform and clustered cities. From the root of the repository:
 
 ```bash
-uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python /home/robert/.config/Claude/side-session-notes/local_e415d37f-147d-4e0e-a73a-764c62860937/16-checks/matrix-time-and-memory.py /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/inst/{E10k.0,C10k.0}.tsp
+uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python .scratch/tsp-solver/bench/matrix_time_and_memory.py .scratch/tsp-solver/bench/work/inst/{E10k.0,C10k.0}.tsp
 ```
 
 The prototype took 2.5 and 3.6 s for the symmetric ones, and 16 s for C10k.0 as an asymmetric one. The full check without prices comes on top here. The docstrings of `lower_bound` give no time for matrices yet, so add it there afterwards.
