@@ -24,6 +24,9 @@ const WEIGHT_OF_LAST_TREE: f64 = 0.7;
 /// The price of the dummy city rises as if it had at most this many edges in the tree. Otherwise it
 /// could jump too high to come back.
 const DUMMY_DEGREE: u32 = 5;
+/// How many edges of a city count in any case, see [`PriceRounds::limit_degrees`]. Fewer would help
+/// instances with few clusters slightly more, but also change the bounds of most uniform ones.
+const ALWAYS_COUNTED: u32 = 8;
 /// How many cities [`Closest`] holds for each city.
 const CLOSEST: usize = 5;
 /// How many it holds for the dummy city.
@@ -137,8 +140,8 @@ pub(crate) struct PriceRounds {
     /// The prices of the tree with the highest value so far.
     pub(crate) best: Vec<f64>,
     pub(crate) best_value: f64,
-    /// Prices rise as if no city had more edges in the tree than this.
-    pub(crate) highest_degree: f64,
+    /// How many edges of each city in the next tree count at most, if there is a limit.
+    highest_degrees: Option<Vec<u32>>,
 }
 
 impl PriceRounds {
@@ -170,10 +173,22 @@ impl PriceRounds {
             degrees_before: vec![graph.degree_in_tours(); prices.len()],
             best: prices.clone(),
             best_value: tree.value,
-            highest_degree: f64::INFINITY,
+            highest_degrees: None,
             prices,
             tree,
         }
+    }
+
+    /// From the second round on, a city's edges in the tree only count up to a limit that can double
+    /// from tree to tree.
+    ///
+    /// The steps of whole clusters can overshoot. For a round or two, hundreds of edges between two
+    /// clusters may then meet at one city. Without a limit, its price would jump too high to come back
+    /// in the rounds left. But if a city is cheap to reach from everywhere, it has that many edges in
+    /// one tree after the other, and its price has to rise fast.
+    pub(crate) fn limit_degrees(&mut self) {
+        // No cluster has moved before the first round.
+        self.highest_degrees = Some(vec![u32::MAX; self.prices.len()]);
     }
 
     /// `step` is how far the price of a city moves for each edge too many or missing in the tree.
@@ -182,10 +197,16 @@ impl PriceRounds {
             let degree = &mut self.tree.degrees[dummy];
             *degree = DUMMY_DEGREE.min(*degree);
         }
+        if let Some(limits) = &mut self.highest_degrees {
+            for (degree, limit) in self.tree.degrees.iter_mut().zip(limits) {
+                *degree = (*degree).min(*limit);
+                *limit = ALWAYS_COUNTED.max(2 * *degree);
+            }
+        }
         let in_tours = f64::from(graph.degree_in_tours());
         let degrees = self.tree.degrees.iter().zip(&self.degrees_before);
         for (price, (&last, &before)) in self.prices.iter_mut().zip(degrees) {
-            *price += step * (smoothed(last, before).min(self.highest_degree) - in_tours);
+            *price += step * (smoothed(last, before) - in_tours);
         }
         if graph.has_directions() {
             // Otherwise the two kinds of prices could drift apart without end.

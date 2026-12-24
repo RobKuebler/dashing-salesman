@@ -55,7 +55,7 @@ const KICKS_PER_MILLISECOND: f64 = 20.0;
 /// Finds a very good tour or path for a symmetric instance. Paths need at least 6 cities,
 /// because a kick would not find four places to cut in shorter ones.
 ///
-/// Several `threads` only work for round trips with coordinates and at least 10 cities per thread.
+/// Several `threads` only work with coordinates and at least 10 cities per thread, or 20 for paths.
 pub(crate) fn find_order<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,

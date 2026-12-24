@@ -427,10 +427,30 @@ fn several_threads_find_a_better_tour_with_as_many_kicks_each() {
 }
 
 #[test]
-fn only_large_round_trips_with_coordinates_use_several_threads() {
+fn several_threads_find_valid_paths() {
+    for endpoints in &ENDPOINT_MODES[1..] {
+        let instance = large_instance(10_000, Metric::Rounded, *endpoints);
+        let trip = instance.search(Limit::Kicks(100), 1, Some(3), &AtomicBool::new(false));
+        let mut cities = trip.unwrap().order;
+        let ends = [cities[0], cities[9_999]];
+        match *endpoints {
+            EndpointMode::FixedStartAndEnd { start, end } => assert_eq!(ends, [start, end]),
+            EndpointMode::FixedStart { start } => assert_eq!(ends[0], start),
+            EndpointMode::RoundTrip | EndpointMode::FreeEnds => {}
+        }
+        cities.sort_unstable();
+        assert!(cities.into_iter().eq(0..10_000), "{endpoints:?}");
+    }
+}
+
+#[test]
+fn only_large_instances_with_coordinates_use_several_threads() {
     let round_trip = EndpointMode::RoundTrip;
-    for metric in [Metric::Euclidean, Metric::Rounded, Metric::RoundedUp] {
-        let instance = large_instance(10_000, metric, round_trip);
+    let metrics = [Metric::Euclidean, Metric::Rounded, Metric::RoundedUp];
+    let round_trips = metrics.map(|metric| large_instance(10_000, metric, round_trip));
+    let paths = ENDPOINT_MODES[1..].iter();
+    let paths = paths.map(|&ends| large_instance(10_000, Metric::Euclidean, ends));
+    for instance in round_trips.into_iter().chain(paths) {
         assert_eq!(
             [1, 2, 10, 11, usize::MAX].map(|n| instance.threads(Some(n))),
             [1, 2, 10, 10, 10]
@@ -439,11 +459,9 @@ fn only_large_round_trips_with_coordinates_use_several_threads() {
         let logical = thread::available_parallelism().unwrap().get();
         assert!((1..=logical.min(10)).contains(&by_default), "{by_default}");
     }
-    let paths = ENDPOINT_MODES[1..].iter();
-    let paths = paths.map(|&ends| large_instance(10_000, Metric::Euclidean, ends));
     let small = large_instance(9_999, Metric::Euclidean, round_trip);
     let matrix = Instance::from_matrix(vec![1.0; 20 * 20], round_trip).unwrap();
-    for instance in paths.chain([small, matrix]) {
+    for instance in [small, matrix] {
         assert_eq!([Some(4), None].map(|n| instance.threads(n)), [1, 1]);
     }
 }

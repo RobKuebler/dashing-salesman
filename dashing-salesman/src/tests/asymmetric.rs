@@ -99,16 +99,19 @@ fn matrix(case: &Case) -> &Matrix<false> {
 
 /// No tour can beat the lower bound, so the excess is at most the gap.
 ///
-/// The limits are about twice the largest gap when this was written. Clusters can trap the search in a
-/// wrong route between them. With hardly any connections, it does not always find a tour without a
-/// missing one, so any valid tour will do for them.
+/// The limits are about twice the largest gap when this was written. With hardly any connections, the
+/// search does not always find a tour without a missing one, so any valid tour will do for them.
+///
+/// Clusters get more seeds. They trap the search without reversals in a wrong route between them: alone,
+/// it made half of these tours 3 to 30% too long. Which ones depended on the last bits of the prices,
+/// and so on the maths library of the system.
 #[test]
 fn comes_close_to_the_lower_bound() {
     for (kind, limit) in KINDS
         .into_iter()
         .zip([2.0, 0.01, 2.0, 0.01, 3.0, 0.7, f64::INFINITY])
     {
-        for seed in 0..3 {
+        for seed in 0..if kind == "clusters" { 10 } else { 3 } {
             let case = case(kind, 200, seed);
             let trip = case.instance.search(Limit::Kicks(3_000), 1, None, &GO);
             let trip = trip.unwrap();

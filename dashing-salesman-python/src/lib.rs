@@ -194,6 +194,14 @@ mod python {
     ///
     /// The cities are numbered from 0. Without further arguments, the trip is a round trip. With
     /// path=True it is a path, whose ends are free unless you pass start, or start and end.
+    ///
+    /// Create one with from_coordinates or from_matrix. Every method that searches can be stopped
+    /// with Ctrl-C from Python's main thread and then raises KeyboardInterrupt.
+    ///
+    /// >>> instance = Instance.from_coordinates([[0, 0], [3, 4], [0, 4], [3, 0]])
+    /// >>> trip = instance.solve(time_budget=1)
+    /// >>> trip.order.tolist(), trip.cost
+    /// ([0, 2, 1, 3], 14.0)
     #[pyclass(frozen, module = "dashing_salesman")]
     struct Instance(dashing_salesman::Instance);
 
@@ -202,7 +210,15 @@ mod python {
         /// Creates an instance from an array with one row per city, holding its x and y.
         ///
         /// metric is "euclidean" (the straight-line distance), "rounded" (to the nearest whole
-        /// number, EUC_2D in TSPLIB) or "rounded_up" (CEIL_2D).
+        /// number, EUC_2D in TSPLIB) or "rounded_up" (CEIL_2D). path, start and end set the ends of
+        /// the trip, as described for the class. start and end are city numbers.
+        ///
+        /// Returns the instance, which keeps its own copy of the coordinates.
+        ///
+        /// Raises ValueError if xy does not have two columns, if there are no cities, if a
+        /// coordinate is not finite or the cities are so far apart that a tour's total would
+        /// overflow, if metric is unknown, or if path, start and end do not fit together or name a
+        /// city that does not exist. Raises TypeError if an argument has the wrong type.
         #[staticmethod]
         #[pyo3(signature = (xy, metric="euclidean", path=false, start=None, end=None))]
         fn from_coordinates(
@@ -244,7 +260,15 @@ mod python {
         /// Creates an instance from a square matrix, where costs[a, b] is the cost of travelling
         /// from city a to city b. The diagonal is never read.
         ///
-        /// For a missing connection, enter a large finite cost.
+        /// For a missing connection, enter a large finite cost. path, start and end set the ends of
+        /// the trip, as described for the class. start and end are city numbers.
+        ///
+        /// Returns the instance, which keeps its own copy of the matrix.
+        ///
+        /// Raises ValueError if costs is not square, if there are no cities, if a cost is NaN,
+        /// infinite, negative or so large that a tour's total would overflow, or if path, start and
+        /// end do not fit together or name a city that does not exist. Raises TypeError if an
+        /// argument has the wrong type.
         #[staticmethod]
         #[pyo3(signature = (costs, path=false, start=None, end=None))]
         fn from_matrix(
@@ -274,12 +298,18 @@ mod python {
         /// returns at once, otherwise it uses all the time. If that is too short to build any
         /// tour, it takes longer.
         ///
-        /// threads is the number of threads to use, by default one per physical core. Only round
-        /// trips given as coordinates with at least 10,000 cities use more than one, and at most
-        /// one per 1,000 cities. Everything else runs on one, whatever threads says.
+        /// threads is the number of threads to use, by default one per physical core. Only
+        /// instances given as coordinates with at least 10,000 cities use more than one, and at
+        /// most one per 1,000 cities. Everything else runs on one, whatever threads says.
         ///
         /// The same seed need not give the same result twice, because the search depends on the
-        /// clock.
+        /// clock. seed is a whole number from 0.
+        ///
+        /// Returns a Trip.
+        ///
+        /// Raises ValueError if time_budget is negative or not finite, if seed or threads is out
+        /// of range, or if threads is 0. Raises TypeError if an argument has the wrong type, and
+        /// KeyboardInterrupt on Ctrl-C.
         #[pyo3(signature = (time_budget, seed=None, threads=None), text_signature = "($self, time_budget, seed=0, threads=None)")]
         fn solve(
             &self,
@@ -297,7 +327,7 @@ mod python {
             Ok(Trip::new(py, trip))
         }
 
-        /// Looks for an optimal tour and a proof that no cheaper one exists. If time_budget, in
+        /// Looks for an optimal tour or path and a proof that no cheaper one exists. If time_budget, in
         /// seconds, runs out before that, it returns the best tour so far, a lower bound and the gap
         /// between them. If the time is too short to build any tour and to compare all pairs of
         /// cities once, it takes longer.
@@ -306,7 +336,10 @@ mod python {
         /// of a better tour that a proof is out of reach, it stops early. That is typical for
         /// instances with more than about 1,000 cities.
         ///
-        /// Works only for round trips of symmetric instances so far.
+        /// Returns an ExactTrip.
+        ///
+        /// Raises ValueError if time_budget is negative or not finite, TypeError if it is not a
+        /// number, and KeyboardInterrupt on Ctrl-C.
         #[pyo3(signature = (time_budget=None))]
         fn solve_exact(
             &self,
@@ -328,11 +361,13 @@ mod python {
         /// gives the same result.
         ///
         /// It takes about 6 seconds per 100,000 cities given as coordinates, and about 90 seconds
-        /// and 0.5 GB of memory for 1 million. It can take twice as long if they lie in clusters far
+        /// and 0.5 GB of memory for 1 million. It can take longer if they lie in clusters far
         /// apart. For a matrix, the time grows with the square of the number of cities, and
         /// asymmetric instances take longer. Even an optimal tour is typically 0.5 to 0.9% above the
         /// lower bound, on some instances more. If the cities lie along a line or in a long, narrow
         /// strip, the bound can be as low as half the optimum.
+        ///
+        /// Returns the bound. Raises KeyboardInterrupt on Ctrl-C.
         fn lower_bound(&self, py: Python<'_>) -> PyResult<f64> {
             interruptible(py, |stop| self.0.lower_bound(stop))
         }
@@ -341,6 +376,11 @@ mod python {
         ///
         /// initial_city is where building begins: by default city 0 or the fixed start. "all"
         /// tries every city and keeps the best. It cannot be passed when the start is fixed.
+        ///
+        /// Returns a Trip.
+        ///
+        /// Raises ValueError if initial_city is not a city or "all", or is passed with a fixed
+        /// start, TypeError if it has the wrong type, and KeyboardInterrupt on Ctrl-C.
         #[pyo3(signature = (initial_city=None))]
         fn nearest_city(
             &self,
@@ -356,6 +396,8 @@ mod python {
         /// the position where it does so. Some call this greedy insertion.
         ///
         /// initial_city works as for nearest_city.
+        ///
+        /// Returns a Trip. Raises the same errors as nearest_city.
         #[pyo3(signature = (initial_city=None))]
         fn cheapest_insertion(
             &self,
@@ -372,7 +414,10 @@ mod python {
         ///
         /// Equal regrets go to the city that is cheapest to insert, then to the lowest number.
         /// While there are fewer than k positions, it takes the cheapest insertion.
-        /// initial_city works as for nearest_city.
+        /// initial_city works as for nearest_city. k is at least 2.
+        ///
+        /// Returns a Trip. Raises ValueError if k is below 2 or out of range, TypeError if it is
+        /// not a whole number, and otherwise the same errors as nearest_city.
         #[pyo3(signature = (k=None, initial_city=None), text_signature = "($self, k=2, initial_city=None)")]
         fn regret_insertion(
             &self,
@@ -389,7 +434,12 @@ mod python {
         /// Exchanges two cities of order until no exchange helps, and returns the result.
         ///
         /// move is "best" (the best exchange per step) or "first" (the first improving one).
-        /// Fixed ends never move.
+        /// Fixed ends never move. order holds every city exactly once and fits the fixed ends.
+        ///
+        /// Returns a Trip.
+        ///
+        /// Raises ValueError if order does not fit the instance or move is unknown, TypeError if
+        /// order does not hold whole numbers, and KeyboardInterrupt on Ctrl-C.
         #[pyo3(signature = (order, r#move="best"))]
         fn swap(&self, py: Python<'_>, order: &Bound<'_, PyAny>, r#move: &str) -> PyResult<Trip> {
             let (order, rule) = (city_numbers(order)?, move_rule(r#move)?);
@@ -400,7 +450,12 @@ mod python {
         /// Reverses a stretch of order until no reversal helps (2-opt), and returns the result.
         ///
         /// move is "best" (the best reversal per step) or "first" (the first improving one).
-        /// Fixed ends never move.
+        /// Fixed ends never move. order holds every city exactly once and fits the fixed ends.
+        ///
+        /// Returns a Trip.
+        ///
+        /// Raises ValueError if order does not fit the instance or move is unknown, TypeError if
+        /// order does not hold whole numbers, and KeyboardInterrupt on Ctrl-C.
         #[pyo3(signature = (order, r#move="best"))]
         fn two_opt(
             &self,
@@ -415,6 +470,8 @@ mod python {
 
         /// Builds a tour or path by always taking the cheapest edge that still fits, until all
         /// cities are joined. If several edges cost the same, it may take any of them first.
+        ///
+        /// Returns a Trip. Raises KeyboardInterrupt on Ctrl-C.
         fn greedy_edge_matching(&self, py: Python<'_>) -> PyResult<Trip> {
             let trip = interruptible(py, |stop| self.0.greedy_edge_matching(stop))?;
             Ok(Trip::new(py, trip))
@@ -427,6 +484,7 @@ mod python {
         /// The cities as they are visited, without the first city repeated at the end.
         #[pyo3(get)]
         order: Py<PyArray1<i64>>,
+        /// The sum of the costs along order, including the way back in a round trip.
         #[pyo3(get)]
         cost: f64,
     }
@@ -440,22 +498,23 @@ mod python {
         }
     }
 
-    /// The best tour that an exact solve found, and what it could prove about it.
+    /// The best tour or path that an exact solve found, and what it could prove about it.
     #[pyclass(frozen, module = "dashing_salesman")]
     struct ExactTrip {
         /// The cities as they are visited, without the first city repeated at the end.
         #[pyo3(get)]
         order: Py<PyArray1<i64>>,
+        /// The sum of the costs along order, including the way back in a round trip.
         #[pyo3(get)]
         cost: f64,
-        /// A cost that no tour of the instance can beat.
+        /// A cost that no tour or path of the instance can beat.
         #[pyo3(get)]
         lower_bound: f64,
         /// How far cost is above lower_bound, as a percentage of lower_bound. Infinite if only
         /// lower_bound is 0.
         #[pyo3(get)]
         gap_percent: f64,
-        /// Whether it is proven that no cheaper tour exists. With fractional costs, or if a tour costs
+        /// Whether it is proven that no cheaper one exists. With fractional costs, or if a tour costs
         /// 2**53 or more, it means that none is cheaper by more than one billionth of cost.
         #[pyo3(get)]
         proven_optimal: bool,

@@ -115,4 +115,4 @@ That is slower than the 70 s in the design, but with half the memory. The docs n
 uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python /home/robert/.config/Claude/side-session-notes/local_1690ef88-f535-4af9-a682-aa928e49bad3/clustered-time.py
 ```
 
-- **Not looked into:** the bound for matrices is up to 25% too low with 2 to 5 clusters, for another reason. The last check takes away almost nothing there, but the price rounds get stuck early.
+- **Matrices** with 2 to 5 clusters had bounds up to 25% too low for another reason, see ticket [16](16-lower-bound-matrices.md).

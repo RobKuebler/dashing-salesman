@@ -1,10 +1,13 @@
-"""The release gate for coordinates and for the lower bound (section 11 of the spec): measures an installed wheel
-against the prototype, linkern, fast-tsp and the best known tours, applies the rules and says for each whether it passed.
+"""The release gate for coordinates, for the lower bound, for asymmetric instances, for the exact solve and for several
+cores (section 11 of the spec): measures an installed wheel against the prototype, linkern, fast-tsp, the best known
+tours and itself on one thread, applies the rules and says for each whether it passed.
 
-    uv run --no-project --with numpy gate.py --wheel WHEEL [--part coordinates|lower-bound] [--short] [--data DIR] [--work DIR]
+    uv run --no-project --with numpy gate.py --wheel WHEEL [--short] [--data DIR] [--work DIR]
+                                             [--part coordinates|lower-bound|asymmetric|exact|several-cores]
 
---data holds what setup.sh made (inst/ and the linkern binary); nothing is written there. --work gets the fresh
-environment, the prototype builds and the results. Runs are always fresh, one at a time, on one core.
+--data holds what setup.sh made (inst/, exact/ and the linkern binary); nothing is written there. --work gets the fresh
+environment, the prototype builds and the results. Runs are always fresh, one at a time, on one core
+except in the check for several cores.
 """
 import argparse, fcntl, functools, hashlib, json, os, platform, shutil, statistics, subprocess, sys, threading, time, zipfile
 from pathlib import Path
@@ -17,6 +20,10 @@ import bench
 LOCK = Path("/tmp/dashing-salesman-bench.lock")  # one per machine, whatever --work and the checkout are
 PROTOTYPE = {"tour": "d1d3fbe", "path": "9486fc7"}
 PATHS = ("fixed", "start", "free")
+ASYM_PROTOTYPE = "dc9f9aa"  # run with --mode mix
+ASYM_EXTRA = ["code253", "stilt1000.20"]  # round trips and paths, no limit
+MATRICES = bench.ASYM + ASYM_EXTRA
+ASYM_LIMIT = {1: 0.35, 10: 0.10}  # median excess in percent on bench.ASYM, by budget
 FAST = ["pcb3038", "fnl4461", "xmc10150", "d18512"]  # fast-tsp takes distances up to 65,535 only
 EXEMPT = {("linkern", "pla85900"), ("fast-tsp", "pla85900"), ("fast-tsp", "xmc10150")}
 FIRST, REPEAT = range(1, 6), range(6, 16)
@@ -24,6 +31,7 @@ BOUND_REF = {**{i: bench.REF[i] for i in bench.SMALL + bench.MID + bench.LARGE},
              "pla33810": 66048945}  # the optimum on the DIMACS page that setup.sh saves as opts.html
 BOUND_RULE = "lower bound"
 BOUND_PATH_BUDGET = 1  # seconds for the path that a bound in a path mode is compared with
+CORES_THREADS, CORES_SEEDS = (1, 4), range(1, 4)
 EPS = 1e-9  # a value exactly on a limit passes despite rounding; one unit of cost is far above this
 
 
@@ -60,7 +68,7 @@ def jobs(todo, seeds):
     return [(s, *cell, seed) for seed in seeds for cell, solvers in todo for s in solvers]
 
 
-def evaluate(todo_cells, runs, unavailable=()):
+def evaluate(todo_cells, runs, unavailable=(), others=references):
     """One comparison per cell and reference. runs are records with solver, instance, mode, budget, seed and
     either cost or error; unavailable holds the path modes the version under test does not have."""
     index, best = {}, {}
@@ -77,13 +85,14 @@ def evaluate(todo_cells, runs, unavailable=()):
         failed = any(r is not None and "cost" not in r for r in found)
         if failed or None in found:
             return None, failed
-        ref = bench.REF[instance] if mode == "tour" else best[instance, mode]
+        ref = bench.REF.get(instance) if mode == "tour" else None
+        ref = best[instance, mode] if ref is None else ref  # no optimum known: the best of all runs
         return statistics.median(100 * (r["cost"] / ref - 1) for r in found), False
 
     out = []
     for cell in todo_cells:
         instance, mode, budget = cell
-        for other in references(instance, mode):
+        for other in others(instance, mode):
             within = within_prototype if other == "proto" else within_rival
             c = dict(rule=3 if mode != "tour" else 1 if other == "proto" else 2,
                      instance=instance, mode=mode, budget=budget, other=other)
@@ -169,6 +178,31 @@ def evaluate_bounds(todo_cells, runs, paths):
     return out
 
 
+def cores_cells(short):
+    """(instance, mode, budget) of the check for several cores. Below 10,000 cities the solver uses only one."""
+    if short:
+        return [("E10k.0", mode, 1) for mode in ("tour", *PATHS)]
+    return [(i, mode, 10) for i in ("E100k.0", "pla85900") for mode in ("tour", *PATHS)]
+
+
+def evaluate_cores(todo_cells, runs):
+    """One comparison per cell: the median cost with 4 threads must be lower than with 1. Every mode is a rule of its
+    own. runs are records with instance, mode, budget, threads, seed and either cost or error."""
+    index, out = {(r["instance"], r["mode"], r["budget"], r["threads"], r["seed"]): r for r in runs}, []
+    for cell in todo_cells:
+        instance, mode, budget = cell
+        c = dict(rule=mode, instance=instance, mode=mode, budget=budget, medians=(None, None), status="not evaluated")
+        out.append(c)
+        sides = [[index.get((*cell, threads, seed)) for seed in CORES_SEEDS] for threads in CORES_THREADS]
+        found = [r for side in sides for r in side]
+        if any(r is not None and "cost" not in r for r in found):
+            c["status"] = "FAILED"  # both sides are the version under test, so no tour is its failure
+        elif None not in found:
+            one, several = c["medians"] = tuple(statistics.median(r["cost"] for r in side) for side in sides)
+            c["status"] = "passed" if several < one else "FAILED"
+    return out
+
+
 def cost_of(data, metric, order, mode):
     """The scorer's cost of a tour, or of a path with the ends its mode prescribes."""
     closed = bench.score(data, metric, order)  # raises unless every city is there once
@@ -179,7 +213,226 @@ def cost_of(data, metric, order, mode):
         raise ValueError("does not start at the first city")
     if mode == "fixed" and last != len(data) - 1:
         raise ValueError("does not end at the last city")
-    return closed - int(bench.rounded(np.hypot(*(data[first] - data[last])), metric))
+    back = data[last, first] if metric == "ATSP" else bench.rounded(np.hypot(*(data[first] - data[last])), metric)
+    return closed - int(back)
+
+
+# ---- The asymmetric gate ----
+
+def file_of(name):
+    return f"{name}.mat" if name in MATRICES else f"{name}.tsp"
+
+
+def asym_cells(short):
+    if short:
+        return [("ftv170", "tour", 1)] + [("code253", mode, 1) for mode in ("tour", *PATHS)]
+    return ([(i, "tour", b) for b in ASYM_LIMIT for i in bench.ASYM]
+            + [(i, mode, b) for b in ASYM_LIMIT for i in ASYM_EXTRA for mode in ("tour", *PATHS)])
+
+
+def evaluate_asym(todo_cells, runs):
+    """Rule 1: on bench.ASYM at most the limit, and no worse than the prototype. Rule 2: on the others, no worse than
+    the prototype. A miss against the prototype is repeated like any other; the limit is judged on the first five seeds."""
+    out = evaluate(todo_cells, runs, others=lambda instance, mode: ["proto"])
+    for c in list(out):
+        c["rule"] = 1 if c["instance"] in bench.ASYM else 2
+        if c["rule"] == 2:
+            continue
+        cell = c["instance"], c["mode"], c["budget"]
+        new, limit = c["first"][0], ASYM_LIMIT.get(c["budget"])
+        broken = any(r["solver"] == "new" and r["seed"] in FIRST and "cost" not in r
+                     and (r["instance"], r["mode"], r["budget"]) == cell for r in runs)
+        status = ("FAILED" if broken else "not evaluated" if new is None or limit is None
+                  else "passed" if new <= limit + EPS else "FAILED")
+        out.append({**c, "other": "limit", "first": (new, limit), "repeat": (None, None), "status": status})
+    return out
+
+
+def report_asym(meta, comparisons, runs, repeated):
+    lines = head(meta, "asymmetric instances")
+    lines += [f"Prototype {ASYM_PROTOTYPE} with --mode mix.", ""]
+    lines += measurements(comparisons, runs, repeated)
+    names = {1: "within the limit and no worse than the prototype", 2: "code253 and stilt1000.20, no worse than the prototype"}
+    return conclude(meta, lines, comparisons, names, "asymmetric instances")
+
+
+def run_asym(meta, todo, measure, runs):
+    """measure runs jobs and appends the records to runs."""
+    start = len(runs)
+    measure(jobs([(c, ["proto", "new"]) for c in todo], FIRST))
+    repeat = misses(evaluate_asym(todo, runs[start:]))
+    if meta["short"] and todo[0] not in dict(repeat):  # tries the step
+        repeat.append((todo[0], ["new", "proto"]))
+    while repeat:
+        measure(jobs(repeat, REPEAT))
+        # Another round only if a new best tour or path turned an earlier pass into a miss.
+        done = {(r["instance"], r["mode"], r["budget"]) for r in runs[start:] if r["seed"] in REPEAT}
+        repeat = [(c, s) for c, s in misses(evaluate_asym(todo, runs[start:])) if c not in done]
+    mine = runs[start:]
+    repeated = len({(r["instance"], r["mode"], r["budget"]) for r in mine if r["seed"] in REPEAT})
+    return report_asym(meta, evaluate_asym(todo, mine), mine, repeated)
+
+
+# ---- The exact solve ----
+
+EXACT_BUDGET, GOAL_BUDGET = 10, 60  # seconds, including the start
+# (symmetric, cities from, cities to, instances, proven at least): the table in section 11
+GROUPS = [(True, 0, 107, 55, 51), (True, 108, 160, 19, 14),
+          (False, 0, 60, 13, 10), (False, 61, 107, 26, 20), (False, 253, 443, 6, 4)]
+GOAL_FILES = ["pr76.tsp", "kroB150.tsp", "kroA200.tsp"]  # and the asymmetric ones with 100 to 200 cities
+
+
+def exact_rows(short):
+    """The instances of exact.tsv: file, cities, reference cost and whether that is optimal."""
+    header, *lines = (HERE / "exact.tsv").read_text().splitlines()
+    rows = [dict(zip(header.split("\t"), line.split("\t"))) for line in lines]
+    for r in rows:
+        r.update(cities=int(r["cities"]), reference=int(r["reference"]), optimal=r["optimal"] == "yes")
+    return [r for r in rows if not short or r["file"] in ("berlin52.tsp", "br17.mat")]
+
+
+def wrong_in(row, r):
+    """What a run claims that cannot be true. Without an optimum, the reference is the cost of a known tour."""
+    reference = row["reference"]
+    return ", ".join(why for why, found in [
+        ("the cost is not that of the tour", r["reported"] != r["cost"]),
+        ("bound above the reference", not r["bound"] <= reference),  # also if it is NaN
+        ("bound above its own tour", not r["bound"] <= r["cost"]),
+        ("tour below the optimum", row["optimal"] and r["cost"] < reference),
+        ("wrong proof", r["proven"] and r["cost"] > reference),
+    ] if found)
+
+
+def proves(row, r, budget):
+    return "error" not in r and r["proven"] and r["wall"] <= budget and not wrong_in(row, r)
+
+
+def is_goal(row, r):
+    return row["file"] in GOAL_FILES or not r["symmetric"] and 100 <= row["cities"] <= 200
+
+
+def evaluate_exact(rows, runs):
+    """Rule 1: nothing wrong, one entry per instance; a run at the goals' budget adds one only if it is wrong. Rules 2
+    to 6: the groups, proven within EXACT_BUDGET. A group that is not complete is not evaluated."""
+    first = {r["instance"]: r for r in runs if not r["goal"]}
+    by_file = {row["file"]: row for row in rows}
+    out = []
+    for row in rows:
+        r = first.get(row["file"])
+        c = dict(rule=1, instance=row["file"], why="", status="not evaluated")
+        out.append(c)
+        if r is not None:
+            c["why"] = "no valid tour" if "error" in r else wrong_in(row, r)
+            c["status"] = "FAILED" if c["why"] else "passed"
+    for r in runs:
+        if r["goal"] and "error" not in r and (why := wrong_in(by_file[r["instance"]], r)):
+            out.append(dict(rule=1, instance=r["instance"], why=why, status="FAILED"))
+    for rule, (symmetric, low, high, size, least) in enumerate(GROUPS, 2):
+        found = [(row, first[row["file"]]) for row in rows if row["file"] in first and low <= row["cities"] <= high
+                 and first[row["file"]]["symmetric"] == symmetric]
+        proven = sum(proves(row, r, EXACT_BUDGET) for row, r in found)
+        status = "not evaluated" if len(found) != size else "passed" if proven >= least else "FAILED"
+        out.append(dict(rule=rule, symmetric=symmetric, low=low, high=high, size=size, least=least, found=len(found),
+                        proven=proven, status=status))
+    return out
+
+
+def report_exact(meta, rows, comparisons, runs):
+    lines = head(meta, "exact solve")
+    lines += ["One run per instance, the time includes the start. References: exact.tsv.", "",
+              "| Instance | Cities | Budget | Time | Cost | Bound | Reference | Proven | Wrong |",
+              "|---|---|---|---|---|---|---|---|---|"]
+    by_file = {row["file"]: row for row in rows}
+    for r in runs:
+        row = by_file[r["instance"]]
+        values = ([f"{r['wall']:.2f} s", f"{r['cost']}", f"{r['bound']:.0f}"] if "error" not in r else ["-"] * 3)
+        lines.append(f"| {r['instance']} | {row['cities']} | {r['budget']} s | {values[0]} | {values[1]} | {values[2]} | "
+                     f"{row['reference']}{'' if row['optimal'] else '*'} | {'yes' if r.get('proven') else 'no'} | "
+                     f"{'-' if 'error' in r else wrong_in(row, r)} |")
+    lines += ["", "\\* not known to be optimal: a tour with this cost exists."]
+    groups = [c for c in comparisons if c["rule"] > 1]
+    lines += ["", "| Rule | Instances | Cities | Proven | At least | Result |", "|---|---|---|---|---|---|"]
+    for c in groups:
+        lines.append(f"| {c['rule']} | {'symmetric' if c['symmetric'] else 'asymmetric'}, {c['found']} of {c['size']} "
+                     f"measured | {c['low']} to {c['high']} | {c['proven']} | {c['least']} | {c['status']} |")
+    # A proof within the gate's budget also is one within the goals'.
+    first = {r["instance"]: r for r in runs if not r["goal"]}
+    later = {r["instance"]: r for r in runs if r["goal"]}
+    goals = [row for row in rows if row["file"] in first and is_goal(row, first[row["file"]])]
+    met = [row["file"] for row in goals if proves(row, first[row["file"]], EXACT_BUDGET)
+           or row["file"] in later and proves(row, later[row["file"]], GOAL_BUDGET)]
+    lines += ["", f"Goals, which do not block: {len(met)} of {len(goals)} proven within {GOAL_BUDGET} s (pr76, kroB150, "
+              "kroA200 and the asymmetric ones with 100 to 200 cities). Open: "
+              + (", ".join(row["file"] for row in goals if row["file"] not in met) or "none") + "."]
+    late = [r for r in runs if "error" not in r and r["wall"] > 1.05 * r["budget"] + 0.2]
+    if late:
+        lines += ["", f"**WARNING:** {len(late)} runs took longer than their budget, the worst "
+                  f"{max(r['wall'] / r['budget'] for r in late):.2f} times. A proof after {EXACT_BUDGET} s does not count."]
+    errors = [r for r in runs if "error" in r]
+    if errors:
+        lines += ["", f"{len(errors)} runs without a valid tour:"]
+        lines += [f"- {r['instance']} {r['budget']} s: " + " ".join(r["error"].split()) for r in errors]
+    lines += [""]
+    names = {1: "no wrong proof and no bound above a known optimum"}
+    for c in groups:
+        names[c["rule"]] = (f"{'symmetric' if c['symmetric'] else 'asymmetric'} {c['low']} to {c['high']} cities, at "
+                            f"least {c['least']} of {c['size']} proven")
+    return conclude(meta, lines, comparisons, names, "the exact solve")
+
+
+def run_exact(meta, rows, solve):
+    """solve(row, budget, goal) gives the record of one run."""
+    short = meta["short"]
+    budget = meta["budget"] if short else EXACT_BUDGET
+    runs = [solve(row, budget, False) for row in rows]
+    again = [row for row, r in zip(rows, runs) if is_goal(row, r) and not proves(row, r, EXACT_BUDGET)]
+    if short:
+        again = rows[:1]  # tries the step
+    runs += [solve(row, budget if short else GOAL_BUDGET, True) for row in again]
+    return report_exact(meta, rows, evaluate_exact(rows, runs), runs)
+
+
+def load_exact(folder, file):
+    """bench.load for a file of the exact gate."""
+    old, bench.INST = bench.INST, folder
+    try:
+        return bench.load(Path(file).stem)
+    finally:
+        bench.INST = old
+
+
+def solve_one(ctx, row, budget, goal):
+    out = ctx["tmp"] / "exact"
+    out.unlink(missing_ok=True)
+    data, metric = load_exact(ctx["exact"], row["file"])
+    rec = dict(solver="exact", instance=row["file"], mode="tour", budget=budget, goal=goal,
+               symmetric=metric != "ATSP" or bool(np.array_equal(data, data.T)))
+    try:
+        p = subprocess.run(["taskset", "-c", str(bench.CORE), str(ctx["python"]), "-I", __file__, "exact-child",
+                            str(ctx["exact"]), row["file"], str(budget), str(out)], cwd=ctx["tmp"],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+                           timeout=2 * budget + 60, pass_fds=ctx["locks"])
+        if p.returncode or not out.exists():
+            raise ValueError(f"no tour; exit {p.returncode}: {(p.stdout + p.stderr)[-300:]}")
+        found = json.loads(out.read_text())
+        rec["cost"] = cost_of(data, metric, found.pop("tour"), "tour")
+        rec.update(found)
+    except Exception as e:  # an unattended run must go on
+        rec["error"] = repr(e)
+    rec["load1"] = os.getloadavg()[0]
+    return rec
+
+
+def exact_child(folder, file, budget, out):
+    """Runs one exact solve; only the call is timed."""
+    instance = instance_of(installed(), *load_exact(Path(folder), file), "tour")
+    t0 = time.perf_counter()
+    result = instance.solve_exact(time_budget=float(budget))
+    wall = time.perf_counter() - t0
+    order = np.asarray(result.order)
+    assert order.dtype.kind in "iu", f"the order holds {order.dtype}"
+    Path(out).write_text(json.dumps(dict(wall=wall, tour=order.tolist(), reported=result.cost,
+                                         bound=result.lower_bound, proven=result.proven_optimal)))
 
 
 # ---- In the fresh environment: python -I gate.py probe | child ... ----
@@ -195,6 +448,8 @@ def installed():
 def instance_of(ds, data, metric, mode):
     ends = {"tour": {}, "free": {"path": True}, "start": {"path": True, "start": 0},
             "fixed": {"path": True, "start": 0, "end": len(data) - 1}}[mode]
+    if metric == "ATSP":
+        return ds.Instance.from_matrix(data, **ends)
     return ds.Instance.from_coordinates(data, metric={"EUC_2D": "rounded", "CEIL_2D": "rounded_up"}[metric], **ends)
 
 
@@ -214,7 +469,7 @@ def probe():
                           version=importlib.metadata.version("dashing-salesman"), unavailable=unavailable)))
 
 
-def child(solver, inst, name, mode, budget, seed, out):
+def child(solver, inst, name, mode, budget, seed, out, threads=1):
     """Runs one solver that is a Python package; only the call from coordinates or matrix to tour is timed."""
     bench.INST = Path(inst)
     budget, seed = float(budget), int(seed)
@@ -222,7 +477,7 @@ def child(solver, inst, name, mode, budget, seed, out):
     if solver == "new":
         ds = installed()
         t0 = time.perf_counter()
-        order = instance_of(ds, data, metric, mode).solve(budget, seed=seed, threads=1).order
+        order = instance_of(ds, data, metric, mode).solve(budget, seed=seed, threads=int(threads)).order
     else:
         import fast_tsp
         matrix = bench.full_matrix(data, metric, np.uint16)
@@ -344,29 +599,38 @@ def load(name):
     return bench.load(name)
 
 
-def run(ctx, solver, name, mode, budget, seed):
-    out, path = ctx["tmp"] / "tour", bench.INST / f"{name}.tsp"
+def run(ctx, solver, name, mode, budget, seed, threads=None):
+    """With threads, the version under test may use every core, also with one thread, so that both sides are alike."""
+    out, path = ctx["tmp"] / "tour", bench.INST / file_of(name)
     out.unlink(missing_ok=True)
     data, metric = load(name)
     slack = 0
     if solver == "linkern":
         cmd = [ctx["linkern"], "-Q", "-s", seed, "-t", budget, "-R", 2_000_000_000, "-o", out, path]
+    elif solver == "proto" and name in MATRICES:
+        cmd = ["prlimit", "--as=1500000000", ctx["proto"]["mix"], path, "--budget", budget, "--seed", seed,
+               "--out", out, "--cand", 8, "--mode", "mix"]
+        if mode != "tour":
+            cmd += ["--path", mode, "--s", 0, "--e", len(data) - 1]
     elif solver == "proto":
         cmd = ["prlimit", "--as=1500000000", ctx["proto"]["tour" if mode == "tour" else "path"], path,
                "--budget", budget, "--seed", seed, "--out", out, *array_flags(budget, len(data))]
         if mode != "tour":
             cmd += ["--path", mode, "--s", 0, "--e", len(data) - 1]
     else:
-        cmd = [ctx["python"], "-I", __file__, "child", solver, bench.INST, name, mode, budget, seed, out]
+        cmd = [ctx["python"], "-I", __file__, "child", solver, bench.INST, name, mode, budget, seed, out, threads or 1]
         slack = 60  # untimed imports and matrix building
     rec = dict(solver=solver, instance=name, mode=mode, budget=budget, seed=seed)
+    pin = ["taskset", "-c", str(bench.CORE)]
+    if threads:
+        rec["threads"], pin = threads, []
     stop, mhz = threading.Event(), []
     sampler = threading.Thread(target=bench.sample_mhz, args=(stop, mhz), daemon=True)
     sampler.start()
     t0 = time.perf_counter()
     try:
         # The solver inherits the locks: should the runner be killed, none starts while this one still runs.
-        p = subprocess.run(["taskset", "-c", str(bench.CORE), *map(str, cmd)], cwd=ctx["tmp"],
+        p = subprocess.run([*pin, *map(str, cmd)], cwd=ctx["tmp"],
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
                            timeout=2 * budget + slack, pass_fds=ctx["locks"])
         rec["wall"] = time.perf_counter() - t0
@@ -390,7 +654,7 @@ def run(ctx, solver, name, mode, budget, seed):
         stop.set()
         sampler.join()
     rec.setdefault("wall", time.perf_counter() - t0)
-    rec["mhz"] = round(statistics.mean(mhz)) if mhz else None
+    rec["mhz"] = round(statistics.mean(mhz)) if mhz and pin else None  # sampled on that one core only
     rec["load1"] = os.getloadavg()[0]
     return rec
 
@@ -412,12 +676,12 @@ def run_bound(ctx, name, mode):
     return rec
 
 
-def head(meta, part):
+def head(meta, part, cores=f"core {bench.CORE}"):
     lines = [f"# Gate check, {part}, {meta['date']}", ""]
     if meta["short"]:
         lines += ["**SHORT MODE: a trial of the script, not a gate result.**", ""]
     lines += [f"Version {meta['version']}, wheel `{meta['wheel']}` (sha256 {meta['sha256'][:16]}). "
-              f"{meta['machine']}, core {bench.CORE}. Runner at {meta['runner']}."]
+              f"{meta['machine']}, {cores}. Runner at {meta['runner']}."]
     if meta["busy"]:
         lines += ["", "**The machine was busy at the start:** " + "; ".join(meta["busy"])]
     return lines + [""]
@@ -443,13 +707,48 @@ def report_bounds(meta, comparisons, runs):
     return "\n".join(lines) + "\n", not meta["short"] and found == "PASSED"
 
 
+def report_cores(meta, comparisons, runs):
+    one, several = CORES_THREADS
+    lines = head(meta, "several cores", "all cores, also with one thread")
+    lines += [f"Median cost over {len(CORES_SEEDS)} seeds.", "",
+              f"| Instance | Mode | Budget | {one} thread | {several} threads | Difference | Result |",
+              "|---|---|---|---|---|---|---|"]
+    for c in comparisons:
+        a, b = c["medians"]
+        numbers = "- | - | -" if a is None else f"{a:.0f} | {b:.0f} | {100 * (b / a - 1):+.3f}%"
+        lines.append(f"| {c['instance']} | {c['mode']} | {c['budget']} s | {numbers} | {c['status']} |")
+    lines += overruns(runs)
+    errors = [r for r in runs if "error" in r]
+    if errors:
+        lines += ["", f"{len(errors)} runs without a valid tour:"]
+        lines += [f"- {r['instance']} {r['mode']}, threads {r['threads']}, seed {r['seed']}: " + " ".join(r["error"].split())
+                  for r in errors]
+    lines.append("")
+    # Without path modes in cores_cells, the round trips decide alone.
+    names = {c["mode"]: f"lower median cost with {several} threads than with {one}" for c in comparisons}
+    return conclude(meta, lines, comparisons, names, "several cores")
+
+
 def report(meta, comparisons, runs, repeated):
-    short = meta["short"]
     lines = head(meta, "coordinates")
     lines += [f"Prototype {PROTOTYPE['tour']}, paths {PROTOTYPE['path']}.", ""]
-    lines += ["Median excess in percent over five seeds; after a miss, over ten new ones.", "",
-              "| Rule | Instance | Mode | Budget | Against | New | Theirs | New, repeat | Theirs, repeat | Result |",
-              "|---|---|---|---|---|---|---|---|---|---|"]
+    lines += measurements(comparisons, runs, repeated)
+    names = {1: "no worse than the prototype", 2: "level with linkern and fast-tsp", 3: "path modes"}
+    return conclude(meta, lines, comparisons, names, "coordinates")
+
+
+def overruns(runs):
+    late = [r for r in runs if r["solver"] == "new" and r["wall"] > 1.05 * r["budget"] + 0.2]
+    if not late:
+        return []
+    return ["", f"**WARNING:** {len(late)} runs of the version under test took longer than their budget, "
+            f"the worst {max(r['wall'] / r['budget'] for r in late):.2f} times. No rule covers this."]
+
+
+def measurements(comparisons, runs, repeated):
+    lines = ["Median excess in percent over five seeds; after a miss, over ten new ones.", "",
+             "| Rule | Instance | Mode | Budget | Against | New | Theirs | New, repeat | Theirs, repeat | Result |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     number = lambda x: "-" if x is None else f"{x:.3f}"
     for c in sorted(comparisons, key=lambda c: c["rule"]):
         values = [number(x) for pair in ("first", "repeat") for x in c.get(pair, (None, None))]
@@ -460,23 +759,24 @@ def report(meta, comparisons, runs, repeated):
         lines += ["", "Exemptions, points we trail by (negative: we lead): "
                   + ", ".join(f"{c['instance']} {c['budget']} s against {c['other']} {c['first'][0] - c['first'][1]:.3f}"
                               for c in exempt)]
-    late = [r for r in runs if r["solver"] == "new" and r["wall"] > 1.05 * r["budget"] + 0.2]
-    if late:
-        lines += ["", f"**WARNING:** {len(late)} runs of the version under test took longer than their budget, "
-                  f"the worst {max(r['wall'] / r['budget'] for r in late):.2f} times. No rule covers this."]
+    lines += overruns(runs)
     errors = [r for r in runs if "error" in r]
     if errors:
         lines += ["", f"{len(errors)} runs without a valid tour:"]
         lines += [f"- {r['solver']} {r['instance']} {r['mode']} {r['budget']} s seed {r['seed']}: "
                   + " ".join(r["error"].split()) for r in errors[:20]]
     lines += ["", f"Rule 4, cases (instance, mode, budget) repeated with ten new seeds: {repeated}.", ""]
-    names = {1: "no worse than the prototype", 2: "level with linkern and fast-tsp", 3: "path modes"}
+    return lines
+
+
+def conclude(meta, lines, comparisons, names, part):
+    short = meta["short"]
     verdicts = {rule: verdict(rule, comparisons) for rule in names}
     lines += [f"- Rule {rule}, {names[rule]}: **{v}**" + (" (short mode, not a gate result)" if short else "")
               for rule, v in verdicts.items()]
     passed = not short and all(v == "PASSED" for v in verdicts.values())
     overall = "no gate verdict (short mode)" if short else "PASSED" if passed else "NOT PASSED"
-    lines += ["", f"**Gate for coordinates: {overall}**"]
+    lines += ["", f"**Gate for {part}: {overall}**"]
     return "\n".join(lines) + "\n", passed
 
 
@@ -485,7 +785,8 @@ def main():
     ap.add_argument("--wheel", type=Path, required=True, help="the version under test")
     ap.add_argument("--data", type=Path, default=HERE / "work", help="setup.sh's folder, only read (default: %(default)s)")
     ap.add_argument("--work", type=Path, default=HERE / "gate-work", help="default: %(default)s")
-    ap.add_argument("--part", choices=("coordinates", "lower-bound"), help="only this part (default: both)")
+    ap.add_argument("--part", choices=("coordinates", "lower-bound", "asymmetric", "exact", "several-cores"),
+                    help="only this part (default: all)")
     ap.add_argument("--short", action="store_true", help="one small instance, 1 s: tries every step, proves nothing")
     ap.add_argument("--budget", type=float, help="with --short only: seconds instead of 1")
     args = ap.parse_args()
@@ -494,13 +795,19 @@ def main():
     wheel, data, work = args.wheel.resolve(), args.data.resolve(), args.work.resolve()
     if data == work or data in work.parents or work in data.parents:
         sys.exit("--work and --data must not contain each other: nothing may be written into --data")
-    todo = [] if args.part == "lower-bound" else cells(args.short)
-    todo_bounds = [] if args.part == "coordinates" else bound_cells(args.short)
+    todo = cells(args.short) if args.part in (None, "coordinates") else []
+    todo_bounds = bound_cells(args.short) if args.part in (None, "lower-bound") else []
+    todo_asym = asym_cells(args.short) if args.part in (None, "asymmetric") else []
+    todo_exact = exact_rows(args.short) if args.part in (None, "exact") else []
+    todo_cores = cores_cells(args.short) if args.part in (None, "several-cores") else []
     if args.budget is not None:
         todo = [(i, mode, args.budget) for i, mode, _ in todo]
-    instances = sorted({c[0] for c in todo + todo_bounds})
+        todo_asym = [(i, mode, args.budget) for i, mode, _ in todo_asym]
+        todo_cores = [(i, mode, args.budget) for i, mode, _ in todo_cores]
+    instances = sorted({c[0] for c in todo + todo_bounds + todo_asym + todo_cores})
     linkern = data / "concorde/concorde/LINKERN/linkern"
-    missing = [p for p in [wheel, *([linkern] if todo else []), *(data / f"inst/{i}.tsp" for i in instances)] if not p.is_file()]
+    missing = [p for p in [wheel, *([linkern] if todo else []), *(data / "inst" / file_of(i) for i in instances),
+                           *(data / "exact" / r["file"] for r in todo_exact)] if not p.is_file()]
     if missing:
         sys.exit("Missing (run setup.sh, or pass --data):\n" + "\n".join(map(str, missing)))
 
@@ -520,12 +827,21 @@ def main():
     # Solvers get copies, checked against the committed checksums.
     sums = dict(line.split()[::-1] for line in (HERE / "INSTANCES.sha256").read_text().splitlines())
     for i in instances:
-        copy = Path(shutil.copyfile(data / f"inst/{i}.tsp", work / f"inst/{i}.tsp"))
-        if hashlib.sha256(copy.read_bytes()).hexdigest() != sums[f"{i}.tsp"]:
-            sys.exit(f"{data}/inst/{i}.tsp does not have the checksum in INSTANCES.sha256")
+        copy = Path(shutil.copyfile(data / "inst" / file_of(i), work / "inst" / file_of(i)))
+        if hashlib.sha256(copy.read_bytes()).hexdigest() != sums[file_of(i)]:
+            sys.exit(f"{data}/inst/{file_of(i)} does not have the checksum in INSTANCES.sha256")
     bench.INST = work / "inst"
+    if todo_exact:
+        (work / "exact").mkdir(exist_ok=True)
+        sums = dict(line.split()[::-1] for line in (HERE / "EXACT.sha256").read_text().splitlines())
+        for r in todo_exact:
+            copy = Path(shutil.copyfile(data / "exact" / r["file"], work / "exact" / r["file"]))
+            if hashlib.sha256(copy.read_bytes()).hexdigest() != sums[r["file"]]:
+                sys.exit(f"{data}/exact/{r['file']} does not have the checksum in EXACT.sha256")
 
     proto = {kind: build_prototype(commit, work) for kind, commit in PROTOTYPE.items()} if todo else {}
+    if todo_asym:
+        proto["mix"] = build_prototype(ASYM_PROTOTYPE, work)
     python, found = install(wheel, work)
     unavailable = found["unavailable"]
     if unavailable:
@@ -575,6 +891,22 @@ def main():
             paths = [save(run(ctx, "new", name, mode, BOUND_PATH_BUDGET, 1)) for name, mode in todo_bounds if mode != "tour"]
             parts.append(report_bounds(meta, evaluate_bounds(todo_bounds, bounds, paths), bounds + paths))
             runs += bounds + paths
+        if todo_asym:
+            parts.append(run_asym(meta, todo_asym, measure, runs))
+        if todo_exact:
+            print(f"{len(todo_exact)} exact solves, then those for the goals", flush=True)
+            meta["budget"], ctx["exact"] = args.budget or 1, work / "exact"  # the budget of the short mode
+
+            def solve(row, budget, goal):
+                runs.append(save(solve_one(ctx, row, budget, goal)))
+                return runs[-1]
+
+            parts.append(run_exact(meta, todo_exact, solve))
+        if todo_cores:
+            start = len(runs)
+            # Thread counts alternate inside each seed, so slow drifts hit both.
+            measure([("new", *cell, seed, threads) for seed in CORES_SEEDS for cell in todo_cores for threads in CORES_THREADS])
+            parts.append(report_cores(meta, evaluate_cores(todo_cores, runs[start:]), runs[start:]))
 
     text, passed = "\n".join(text for text, _ in parts), all(passed for _, passed in parts)
     Path(f"{stem}.md").write_text(text)
@@ -589,6 +921,8 @@ if __name__ == "__main__":
         probe()
     elif sys.argv[1:2] == ["child"]:
         child(*sys.argv[2:])
+    elif sys.argv[1:2] == ["exact-child"]:
+        exact_child(*sys.argv[2:])
     elif sys.argv[1:2] == ["bound-child"]:
         bound_child(*sys.argv[2:])
     else:

@@ -208,7 +208,7 @@ Always a matrix, always one core, worked on without conversion. There are two se
 - Candidates for the search without reversals are the 8 cheapest arcs out of and into each city, by cost plus prices. Break ties at random.
 - Prices count only if the tree is still better after adding the arcs that became cheap. Centre the prices for leaving and entering, so that they cannot drift apart.
 - Assignment: build a full matching first and add its arcs, run Jonker and Volgenant's row reduction, and skip most of the matrix in the scans. Never cut it short.
-- Keep one matrix and rewrite it in place between the two searches. Reserve the space for a dummy city beforehand. 10,000 cities then need about 0.8 GB, besides the user's own matrix.
+- Keep one matrix and rewrite it in place between the two searches. Reserve the space for a dummy city beforehand. 10,000 cities then need about 0.8 GB, besides the copy of the matrix that the `Instance` keeps. From Python, that is 1.6 GB besides the NumPy array, which the user may delete.
 - Setup takes 2 to 8 s at 10,000 cities. A shorter budget is overrun.
 
 **Paths**
@@ -262,7 +262,7 @@ Edges are marked as free, required or excluded. Costs never change.
 `lower_bound()` needs no tour and gives the same result on every run.
 
 1. Sparse graph: the 8 nearest cities plus 2 per quadrant. For matrices: the 8 cheapest per row (asymmetric: 8 out and 8 in), plus each city's 5 most promising edges to the groups that Kruskal joined later.
-2. 100 rounds, or 1,000 for asymmetric instances. Steps start at the mean edge and shrink to 0.3% of it. For symmetric matrices, a price rises as if its city had at most 8 edges in the tree. Otherwise it can jump too high to come back.
+2. 100 rounds, or 1,000 for asymmetric instances. Steps start at the mean edge and shrink to 0.3% of it. For symmetric matrices, from the second round on, a city counts with at most 8 edges or twice as many as it counted with in the tree before, whichever is more. Otherwise a price can jump too high to come back.
 3. Extra steps for whole clusters: each part Kruskal joins on the way to the first tree is priced like one big city, with weight 0.2 and its degree limited to -1 to 1. `solve` does not use these (ticket 21).
 4. Check all pairs, once halfway and at the end, and repeat until no pair is missing. Use the k-d tree for coordinates, and go row by row for matrices.
 5. Subtract the margin from section 8. Round up for whole-number costs.
