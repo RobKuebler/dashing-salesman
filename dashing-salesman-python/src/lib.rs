@@ -328,7 +328,7 @@ mod python {
         }
 
         /// Looks for an optimal tour or path and a proof that no cheaper one exists. If time_budget, in
-        /// seconds, runs out before that, it returns the best tour so far, a lower bound and the gap
+        /// seconds, runs out before that, it returns the best one so far, a lower bound and the gap
         /// between them. If the time is too short to build any tour and to compare all pairs of
         /// cities once, it takes longer.
         ///

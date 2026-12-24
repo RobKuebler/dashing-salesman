@@ -49,6 +49,52 @@ def test_agrees_with_solve_on_small_instances(metric):
         assert result.proven_optimal
 
 
+ENDS = [
+    {},
+    {"path": True},
+    {"path": True, "start": 3},
+    {"path": True, "start": 3, "end": 0},
+]
+
+
+@pytest.mark.parametrize("ends", ENDS)
+@pytest.mark.parametrize("symmetric", [True, False])
+def test_agrees_with_solve_in_every_endpoint_mode(symmetric, ends):
+    costs = np.random.default_rng(1).integers(1000, size=(12, 12))
+    if symmetric:
+        costs += costs.T
+    instance = ds.Instance.from_matrix(costs, **ends)
+    assert instance.symmetric == symmetric
+    result = instance.solve_exact()
+    # With up to 14 cities, this is the optimum.
+    assert result.cost == result.lower_bound == instance.solve(1).cost
+    assert result.proven_optimal and result.gap_percent == 0
+    assert sorted(result.order) == list(range(12))
+    steps = list(zip(result.order[:-1], result.order[1:]))
+    if not ends:
+        steps.append((result.order[-1], result.order[0]))
+    assert result.cost == sum(costs[a, b] for a, b in steps)
+    assert result.order[0] == ends.get("start", result.order[0])
+    assert result.order[-1] == ends.get("end", result.order[-1])
+
+
+@pytest.mark.parametrize("cities", [1, 2, 3, 4])
+def test_tiny_asymmetric_instances_and_paths(cities):
+    costs = [[0, 1, 9, 9], [9, 0, 1, 9], [9, 9, 0, 1], [1, 9, 9, 0]]
+    costs = np.array(costs)[:cities, :cities]
+    way_back = {1: 0, 2: 9, 3: 9, 4: 1}[cities]
+    last = cities - 1
+    for ends, cost in [
+        ({}, last + way_back),
+        ({"path": True}, last),
+        ({"path": True, "start": 0}, last),
+        ({"path": True, "start": 0, "end": last}, last),
+    ]:
+        result = ds.Instance.from_matrix(costs, **ends).solve_exact()
+        assert result.cost == result.lower_bound == cost
+        assert result.proven_optimal and result.gap_percent == 0
+
+
 def test_returns_a_bound_and_the_gap_if_the_time_runs_out():
     xy = np.random.default_rng(0).random((200, 2))
     instance = ds.Instance.from_coordinates(xy)
@@ -75,20 +121,6 @@ def test_tiny_instances(cities, cost):
         assert result.cost == cost
         assert result.proven_optimal
         assert math.isclose(result.lower_bound, cost, rel_tol=2e-9)
-
-
-@pytest.mark.parametrize(
-    ("ends", "costs", "message"),
-    [
-        ({}, [[0, 1], [2, 0]], "asymmetric instances yet"),
-        ({"path": True}, [[0, 1], [1, 0]], "paths yet"),
-        ({"path": True, "start": 1}, [[0, 1], [1, 0]], "paths yet"),
-        ({"path": True, "start": 1, "end": 0}, [[0, 1], [1, 0]], "paths yet"),
-    ],
-)
-def test_asymmetric_instances_and_paths_have_to_wait(ends, costs, message):
-    with pytest.raises(ValueError, match=f"solve_exact cannot handle {message}"):
-        ds.Instance.from_matrix(costs, **ends).solve_exact()
 
 
 @pytest.mark.parametrize(

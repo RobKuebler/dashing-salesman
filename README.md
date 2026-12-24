@@ -102,12 +102,12 @@ result = instance.solve_exact(time_budget=10)
 print(result.cost, result.lower_bound, result.gap_percent, result.proven_optimal)
 ```
 
-It searches until it has proven that no cheaper tour exists, or until the time budget runs out. In the second case you get the best tour so far, a lower bound, and the gap between them in percent.
+It searches until it has proven that no cheaper tour or path exists, or until the time budget runs out. In the second case you get the best one so far, a lower bound, and the gap between them in percent.
 
 *Proven optimal* has two meanings:
 
-- With whole-number costs, no cheaper tour exists.
-- With fractional costs, no tour is cheaper by more than one billionth of the tour's cost. The same holds if a tour costs 2^53 or more.
+- With whole-number costs, no cheaper tour or path exists.
+- With fractional costs, none is cheaper by more than one billionth of the result's cost. The same holds if the result costs 2^53 or more.
 
 It is for small instances, and it promises nothing about the time. Some small instances take far longer than others of their size. With very large instances it stops without a proof, even without a time budget.
 

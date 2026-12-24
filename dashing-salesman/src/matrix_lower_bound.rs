@@ -38,7 +38,7 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
     }
     let check = RowCheck {
         costs,
-        whole: has_whole_costs(costs),
+        whole: has_whole_costs(costs, endpoints),
         stop,
     };
     Ok(prove(&check, endpoints, &mut || false)?.bound)
@@ -112,11 +112,23 @@ fn prove<const SYMMETRIC: bool>(
     Ok(proof)
 }
 
-pub(crate) fn has_whole_costs<const SYMMETRIC: bool>(costs: &Matrix<SYMMETRIC>) -> bool {
+/// Whether all costs that a tour or path with these ends can contain are whole numbers.
+pub(crate) fn has_whole_costs<const SYMMETRIC: bool>(
+    costs: &Matrix<SYMMETRIC>,
+    endpoints: EndpointMode,
+) -> bool {
+    let never_paid = |from: usize, to: usize| match endpoints {
+        EndpointMode::RoundTrip | EndpointMode::FreeEnds => false,
+        EndpointMode::FixedStart { start } => !SYMMETRIC && to == start,
+        EndpointMode::FixedStartAndEnd { start, end } => {
+            let joins_ends = [from, to] == [start, end] || [from, to] == [end, start];
+            !SYMMETRIC && (to == start || from == end) || costs.cities > 2 && joins_ends
+        }
+    };
     let mut rows = costs.costs.chunks_exact(costs.cities).enumerate();
     rows.all(|(from, row)| {
         let mut row = row.iter().enumerate();
-        row.all(|(to, cost)| from == to || cost.fract() == 0.0)
+        row.all(|(to, cost)| cost.fract() == 0.0 || from == to || never_paid(from, to))
     })
 }
 
