@@ -6,7 +6,7 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The time after setup is split into 5 rounds with new cuts every time. For three quarters of a round, each thread searches its piece as a path with fixed ends. In the last quarter, one thread searches the whole tour.
 - [x] All pieces share one cooling schedule, and each has its own random seed.
@@ -14,7 +14,7 @@
 - [x] `threads` below 1 is rejected. Matrices, smaller instances and, until ticket 14, paths accept `threads` and use one core.
 - [x] The result is always a valid tour with the right cost, and a fixed number of kicks and threads gives the same result twice.
 - [x] Ctrl-C and the time budget work with several threads.
-- [ ] On a generated instance of 100,000 cities and a 10 s budget, 4 threads give a lower median cost than 1. The numbers are noted under `## Comments`.
+- [x] On a generated instance of 100,000 cities and a 10 s budget, 4 threads give a lower median cost than 1. The numbers are noted under `## Comments`.
 
 ## Comments
 
@@ -40,3 +40,12 @@
 | Clustered | 160,000 | 12 | -0.00 ± 0.07 |
 
 So at 10,000 clustered cities, 3 threads were no better than one. In single cases they were up to 0.9% worse, because the route between the clusters got stuck. Searching the whole tour at the beginning of a round instead of at its end gave +0.01 ± 0.02 and -0.02 ± 0.02, with fewer bad cases. The difference to the order above is within the noise, so the order in section 6 stays.
+
+**2026-12-24, 4 threads against 1.** `fdd54e6`, E100000.11 (100,000 uniform cities), 10 s, on an i5-10300H with 4 physical cores and nothing else building or measuring:
+
+| Seed | 1 thread | 4 threads | Difference |
+|---|---|---|---|
+| 1 | 227,098,115 | 226,902,412 | -0.09% |
+| 2 | 227,198,187 | 226,829,077 | -0.16% |
+| 3 | 227,187,880 | 226,889,714 | -0.13% |
+| Median | 227,187,880 | 226,889,714 | -0.13% |

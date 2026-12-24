@@ -6,7 +6,7 @@
 
 **Blocked by:** 08, 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The bound is calculated as in section 9: sparse graph, 100 rounds with the price routine from ticket 08, extra steps for whole clusters, and the check of all pairs with the k-d tree.
 - [x] The extra steps for clusters are not used by `solve`.
@@ -15,12 +15,12 @@
 - [x] Paths leave the invented city out of the tree, as described in section 9.
 - [x] The result is the same on every run. 1 city and all cities in one place work, and Ctrl-C works.
 - [x] Tests on small instances show no bound above the optimum from dynamic programming, in any endpoint mode and with all three metrics. The k-d tree check is tested against checking every pair directly.
-- [ ] The gate runner has the lower bound gate from section 11, and it passes.
-- [ ] Time and memory at 1 million cities are measured and noted under `## Comments`.
+- [x] The gate runner has the lower bound gate from section 11, and it passes.
+- [x] Time and memory at 1 million cities are measured and noted under `## Comments`.
 
 ## Comments
 
-**2026-12-24, built.** Two boxes stay open because they need the clock: the gate has not run on its instances, and time at 1 million cities is not measured.
+**2026-12-24, built.** The gate and the time at 1 million cities were measured afterwards, see the end.
 
 **Why no pair is missed and no bound is too high.** The full arguments stand in the code, at `Check::missing`, `Check::bound_from` (`lower_bound.rs`) and `PricedSearch::cost` (`kd_tree.rs`). In short:
 
@@ -67,3 +67,37 @@ Time and memory at 1 million cities, 2 to 3 minutes for both files. The script i
 ```bash
 uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python /home/robert/.config/Claude/side-session-notes/local_e415d37f-147d-4e0e-a73a-764c62860937/15-checks/time-and-memory.py /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/tune/{E1000000,C1000000}.11.tsp
 ```
+
+**2026-12-24, the gate passes.** `fdd54e6`, i5-10300H, one core, nothing else building or measuring. A browser used up to 60% of another core at the start. The gap is to the optimal or best known tour. In path modes it is to a path found in 1 s, and not judged.
+
+| Instance | Mode | Time | At most | Bound | Tour or path | Gap | Result |
+|---|---|---|---|---|---|---|---|
+| pcb3038 | tour | 0.11 s | 1 s | 136552 | 137694 | 0.84% | passed |
+| fnl4461 | tour | 0.16 s | 1 s | 181521 | 182566 | 0.58% | passed |
+| xmc10150 | tour | 0.49 s | 1 s | 27948 | 28387 | 1.57% | passed |
+| E10k.0 | tour | 0.43 s | 1 s | 71342025 | 71865826 | 0.73% | passed |
+| C10k.0 | tour | 0.57 s | 1 s | 32757451 | 33001034 | 0.74% | passed |
+| d18512 | tour | 0.82 s | 10 s | 641944 | 645238 | 0.51% | passed |
+| E31k.0 | tour | 1.64 s | 10 s | 126437853 | 127282138 | 0.67% | passed |
+| C31k.0 | tour | 1.75 s | 10 s | 59131610 | 59545390 | 0.70% | passed |
+| pla85900 | tour | 4.74 s | 10 s | 141661081 | 142382641 | 0.51% | passed |
+| E100k.0 | tour | 5.39 s | 10 s | 224274371 | 225784127 | 0.67% | passed |
+| C100k.0 | tour | 5.84 s | 10 s | 103861875 | 104617752 | 0.73% | passed |
+| pla33810 | tour | 1.72 s | 10 s | 65633155 | 66048945 | 0.63% | passed |
+| E10k.0 | fixed | 0.38 s | 1 s | 71337712 | 72147889 | 1.14% | passed |
+| E10k.0 | start | 0.39 s | 1 s | 71323224 | 72103374 | 1.09% | passed |
+| E10k.0 | free | 0.40 s | 1 s | 71308558 | 72121825 | 1.14% | passed |
+| C10k.0 | fixed | 0.46 s | 1 s | 32721396 | 33423582 | 2.15% | passed |
+| C10k.0 | start | 0.45 s | 1 s | 32589080 | 33114867 | 1.61% | passed |
+| C10k.0 | free | 0.45 s | 1 s | 32483006 | 32890476 | 1.25% | passed |
+
+**Time and memory at 1 million cities,** one core. Memory is the peak of the whole Python process:
+
+| Instance | Cities | Time | Memory |
+|---|---|---|---|
+| E100000.11 | 100,000 | 5.5 s | 74 MB |
+| C100000.11 | 100,000 | 6.1 s | 77 MB |
+| E1000000.11 | 1,000,000 | 92.5 s | 434 MB |
+| C1000000.11 | 1,000,000 | 76.2 s | 447 MB |
+
+That is slower than the 70 s in the design, but with half the memory. The docs now give these numbers.
