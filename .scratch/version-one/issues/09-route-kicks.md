@@ -6,7 +6,7 @@
 
 **Blocked by:** 07
 
-**Status:** resolved
+**Status:** ready-for-agent
 
 - [x] Route kicks pick a long edge and 1 to 3 of the 8 long edges closest to it, and reconnect them in the cheapest of 4 random ways. "Long" is defined as in section 5.
 - [x] They get at most 60% of the time, and a local kick always follows.
@@ -15,6 +15,7 @@
 - [x] In fixed-kicks mode the number of route kicks is fixed too, so results stay repeatable.
 - [x] Every route kick and its undo is checked against a full recalculation.
 - [x] On generated clustered instances of about 10,000 cities, the median excess is lower than without route kicks, and uniform instances do not get noticeably worse. The numbers are noted under `## Comments`.
+- [ ] At equal time, generated clustered instances of 10,000 cities end no further behind the prototype than rule 1 of the gate allows (0.10 points or 25% of its excess, whichever is larger).
 
 ## Comments
 
@@ -44,3 +45,15 @@
 - With exactly two long edges, a route kick changes both. The prototype needed three.
 
 The counts of evaluated moves come from counters in a scratch copy, which are not part of the code.
+
+**2026-12-24, reopened: behind the prototype on clustered cities.** Merged with ticket 08, 10 s, one core, nothing else running, prototype `d1d3fbe` with the gate's settings. Distance in % from the best of all six runs, seeds 1 / 2 / 3:
+
+| Instance | Here | Prototype |
+|---|---|---|
+| C10000.11 | 0.34 / 0.33 / 0.40 | 0.03 / 0.00 / 0.03 |
+| C10000.12 | 0.01 / 0.13 / 0.00 | 0.09 / 0.27 / 0.29 |
+| C10000.13 | 0.63 / 0.62 / 0.62 | 0.26 / 0.28 / 0.00 |
+| C10000.14 | 0.40 / 0.37 / 0.42 | 0.17 / 0.08 / 0.00 |
+| C10000.15 | 0.31 / 0.40 / 0.41 | 0.00 / 0.22 / 0.02 |
+
+The median over the instances is 0.40 against 0.08. Uniform cities are level. Here, all seeds of an instance end close together, so the search probably stays on one route. The cause is not known yet.

@@ -6,7 +6,7 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] One routine builds spanning trees on a sparse graph and moves prices by the degrees, as in section 5: up to 100 rounds, steps from one mean edge down to 1% of it.
 - [x] Price rounds take at most 20% of the budget. The number of rounds is estimated from a later round, not the first.
@@ -14,7 +14,7 @@
 - [x] The routine ends when all cities are in one place, and a test proves it.
 - [x] In fixed-kicks mode the number of price rounds is fixed too, so results stay repeatable.
 - [x] Matrices are unchanged: they get no prices.
-- [ ] On generated uniform and clustered instances of about 10,000 cities, the median excess with prices is lower than without. The numbers are noted under `## Comments`.
+- [x] On generated uniform and clustered instances of about 10,000 cities, the median excess with prices is lower than without. The numbers are noted under `## Comments`.
 - [x] Peak memory at 1 million cities is measured and noted. The prototype needed more than 1.5 GB.
 
 ## Comments
@@ -56,3 +56,14 @@ DASHING_SALESMAN_FILES="$(echo /home/robert/Projects/dashing-salesman/.scratch/t
 ```bash
 DASHING_SALESMAN_FILES="$(echo /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/tune/{E,C}10000.11.tsp)" cargo test --release --locked -p dashing-salesman --lib -- --ignored --nocapture measure_speed
 ```
+
+**2026-12-24, at equal time.** Merged with ticket 09, so route kicks are on in both versions. 10 s, one core, seed 1, nothing else running. Mean distance from the best of the compared tours, prototype included:
+
+| 10,000 cities | Without prices | With prices |
+|---|---|---|
+| E10000.11 and .12 | 0.091% | 0.002% |
+| C10000.11 to .15 | 0.323% (median 0.341%) | 0.267% (median 0.303%) |
+
+Uniform cities gain clearly. On the clustered ones, prices win on 3 of 5, which could be chance. The 20 clustered instances with fixed kicks above are the better evidence there. The gap to the prototype is tracked in ticket 09.
+
+**Share of the budget:** at 10,000 cities 19.8% of 1 s and 3.9% of 10 s. At 80,000 to 100,000 cities 20.0% of 10 s, but 32 to 44% of 1 s, because the graph and the first tree alone take that long. The gate has no 1 s runs of that size.

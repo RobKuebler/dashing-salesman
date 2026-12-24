@@ -6,7 +6,7 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The version under test is a wheel, installed in a clean environment, not a local build.
 - [x] Runs are fresh instead of skipped when `results.jsonl` already has them. Five seeds, `threads=1`, and the instances and budgets from section 11.
@@ -14,14 +14,14 @@
 - [x] Rules 1, 2 and 3 are evaluated automatically, with their exemptions, and rule 4 repeats a miss once with ten new seeds for both sides.
 - [x] Path modes can be run for the version under test and for the prototype. Until ticket 10 is done, they are reported as not available instead of failing the script.
 - [x] Only one benchmark runs at a time: a second start refuses to run while the first is going.
-- [ ] A short mode with one small instance and one short budget runs through every step in a few minutes. Its output is noted under `## Comments`.
+- [x] A short mode with one small instance and one short budget runs through every step in a few minutes. Its output is noted under `## Comments`.
 - [x] Instances and rivals are downloaded by the setup script, never committed.
 
 ## Comments
 
 **The runner** is [gate.py](../../tsp-solver/bench/gate.py). `bench.py` and its old results are unchanged. All commands run from the repository's root.
 
-The short mode (the checkbox above is open until its output is noted here):
+The short mode:
 
 ```bash
 uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist
@@ -48,3 +48,16 @@ uv run --no-project --with numpy --with pytest pytest .scratch/tsp-solver/bench/
 - Every solver gets copies of the instances, checked against `INSTANCES.sha256`.
 
 **Not covered:** LKH is not run, so it does not say how far the goals are met (ticket 12 asks for that). The check for a busy machine runs once, at the start; later only the load average of each run is recorded.
+
+**2026-12-24, short mode,** run alone at `50497ce`, about two minutes. It went through every step, the repeat included. Chrome used a quarter of a core at the start, which the script reported.
+
+| Rule | Instance | Mode | Budget | Against | New | Theirs | New, repeat | Theirs, repeat | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | pcb3038 | tour | 1 s | proto | 0.309 | 0.224 | 0.329 | 0.242 | passed |
+| 2 | pcb3038 | tour | 1 s | linkern | 0.309 | 0.272 | 0.329 | - | passed |
+| 2 | pcb3038 | tour | 1 s | fast-tsp | 0.309 | 0.250 | 0.329 | - | passed |
+| 3 | pcb3038 | fixed | 1 s | proto | - | - | - | - | not available |
+| 3 | pcb3038 | start | 1 s | proto | - | - | - | - | not available |
+| 3 | pcb3038 | free | 1 s | proto | - | - | - | - | not available |
+
+Rules 1 and 2 passed and rule 3 was not available. This is a trial of the script, not a gate result.
