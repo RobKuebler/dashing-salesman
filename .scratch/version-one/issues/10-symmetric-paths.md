@@ -6,7 +6,7 @@
 
 **Blocked by:** 08, 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Fixed start and end, fixed start with free end, and both ends free become round trips with a locked edge, a dummy city, or both, as in the table in section 5.
 - [x] No move or kick, route kicks included, removes a locked edge. The random walks of the kicks never pass through the dummy city.
@@ -14,7 +14,7 @@
 - [x] Neither the locked edge nor the dummy city appears in the returned order or cost. Paths with both ends free begin at the lower-numbered end.
 - [x] Coordinates and matrices both work, and the temporary error for symmetric paths is gone.
 - [x] In every path mode, tests check moves and undo against a full recalculation, and the search passes the quality limit from section 11 against dynamic programming.
-- [ ] Plain round trips are not slower than before: time per kick in fixed-kicks mode stays within measuring noise.
+- [x] Plain round trips are not slower than before: time per kick in fixed-kicks mode stays within measuring noise.
 
 ## Comments
 
@@ -48,4 +48,24 @@ On the first 20 clustered instances, fixed start and end was 0.15 ± 0.08 behind
 - Without prices, the dummy city has no price of its own. The prototype gave it one, but design ticket 17 found no difference.
 - The mean edge that sets the temperature and the limit for long edges leaves out the locked edge. Otherwise a dear way back would make the search accept almost anything.
 
-Not measured: the time per kick, which is the open box above, and equal time against the prototype.
+**2026-12-24, time per kick of round trips.** `aa39e64` against the merge `77e564b`, in turn on one core of an otherwise idle machine, 60,000 kicks, the fastest of three runs, in microseconds. All tours are the same. Runs of the same build differ by up to 4%, so the differences are noise:
+
+| | Before | After | Difference |
+|---|---|---|---|
+| E10000.11 | 46.35 | 45.98 | -0.8% |
+| E10000.12 | 46.97 | 46.59 | -0.8% |
+| C10000.11 | 250.79 | 248.97 | -0.7% |
+| E10000.11, 3,334 cities as a matrix | 36.44 | 36.38 | -0.2% |
+| E10000.12, as a matrix | 34.80 | 35.37 | +1.6% |
+| C10000.11, as a matrix | 41.57 | 41.56 | 0.0% |
+
+**Paths against the prototype at equal time.** 10 s each, `portcgen 10000` with seeds 41 to 80, one mode per instance. This version minus the prototype in % of the cost:
+
+| | Instances | Mean difference | Better here |
+|---|---|---|---|
+| Fixed start and end | 14 | +0.04 ± 0.10 | 7 |
+| Fixed start | 13 | +0.04 ± 0.09 | 8 |
+| Both ends free | 13 | -0.03 ± 0.06 | 10 |
+| All | 40 | +0.02 ± 0.05 | 25 |
+
+Paths at equal time were only compared on clustered cities. Uniform ones follow with the gate in ticket 12.
