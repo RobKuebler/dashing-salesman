@@ -28,6 +28,15 @@ import dashing_salesman as ds
 def test_ctrl_c_interrupts_promptly(cities, path, method, arguments):
     xy = np.random.default_rng(0).random((cities, 2))
     instance = ds.Instance.from_coordinates(xy, path=path)
+    check_ctrl_c_interrupts(instance, method, arguments)
+
+
+def test_ctrl_c_interrupts_the_lower_bound_of_a_matrix():
+    costs = np.random.default_rng(0).random((3_000, 3_000))
+    check_ctrl_c_interrupts(ds.Instance.from_matrix(costs), "lower_bound", [])
+
+
+def check_ctrl_c_interrupts(instance, method, arguments):
     # Python leaves Ctrl-C ignored if its parent did, like a shell's background jobs.
     signal.signal(signal.SIGINT, signal.default_int_handler)
     # The timer can only fire if the call has released the GIL.

@@ -7,6 +7,7 @@ use crate::error::{Error, check_stop};
 use crate::hilbert_curve::along_hilbert_curve;
 use crate::instance::{EndpointMode, Instance};
 use crate::kd_tree::{KdTree, PricedKdTree, QUADRANTS};
+use crate::matrix_lower_bound::for_matrix;
 
 /// How many of its nearest cities a city gets an edge to in the sparse graph.
 const NEAREST: usize = 8;
@@ -16,6 +17,10 @@ const ROUNDS: usize = 100;
 /// By which factor the steps shrink from round to round. After all rounds, that makes 0.3%. It is
 /// written out because calculating it could give a slightly different number on another machine.
 const SHRINK: f64 = 0.943_563_673_557_572_3;
+/// Asymmetric instances gain much more from further rounds.
+const ROUNDS_WITH_DIRECTIONS: usize = 1_000;
+/// Also makes 0.3% after all rounds.
+const SHRINK_WITH_DIRECTIONS: f64 = 0.994_207_697_455_527_6;
 /// How fast the prices of whole clusters move, compared with those of single cities.
 const CLUSTER_WEIGHT: f64 = 0.2;
 
@@ -23,25 +28,23 @@ impl Instance {
     /// Calculates a cost that no tour or path of this instance can beat. The same instance always
     /// gives the same result.
     ///
-    /// It takes about 6 seconds per 100,000 cities. Even an optimal tour is typically 0.5 to 0.9%
-    /// above the lower bound, on some instances more. If the cities lie along a line or in a long,
-    /// narrow strip, the bound can be as low as half the optimum.
-    ///
-    /// Instances from a matrix do not work yet.
+    /// It takes about 6 seconds per 100,000 cities given as coordinates. For a matrix, the time grows
+    /// with the square of the number of cities, and asymmetric instances take longer. Even an optimal
+    /// tour is typically 0.5 to 0.9% above the lower bound, on some instances more. If the cities lie
+    /// along a line or in a long, narrow strip, the bound can be as low as half the optimum.
     pub fn lower_bound(&self, stop: &AtomicBool) -> Result<f64, Error> {
         check_stop(stop)?;
         match &self.costs {
-            AnyCosts::Euclidean(costs) => lower_bound(costs, self.endpoints, stop),
-            AnyCosts::Rounded(costs) => lower_bound(costs, self.endpoints, stop),
-            AnyCosts::RoundedUp(costs) => lower_bound(costs, self.endpoints, stop),
-            AnyCosts::Symmetric(_) | AnyCosts::Asymmetric(_) => Err(Error::Invalid(
-                "lower_bound cannot handle instances from a matrix yet".into(),
-            )),
+            AnyCosts::Euclidean(costs) => for_coordinates(costs, self.endpoints, stop),
+            AnyCosts::Rounded(costs) => for_coordinates(costs, self.endpoints, stop),
+            AnyCosts::RoundedUp(costs) => for_coordinates(costs, self.endpoints, stop),
+            AnyCosts::Symmetric(costs) => for_matrix(costs, self.endpoints, stop),
+            AnyCosts::Asymmetric(costs) => for_matrix(costs, self.endpoints, stop),
         }
     }
 }
 
-fn lower_bound<R: Rounding>(
+fn for_coordinates<R: Rounding>(
     costs: &Coordinates<R>,
     endpoints: EndpointMode,
     stop: &AtomicBool,
@@ -55,7 +58,7 @@ fn lower_bound<R: Rounding>(
     let order = along_hilbert_curve(&costs.xy);
     let costs = &costs.renumbered(&order);
     let near = &KdTree::new(&costs.xy);
-    let check = Check { costs, near, stop };
+    let check = NearCheck { costs, near, stop };
     let endpoints = endpoints.renumbered(&order);
     let mut graph = SparseGraph::closed_for(endpoints, costs.cities());
     add_all(&mut graph, costs, pairs_nearby(near, costs.cities(), stop)?);
@@ -63,28 +66,45 @@ fn lower_bound<R: Rounding>(
     // If the prices turn out bad, this bound can be the better one. It also joins the graph if it
     // consists of several parts.
     let without_prices = check.bound(&mut graph, endpoints, &vec![0.0; costs.cities()])?;
-    let mut rounds = PriceRounds::new(&mut graph);
-    let mut step = rounds.mean_edge;
-    // If all cities are in one place, there is nothing to find, and all steps would be 0.
-    if step <= 0.0 {
-        return Ok(without_prices);
+    let rounds = PriceRounds::new(&mut graph);
+    let step = rounds.mean_edge;
+    let with_prices = improved(&check, &mut graph, endpoints, rounds, step)?;
+    Ok(without_prices.max(with_prices))
+}
+
+/// The bound after all price rounds, if the first one moves the prices by `first_step`. It is 0 if
+/// there is no such step.
+pub(crate) fn improved<K: Check>(
+    check: &K,
+    graph: &mut SparseGraph,
+    endpoints: EndpointMode,
+    mut rounds: PriceRounds,
+    first_step: f64,
+) -> Result<f64, Error> {
+    // If all cities are in one place or all costs are the same, there is nothing to find.
+    if first_step <= 0.0 {
+        return Ok(0.0);
     }
+    let (count, shrink) = if graph.has_directions() {
+        (ROUNDS_WITH_DIRECTIONS, SHRINK_WITH_DIRECTIONS)
+    } else {
+        (ROUNDS, SHRINK)
+    };
     let clusters = Clusters::new(&rounds.tree);
-    for round in 0..ROUNDS {
-        check_stop(stop)?;
-        if round == ROUNDS / 2 {
+    let mut step = first_step;
+    for round in 0..count {
+        check_stop(check.stop())?;
+        if round == count / 2 {
             // The other half can then adapt to edges that the graph lacks.
             let tree = graph.cheapest_tree(&rounds.best);
-            add_all(&mut graph, costs, check.missing(&tree, &rounds.best)?);
-            rounds.go_on_from_best(&mut graph);
+            add_all(graph, check.costs(), check.missing(&tree, &rounds.best)?);
+            rounds.go_on_from_best(graph);
         }
-        let share = step / rounds.mean_edge;
-        clusters.move_prices(&mut rounds, share);
-        rounds.next(&mut graph, step);
-        step *= SHRINK;
+        clusters.move_prices(&mut rounds, step / first_step);
+        rounds.next(graph, step);
+        step *= shrink;
     }
-    let with_prices = check.bound(&mut graph, endpoints, &rounds.best)?;
-    Ok(without_prices.max(with_prices))
+    check.bound(graph, endpoints, &rounds.best)
 }
 
 /// The edges for the sparse graph. Many appear twice.
@@ -105,9 +125,11 @@ fn pairs_nearby(near: &KdTree, cities: usize, stop: &AtomicBool) -> Result<Vec<[
 }
 
 /// Adds edges that the graph does not have yet. `pairs` may hold an edge more than once.
-fn add_all<C: Costs>(graph: &mut SparseGraph, costs: &C, mut pairs: Vec<[u32; 2]>) {
-    for pair in &mut pairs {
-        pair.sort_unstable();
+pub(crate) fn add_all<C: Costs>(graph: &mut SparseGraph, costs: &C, mut pairs: Vec<[u32; 2]>) {
+    if !graph.has_directions() {
+        for pair in &mut pairs {
+            pair.sort_unstable();
+        }
     }
     pairs.sort_unstable();
     pairs.dedup();
@@ -121,8 +143,8 @@ fn add_all<C: Costs>(graph: &mut SparseGraph, costs: &C, mut pairs: Vec<[u32; 2]
 /// Two parts are joined by letting the first city of one, with all that it took in before, point to
 /// the first city of the other. So listing each city with everything that points to it, in the order
 /// in which it joined, gives such a list.
-struct PartList {
-    cities: Vec<u32>,
+pub(crate) struct PartList {
+    pub(crate) cities: Vec<u32>,
     /// Where each city is in `cities`.
     places: Vec<u32>,
     /// How many cities the part of each city had when another one took it in, or at the end.
@@ -130,7 +152,7 @@ struct PartList {
 }
 
 impl PartList {
-    fn new(tree: &Tree) -> Self {
+    pub(crate) fn new(tree: &Tree) -> Self {
         const NONE: u32 = u32::MAX;
         let all = tree.up.len();
         let mut dearest_first: Vec<_> = (0..all as u32).collect();
@@ -219,51 +241,213 @@ impl Clusters {
     /// right before [`PriceRounds::next`]. `share` is how large the steps still are, compared with
     /// the first round.
     fn move_prices(&self, rounds: &mut PriceRounds, share: f64) {
-        let cities = self.list.cities.iter().map(|&city| city as usize);
-        // The edges too many of all cities before each place.
-        let mut before = Vec::with_capacity(cities.len() + 1);
-        let mut sum = 0.0;
-        before.push(sum);
-        for city in cities.clone() {
-            sum += smoothed(rounds.tree.degrees[city], rounds.degrees_before[city]) - 2.0;
+        let cities = self.list.cities.len();
+        // Prices for leaving and for entering, if they are separate, are moved one after the other.
+        let kinds = rounds.prices.len() / cities;
+        for kind in 0..kinds {
+            let ends = self.list.cities.iter();
+            let ends = ends.map(|&city| kind * cities + city as usize);
+            // The edges too many of all cities before each place.
+            let mut before = Vec::with_capacity(cities + 1);
+            let mut sum = 0.0;
             before.push(sum);
-        }
-        // How much more the prices move from each place on than before it.
-        let mut moves = vec![0.0; before.len()];
-        for (distance, Range { start, end }) in &self.parts {
-            let (start, end) = (*start as usize, *end as usize);
-            // Without this limit, large areas that are no clusters would add up to huge steps.
-            let degree = (before[end] - before[start]).clamp(-1.0, 1.0);
-            let step = share * CLUSTER_WEIGHT * distance * degree;
-            moves[start] += step;
-            moves[end] -= step;
-        }
-        let mut step = 0.0;
-        for (city, change) in cities.zip(moves) {
-            step += change;
-            rounds.prices[city] += step;
+            for end in ends.clone() {
+                sum += smoothed(rounds.tree.degrees[end], rounds.degrees_before[end])
+                    - 2.0 / kinds as f64;
+                before.push(sum);
+            }
+            // How much more the prices move from each place on than before it.
+            let mut moves = vec![0.0; before.len()];
+            for (distance, Range { start, end }) in &self.parts {
+                let (start, end) = (*start as usize, *end as usize);
+                // Without this limit, large areas that are no clusters would add up to huge steps.
+                let degree = (before[end] - before[start]).clamp(-1.0, 1.0);
+                let step = share * CLUSTER_WEIGHT * distance * degree;
+                moves[start] += step;
+                moves[end] -= step;
+            }
+            let mut step = 0.0;
+            for (end, change) in ends.zip(moves) {
+                step += change;
+                rounds.prices[end] += step;
+            }
         }
     }
 }
 
 /// Turns trees on the sparse graph into lower bounds for the whole instance.
-pub(crate) struct Check<'a, R> {
+pub(crate) trait Check {
+    type Costs: Costs;
+
+    fn costs(&self) -> &Self::Costs;
+
+    /// Whether all costs are whole numbers.
+    fn whole(&self) -> bool;
+
+    fn stop(&self) -> &AtomicBool;
+
+    /// Edges that are not in the graph and would make the tree cheaper. If there are none, no
+    /// spanning tree of the instance is cheaper with these prices.
+    ///
+    /// It need not name all of them, only at least one if there are any. It has to compare the
+    /// numbers that [`SparseGraph::cheapest_tree`] works with, down to the last digit. If the graph is
+    /// not connected, this also finds edges between its parts.
+    fn missing(&self, tree: &Tree, prices: &[f64]) -> Result<Vec<[u32; 2]>, Error>;
+
+    /// The lower bound that these prices give. Adds the edges to the graph that it lacks.
+    fn bound(
+        &self,
+        graph: &mut SparseGraph,
+        endpoints: EndpointMode,
+        prices: &[f64],
+    ) -> Result<f64, Error> {
+        loop {
+            check_stop(self.stop())?;
+            let tree = graph.cheapest_tree(prices);
+            let missing = self.missing(&tree, prices)?;
+            if missing.is_empty() {
+                return Ok(self.bound_from(&tree, endpoints, prices));
+            }
+            add_all(graph, self.costs(), missing);
+        }
+    }
+
+    /// The lower bound from a tree without [missing](Self::missing) edges.
+    ///
+    /// Without rounding, it would be the priced cost of the tree and of what closes it, minus what the
+    /// prices add to every tour. That is twice their sum, or once if leaving and entering a city have
+    /// separate prices. In that case, "edges at the city" below means those that leave it for the one
+    /// price, and those that enter it for the other.
+    ///
+    /// Three things can make the calculated number too large. `size` is the cost of the chosen edges
+    /// plus the sum of |price| * (edges at the city + 2), `eps` is 2^-52, and terms with `eps` squared
+    /// are left out.
+    ///
+    /// 1. Priced costs are rounded. The tree is the cheapest one under exactly these rounded numbers,
+    ///    because the check compares the same ones. So the edges of any trip can be paired with those of
+    ///    the tree and its closing such that each is at least as dear, rounded. Rounding changes one
+    ///    by at most `eps` * (cost + |price a| + |price b|). Over both sides, that makes at most
+    ///    `eps` * (`size` + cost of the trip).
+    /// 2. Adding up `cities` numbers one after the other is off by at most `cities` * `eps` / 2 times
+    ///    the sum of their absolute values, and twice that for separate prices. The priced costs and
+    ///    what the prices add to a tour make up at most `size`.
+    /// 3. What other methods report as the cost of a trip is such a sum too, and at most
+    ///    `cities` * `eps` / 2 times the cost of the trip too low.
+    ///
+    /// The margin is 16 * (`cities` + 1) * `eps` * `size`. That is more than all three together if the
+    /// trip costs at most 20 times `size`. If it costs more, the bound is far below it anyway, because
+    /// it is hardly above `size`.
+    ///
+    /// The costs themselves count as they are calculated, because that is what trips are made of.
+    /// If they are whole numbers, so is the cost of every trip, and the bound may be rounded up.
+    fn bound_from(&self, tree: &Tree, endpoints: EndpointMode, prices: &[f64]) -> f64 {
+        let in_graph = tree.closing.expect("the graph is closed for trips");
+        let cities = self.costs().cities();
+        let (closing, ends) = match endpoints {
+            // The graph may lack an edge that is cheaper here, so this looks at all of them.
+            EndpointMode::RoundTrip => {
+                let [a, b] = in_graph.map(|end| self.edge_to_close(end as usize % cities, prices));
+                if a.0 >= b.0 { a } else { b }
+            }
+            _ => {
+                let [a, b] = in_graph.map(|end| prices[end as usize]);
+                (a + b, in_graph)
+            }
+        };
+        let mut degrees = tree.degrees.clone();
+        for end in in_graph {
+            degrees[end as usize] -= 1;
+        }
+        for end in ends {
+            degrees[end as usize] += 1;
+        }
+
+        // The city that all others joined has no edge of its own.
+        let edges = tree.link.iter().filter(|cost| cost.is_finite());
+        let priced = edges.sum::<f64>() + closing;
+        let in_tours = if Self::Costs::SYMMETRIC { 2.0 } else { 1.0 };
+        let value = priced - in_tours * prices.iter().sum::<f64>();
+
+        let prices_and_degrees = || prices.iter().zip(degrees.iter().map(|&d| f64::from(d)));
+        let cost = priced - prices_and_degrees().map(|(p, d)| p * d).sum::<f64>();
+        let size = cost
+            + prices_and_degrees()
+                .map(|(p, d)| p.abs() * (d + 2.0))
+                .sum::<f64>();
+        let margin = 16.0 * (cities + 1) as f64 * f64::EPSILON * size;
+        let bound = value - margin;
+        match bound > 0.0 {
+            true if self.whole() => bound.ceil(),
+            true => bound,
+            // Also if the largest possible costs have led to infinite numbers.
+            false => 0.0,
+        }
+    }
+
+    /// The dearer one of the two cheapest edges on which a tour could pass through a city, out of all
+    /// edges there are: what it costs with prices, and its ends. In symmetric instances, this is the
+    /// second cheapest edge at the city. See [`Tree::closing`].
+    fn edge_to_close(&self, city: usize, prices: &[f64]) -> (f64, [u32; 2]) {
+        let costs = self.costs();
+        let cities = costs.cities();
+        // Where the prices for entering begin.
+        let entering = prices.len() - cities;
+        let priced = |from: usize, to: usize| {
+            let to_end = entering + to;
+            let priced = costs.cost(from, to) + (prices[from] + prices[to_end]);
+            (priced, [from as u32, to_end as u32])
+        };
+        // The two cheapest ones that leave the city, and the two that enter it.
+        let mut cheapest = [[(f64::INFINITY, [0; 2]); 2]; 2];
+        for other in (0..cities).filter(|&other| other != city) {
+            let both = [priced(city, other), priced(other, city)];
+            for (cheapest, edge) in cheapest.iter_mut().zip(both) {
+                if edge.0 < cheapest[0].0 {
+                    *cheapest = [edge, cheapest[0]];
+                } else if edge.0 < cheapest[1].0 {
+                    cheapest[1] = edge;
+                }
+            }
+        }
+        let [leaving, entering_it] = cheapest;
+        let pairs = leaving
+            .iter()
+            .flat_map(|a| entering_it.iter().map(move |b| (a, b)));
+        // A tour comes from another city than it goes on to.
+        let pairs = pairs.filter(|(a, b)| a.1[1] as usize != entering + b.1[0] as usize);
+        let dearer = pairs.map(|(a, b)| if a.0 >= b.0 { *a } else { *b });
+        let cheapest = dearer.min_by(|a, b| a.0.total_cmp(&b.0));
+        cheapest.expect("there are at least 3 cities")
+    }
+}
+
+/// The check for coordinates, with a k-d tree.
+pub(crate) struct NearCheck<'a, R> {
     pub(crate) costs: &'a Coordinates<R>,
     pub(crate) near: &'a KdTree,
     pub(crate) stop: &'a AtomicBool,
 }
 
-impl<R: Rounding> Check<'_, R> {
-    /// Edges that are not in the graph and would make the tree cheaper. If there are none, no
-    /// spanning tree of the instance is cheaper with these prices.
-    ///
+impl<R: Rounding> Check for NearCheck<'_, R> {
+    type Costs = Coordinates<R>;
+
+    fn costs(&self) -> &Self::Costs {
+        self.costs
+    }
+
+    fn whole(&self) -> bool {
+        R::WHOLE
+    }
+
+    fn stop(&self) -> &AtomicBool {
+        self.stop
+    }
+
     /// Any two cities were in different parts until one edge joined these, which is also the dearest
     /// edge on the way between the two in the tree. So their own edge would have to be cheaper than
     /// that one. For each pair, this looks from the city in the part that was taken in, which is never
     /// the larger one. That takes at most cities * log2(cities) searches.
-    ///
-    /// If the graph is not connected, this also finds edges between its parts.
-    pub(crate) fn missing(&self, tree: &Tree, prices: &[f64]) -> Result<Vec<[u32; 2]>, Error> {
+    fn missing(&self, tree: &Tree, prices: &[f64]) -> Result<Vec<[u32; 2]>, Error> {
         let list = PartList::new(tree);
         let near = PricedKdTree::new(self.near, prices, &list.places);
         let mut missing = Vec::new();
@@ -280,107 +464,5 @@ impl<R: Rounding> Check<'_, R> {
             }
         }
         Ok(missing)
-    }
-
-    /// The lower bound that these prices give. Adds the edges to the graph that it lacks.
-    pub(crate) fn bound(
-        &self,
-        graph: &mut SparseGraph,
-        endpoints: EndpointMode,
-        prices: &[f64],
-    ) -> Result<f64, Error> {
-        loop {
-            check_stop(self.stop)?;
-            let tree = graph.cheapest_tree(prices);
-            let missing = self.missing(&tree, prices)?;
-            if missing.is_empty() {
-                return Ok(self.bound_from(&tree, endpoints, prices));
-            }
-            add_all(graph, self.costs, missing);
-        }
-    }
-
-    /// The lower bound from a tree without [missing](Self::missing) edges.
-    ///
-    /// Without rounding, it would be the priced cost of the tree and of what closes it, minus twice
-    /// the sum of the prices. Three things can make the calculated number too large. `size` is the
-    /// cost of the chosen edges plus the sum of |price| * (edges at the city + 2), `eps` is 2^-52, and
-    /// terms with `eps` squared are left out.
-    ///
-    /// 1. Priced costs are rounded. The tree is the cheapest one under exactly these rounded numbers,
-    ///    because the check compares the same ones. So the edges of any trip can be paired with those of
-    ///    the tree and its closing such that each is at least as dear, rounded. Rounding changes one
-    ///    by at most `eps` * (cost + |price a| + |price b|). Over both sides, that makes at most
-    ///    `eps` * (`size` + cost of the trip).
-    /// 2. Adding up `cities` numbers one after the other is off by at most `cities` * `eps` / 2 times
-    ///    the sum of their absolute values. The priced costs and twice the prices make up at most
-    ///    `size`.
-    /// 3. What other methods report as the cost of a trip is such a sum too, and at most
-    ///    `cities` * `eps` / 2 times the cost of the trip too low.
-    ///
-    /// The margin is 16 * (`cities` + 1) * `eps` * `size`. That is more than all three together if the
-    /// trip costs at most 20 times `size`. If it costs more, the bound is far below it anyway, because
-    /// it is hardly above `size`.
-    ///
-    /// The costs themselves count as they are calculated, because that is what trips are made of.
-    /// If they are whole numbers, so is the cost of every trip, and the bound may be rounded up.
-    fn bound_from(&self, tree: &Tree, endpoints: EndpointMode, prices: &[f64]) -> f64 {
-        let in_graph = tree.closing.expect("the graph is closed for trips");
-        let (closing, ends) = match endpoints {
-            // The graph may lack the second cheapest edge of a city, so this looks at all of them.
-            EndpointMode::RoundTrip => {
-                let [a, b] = in_graph.map(|city| self.second_cheapest_edge(city, prices));
-                if a.0 >= b.0 { a } else { b }
-            }
-            _ => {
-                let [a, b] = in_graph.map(|city| prices[city as usize]);
-                (a + b, in_graph)
-            }
-        };
-        let mut degrees = tree.degrees.clone();
-        for city in in_graph {
-            degrees[city as usize] -= 1;
-        }
-        for city in ends {
-            degrees[city as usize] += 1;
-        }
-
-        // The city that all others joined has no edge of its own.
-        let edges = tree.link.iter().filter(|cost| cost.is_finite());
-        let priced = edges.sum::<f64>() + closing;
-        let value = priced - 2.0 * prices.iter().sum::<f64>();
-
-        let prices_and_degrees = || prices.iter().zip(degrees.iter().map(|&d| f64::from(d)));
-        let cost = priced - prices_and_degrees().map(|(p, d)| p * d).sum::<f64>();
-        let size = cost
-            + prices_and_degrees()
-                .map(|(p, d)| p.abs() * (d + 2.0))
-                .sum::<f64>();
-        let margin = 16.0 * (prices.len() + 1) as f64 * f64::EPSILON * size;
-        let bound = value - margin;
-        // Also turns -0 into 0.
-        if bound <= 0.0 {
-            0.0
-        } else if R::WHOLE {
-            bound.ceil()
-        } else {
-            bound
-        }
-    }
-
-    /// The second cheapest edge at a city with prices, out of all edges there are, and what it costs.
-    fn second_cheapest_edge(&self, city: u32, prices: &[f64]) -> (f64, [u32; 2]) {
-        let mut cheapest = [(f64::INFINITY, city); 2];
-        for other in (0..prices.len() as u32).filter(|&other| other != city) {
-            let [a, b] = [city, other].map(|city| city as usize);
-            let priced = self.costs.cost(a, b) + (prices[a] + prices[b]);
-            if priced < cheapest[0].0 {
-                cheapest = [(priced, other), cheapest[0]];
-            } else if priced < cheapest[1].0 {
-                cheapest[1] = (priced, other);
-            }
-        }
-        let (priced, other) = cheapest[1];
-        (priced, [city, other])
     }
 }

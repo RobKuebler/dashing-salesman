@@ -101,6 +101,16 @@ pub(crate) fn rounds_left(done: usize, per_round: Duration, time_left: Duration)
     fit.saturating_sub(AFTERWARDS).min(ROUNDS - done)
 }
 
+/// Shifts the prices for leaving and entering an asymmetric instance's cities so that both have the
+/// same mean. That changes nothing about any tour, path or tree, but keeps the prices small.
+pub(crate) fn center(prices: &mut [f64]) {
+    let (leaving, entering) = prices.split_at_mut(prices.len() / 2);
+    let difference = leaving.iter().sum::<f64>() - entering.iter().sum::<f64>();
+    let shift = difference / (2 * leaving.len()) as f64;
+    leaving.iter_mut().for_each(|price| *price -= shift);
+    entering.iter_mut().for_each(|price| *price += shift);
+}
+
 /// Improves the prices round by round. Each one moves them and builds the next tree.
 pub(crate) struct PriceRounds {
     /// The prices of `tree`.
@@ -129,11 +139,19 @@ impl PriceRounds {
             prices[dummy] = real.iter().copied().fold(0.0, f64::max);
             cost = Some(real.iter().sum::<f64>());
         }
+        let mut rounds = Self::starting_from(graph, prices);
+        if let Some(cost) = cost {
+            rounds.mean_edge = cost / graph.cities as f64;
+        }
+        rounds
+    }
+
+    pub(crate) fn starting_from(graph: &mut SparseGraph, prices: Vec<f64>) -> Self {
         let tree = graph.cheapest_tree(&prices);
         Self {
-            mean_edge: cost.unwrap_or(tree.value) / graph.cities as f64,
+            mean_edge: tree.value / graph.cities as f64,
             // The degree at which a price stays as it is.
-            degrees_before: vec![2; graph.cities],
+            degrees_before: vec![graph.degree_in_tours(); prices.len()],
             best: prices.clone(),
             best_value: tree.value,
             prices,
@@ -147,9 +165,14 @@ impl PriceRounds {
             let degree = &mut self.tree.degrees[dummy];
             *degree = DUMMY_DEGREE.min(*degree);
         }
+        let in_tours = f64::from(graph.degree_in_tours());
         let degrees = self.tree.degrees.iter().zip(&self.degrees_before);
         for (price, (&last, &before)) in self.prices.iter_mut().zip(degrees) {
-            *price += step * (smoothed(last, before) - 2.0);
+            *price += step * (smoothed(last, before) - in_tours);
+        }
+        if graph.has_directions() {
+            // Otherwise the two kinds of prices could drift apart without end.
+            center(&mut self.prices);
         }
         let tree = graph.cheapest_tree(&self.prices);
         self.degrees_before = std::mem::replace(&mut self.tree, tree).degrees;
@@ -175,8 +198,16 @@ pub(crate) fn smoothed(last: u32, before: u32) -> f64 {
 }
 
 /// A few edges per city, instead of all pairs.
+///
+/// If the instance is asymmetric, leaving and entering a city have separate prices. Then there are
+/// twice as many prices as cities, first those for leaving. Degrees are counted separately too, in
+/// the same order. An edge from `a` to `b` then has the ends `a` and `b` + number of cities. So an
+/// end always says which price and which degree is meant.
 pub(crate) struct SparseGraph {
     cities: usize,
+    /// The end of an edge into city 0: the number of cities if leaving and entering are separate, or
+    /// 0 if not.
+    entering: u32,
     edges: Vec<Edge>,
     /// The locked edge is part of every tree, and not among `edges`.
     locked: Option<[u32; 2]>,
@@ -197,22 +228,25 @@ pub(crate) struct Tree {
     /// What the tree costs with prices, minus what the prices add to every tour. On a sparse graph,
     /// this is no lower bound.
     pub(crate) value: f64,
-    /// How many edges each city has in the tree, including `closing`.
+    /// How many edges each city has in the tree, including `closing`. An edge that joins two cities
+    /// of an asymmetric instance leaves one and enters the other.
     pub(crate) degrees: Vec<u32>,
     /// This and `link` say how the parts grew together: the first city of a part points to the one
     /// of the part that took it in. That may be a different edge than the one that joined them.
     pub(crate) up: Vec<u32>,
     /// The priced cost of the edge that joined them. It never falls on the way up.
     pub(crate) link: Vec<f64>,
-    /// What every trip has on top of a spanning tree, if the graph is closed for trips, as the cities
+    /// What every trip has on top of a spanning tree, if the graph is closed for trips, as the ends
     /// that get one more edge each.
     ///
     /// - A round trip is a path through all cities and one more edge. Whatever city one looks at, the
     ///   dearer one of its two edges can be that edge, and it costs at least as much as the second
     ///   cheapest edge there. So this is the dearest one among the second cheapest edges of all
-    ///   cities.
+    ///   cities. In asymmetric instances, a tour enters the city from one city and leaves it to
+    ///   another, so it takes the cheapest two such edges instead.
     /// - A path has only one edge at its ends, so prices add less to it than to a round trip. These
-    ///   are its ends, or the ones with the lowest prices if they are free.
+    ///   are its ends, or the ones with the lowest prices if they are free. In asymmetric instances,
+    ///   it is the price for leaving the last city and the one for entering the first.
     pub(crate) closing: Option<[u32; 2]>,
 }
 
@@ -235,6 +269,7 @@ impl SparseGraph {
     pub(crate) fn new(cities: usize) -> Self {
         Self {
             cities,
+            entering: 0,
             edges: Vec::new(),
             locked: None,
             dummy: None,
@@ -248,6 +283,66 @@ impl SparseGraph {
         Self {
             closed_for: Some(endpoints),
             ..Self::new(cities)
+        }
+    }
+
+    /// The same with separate prices for leaving and entering a city.
+    pub(crate) fn with_directions(self) -> Self {
+        Self {
+            entering: self.cities as u32,
+            ..self
+        }
+    }
+
+    pub(crate) fn has_directions(&self) -> bool {
+        self.entering > 0
+    }
+
+    /// How many edges a tour has at each city, or how many that leave it and how many that enter it.
+    pub(crate) fn degree_in_tours(&self) -> u32 {
+        if self.has_directions() { 1 } else { 2 }
+    }
+
+    /// The cities that an edge with these ends joins.
+    #[inline]
+    fn joined_by(&self, [a, b]: [u32; 2]) -> [u32; 2] {
+        [a, b - self.entering]
+    }
+
+    /// How much dearer a further edge typically is than the cheapest one at a city, with prices. What
+    /// every tour has to pay at a city does not count. Neither does the dearest tenth of the cities,
+    /// so that a few missing connections change nothing.
+    ///
+    /// Zero if that gives nothing to go by.
+    pub(crate) fn typical_detour(&self, prices: &[f64]) -> f64 {
+        /// Up to which edge.
+        const FURTHER: usize = 5;
+        let mut cheapest = vec![[f64::INFINITY; FURTHER]; prices.len()];
+        for edge in &self.edges {
+            let [a, b] = edge.ends.map(|end| end as usize);
+            let priced = edge.cost + (prices[a] + prices[b]);
+            for end in [a, b] {
+                let place = cheapest[end].partition_point(|&other| other <= priced);
+                if place < FURTHER {
+                    cheapest[end][place..].rotate_right(1);
+                    cheapest[end][place] = priced;
+                }
+            }
+        }
+        let mut detours: Vec<_> = cheapest
+            .iter()
+            .filter_map(|edges| {
+                let last = edges.iter().rfind(|cost| cost.is_finite())?;
+                Some(last - edges[0])
+            })
+            .collect();
+        detours.sort_unstable_by(f64::total_cmp);
+        let mean = |detours: &[f64]| detours.iter().sum::<f64>() / detours.len().max(1) as f64;
+        let without_dearest = mean(&detours[..detours.len() * 9 / 10]);
+        if without_dearest > 0.0 {
+            without_dearest
+        } else {
+            mean(&detours)
         }
     }
 
@@ -298,14 +393,31 @@ impl SparseGraph {
         Ok(Some(graph))
     }
 
-    /// Adds an edge that is not in the graph yet.
+    /// Adds an edge that is not in the graph yet, from `a` to `b` if directions matter.
     pub(crate) fn add<C: Costs>(&mut self, costs: &C, a: usize, b: usize) {
         let cost = costs.cost(a, b);
         self.edges.push(Edge {
             priced: cost,
             cost,
-            ends: [a as u32, b as u32],
+            ends: [a as u32, b as u32 + self.entering],
         });
+    }
+
+    /// Leaves only the pairs of cities between which the graph has no edge yet.
+    pub(crate) fn remove_known(&self, pairs: &mut Vec<[u32; 2]>) {
+        let comparable = |[a, b]: [u32; 2]| {
+            if self.has_directions() {
+                [a, b]
+            } else {
+                [a.min(b), a.max(b)]
+            }
+        };
+        let known = self.edges.iter();
+        let mut known: Vec<_> = known
+            .map(|edge| comparable(self.joined_by(edge.ends)))
+            .collect();
+        known.sort_unstable();
+        pairs.retain(|&pair| known.binary_search(&comparable(pair)).is_err());
     }
 
     pub(crate) fn cheapest_tree(&mut self, prices: &[f64]) -> Tree {
@@ -316,8 +428,8 @@ impl SparseGraph {
         self.edges
             .sort_unstable_by(|a, b| a.priced.total_cmp(&b.priced));
         let mut tree = Tree {
-            value: -2.0 * prices.iter().sum::<f64>(),
-            degrees: vec![0; self.cities],
+            value: -f64::from(self.degree_in_tours()) * prices.iter().sum::<f64>(),
+            degrees: vec![0; prices.len()],
             up: (0..self.cities as u32).collect(),
             link: vec![f64::INFINITY; self.cities],
             closing: None,
@@ -335,7 +447,9 @@ impl SparseGraph {
             }
         }
         for edge in &self.edges {
-            let [mut small, mut large] = edge.ends.map(|city| tree.first_of_part(city));
+            let [mut small, mut large] = self
+                .joined_by(edge.ends)
+                .map(|city| tree.first_of_part(city));
             if small == large {
                 continue;
             }
@@ -346,8 +460,8 @@ impl SparseGraph {
             tree.up[small] = large as u32;
             tree.link[small] = edge.priced;
             sizes[large] += sizes[small];
-            for city in edge.ends {
-                tree.degrees[city as usize] += 1;
+            for end in edge.ends {
+                tree.degrees[end as usize] += 1;
             }
             tree.value += edge.priced;
         }
@@ -359,46 +473,66 @@ impl SparseGraph {
 
     /// Adds [`Tree::closing`]. The edges have to be sorted.
     fn close(&self, tree: &mut Tree, endpoints: EndpointMode, prices: &[f64]) {
-        let lowest = |other_than: Option<usize>| {
-            (0..prices.len())
-                .filter(|&city| Some(city) != other_than)
-                .min_by(|&a, &b| prices[a].total_cmp(&prices[b]))
-                .expect("paths have at least 2 cities")
-        };
-        let priced_ends = |ends: [usize; 2]| {
-            let [a, b] = ends.map(|city| prices[city]);
-            (ends.map(|city| city as u32), a + b)
-        };
         let (ends, cost) = match endpoints {
             EndpointMode::RoundTrip => {
-                let edge = self.last_second_edge();
+                let edge = self.last_edge_to_close();
                 (edge.ends, edge.priced)
             }
-            EndpointMode::FixedStartAndEnd { start, end } => priced_ends([start, end]),
-            EndpointMode::FixedStart { start } => priced_ends([start, lowest(Some(start))]),
-            EndpointMode::FreeEnds => {
-                let first = lowest(None);
-                priced_ends([first, lowest(Some(first))])
-            }
+            _ => self.ends_of_path(endpoints, prices),
         };
         tree.value += cost;
-        for city in ends {
-            tree.degrees[city as usize] += 1;
+        for end in ends {
+            tree.degrees[end as usize] += 1;
         }
         tree.closing = Some(ends);
     }
 
-    /// The first edge, in sorted order, after which every city has two.
-    fn last_second_edge(&self) -> &Edge {
-        let mut degrees = vec![0u8; self.cities];
+    /// Where a path leaves out an edge, so that prices add the least to the others, and what the
+    /// prices there add up to: at its last and its first city.
+    pub(crate) fn ends_of_path(&self, endpoints: EndpointMode, prices: &[f64]) -> ([u32; 2], f64) {
+        let first = self.entering as usize;
+        let [leaving, entering] = [&prices[..self.cities], &prices[first..]];
+        let lowest = |prices: &[f64], other_than: Option<usize>| {
+            (0..self.cities)
+                .filter(|&city| Some(city) != other_than)
+                .min_by(|&a, &b| prices[a].total_cmp(&prices[b]))
+                .expect("paths have at least 2 cities")
+        };
+        let sum = |[last, first]: [usize; 2]| leaving[last] + entering[first];
+        let cities = match endpoints {
+            EndpointMode::RoundTrip => unreachable!("tours have no ends"),
+            EndpointMode::FixedStartAndEnd { start, end } => [end, start],
+            EndpointMode::FixedStart { start } => [lowest(leaving, Some(start)), start],
+            EndpointMode::FreeEnds => {
+                // If one city has the lowest prices for both, it can only be one of the two ends.
+                let last = lowest(leaving, None);
+                let ends = [last, lowest(entering, Some(last))];
+                let first = lowest(entering, None);
+                let other = [lowest(leaving, Some(first)), first];
+                if sum(other) < sum(ends) { other } else { ends }
+            }
+        };
+        let [last, start] = cities.map(|city| city as u32);
+        ([last, start + self.entering], sum(cities))
+    }
+
+    /// The first edge, in sorted order, after which a tour could pass through every city, as far as
+    /// only the edges at that city matter: there are edges to two others, and with directions, one
+    /// that enters from one city and one that leaves to another.
+    fn last_edge_to_close(&self) -> &Edge {
+        let mut others = vec![Others([NONE; 2]); self.cities];
         let mut waiting = self.cities;
         for edge in &self.edges {
-            for city in edge.ends {
-                let degree = &mut degrees[city as usize];
-                if *degree < 2 {
-                    *degree += 1;
-                    waiting -= usize::from(*degree == 2);
-                }
+            let [a, b] = self.joined_by(edge.ends);
+            for (city, other, leaves) in [(a, b, true), (b, a, false)] {
+                let others = &mut others[city as usize];
+                let before = others.allow_a_tour();
+                others.add(
+                    other,
+                    leaves || !self.has_directions(),
+                    !leaves || !self.has_directions(),
+                );
+                waiting -= usize::from(others.allow_a_tour() && !before);
             }
             if waiting == 0 {
                 return edge;
@@ -440,6 +574,29 @@ impl SparseGraph {
             }
         }
         closest
+    }
+}
+
+/// Which city one can go on to from another one, and which one can come from: [`NONE`], the only one,
+/// or [`Self::SEVERAL`].
+#[derive(Clone)]
+struct Others([u32; 2]);
+
+impl Others {
+    const SEVERAL: u32 = u32::MAX - 1;
+
+    fn add(&mut self, other: u32, leaves: bool, enters: bool) {
+        for (seen, counts) in self.0.iter_mut().zip([leaves, enters]) {
+            if counts {
+                *seen = if *seen == NONE { other } else { Self::SEVERAL };
+            }
+        }
+    }
+
+    /// Whether a tour can come from one city and go on to a different one.
+    fn allow_a_tour(&self) -> bool {
+        let [to, from] = self.0;
+        to != NONE && from != NONE && (to != from || to == Self::SEVERAL)
     }
 }
 

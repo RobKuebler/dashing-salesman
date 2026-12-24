@@ -8,14 +8,47 @@
 
 **Status:** ready-for-agent
 
-- [ ] The sparse graph for matrices follows section 9, and the check of all pairs goes row by row.
-- [ ] The assignment problem is solved completely, with the shortcuts in section 7. Its value is tested against brute force.
-- [ ] Asymmetric instances use 1,000 rounds and start from the assignment's prices, or from the equalising prices if one price per city makes the matrix symmetric.
-- [ ] If the assignment's own value is higher, that is returned.
-- [ ] The prices for leaving and entering are centred, so that they cannot drift apart.
-- [ ] Tests on small instances show no bound above the optimum, for symmetric and asymmetric matrices in every endpoint mode, including ties and missing connections at 1e9.
+- [x] The sparse graph for matrices follows section 9, and the check of all pairs goes row by row.
+- [x] The assignment problem is solved completely, with the shortcuts in section 7. Its value is tested against brute force.
+- [x] Asymmetric instances use 1,000 rounds and start from the assignment's prices, or from the equalising prices if one price per city makes the matrix symmetric.
+- [x] If the assignment's own value is higher, that is returned.
+- [x] The prices for leaving and entering are centred, so that they cannot drift apart.
+- [x] Tests on small instances show no bound above the optimum, for symmetric and asymmetric matrices in every endpoint mode, including ties and missing connections at 1e9.
 - [ ] Time and memory at 10,000 cities are measured for both kinds and noted under `## Comments`.
 
 ## Comments
 
-**2026-12-24, started, then interrupted.** The work so far is on the local branch `t16-matrix-bound` (`8b3a098`): the assignment problem, and the bound for matrices with its row-by-row check. More changes and tests lie uncommitted in the worktree `.claude/worktrees/t08-city-prices-1a21f1`. Nothing of it is reviewed or merged, so all boxes stay open.
+**2026-12-24, built.** Only the measurement at 10,000 cities is open, see the end.
+
+**Where things are,** all in `dashing-salesman/src/`:
+
+- `assignment.rs`: the assignment problem, its prices, and the bound they prove.
+- `cheapest_arcs.rs`: the cheapest edges out of and into each city, with prices. Ties are broken in an order that looks random but is the same on every run.
+- `city_prices.rs`: the sparse graph and the price rounds can have separate prices for leaving and entering. `center` keeps the two kinds from drifting apart.
+- `matrix_lower_bound.rs`: the first prices, the sparse graph and the check row by row.
+- `lower_bound.rs`: the rounds, the clusters and the step from a tree to a bound are shared with coordinates (`Check`). 42 bounds of coordinate instances are the same as before, down to the last bit.
+
+**Where this differs from section 9.** The bounds are valid in any case, only their quality is concerned:
+
+- **The first step is not the mean edge** but the smaller one of two numbers: the mean edge, and how much dearer the fifth cheapest edge of a city is than the cheapest. The prototype did the second for matrices, so the measurements in design ticket 18 belong to that. Tried on 52 matrices of 300 cities, as round trips and paths: with a large share per city in the costs, the mean edge alone mostly gave bounds 2 to 64% lower, not counting the shares themselves. On round trips with missing connections between clusters, they were 16 to 24% lower. Elsewhere it hardly mattered. The spec should say so.
+- **The 8 cheapest edges are chosen with the first prices,** not by plain cost. Otherwise they all lead to the few cities that are cheap for everybody.
+- **Symmetric matrices, and those that one price per city makes symmetric,** start with what every tour pays at each city already taken out. A service time of 1,000,000 per city would otherwise need far too many rounds. For the second kind, the graph also gets both directions of each edge. Without that, one clustered instance ended 4% lower, because the rounds made use of missing edges.
+- **One more tree:** the bound of the first prices is calculated too, because the edges to other parts need that tree anyway.
+
+**The assignment's own value** only bounds round trips. For paths, the tree with the assignment's prices is never below what these prices prove. If one price per city makes the matrix symmetric, the assignment is not calculated, as in the spec.
+
+**Tests:** no bound is above the optimum for all kinds of matrices in every endpoint mode, also with costs of very different sizes, beyond 2^53 and as large as allowed. With `DASHING_SALESMAN_TEST_REPEATS=40` that holds too. No bound is below the tree without prices or the assignment by brute force. Bounds of 300 and 400 cities are at most 3% below a good tour.
+
+**To measure on an idle machine,** about 3 GB of free memory needed. The wheel first:
+
+```bash
+uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist
+```
+
+Then symmetric, asymmetric and with service times, for uniform and clustered cities. The script is in the notes folder of this group of sessions:
+
+```bash
+uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python /home/robert/.config/Claude/side-session-notes/local_e415d37f-147d-4e0e-a73a-764c62860937/16-checks/matrix-time-and-memory.py /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/inst/{E10k.0,C10k.0}.tsp
+```
+
+The prototype took 2.5 and 3.6 s for the symmetric ones, and 16 s for C10k.0 as an asymmetric one. The full check without prices comes on top here. The docstrings of `lower_bound` give no time for matrices yet, so add it there afterwards.
