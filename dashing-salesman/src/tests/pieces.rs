@@ -17,6 +17,12 @@ use crate::{EndpointMode, Error};
 
 static GO: AtomicBool = AtomicBool::new(false);
 const HOUR: Duration = Duration::from_secs(3600);
+const ENDPOINT_MODES: [EndpointMode; 4] = [
+    EndpointMode::RoundTrip,
+    EndpointMode::FixedStartAndEnd { start: 7, end: 3 },
+    EndpointMode::FixedStart { start: 7 },
+    EndpointMode::FreeEnds,
+];
 
 /// Cities all over the place, in 5 clusters, in 7 places, and on a line.
 fn instances(cities: usize) -> [Vec<[f64; 2]>; 4] {
@@ -44,14 +50,28 @@ fn solve<R: Rounding>(
     limit: Limit,
     stop: &AtomicBool,
 ) -> Result<Vec<usize>, Error> {
+    solve_with::<R>(xy, EndpointMode::RoundTrip, threads, limit, stop)
+}
+
+fn solve_with<R: Rounding>(
+    xy: &[[f64; 2]],
+    endpoints: EndpointMode,
+    threads: usize,
+    limit: Limit,
+    stop: &AtomicBool,
+) -> Result<Vec<usize>, Error> {
     let watch = &mut Watch::new(limit, stop);
-    find_order(
-        &costs_of::<R>(xy),
-        EndpointMode::RoundTrip,
-        threads,
-        watch,
-        1,
-    )
+    find_order(&costs_of::<R>(xy), endpoints, threads, watch, 1)
+}
+
+fn check_order(order: &[usize], endpoints: EndpointMode, cities: usize) {
+    assert!(sorted(order).into_iter().eq(0..cities));
+    let (first, last) = (order[0], order[cities - 1]);
+    match endpoints {
+        EndpointMode::FixedStartAndEnd { start, end } => assert_eq!([first, last], [start, end]),
+        EndpointMode::FixedStart { start } => assert_eq!(first, start),
+        EndpointMode::RoundTrip | EndpointMode::FreeEnds => {}
+    }
 }
 
 fn cost(costs: &impl Costs, order: &[usize]) -> f64 {
@@ -66,7 +86,7 @@ fn sorted(order: &[usize]) -> Vec<usize> {
     cities
 }
 
-fn priced<R: Rounding>(costs: &Coordinates<R>) -> Priced<'_, Coordinates<R>> {
+fn priced<C: Costs>(costs: &C) -> Priced<'_, C> {
     let mut random = Random(2);
     let prices = (0..costs.cities()).map(|_| 1e4 * random.unit());
     Priced::new(costs, prices.collect())
@@ -272,20 +292,89 @@ fn long_edges_of_a_piece_are_long_for_the_whole_tour() {
 fn every_round_cuts_at_new_places() {
     let [xy, ..] = instances(300);
     let costs = &costs_of::<Unrounded>(&xy);
+    // The first or last piece of a path can be half as long as the others, but needs 10 cities.
+    check_cuts_move(costs, 30);
+    check_cuts_move(&Path::between(costs, 0, 299), 15);
+    check_cuts_move(&Path::from(costs, 0), 15);
+    check_cuts_move(&Path::anywhere(costs), 15);
+}
+
+/// `costs` must have 300 real cities.
+fn check_cuts_move<C: Costs>(costs: &C, threads: usize) {
     let priced = &priced(costs);
     let watch = &mut Watch::new(Limit::Kicks(2), &GO);
     let candidates = Candidates::new(priced, watch).unwrap().unwrap();
-    let start: Vec<_> = (0..300).collect();
+    let start: Vec<_> = (0..costs.cities()).collect();
     let (random, cold) = (&mut Random(1), cooling(1e-9));
-    let order = search_in_pieces(priced, &candidates, start, 30, cold, watch, random).unwrap();
+    let order = search_in_pieces(priced, &candidates, start, threads, cold, watch, random);
+    let order = order.unwrap();
     let next = order.iter().cycle().skip(1);
     let edges: Vec<_> = order.iter().zip(next).map(|(&a, &b)| [a, b]).collect();
     let kept = |cut: &usize| {
         let edge = [(cut + 299) % 300, *cut];
         edges.contains(&edge) || edges.contains(&[edge[1], edge[0]])
     };
-    let count = (0..300).step_by(10).filter(kept).count();
-    assert!(count < 25, "{count} of 30");
+    let count = (0..300).step_by(300 / threads).filter(kept).count();
+    assert!(count * 6 < threads * 5, "{count} of {threads}");
+}
+
+/// The round trip behind a path begins with its real cities, the dummy city comes last, and the
+/// locked edge joins the last city to the first.
+fn check_pieces_of_a_path<C: Costs>(costs: &C, order: &[usize]) {
+    let priced = &priced(costs);
+    let watch = &mut Watch::new(Limit::Kicks(100), &GO);
+    let candidates = Candidates::new(priced, watch).unwrap().unwrap();
+    let (random, cold) = (&mut Random(3), cooling(1e-9));
+    let (found, kicks) =
+        improve_pieces(priced, &candidates, order, 4, cold, 0, 0.5, watch, random).unwrap();
+    assert_eq!(kicks, 50);
+    assert_eq!(sorted(&found), sorted(order));
+    // Where the path begins and ends, and what lies between its end and its start, stays the same.
+    let real = costs.real_cities();
+    assert_eq!(found[0], order[0]);
+    assert_eq!(found[real - 1..], order[real - 1..]);
+    let (before, after) = (cost(costs, order), cost(costs, &found));
+    assert!(after < before, "from {before} to {after}");
+}
+
+#[test]
+fn pieces_of_a_path_leave_out_the_dummy_city_and_the_locked_edge() {
+    for xy in &instances(100)[..2] {
+        let costs = &costs_of::<Unrounded>(xy);
+        let path: Vec<_> = (0..100).map(|city| (city * 37) % 100).collect();
+        let with_dummy = [&path[..], &[100]].concat();
+        check_pieces_of_a_path(&Path::between(costs, path[0], path[99]), &path);
+        check_pieces_of_a_path(&Path::from(costs, path[0]), &with_dummy);
+        // The same path backwards.
+        check_pieces_of_a_path(&Path::from(costs, path[99]), &with_dummy);
+        check_pieces_of_a_path(&Path::anywhere(costs), &with_dummy);
+    }
+}
+
+/// The way from the end of the path back to its start costs far more than all others.
+struct DearWayBack;
+
+impl Rounding for DearWayBack {
+    fn round(distance: f64) -> f64 {
+        if distance > 2.9e6 { 1e15 } else { distance }
+    }
+}
+
+#[test]
+fn what_the_locked_edge_costs_does_not_matter_to_the_pieces() {
+    fn improve<R: Rounding>(xy: &[[f64; 2]]) -> Vec<usize> {
+        let costs = &Coordinates::<R>::new(xy.to_vec(), 3e6);
+        let path = &Path::between(costs, 0, 99);
+        let priced = &Priced::new(path, vec![0.0; 100]);
+        let watch = &mut Watch::new(Limit::Kicks(100), &GO);
+        let candidates = Candidates::new(priced, watch).unwrap().unwrap();
+        let start: Vec<_> = (0..100).collect();
+        let (random, warm) = (&mut Random(3), cooling(0.1));
+        search_in_pieces(priced, &candidates, start, 3, warm, watch, random).unwrap()
+    }
+    let [mut xy, ..] = instances(100);
+    (xy[0], xy[99]) = ([-1e6, 5e5], [2e6, 5e5]);
+    assert_eq!(improve::<DearWayBack>(&xy), improve::<Unrounded>(&xy));
 }
 
 /// Some costs take longer than others, so the threads finish in any order.
@@ -304,12 +393,15 @@ impl Rounding for Uneven {
 #[test]
 fn a_fixed_number_of_kicks_and_threads_gives_the_same_result_twice() {
     for xy in instances(300) {
-        // Down to fewer kicks than there are steps.
-        for kicks in [0, 1, 3, 200] {
-            let limit = Limit::Kicks(kicks);
-            let order = solve::<Unrounded>(&xy, 3, limit, &GO).unwrap();
-            assert!(sorted(&order).into_iter().eq(0..300));
-            assert_eq!(solve::<Uneven>(&xy, 3, limit, &GO), Ok(order));
+        for ends in ENDPOINT_MODES {
+            // Down to fewer kicks than there are steps.
+            for kicks in [0, 1, 3, 200] {
+                let limit = Limit::Kicks(kicks);
+                let order = solve_with::<Unrounded>(&xy, ends, 3, limit, &GO).unwrap();
+                check_order(&order, ends, 300);
+                let again = solve_with::<Uneven>(&xy, ends, 3, limit, &GO);
+                assert_eq!(again, Ok(order));
+            }
         }
     }
 }
