@@ -65,7 +65,7 @@ pub fn for_each_case(sizes: RangeInclusive<usize>, test: impl Fn(&Case)) {
 
 type Kind<T> = (&'static str, fn(&mut Random) -> T);
 
-const COORDINATE_KINDS: [Kind<[f64; 2]>; 4] = [
+const COORDINATE_KINDS: [Kind<[f64; 2]>; 5] = [
     ("anywhere", |r| [r.up_to(100.0), r.up_to(100.0)]),
     ("on a small grid with duplicates", |r| {
         [r.whole(3), r.whole(3)]
@@ -75,6 +75,12 @@ const COORDINATE_KINDS: [Kind<[f64; 2]>; 4] = [
         [x, 2.0 * x]
     }),
     ("in one place", |_| [3.5, -1.0]),
+    ("in four clusters", |r| {
+        [
+            1e3 * r.whole(2) + r.up_to(10.0),
+            1e3 * r.whole(2) + r.up_to(10.0),
+        ]
+    }),
 ];
 
 const MATRIX_KINDS: [Kind<f64>; 3] = [

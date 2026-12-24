@@ -1,0 +1,150 @@
+//! The long edges of the tour. Few edges are long, and they make up the route between clusters.
+
+use crate::candidates::Candidates;
+use crate::costs::Costs;
+use crate::random::Random;
+use crate::tour::{Exchange, MAX_EDGES};
+
+/// An edge is long if it costs over this many mean edges more than the cheapest candidate of
+/// either of its cities.
+const MEAN_EDGES: f64 = 5.0;
+/// A route kick changes a long edge and some of this many long edges closest to it.
+const CLOSEST: usize = 8;
+
+/// The long edges of a tour, kept up to date while the tour changes. For coordinates only.
+pub(crate) struct LongEdges<'a, C> {
+    costs: &'a C,
+    candidates: &'a Candidates,
+    /// [`MEAN_EDGES`] mean edges of the tour that the list began with.
+    ///
+    /// This stays the same while the tour gets cheaper. Otherwise every change of the tour could
+    /// make edges long in places that it did not touch, and finding them takes a full scan. The
+    /// list begins after the first local search, and from there the mean edge falls by only a few
+    /// percent.
+    limit: f64,
+    /// The two cities of each edge, in any order.
+    edges: Vec<[u32; 2]>,
+    /// What `edges` was at the last [`keep`](Self::keep).
+    kept: Vec<[u32; 2]>,
+    /// Whether the two may differ. Mostly they do not, and then nothing needs copying.
+    changed: bool,
+}
+
+impl<'a, C: Costs> LongEdges<'a, C> {
+    pub(crate) fn new(costs: &'a C, candidates: &'a Candidates, order: &[u32]) -> Self {
+        let edges = || {
+            let next = order.iter().cycle().skip(1);
+            order.iter().zip(next).map(|(&a, &b)| [a, b])
+        };
+        let mut long_edges = Self {
+            costs,
+            candidates,
+            limit: 0.0,
+            edges: Vec::new(),
+            kept: Vec::new(),
+            changed: true,
+        };
+        let cost: f64 = edges().map(|[a, b]| long_edges.distance(a, b)).sum();
+        long_edges.limit = MEAN_EDGES * cost / order.len() as f64;
+        long_edges.edges = edges().filter(|&edge| long_edges.is_long(edge)).collect();
+        long_edges.keep();
+        long_edges
+    }
+
+    /// Follows a move. `ends` are the cities at the [ends](crate::tour::Tour::ends) of the
+    /// removed edges.
+    pub(crate) fn apply(&mut self, exchange: &Exchange, ends: &[u32]) {
+        for (end, &other) in exchange.joined().iter().enumerate() {
+            let other = usize::from(other);
+            // Every edge has two ends, but counts once.
+            if end % 2 == 0 {
+                self.remove([ends[end], ends[end + 1]]);
+            }
+            if end < other && self.is_long([ends[end], ends[other]]) {
+                self.edges.push([ends[end], ends[other]]);
+                self.changed = true;
+            }
+        }
+    }
+
+    fn remove(&mut self, [a, b]: [u32; 2]) {
+        if !self.is_long([a, b]) {
+            return;
+        }
+        let same = |&edge: &[u32; 2]| edge == [a, b] || edge == [b, a];
+        if let Some(index) = self.edges.iter().position(same) {
+            self.edges.swap_remove(index);
+            self.changed = true;
+        }
+    }
+
+    /// Makes all changes so far final.
+    pub(crate) fn keep(&mut self) {
+        if self.changed {
+            self.kept.clone_from(&self.edges);
+            self.changed = false;
+        }
+    }
+
+    /// Takes back all changes since the last [`keep`](Self::keep).
+    pub(crate) fn undo(&mut self) {
+        if self.changed {
+            self.edges.clone_from(&self.kept);
+            self.changed = false;
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn list(&self) -> &[[u32; 2]] {
+        &self.edges
+    }
+
+    /// Chooses 2 to 4 long edges that lie close together. Returns none if there is at most one.
+    pub(crate) fn choose(&self, random: &mut Random) -> Vec<[u32; 2]> {
+        if self.edges.len() < 2 {
+            return Vec::new();
+        }
+        let first = random.below(self.edges.len());
+        let mut chosen = vec![self.edges[first]];
+        let mut others: Vec<_> = (self.edges.iter().enumerate())
+            .filter(|&(other, _)| other != first)
+            .map(|(_, &edge)| (self.between(chosen[0], edge), edge))
+            .collect();
+        if others.len() > CLOSEST {
+            others.select_nth_unstable_by(CLOSEST, |a, b| a.0.total_cmp(&b.0));
+            others.truncate(CLOSEST);
+        }
+        for _ in 0..(1 + random.below(MAX_EDGES - 1)).min(others.len()) {
+            chosen.push(others.swap_remove(random.below(others.len())).1);
+        }
+        chosen
+    }
+
+    /// The distance between the closest ends of two edges.
+    fn between(&self, one: [u32; 2], other: [u32; 2]) -> f64 {
+        one.into_iter()
+            .flat_map(|a| other.map(|b| if a == b { 0.0 } else { self.distance(a, b) }))
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    fn is_long(&self, [a, b]: [u32; 2]) -> bool {
+        let distance = self.distance(a, b);
+        // Almost all edges fail the first check, which is why the second one may take longer.
+        distance > self.limit
+            && [a, b]
+                .into_iter()
+                .all(|city| distance - self.cheapest_candidate(city) > self.limit)
+    }
+
+    /// What the way to the cheapest candidate of `city` costs.
+    fn cheapest_candidate(&self, city: u32) -> f64 {
+        let candidates = self.candidates.of(city).iter();
+        let distances = candidates.map(|&(_, other)| self.distance(city, other));
+        distances.fold(f64::INFINITY, f64::min)
+    }
+
+    /// Long edges are measured in mean edges, so prices do not count.
+    fn distance(&self, a: u32, b: u32) -> f64 {
+        self.costs.cost_without_prices(a as usize, b as usize)
+    }
+}

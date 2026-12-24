@@ -10,6 +10,7 @@ use crate::costs::{Costs, Priced};
 use crate::error::Error;
 use crate::greedy_edge_matching::{greedy_edge_matching, greedy_edge_matching_after};
 use crate::instance::EndpointMode;
+use crate::long_edges::LongEdges;
 use crate::random::Random;
 use crate::tour::{Exchange, MAX_EDGES, Tour};
 use crate::watch::{Limit, Watch};
@@ -24,6 +25,11 @@ const CITIES_TO_COMPARE: usize = 8;
 /// A kick cuts the tour into four stretches and visits them in the order 1, 4, 3, 2 without
 /// reversing any (a double bridge). This is the end that each end gets joined to.
 const DOUBLE_BRIDGE: [u8; 8] = [5, 4, 7, 6, 1, 0, 3, 2];
+
+/// Route kicks get at most this share of the time after the first local search.
+const ROUTE_KICK_SHARE: f64 = 0.6;
+/// A route kick takes the cheapest of this many random ways to reconnect its edges.
+const WAYS_TO_RECONNECT: usize = 4;
 
 /// The temperature the kicks start with, in mean edges.
 const MATRIX_TEMPERATURE: f64 = 0.3;
@@ -80,6 +86,8 @@ pub(crate) struct Search<'a, C> {
     costs: &'a C,
     candidates: &'a Candidates,
     tour: Tour,
+    /// Only for coordinates, and only once [`find_long_edges`](Self::find_long_edges) was called.
+    long_edges: Option<LongEdges<'a, C>>,
     /// The cities where a move may help, because something changed there. Each at most once.
     queue: VecDeque<u32>,
     queued: Vec<bool>,
@@ -122,6 +130,7 @@ impl<'a, C: Costs> Search<'a, C> {
             queued: vec![true; cities],
             cost: tour.order().iter().map(cost).sum(),
             tour,
+            long_edges: None,
             removed: Default::default(),
             change: 0.0,
             tolerance: 0.0,
@@ -139,6 +148,19 @@ impl<'a, C: Costs> Search<'a, C> {
         self.tour.order().iter().copied()
     }
 
+    /// Lists the long edges of the tour for the route kicks. From here on, the list follows it.
+    pub(crate) fn find_long_edges(&mut self) {
+        if self.costs.coordinates().is_some() {
+            let order = self.tour.order();
+            self.long_edges = Some(LongEdges::new(self.costs, self.candidates, order));
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn long_edges(&self) -> &[[u32; 2]] {
+        self.long_edges.as_ref().map_or(&[], LongEdges::list)
+    }
+
     /// What the tour costs more than at the last [`keep`](Self::keep).
     #[cfg(test)]
     pub(crate) fn change(&self) -> f64 {
@@ -147,7 +169,10 @@ impl<'a, C: Costs> Search<'a, C> {
 
     fn run(&mut self, watch: &mut Watch, random: &mut Random) -> Result<(), Error> {
         self.improve_all(watch, true)?;
+        self.find_long_edges();
         let began = watch.elapsed;
+        // The time that route kicks took so far.
+        let mut route_kicks = Duration::ZERO;
         let start = self.start_temperature(watch.limit);
         for kicks in 0.. {
             watch.time_is_up()?;
@@ -155,15 +180,33 @@ impl<'a, C: Costs> Search<'a, C> {
             if temperature <= 0.0 {
                 break;
             }
-            self.kick(random);
-            self.improve_all(watch, false)?;
-            // Worse tours are accepted too, less and less often.
-            let limit = temperature * self.mean_edge();
-            if self.change <= 0.0 || random.unit() < (-self.change / limit).exp() {
-                self.keep();
-            } else {
-                self.undo();
+            // With a fixed number of kicks this clock stands still, so every local kick follows a
+            // route kick.
+            let now = watch.now();
+            if route_kicks <= (now - began).mul_f64(ROUTE_KICK_SHARE) && self.route_kick(random) {
+                self.finish_kick(temperature, watch, random)?;
+                route_kicks += watch.now() - now;
             }
+            self.kick(random);
+            self.finish_kick(temperature, watch, random)?;
+        }
+        Ok(())
+    }
+
+    /// Repairs the tour after a kick, and keeps or undoes the result.
+    fn finish_kick(
+        &mut self,
+        temperature: f64,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<(), Error> {
+        self.improve_all(watch, false)?;
+        // Worse tours are accepted too, less and less often.
+        let limit = temperature * self.mean_edge();
+        if self.change <= 0.0 || random.unit() < (-self.change / limit).exp() {
+            self.keep();
+        } else {
+            self.undo();
         }
         Ok(())
     }
@@ -183,6 +226,9 @@ impl<'a, C: Costs> Search<'a, C> {
     /// Makes all moves since the last call final.
     pub(crate) fn keep(&mut self) {
         self.tour.keep();
+        if let Some(long_edges) = &mut self.long_edges {
+            long_edges.keep();
+        }
         self.cost = (self.cost + self.change).max(0.0);
         self.change = 0.0;
         // This follows the tour because the starting tour may use missing connections at a huge
@@ -193,6 +239,9 @@ impl<'a, C: Costs> Search<'a, C> {
     /// Takes back all moves since the last [`keep`](Self::keep).
     pub(crate) fn undo(&mut self) {
         while self.tour.undo() {}
+        if let Some(long_edges) = &mut self.long_edges {
+            long_edges.undo();
+        }
         self.change = 0.0;
     }
 
@@ -330,6 +379,9 @@ impl<'a, C: Costs> Search<'a, C> {
                 self.queue.push_back(city);
             }
         }
+        if let Some(long_edges) = &mut self.long_edges {
+            long_edges.apply(exchange, &ends);
+        }
         self.tour.apply(exchange);
     }
 
@@ -350,6 +402,43 @@ impl<'a, C: Costs> Search<'a, C> {
         }
         positions.sort_unstable();
         self.apply(&Exchange::new(&positions, &DOUBLE_BRIDGE));
+    }
+
+    /// Reconnects a few long edges that lie close together, whether that helps or not. This changes
+    /// the route between clusters, which local kicks rarely do. Returns `false` if there are not
+    /// enough long edges.
+    pub(crate) fn route_kick(&mut self, random: &mut Random) -> bool {
+        let Some(long_edges) = &self.long_edges else {
+            return false;
+        };
+        let edges = long_edges.choose(random);
+        if edges.is_empty() {
+            return false;
+        }
+        let first = |&[a, b]: &[u32; 2]| if self.tour.next(a) == b { a } else { b };
+        let position = |edge| self.tour.position(first(edge));
+        let mut positions: Vec<_> = edges.iter().map(position).collect();
+        positions.sort_unstable();
+        let exchange = (0..WAYS_TO_RECONNECT)
+            .map(|_| {
+                let exchange = reconnect(&positions, random);
+                (self.cost_of_new_edges(&exchange), exchange)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .expect("there is at least one way")
+            .1;
+        self.apply(&exchange);
+        true
+    }
+
+    fn cost_of_new_edges(&self, exchange: &Exchange) -> f64 {
+        let ends = self.tour.ends(exchange);
+        let joined = exchange.joined().iter().map(|&end| usize::from(end));
+        joined
+            .enumerate()
+            .filter(|(end, other)| end < other)
+            .map(|(end, other)| self.cost(ends[end], ends[other]))
+            .sum()
     }
 
     fn place_to_kick(&self, random: &mut Random) -> u32 {
@@ -376,5 +465,29 @@ impl<'a, C: Costs> Search<'a, C> {
     #[inline]
     fn cost(&self, from: u32, to: u32) -> f64 {
         self.costs.cost(from as usize, to as usize)
+    }
+}
+
+/// A random way to join the ends of the edges at `positions` to one tour, but not to the same one.
+fn reconnect(positions: &[u32], random: &mut Random) -> Exchange {
+    let mut ends: [u8; 2 * MAX_EDGES] = std::array::from_fn(|end| end as u8);
+    let ends = &mut ends[..2 * positions.len()];
+    let mut joined = [0; 2 * MAX_EDGES];
+    let joined = &mut joined[..2 * positions.len()];
+    // At least one in three tries succeeds, whatever the number of edges.
+    loop {
+        for i in 1..ends.len() {
+            ends.swap(i, random.below(i + 1));
+        }
+        for pair in ends.chunks_exact(2) {
+            joined[usize::from(pair[0])] = pair[1];
+            joined[usize::from(pair[1])] = pair[0];
+        }
+        let exchange = Exchange::new(positions, joined);
+        // End 2 * i was joined to end 2 * i + 1.
+        let same = (0..).zip(&*joined).all(|(end, &other)| other == end ^ 1);
+        if !same && exchange.makes_one_tour() {
+            return exchange;
+        }
     }
 }
