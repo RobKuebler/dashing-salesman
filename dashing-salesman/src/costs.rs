@@ -23,9 +23,34 @@ pub(crate) trait Costs {
     /// About the largest cost there is. Rounding errors grow with it.
     fn largest(&self) -> f64;
 
-    /// Where the cities are, unless the costs come from a matrix.
+    /// Where the cities are, unless the costs come from a matrix. Leaves out the dummy city.
     fn coordinates(&self) -> Option<&[[f64; 2]]> {
         None
+    }
+
+    /// The edge that every tour has to contain, if there is one. The search never takes it out, and
+    /// ignores what it costs.
+    #[inline]
+    fn locked_edge(&self) -> Option<[usize; 2]> {
+        None
+    }
+
+    #[inline]
+    fn is_locked(&self, a: usize, b: usize) -> bool {
+        self.locked_edge()
+            .is_some_and(|edge| edge == [a, b] || edge == [b, a])
+    }
+
+    /// The city that only stands for a free end, if there is one. It is always the last city.
+    #[inline]
+    fn dummy_city(&self) -> Option<usize> {
+        None
+    }
+
+    /// The number of cities without the dummy city. They come first.
+    #[inline]
+    fn real_cities(&self) -> usize {
+        self.dummy_city().unwrap_or(self.cities())
     }
 }
 
@@ -194,6 +219,16 @@ impl<C: Costs> Costs for Priced<'_, C> {
 
     fn coordinates(&self) -> Option<&[[f64; 2]]> {
         self.costs.coordinates()
+    }
+
+    #[inline]
+    fn locked_edge(&self) -> Option<[usize; 2]> {
+        self.costs.locked_edge()
+    }
+
+    #[inline]
+    fn dummy_city(&self) -> Option<usize> {
+        self.costs.dummy_city()
     }
 }
 

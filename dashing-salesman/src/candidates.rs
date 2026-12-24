@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use crate::costs::Costs;
 use crate::error::Error;
 use crate::kd_tree::{KdTree, QUADRANTS};
@@ -22,17 +24,26 @@ impl Candidates {
     }
 
     /// Like [`new`](Self::new), but each city first gets those that `preferred` returns for it, at
-    /// most 8. Only for coordinates.
+    /// most 8 of them. Only for coordinates.
+    ///
+    /// The locked edge is never a candidate. The dummy city is one of every other city, if need be
+    /// in place of its dearest one.
     pub(crate) fn starting_with<C: Costs>(
         costs: &C,
         preferred: impl Fn(usize) -> Vec<usize>,
         watch: &mut Watch,
     ) -> Result<Option<Self>, Error> {
         let cities = costs.cities();
-        let per_city = PER_CITY.min(cities - 1);
+        let others = cities - 1 - usize::from(costs.locked_edge().is_some());
+        let per_city = PER_CITY.min(others);
+        let dummy = costs.dummy_city();
+        let mut chosen_by_dummy = dummy.map_or(Vec::new(), &preferred);
+        let rank_ends = dummy.is_some() && chosen_by_dummy.len() < per_city;
+        // How well each city would do as an end of the path, if prices do not tell.
+        let mut ends = Vec::new();
         let tree = costs.coordinates().map(KdTree::new);
         let mut all = Vec::with_capacity(cities * per_city);
-        for city in 0..cities {
+        for city in 0..costs.real_cities() {
             if watch.time_is_up()? {
                 return Ok(None);
             }
@@ -41,12 +52,22 @@ impl Candidates {
                 None => spread_out(costs, city, per_city),
             };
             let first = all.len();
-            all.extend(
-                chosen
-                    .into_iter()
-                    .map(|other| (costs.cost(city, other), other as u32)),
-            );
-            all[first..].sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            add_row(costs, city, chosen, &mut all);
+            if let Some(dummy) = dummy.filter(|&dummy| !costs.is_locked(city, dummy)) {
+                all.truncate(first + per_city - 1);
+                all.push((costs.cost(city, dummy), dummy as u32));
+                all[first..].sort_unstable_by(by_cost);
+                if rank_ends {
+                    ends.push((second_cheapest(costs, city), city));
+                }
+            }
+        }
+        if let Some(dummy) = dummy {
+            // Ending in a city saves the second edge that it would have otherwise.
+            ends.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            let ends = ends.into_iter().map(|(_, city)| city);
+            fill_up(&mut chosen_by_dummy, ends, per_city);
+            add_row(costs, dummy, chosen_by_dummy, &mut all);
         }
         Ok(Some(Self { all, per_city }))
     }
@@ -76,6 +97,27 @@ impl Candidates {
     }
 }
 
+/// Appends the edges from `city` to the chosen cities, cheapest first.
+fn add_row<C: Costs>(costs: &C, city: usize, chosen: Vec<usize>, all: &mut Vec<(f64, u32)>) {
+    let first = all.len();
+    let edge = |other| (costs.cost(city, other), other as u32);
+    all.extend(chosen.into_iter().map(edge));
+    all[first..].sort_unstable_by(by_cost);
+}
+
+fn by_cost(a: &(f64, u32), b: &(f64, u32)) -> Ordering {
+    a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
+}
+
+fn second_cheapest<C: Costs>(costs: &C, city: usize) -> f64 {
+    let others = (0..costs.real_cities()).filter(|&other| other != city);
+    let two = others.fold([f64::INFINITY; 2], |[first, second], other| {
+        let cost = costs.cost(city, other);
+        [first.min(cost), second.min(first.max(cost))]
+    });
+    two[1]
+}
+
 /// The preferred cities, then the nearest ones in each quadrant, and then the nearest of all others.
 fn around<C: Costs>(
     costs: &C,
@@ -84,16 +126,25 @@ fn around<C: Costs>(
     preferred: Vec<usize>,
     count: usize,
 ) -> Vec<usize> {
+    let nearest = |count, quadrant| {
+        // One more takes the place of the city at the other end of the locked edge.
+        let more = usize::from(costs.locked_edge().is_some());
+        let found = tree.nearest(city, count + more, quadrant).into_iter();
+        found
+            .filter(|&other| !costs.is_locked(city, other))
+            .take(count)
+    };
     let mut chosen = preferred;
+    chosen.truncate(count);
     let mut spread: Vec<_> = QUADRANTS
         .into_iter()
-        .flat_map(|quadrant| tree.nearest(city, PER_QUADRANT, Some(quadrant)))
+        .flat_map(|quadrant| nearest(PER_QUADRANT, Some(quadrant)))
         .collect();
     let distance = |other: usize| costs.cost_without_prices(city, other);
     spread.sort_by(|&a, &b| distance(a).total_cmp(&distance(b)));
     fill_up(&mut chosen, spread, count);
     if chosen.len() < count {
-        fill_up(&mut chosen, tree.nearest(city, count, None), count);
+        fill_up(&mut chosen, nearest(count, None), count);
     }
     chosen
 }
@@ -105,8 +156,9 @@ fn spread_out<C: Costs>(costs: &C, city: usize, count: usize) -> Vec<usize> {
     // Where costs tie, the first one counts. By beginning behind `city`, not all cities choose the
     // same ones.
     let others = || {
-        (city + 1..costs.cities())
+        (city + 1..costs.real_cities())
             .chain(0..city)
+            .filter(|&other| !costs.is_locked(city, other))
             .map(|other| (costs.cost(city, other), other))
     };
     let by_cost = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0);
@@ -118,7 +170,8 @@ fn spread_out<C: Costs>(costs: &C, city: usize, count: usize) -> Vec<usize> {
             break;
         };
         chosen.push(next);
-        left.retain(|&(cost, other)| other != next && costs.cost(next, other) >= cost);
+        let closer = |cost, other| !costs.is_locked(next, other) && costs.cost(next, other) < cost;
+        left.retain(|&(cost, other)| other != next && !closer(cost, other));
     }
     if chosen.len() < count {
         let mut cheapest: Vec<_> = others().collect();

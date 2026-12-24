@@ -28,6 +28,7 @@ mod instance;
 mod kd_tree;
 mod long_edges;
 mod nearest_city;
+mod path;
 mod random;
 mod search;
 mod solve;

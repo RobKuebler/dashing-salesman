@@ -20,8 +20,13 @@ const LAST_STEP: f64 = 0.01;
 /// How much of a move goes by the last tree. The rest goes by the one before, so that prices swing
 /// back and forth less.
 const WEIGHT_OF_LAST_TREE: f64 = 0.7;
+/// The price of the dummy city rises as if it had at most this many edges in the tree. Otherwise it
+/// could jump too high to come back.
+const DUMMY_DEGREE: u32 = 5;
 /// How many cities [`Closest`] holds for each city.
 const CLOSEST: usize = 5;
+/// How many it holds for the dummy city.
+const CLOSEST_TO_DUMMY: usize = 8;
 /// Stands in where a city has fewer edges than that.
 const NONE: u32 = u32::MAX;
 
@@ -55,7 +60,7 @@ pub(crate) fn best_prices(
     watch.look()?;
     let after_first_tree = watch.elapsed;
 
-    let mean_edge = rounds.tree.value / graph.cities as f64;
+    let mean_edge = rounds.mean_edge;
     let mut step = mean_edge;
     // If all cities are in one place, there is nothing to find, and all steps would be 0.
     if mean_edge <= 0.0 {
@@ -98,8 +103,11 @@ pub(crate) fn rounds_left(done: usize, per_round: Duration, time_left: Duration)
 /// Improves the prices round by round. Each one moves them and builds the next tree.
 pub(crate) struct PriceRounds {
     /// The prices of `tree`.
-    prices: Vec<f64>,
+    pub(crate) prices: Vec<f64>,
     pub(crate) tree: Tree,
+    /// What an edge of the first tree costs on average, without the locked edge and those of the
+    /// dummy city.
+    pub(crate) mean_edge: f64,
     degrees_before: Vec<u32>,
     /// The prices of the tree with the highest value so far.
     pub(crate) best: Vec<f64>,
@@ -107,11 +115,22 @@ pub(crate) struct PriceRounds {
 }
 
 impl PriceRounds {
-    /// Builds the first tree, without prices.
+    /// Builds the first tree. No city has a price yet, except for the dummy city.
     pub(crate) fn new(graph: &mut SparseGraph) -> Self {
-        let prices = vec![0.0; graph.cities];
+        let mut prices = vec![0.0; graph.cities];
+        let mut cost = None;
+        if let Some(dummy) = graph.dummy {
+            // Its edges are free, so without a price it would be joined to every city. If it is too
+            // dear for that, the other edges make up the tree of the real cities.
+            prices[dummy] = f64::INFINITY;
+            let link = graph.cheapest_tree(&prices).link.into_iter();
+            let real: Vec<_> = link.filter(|cost| cost.is_finite()).collect();
+            prices[dummy] = real.iter().copied().fold(0.0, f64::max);
+            cost = Some(real.iter().sum::<f64>());
+        }
         let tree = graph.cheapest_tree(&prices);
         Self {
+            mean_edge: cost.unwrap_or(tree.value) / graph.cities as f64,
             // The degree at which a price stays as it is.
             degrees_before: vec![2; graph.cities],
             best: prices.clone(),
@@ -123,6 +142,10 @@ impl PriceRounds {
 
     /// `step` is how far the price of a city moves for each edge too many or missing in the tree.
     pub(crate) fn next(&mut self, graph: &mut SparseGraph, step: f64) {
+        if let Some(dummy) = graph.dummy {
+            let degree = &mut self.tree.degrees[dummy];
+            *degree = DUMMY_DEGREE.min(*degree);
+        }
         let degrees = self.tree.degrees.iter().zip(&self.degrees_before);
         for (price, (&last, &before)) in self.prices.iter_mut().zip(degrees) {
             let degree = WEIGHT_OF_LAST_TREE * f64::from(last)
@@ -142,6 +165,9 @@ impl PriceRounds {
 pub(crate) struct SparseGraph {
     cities: usize,
     edges: Vec<Edge>,
+    /// The locked edge is part of every tree, and not among `edges`.
+    locked: Option<[u32; 2]>,
+    dummy: Option<usize>,
 }
 
 struct Edge {
@@ -166,11 +192,16 @@ pub(crate) struct Tree {
 }
 
 /// For each city, the ones it would most likely be joined to in a good tour.
-pub(crate) struct Closest(Vec<[u32; CLOSEST]>);
+pub(crate) struct Closest {
+    /// Without the dummy city.
+    real: Vec<[u32; CLOSEST]>,
+    dummy: [u32; CLOSEST_TO_DUMMY],
+}
 
 impl Closest {
     pub(crate) fn of(&self, city: usize) -> impl Iterator<Item = usize> {
-        let found = self.0[city].iter().take_while(|&&other| other != NONE);
+        let found = self.real.get(city).map_or(&self.dummy[..], |row| &row[..]);
+        let found = found.iter().take_while(|&&other| other != NONE);
         found.map(|&other| other as usize)
     }
 }
@@ -180,18 +211,30 @@ impl SparseGraph {
         Self {
             cities,
             edges: Vec::new(),
+            locked: None,
+            dummy: None,
         }
     }
 
-    /// The edges from every city to the nearest ones in each quadrant. Returns `None` if the time is
-    /// up before that.
+    /// Without edges yet, but with the locked edge and the dummy city of `costs`.
+    pub(crate) fn of<C: Costs>(costs: &C) -> Self {
+        let locked = costs.locked_edge();
+        Self {
+            locked: locked.map(|edge| edge.map(|city| city as u32)),
+            dummy: costs.dummy_city(),
+            ..Self::new(costs.cities())
+        }
+    }
+
+    /// The edges from every city to the nearest ones in each quadrant, and to the dummy city.
+    /// Returns `None` if the time is up before that.
     pub(crate) fn around_each_city<C: Costs>(
         costs: &C,
         xy: &[[f64; 2]],
         watch: &mut Watch,
     ) -> Result<Option<Self>, Error> {
         let near = KdTree::new(xy);
-        let mut graph = Self::new(xy.len());
+        let mut graph = Self::of(costs);
         // Where the edges begin that each city added.
         let mut first = Vec::with_capacity(xy.len());
         for city in 0..xy.len() {
@@ -206,10 +249,15 @@ impl SparseGraph {
                         && graph.edges[first[other]..first[other + 1]]
                             .iter()
                             .any(|edge| edge.ends[1] as usize == city);
-                    if !added {
+                    if !added && !costs.is_locked(city, other) {
                         graph.add(costs, city, other);
                     }
                 }
+            }
+        }
+        if let Some(dummy) = graph.dummy {
+            for city in (0..dummy).filter(|&city| !costs.is_locked(city, dummy)) {
+                graph.add(costs, city, dummy);
             }
         }
         Ok(Some(graph))
@@ -239,6 +287,17 @@ impl SparseGraph {
             link: vec![f64::INFINITY; self.cities],
         };
         let mut sizes = vec![1u32; self.cities];
+        if let Some([a, b]) = self.locked {
+            tree.up[a as usize] = b;
+            // No other edge can take its place, so it never is the dearest one on the way.
+            tree.link[a as usize] = f64::NEG_INFINITY;
+            sizes[b as usize] = 2;
+            for city in [a as usize, b as usize] {
+                tree.degrees[city] = 1;
+                // What the edge itself costs is the same for every tree, and left out.
+                tree.value += prices[city];
+            }
+        }
         for edge in &self.edges {
             let [mut small, mut large] = edge.ends.map(|city| tree.first_of_part(city));
             if small == large {
@@ -272,10 +331,20 @@ impl SparseGraph {
             let by_extra_cost = a.priced.total_cmp(&b.priced);
             by_extra_cost.then(a.cost.total_cmp(&b.cost))
         });
-        let mut closest = Closest(vec![[NONE; CLOSEST]; self.cities]);
+        let mut closest = Closest {
+            real: vec![[NONE; CLOSEST]; self.dummy.unwrap_or(self.cities)],
+            dummy: [NONE; CLOSEST_TO_DUMMY],
+        };
         for Edge { ends: [a, b], .. } in edges {
             for (city, other) in [(a, b), (b, a)] {
-                let found = &mut closest.0[city as usize];
+                // The dummy city becomes a candidate of the others in any case.
+                if Some(other as usize) == self.dummy {
+                    continue;
+                }
+                let found = match closest.real.get_mut(city as usize) {
+                    Some(row) => &mut row[..],
+                    None => &mut closest.dummy[..],
+                };
                 if let Some(free) = found.iter_mut().find(|free| **free == NONE) {
                     *free = other;
                 }

@@ -93,12 +93,37 @@ def test_solves_round_trips_with_coordinates_and_matrices():
 
 
 @pytest.mark.parametrize(
-    ("ends", "costs", "what"),
+    ("ends", "steps"),
     [
-        ({"path": True}, np.ones((15, 15)), "paths"),
-        ({}, np.arange(225).reshape(15, 15), "asymmetric instances"),
+        # From 60 back to 0, up to 199, and back to 150.
+        ({"start": 60, "end": 150}, 60 + 199 + 49),
+        ({"start": 199, "end": 0}, 199),
+        ({"start": 60}, 60 + 199),
+        ({}, 199),
     ],
 )
-def test_some_instances_with_more_than_14_cities_have_to_wait(ends, costs, what):
-    with pytest.raises(ValueError, match=f"{what} with more than 14 cities yet, and there are 15"):
-        ds.Instance.from_matrix(costs, **ends).solve(time_budget=1)
+def test_solves_paths_with_coordinates_and_matrices(ends, steps):
+    # 200 cities in random order on a line. place[i] is where city i is, and city[i] is who is at i.
+    place = np.random.default_rng(0).permutation(200)
+    city = np.argsort(place)
+    xy = np.column_stack([3 * place, 4 * place])
+    costs = 5 * np.abs(place[:, None] - place)
+    ends = {name: city[i] for name, i in ends.items()}
+    for instance in [
+        ds.Instance.from_coordinates(xy, path=True, **ends),
+        ds.Instance.from_matrix(costs, path=True, **ends),
+    ]:
+        start = time.monotonic()
+        trip = instance.solve(time_budget=0.5)
+        assert 0.5 <= time.monotonic() - start < 1.5
+        assert sorted(trip.order) == list(range(200))
+        assert trip.order[0] == ends.get("start", min(city[0], city[199]))
+        assert "end" not in ends or trip.order[-1] == ends["end"]
+        assert trip.cost == 5 * steps
+
+
+@pytest.mark.parametrize("ends", [{}, {"path": True}, {"path": True, "start": 3, "end": 0}])
+def test_asymmetric_instances_with_more_than_14_cities_have_to_wait(ends):
+    message = "asymmetric instances with more than 14 cities yet, and there are 15"
+    with pytest.raises(ValueError, match=message):
+        ds.Instance.from_matrix(np.arange(225).reshape(15, 15), **ends).solve(time_budget=1)

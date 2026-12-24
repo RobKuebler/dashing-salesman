@@ -2,15 +2,17 @@
 //! changes it at random places, repairs it, and keeps or undoes the result, until the time is up.
 
 use std::collections::VecDeque;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use crate::candidates::Candidates;
 use crate::city_prices::city_prices;
 use crate::costs::{Costs, Priced};
 use crate::error::Error;
-use crate::greedy_edge_matching::{greedy_edge_matching, greedy_edge_matching_after};
+use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::instance::EndpointMode;
 use crate::long_edges::LongEdges;
+use crate::path::with_round_trip;
 use crate::random::Random;
 use crate::tour::{Exchange, MAX_EDGES, Tour};
 use crate::watch::{Limit, Watch};
@@ -38,35 +40,63 @@ const TEMPERATURE_PER_MILLISECOND: f64 = 0.1;
 /// Stands in for the clock if the number of kicks is fixed.
 const KICKS_PER_MILLISECOND: f64 = 20.0;
 
-/// Finds a very good round trip for a symmetric instance.
-pub(crate) fn find_tour<C: Costs>(
+/// Finds a very good tour or path for a symmetric instance. Paths need at least 6 cities,
+/// because a kick would not find four places to cut in shorter ones.
+pub(crate) fn find_order<C: Costs>(
     costs: &C,
+    endpoints: EndpointMode,
     watch: &mut Watch,
     seed: u64,
 ) -> Result<Vec<usize>, Error> {
-    let start = greedy_edge_matching(costs, EndpointMode::RoundTrip, watch.stop)?;
+    // Builds a tour or path that begins with the given edges.
+    let start = |first: &[[u32; 2]], stop: &AtomicBool| {
+        greedy_edge_matching_after(costs, endpoints, first, stop)
+    };
+    with_round_trip!(costs, endpoints, tour_costs, open => {
+        find_tour(tour_costs, start, watch, seed).map(open)
+    })
+}
+
+/// Finds a very good round trip. `start` builds an order of the real cities that begins with the
+/// given edges.
+fn find_tour<C: Costs>(
+    costs: &C,
+    start: impl Fn(&[[u32; 2]], &AtomicBool) -> Result<Vec<usize>, Error>,
+    watch: &mut Watch,
+    seed: u64,
+) -> Result<Vec<usize>, Error> {
+    let start = |first: &[[u32; 2]], watch: &Watch| {
+        let mut order = start(first, watch.stop)?;
+        // The dummy city closes the path. If it is locked to the start, the path begins there.
+        order.extend(costs.dummy_city());
+        Ok(order)
+    };
+    let first = start(&[], watch)?;
     // Up to 3 cities, all tours cost the same.
     if costs.cities() <= 3 {
-        return Ok(start);
+        return Ok(first);
     }
     let Some(xy) = costs.coordinates() else {
         return match Candidates::new(costs, watch)? {
-            Some(candidates) => improve_tour(costs, &candidates, start, watch, seed),
-            None => Ok(start),
+            Some(candidates) => improve_tour(costs, &candidates, first, watch, seed),
+            None => Ok(first),
         };
     };
     let Some((prices, closest)) = city_prices(costs, xy, watch)? else {
-        return Ok(start);
+        return Ok(first);
     };
     let priced = &Priced::new(costs, prices);
     let closest = move |city| closest.of(city).collect();
     let Some(candidates) = Candidates::starting_with(priced, closest, watch)? else {
-        return Ok(start);
+        return Ok(first);
     };
     // Prices make a much better start than distances alone. The first one was only for the case that
     // the time runs out.
-    let edges = &candidates.edges();
-    let start = greedy_edge_matching_after(costs, EndpointMode::RoundTrip, edges, watch.stop)?;
+    let mut edges = candidates.edges();
+    if let Some(dummy) = costs.dummy_city() {
+        edges.retain(|edge| !edge.contains(&(dummy as u32)));
+    }
+    let start = start(&edges, watch)?;
     improve_tour(priced, &candidates, start, watch, seed)
 }
 
@@ -93,8 +123,8 @@ pub(crate) struct Search<'a, C> {
     queued: Vec<bool>,
     /// The edges that the move being tried takes out, in the order it does so.
     removed: [Removed; MAX_EDGES],
-    /// What the tour cost at the last [`keep`](Self::keep), without prices and apart from rounding
-    /// errors.
+    /// What the tour cost at the last [`keep`](Self::keep), without prices and the locked edge, and
+    /// apart from rounding errors.
     cost: f64,
     /// What it costs more now.
     change: f64,
@@ -120,8 +150,12 @@ impl<'a, C: Costs> Search<'a, C> {
         let cities = start.len();
         let tour = Tour::new(start.into_iter().map(|city| city as u32).collect());
         let cost = |&city: &u32| {
+            let [from, to] = [city, tour.next(city)].map(|city| city as usize);
+            if costs.is_locked(from, to) {
+                return 0.0;
+            }
             // The changes are the same with and without prices, so the total stays without them.
-            costs.cost_without_prices(city as usize, tour.next(city) as usize)
+            costs.cost_without_prices(from, to)
         };
         let mut search = Self {
             costs,
@@ -274,7 +308,7 @@ impl<'a, C: Costs> Search<'a, C> {
         [true, false].into_iter().any(|forwards| {
             let edge = self.edge_at(city, forwards);
             self.removed[0] = edge;
-            self.extend(1, self.cost(edge.near, edge.far))
+            !self.is_locked(edge.near, edge.far) && self.extend(1, self.cost(edge.near, edge.far))
         })
     }
 
@@ -298,7 +332,7 @@ impl<'a, C: Costs> Search<'a, C> {
             for forwards in [true, false] {
                 let edge = self.edge_at(to, forwards);
                 let taken = |removed: &Removed| removed.position == edge.position;
-                if self.removed[..count].iter().any(taken) {
+                if self.removed[..count].iter().any(taken) || self.is_locked(edge.near, edge.far) {
                     continue;
                 }
                 self.removed[count] = edge;
@@ -388,20 +422,35 @@ impl<'a, C: Costs> Search<'a, C> {
     /// Changes the tour around a random place, whether that helps or not.
     pub(crate) fn kick(&mut self, random: &mut Random) {
         let first = self.place_to_kick(random);
-        let mut positions = [self.tour.position(first); 4];
+        let mut positions = [self.place_to_cut(first); 4];
         for i in 1..positions.len() {
             let mut city = first;
             let mut steps = 0;
             // Every city has at least 3 candidates, so the walk always gets to a new place.
-            while steps < WALK_STEPS || positions[..i].contains(&self.tour.position(city)) {
+            while steps < WALK_STEPS || positions[..i].contains(&self.place_to_cut(city)) {
                 let candidates = self.candidates.of(city);
-                city = candidates[random.below(candidates.len())].1;
-                steps += 1;
+                let next = candidates[random.below(candidates.len())].1;
+                // The dummy city leads to places all over the tour, and changes that are far apart
+                // take long to repair.
+                if Some(next as usize) != self.costs.dummy_city() {
+                    city = next;
+                    steps += 1;
+                }
             }
-            positions[i] = self.tour.position(city);
+            positions[i] = self.place_to_cut(city);
         }
         positions.sort_unstable();
         self.apply(&Exchange::new(&positions, &DOUBLE_BRIDGE));
+    }
+
+    /// The position of the edge after `city`, or of the one before if that one is locked.
+    #[inline]
+    fn place_to_cut(&self, city: u32) -> u32 {
+        if self.costs.locked_edge().is_some() && self.is_locked(city, self.tour.next(city)) {
+            self.tour.position(self.tour.prev(city))
+        } else {
+            self.tour.position(city)
+        }
     }
 
     /// Reconnects a few long edges that lie close together, whether that helps or not. This changes
@@ -442,7 +491,7 @@ impl<'a, C: Costs> Search<'a, C> {
     }
 
     fn place_to_kick(&self, random: &mut Random) -> u32 {
-        let cities = self.queued.len();
+        let cities = self.costs.real_cities();
         let mut place = random.below(cities) as u32;
         if self.costs.coordinates().is_some() && random.below(2) == 0 {
             let mut worst = self.detour(place);
@@ -457,9 +506,19 @@ impl<'a, C: Costs> Search<'a, C> {
         place
     }
 
-    /// How much more it costs to go from `city` to the next one than to its cheapest candidate.
+    /// How much more it costs to go from `city` to the next one than to its cheapest candidate. No
+    /// kick can change that at a locked edge, so there it counts as the smallest.
     fn detour(&self, city: u32) -> f64 {
-        self.cost(city, self.tour.next(city)) - self.candidates.of(city)[0].0
+        let next = self.tour.next(city);
+        if self.is_locked(city, next) {
+            return f64::NEG_INFINITY;
+        }
+        self.cost(city, next) - self.candidates.of(city)[0].0
+    }
+
+    #[inline]
+    fn is_locked(&self, a: u32, b: u32) -> bool {
+        self.costs.is_locked(a as usize, b as usize)
     }
 
     #[inline]

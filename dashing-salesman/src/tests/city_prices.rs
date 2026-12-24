@@ -4,8 +4,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::cases::{Case, Random, for_each_case};
-use crate::city_prices::{Closest, SparseGraph, best_prices, city_prices, rounds_left};
+use crate::city_prices::{
+    Closest, PriceRounds, SparseGraph, best_prices, city_prices, rounds_left,
+};
 use crate::costs::{Coordinates, Costs, Unrounded, with_costs};
+use crate::path::{Path, with_round_trip};
 use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Error};
 
@@ -13,7 +16,7 @@ static GO: AtomicBool = AtomicBool::new(false);
 
 fn for_each_symmetric_case(cities: RangeInclusive<usize>, test: impl Fn(&Case)) {
     for_each_case(cities, |case| {
-        if case.symmetric() && case.endpoints == EndpointMode::RoundTrip {
+        if case.symmetric() {
             test(case);
         }
     });
@@ -22,15 +25,35 @@ fn for_each_symmetric_case(cities: RangeInclusive<usize>, test: impl Fn(&Case)) 
 /// All pairs of cities, although the graph is meant for fewer.
 fn complete_graph(case: &Case) -> SparseGraph {
     fn add_all<C: Costs>(costs: &C) -> SparseGraph {
-        let mut graph = SparseGraph::new(costs.cities());
+        let mut graph = SparseGraph::of(costs);
         for a in 0..costs.cities() {
-            for b in 0..a {
+            for b in (0..a).filter(|&b| !costs.is_locked(a, b)) {
                 graph.add(costs, a, b);
             }
         }
         graph
     }
-    with_costs!(&case.instance.costs, costs => add_all(costs))
+    with_costs!(&case.instance.costs, costs => {
+        with_round_trip!(costs, case.endpoints, tour, _open => add_all(tour))
+    })
+}
+
+/// The costs of the round trip behind each endpoint mode, and the locked edge. Trees leave out what
+/// the locked edge costs, so here it is free.
+fn tour_costs(case: &Case) -> (Vec<Vec<f64>>, Option<[usize; 2]>) {
+    let (mut costs, real) = (case.costs.clone(), case.costs.len());
+    if let EndpointMode::FixedStartAndEnd { start, end } = case.endpoints {
+        (costs[start][end], costs[end][start]) = (0.0, 0.0);
+        return (costs, Some([start, end]));
+    }
+    if case.endpoints != EndpointMode::RoundTrip {
+        costs.iter_mut().for_each(|row| row.push(0.0));
+        costs.push(vec![0.0; real + 1]);
+    }
+    match case.endpoints {
+        EndpointMode::FixedStart { start } => (costs, Some([start, real])),
+        _ => (costs, None),
+    }
 }
 
 fn random_prices(cities: usize) -> Vec<f64> {
@@ -38,39 +61,41 @@ fn random_prices(cities: usize) -> Vec<f64> {
     (0..cities).map(|_| random.up_to(100.0) - 50.0).collect()
 }
 
-fn priced(case: &Case, prices: &[f64], a: usize, b: usize) -> f64 {
-    case.costs[a][b] + prices[a] + prices[b]
-}
-
-/// The cost of the cheapest spanning tree with prices. It grows from city 0, or from the edge that
-/// it has to contain, by the cheapest edge to a new city.
-fn tree_cost(case: &Case, prices: &[f64], edge: Option<(usize, usize)>) -> f64 {
+/// The cost of the cheapest spanning tree with prices that contains the edges in `forced`. It grows
+/// from city 0 by the cheapest edge to a new city.
+fn tree_cost(costs: &[Vec<f64>], prices: &[f64], forced: &[[usize; 2]]) -> f64 {
+    let priced = |[a, b]: [usize; 2]| costs[a][b] + prices[a] + prices[b];
+    let key = |[a, b]: [usize; 2]| {
+        if forced.contains(&[a, b]) || forced.contains(&[b, a]) {
+            f64::NEG_INFINITY
+        } else {
+            priced([a, b])
+        }
+    };
     let mut inside = vec![0];
     let mut cost = 0.0;
-    if let Some((a, b)) = edge {
-        inside = vec![a, b];
-        cost = priced(case, prices, a, b);
-    }
     while inside.len() < prices.len() {
         let new = (0..prices.len()).filter(|city| !inside.contains(city));
-        let (next, city) = new
-            .flat_map(|b| inside.iter().map(move |&a| (priced(case, prices, a, b), b)))
-            .min_by(|a, b| a.0.total_cmp(&b.0))
+        let next = new
+            .flat_map(|b| inside.iter().map(move |&a| [a, b]))
+            .min_by(|&a, &b| key(a).total_cmp(&key(b)))
             .unwrap();
-        cost += next;
-        inside.push(city);
+        cost += priced(next);
+        inside.push(next[1]);
     }
     cost
 }
 
 #[test]
 fn the_tree_is_the_cheapest_with_prices() {
-    for_each_symmetric_case(1..=12, |case| {
-        let cities = case.costs.len();
+    for_each_symmetric_case(3..=12, |case| {
+        let (costs, locked) = tour_costs(case);
+        let cities = costs.len();
         for prices in [vec![0.0; cities], random_prices(cities)] {
             let tree = complete_graph(case).cheapest_tree(&prices);
             // The value leaves out what the prices add to every tour.
-            let expected = tree_cost(case, &prices, None) - 2.0 * prices.iter().sum::<f64>();
+            let expected =
+                tree_cost(&costs, &prices, locked.as_slice()) - 2.0 * prices.iter().sum::<f64>();
             let rounding = 1e-11 * (100.0 * cities as f64 + expected.abs());
             assert!((tree.value - expected).abs() <= rounding, "{}", case.name);
             let ends: u32 = tree.degrees.iter().sum();
@@ -81,28 +106,86 @@ fn the_tree_is_the_cheapest_with_prices() {
 
 #[test]
 fn the_closest_edges_raise_the_cost_of_the_tree_least() {
-    for_each_symmetric_case(1..=9, |case| {
-        let cities = case.costs.len();
+    for_each_symmetric_case(3..=9, |case| {
+        let (costs, locked) = tour_costs(case);
+        let cities = costs.len();
+        let is_locked = |a, b| locked.is_some_and(|edge| edge == [a, b] || edge == [b, a]);
         let prices = random_prices(cities);
-        let cheapest = tree_cost(case, &prices, None);
+        let cheapest = tree_cost(&costs, &prices, locked.as_slice());
         let closest = complete_graph(case).closest_to_tree(&prices);
+        let largest = costs.iter().flatten().fold(100.0, |a: f64, &b| a.max(b));
         for city in 0..cities {
-            let extra = |other| tree_cost(case, &prices, Some((city, other))) - cheapest;
-            let mut expected: Vec<_> = (0..cities).filter(|&b| b != city).map(extra).collect();
+            let extra = |other| {
+                let forced: Vec<_> = locked.into_iter().chain([[city, other]]).collect();
+                tree_cost(&costs, &prices, &forced) - cheapest
+            };
+            // The dummy city is left out, but has a longer list of its own.
+            let others = (0..case.costs.len()).filter(|&b| b != city && !is_locked(city, b));
+            let mut expected: Vec<_> = others.map(extra).collect();
             expected.sort_by(f64::total_cmp);
-            expected.truncate(5);
-            let found: Vec<_> = closest.of(city).map(extra).collect();
+            expected.truncate(if city < case.costs.len() { 5 } else { 8 });
+            let found: Vec<_> = closest.of(city).collect();
+            assert!(!found.contains(&case.costs.len()), "{}", case.name);
+            assert!(!found.iter().any(|&other| is_locked(city, other)));
+            let found: Vec<_> = found.into_iter().map(extra).collect();
             assert_eq!(found.len(), expected.len(), "{}", case.name);
             for (found, expected) in found.into_iter().zip(expected) {
-                let largest = case
-                    .costs
-                    .iter()
-                    .flatten()
-                    .fold(100.0, |a: f64, &b| a.max(b));
                 assert!((found - expected).abs() <= 1e-11 * largest, "{}", case.name);
             }
         }
     });
+}
+
+/// Its edges are free, so without a price it would be joined to every other city.
+#[test]
+fn the_dummy_city_starts_with_the_longest_edge_as_its_price_and_rises_slowly() {
+    let xy = vec![[0.0, 0.0], [1.0, 0.0], [3.0, 0.0], [6.0, 0.0], [10.0, 0.0]];
+    let costs = Coordinates::<Unrounded>::new(xy, 10.0);
+    let test = |mut graph: SparseGraph| {
+        for a in 0..5 {
+            for b in 0..a {
+                graph.add(&costs, a, b);
+            }
+        }
+        let mut rounds = PriceRounds::new(&mut graph);
+        assert_eq!(rounds.best, [0.0, 0.0, 0.0, 0.0, 0.0, 4.0]);
+        assert_eq!(rounds.mean_edge, 10.0 / 6.0);
+        // As if it had 100 edges in the tree.
+        rounds.tree.degrees[5] = 100;
+        rounds.next(&mut graph, 1.0);
+        rounds.prices[5]
+    };
+    for graph in [
+        SparseGraph::of(&Path::anywhere(&costs)),
+        SparseGraph::of(&Path::from(&costs, 2)),
+    ] {
+        assert_eq!(test(graph), 4.0 + 0.7 * 3.0);
+    }
+}
+
+/// The best prices leave few cities with other than two edges, and the dummy city is no exception.
+#[test]
+fn prices_make_the_dummy_city_much_like_the_others() {
+    let xy = random_places(1_000);
+    let costs = Coordinates::<Unrounded>::new(xy.clone(), 150.0);
+    let path = Path::anywhere(&costs);
+    let watch = &mut Watch::new(Limit::Kicks(0), &GO);
+    let mut graph = SparseGraph::around_each_city(&path, &xy, watch)
+        .unwrap()
+        .unwrap();
+    let without = PriceRounds::new(&mut graph).tree.value;
+    let prices = best_prices(&mut graph, Duration::ZERO, watch).unwrap();
+    let tree = graph.cheapest_tree(&prices);
+    assert!(
+        tree.value > 1.08 * without,
+        "from {without} to {}",
+        tree.value
+    );
+    assert!(
+        (1..=4).contains(&tree.degrees[1_000]),
+        "{}",
+        tree.degrees[1_000]
+    );
 }
 
 fn find(xy: &[[f64; 2]], limit: Limit) -> (Vec<f64>, Closest) {
@@ -184,6 +267,9 @@ fn cities_in_one_place_need_no_prices() {
 #[test]
 fn no_city_is_twice_among_the_closest() {
     let test = |case: &Case| {
+        if case.endpoints != EndpointMode::RoundTrip {
+            return;
+        }
         let Some(xy) = with_costs!(&case.instance.costs, costs => costs.coordinates()) else {
             return;
         };
