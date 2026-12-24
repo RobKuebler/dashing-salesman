@@ -38,6 +38,10 @@
 
 **Against the prototype** on six generated instances with 3,000 to 30,000 cities, uniform, clustered and circuit-like: the bounds are within 0.005%.
 
+**Long runs,** release build: with `DASHING_SALESMAN_TEST_REPEATS=1000`, no bound was above the optimum on 660,000 instances with 1 to 11 cities, in all metrics and endpoint modes. The same holds for 324,000 instances with very large, very small and very distant coordinates (one-off run with 600 seeds instead of 1).
+
+**Memory at 1 million cities:** the whole Python process peaks at 0.44 GB for E1000000.11 and 0.45 GB for C1000000.11, of which loading the file already takes 0.28 GB. The bounds are 708.55 and 328.86 million, as in design ticket 18.
+
 **Weak spot besides lines:** many cities that share very few places. With 100 cities at each corner of a rectangle, the bound is 100 and the best tour costs 140. The prototype has the same weakness (103). The bound is valid, and with the 900 places of design ticket 18 the gap is 0.1%.
 
 **`solve` is unchanged:** with fixed kicks it returns the same orders and costs as 2e4a620 on 5,760 small instances and in 24 runs on 3,000 to 10,000 cities, in all endpoint modes. Its price rounds only check once per tree that nothing has to be closed.
@@ -46,4 +50,20 @@
 
 **To measure on an idle machine:**
 
-LONGRUN
+The wheel first (about a minute):
+
+```bash
+uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist
+```
+
+The gate for the lower bound, about 1 minute:
+
+```bash
+uv run --no-project --python 3.14 --with numpy .scratch/tsp-solver/bench/gate.py --wheel dist/dashing_salesman-*.whl --part lower-bound --data /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work
+```
+
+Time and memory at 1 million cities, 2 to 3 minutes for both files. The script is in the notes folder of this group of sessions:
+
+```bash
+uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python /home/robert/.config/Claude/side-session-notes/local_e415d37f-147d-4e0e-a73a-764c62860937/15-checks/time-and-memory.py /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/tune/{E1000000,C1000000}.11.tsp
+```

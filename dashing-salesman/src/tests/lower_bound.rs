@@ -354,8 +354,8 @@ fn stops_when_told_to() {
         instance.lower_bound(&AtomicBool::new(true)),
         Err(Error::Stopped)
     );
-    // In a debug build, the call would otherwise take many seconds.
-    for after in [1, 100, 1_500].map(Duration::from_millis) {
+    // Even a release build would otherwise take several times as long.
+    for after in [1, 30, 200].map(Duration::from_millis) {
         let stop = AtomicBool::new(false);
         thread::scope(|scope| {
             let call = scope.spawn(|| instance.lower_bound(&stop));
