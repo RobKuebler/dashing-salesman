@@ -362,19 +362,22 @@ impl Rounding for DearWayBack {
 
 #[test]
 fn what_the_locked_edge_costs_does_not_matter_to_the_pieces() {
-    fn improve<R: Rounding>(xy: &[[f64; 2]]) -> Vec<usize> {
+    fn improve<R: Rounding>(xy: &[[f64; 2]], start: Vec<usize>) -> Vec<usize> {
         let costs = &Coordinates::<R>::new(xy.to_vec(), 3e6);
         let path = &Path::between(costs, 0, 99);
         let priced = &Priced::new(path, vec![0.0; 100]);
         let watch = &mut Watch::new(Limit::Kicks(100), &GO);
         let candidates = Candidates::new(priced, watch).unwrap().unwrap();
-        let start: Vec<_> = (0..100).collect();
         let (random, warm) = (&mut Random(3), cooling(0.1));
         search_in_pieces(priced, &candidates, start, 3, warm, watch, random).unwrap()
     }
     let [mut xy, ..] = instances(100);
     (xy[0], xy[99]) = ([-1e6, 5e5], [2e6, 5e5]);
-    assert_eq!(improve::<DearWayBack>(&xy), improve::<Unrounded>(&xy));
+    // The search may have turned the path around, so that it begins at its end.
+    for start in [(0..100).collect(), (0..100).rev().collect::<Vec<_>>()] {
+        let order = improve::<DearWayBack>(&xy, start.clone());
+        assert_eq!(order, improve::<Unrounded>(&xy, start));
+    }
 }
 
 /// Some costs take longer than others, so the threads finish in any order.
