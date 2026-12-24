@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use super::cases::{Case, Random, for_each_case};
 use super::lower_bound::random_places;
 use crate::branch_and_bound::Until;
-use crate::costs::AnyCosts;
+use crate::costs::{AnyCosts, Costs, with_costs};
 use crate::watch::Limit;
 use crate::{EndpointMode, Error, ExactTrip, Instance, Metric, Trip};
 
@@ -189,20 +189,44 @@ fn asymmetric_matrix(cities: usize, cost: &mut dyn FnMut(usize, usize) -> f64) -
     Instance::from_matrix(costs.collect(), EndpointMode::RoundTrip).unwrap()
 }
 
+const PATHS: [EndpointMode; 3] = [
+    EndpointMode::FixedStartAndEnd { start: 2, end: 0 },
+    EndpointMode::FixedStart { start: 1 },
+    EndpointMode::FreeEnds,
+];
+
+fn with_endpoints(instance: &Instance, endpoints: EndpointMode) -> Instance {
+    Instance {
+        endpoints,
+        ..instance.clone()
+    }
+}
+
 #[test]
 fn never_wrong_with_extreme_symmetric_matrices() {
-    never_wrong_with_extreme_matrices(4..=9, matrix);
+    never_wrong_with_extreme_matrices(4..=9, matrix, &[EndpointMode::RoundTrip; 3]);
 }
 
 #[test]
 fn never_wrong_with_extreme_asymmetric_matrices() {
-    never_wrong_with_extreme_matrices(3..=8, asymmetric_matrix);
+    never_wrong_with_extreme_matrices(3..=8, asymmetric_matrix, &[EndpointMode::RoundTrip; 3]);
+}
+
+#[test]
+fn never_wrong_with_extreme_symmetric_matrices_and_paths() {
+    never_wrong_with_extreme_matrices(3..=8, matrix, &PATHS);
+}
+
+#[test]
+fn never_wrong_with_extreme_asymmetric_matrices_and_paths() {
+    never_wrong_with_extreme_matrices(3..=7, asymmetric_matrix, &PATHS);
 }
 
 /// Large costs, or those of very different sizes, leave few digits for what matters.
 fn never_wrong_with_extreme_matrices(
     sizes: RangeInclusive<usize>,
     matrix: impl Fn(usize, &mut dyn FnMut(usize, usize) -> f64) -> Instance,
+    endpoints: &[EndpointMode],
 ) {
     /// Rounding errors are larger than the differences, so only trying all tours is a proof.
     const HARDLY_DIFFERENT: &str = "whole, hardly different, close to 2^53";
@@ -237,10 +261,11 @@ fn never_wrong_with_extreme_matrices(
             if kind == HARDLY_DIFFERENT && cities > 7 {
                 continue;
             }
-            for seed in 0..3 {
+            for (seed, &endpoints) in (0..).zip(endpoints) {
                 let random = &mut Random((seed << 8) | cities as u64);
                 let instance = matrix(cities, &mut |_, _| cost(random, largest));
-                let name = format!("{kind}, {cities} cities, seed {seed}");
+                let instance = with_endpoints(&instance, endpoints);
+                let name = format!("{kind}, {cities} cities, {endpoints:?}, seed {seed}");
                 compare_with_dynamic_programming(&instance, &name);
             }
         }
@@ -263,10 +288,12 @@ fn never_wrong_with_extreme_coordinates() {
             let mut place = || [0; 2].map(|_| offset + random.up_to(size));
             let xy: Vec<_> = (0..cities).map(|_| place()).collect();
             for metric in [Metric::Euclidean, Metric::Rounded, Metric::RoundedUp] {
-                let round_trip = EndpointMode::RoundTrip;
-                let instance = Instance::from_coordinates(xy.clone(), metric, round_trip);
-                let name = format!("{xy:?}, {metric:?}");
-                compare_with_dynamic_programming(&instance.unwrap(), &name);
+                let paths = if cities == 7 { &PATHS[..] } else { &[] };
+                for &endpoints in [EndpointMode::RoundTrip].iter().chain(paths) {
+                    let instance = Instance::from_coordinates(xy.clone(), metric, endpoints);
+                    let name = format!("{xy:?}, {metric:?}, {endpoints:?}");
+                    compare_with_dynamic_programming(&instance.unwrap(), &name);
+                }
             }
         }
     }
@@ -343,6 +370,87 @@ fn proves_asymmetric_instances_of_20_to_40_cities() {
             assert!(expected.proven_optimal && result.proven_optimal);
             assert_eq!(result.cost, expected.cost + more, "{cities} cities");
             assert_eq!(result.lower_bound, result.cost, "{cities} cities");
+        }
+    }
+}
+
+/// What the way from the end of a path back to its start costs must not matter. Here it is so much that
+/// one billionth of it, or 2^53, would hide how much better the best path is.
+#[test]
+fn the_way_back_does_not_count_in_paths() {
+    const CITIES: usize = 7;
+    let endpoints = EndpointMode::FixedStartAndEnd {
+        start: 0,
+        end: CITIES - 1,
+    };
+    for symmetric in [true, false] {
+        let matrix = if symmetric { matrix } else { asymmetric_matrix };
+        for (cheap, dear) in [(0.1, 0.100_01), (1.0, 2.0)] {
+            // The best path goes through the cities in order.
+            let instance = matrix(CITIES, &mut |a, b| match a.abs_diff(b) {
+                1 if a > b && !symmetric => dear,
+                1 => cheap,
+                6 => 1e17,
+                _ => dear,
+            });
+            let instance = with_endpoints(&instance, endpoints);
+            let best = instance.trip((0..CITIES).collect());
+            let start = instance.trip(vec![0, 2, 1, 3, 4, 5, 6]);
+            assert!(start.cost > best.cost);
+            let result = improve(&instance, start, usize::MAX);
+            assert!(result.proven_optimal);
+            assert_eq!((&result.order, result.cost), (&best.order, best.cost));
+            assert!(result.lower_bound <= best.cost);
+            if cheap == 1.0 {
+                assert_eq!(result.lower_bound, best.cost);
+                assert_eq!(result.gap_percent, 0.0);
+            } else {
+                assert!(result.gap_percent < 1.1e-7, "{}", result.gap_percent);
+            }
+        }
+    }
+}
+
+/// The round trip that costs as much as the best path, written as an asymmetric matrix without any
+/// invented edge or, except for two free ends, city.
+fn as_round_trip(costs: &Instance, endpoints: EndpointMode) -> Instance {
+    let cost = |a, b| with_costs!(&costs.costs, costs => costs.cost(a, b));
+    let cities = costs.cities();
+    match endpoints {
+        EndpointMode::RoundTrip => costs.clone(),
+        // One city that is left like the start and entered like the end.
+        EndpointMode::FixedStartAndEnd { start, end } => {
+            let others = (0..cities).filter(|city| ![start, end].contains(city));
+            let others: Vec<_> = others.collect();
+            asymmetric_matrix(cities - 1, &mut |a, b| {
+                let from = others.get(a).copied().unwrap_or(start);
+                cost(from, others.get(b).copied().unwrap_or(end))
+            })
+        }
+        EndpointMode::FixedStart { start } => asymmetric_matrix(cities, &mut |a, b| {
+            if b == start { 0.0 } else { cost(a, b) }
+        }),
+        EndpointMode::FreeEnds => asymmetric_matrix(cities + 1, &mut |a, b| {
+            if a.max(b) == cities { 0.0 } else { cost(a, b) }
+        }),
+    }
+}
+
+#[test]
+fn proves_paths_of_16_and_25_cities() {
+    for (cities, symmetric) in [(16, true), (16, false), (25, true), (25, false)] {
+        let random = &mut Random(cities as u64);
+        let matrix = if symmetric { matrix } else { asymmetric_matrix };
+        let costs = matrix(cities, &mut |_, _| random.whole(1_000));
+        for endpoints in PATHS {
+            let round_trip = as_round_trip(&costs, endpoints);
+            let expected = improve(&round_trip, bad_tour(&round_trip, random), usize::MAX);
+            let path = with_endpoints(&costs, endpoints);
+            let result = improve(&path, bad_tour(&path, random), usize::MAX);
+            let name = format!("{cities} cities, symmetric: {symmetric}, {endpoints:?}");
+            assert!(expected.proven_optimal && result.proven_optimal, "{name}");
+            assert_eq!(result.cost, expected.cost, "{name}");
+            assert_eq!(result.lower_bound, result.cost, "{name}");
         }
     }
 }
