@@ -1,0 +1,144 @@
+file	cities	reference	optimal	source
+bays29.mat	29	2020	yes	published optimum: TSPLIB, TSP-BEST.html
+berlin52.tsp	52	7542	yes	published optimum: TSPLIB, TSP-BEST.html
+bier127.tsp	127	118282	yes	published optimum: TSPLIB, TSP-BEST.html
+brazil58.mat	58	25395	yes	published optimum: TSPLIB, TSP-BEST.html
+ch130.tsp	130	6110	yes	published optimum: TSPLIB, TSP-BEST.html
+ch150.tsp	150	6528	yes	published optimum: TSPLIB, TSP-BEST.html
+d198.tsp	198	15780	yes	published optimum: TSPLIB, TSP-BEST.html
+dantzig42.mat	42	699	yes	published optimum: TSPLIB, TSP-BEST.html
+eil51.tsp	51	426	yes	published optimum: TSPLIB, TSP-BEST.html
+eil76.tsp	76	538	yes	published optimum: TSPLIB, TSP-BEST.html
+eil101.tsp	101	629	yes	published optimum: TSPLIB, TSP-BEST.html
+fri26.mat	26	937	yes	published optimum: TSPLIB, TSP-BEST.html
+gr17.mat	17	2085	yes	published optimum: TSPLIB, TSP-BEST.html
+gr21.mat	21	2707	yes	published optimum: TSPLIB, TSP-BEST.html
+gr24.mat	24	1272	yes	published optimum: TSPLIB, TSP-BEST.html
+gr48.mat	48	5046	yes	published optimum: TSPLIB, TSP-BEST.html
+hk48.mat	48	11461	yes	published optimum: TSPLIB, TSP-BEST.html
+kroA100.tsp	100	21282	yes	published optimum: TSPLIB, TSP-BEST.html
+kroA150.tsp	150	26524	yes	published optimum: TSPLIB, TSP-BEST.html
+kroA200.tsp	200	29368	yes	published optimum: TSPLIB, TSP-BEST.html
+kroB100.tsp	100	22141	yes	published optimum: TSPLIB, TSP-BEST.html
+kroB150.tsp	150	26130	yes	published optimum: TSPLIB, TSP-BEST.html
+kroB200.tsp	200	29437	yes	published optimum: TSPLIB, TSP-BEST.html
+kroC100.tsp	100	20749	yes	published optimum: TSPLIB, TSP-BEST.html
+kroD100.tsp	100	21294	yes	published optimum: TSPLIB, TSP-BEST.html
+kroE100.tsp	100	22068	yes	published optimum: TSPLIB, TSP-BEST.html
+lin105.tsp	105	14379	yes	published optimum: TSPLIB, TSP-BEST.html
+pr76.tsp	76	108159	yes	published optimum: TSPLIB, TSP-BEST.html
+pr107.tsp	107	44303	yes	published optimum: TSPLIB, TSP-BEST.html
+pr124.tsp	124	59030	yes	published optimum: TSPLIB, TSP-BEST.html
+pr136.tsp	136	96772	yes	published optimum: TSPLIB, TSP-BEST.html
+pr144.tsp	144	58537	yes	published optimum: TSPLIB, TSP-BEST.html
+pr152.tsp	152	73682	yes	published optimum: TSPLIB, TSP-BEST.html
+rat99.tsp	99	1211	yes	published optimum: TSPLIB, TSP-BEST.html
+rat195.tsp	195	2323	yes	published optimum: TSPLIB, TSP-BEST.html
+rd100.tsp	100	7910	yes	published optimum: TSPLIB, TSP-BEST.html
+si175.mat	175	21407	yes	published optimum: TSPLIB, TSP-BEST.html
+st70.tsp	70	675	yes	published optimum: TSPLIB, TSP-BEST.html
+swiss42.mat	42	1273	yes	published optimum: TSPLIB, TSP-BEST.html
+u159.tsp	159	42080	yes	published optimum: TSPLIB, TSP-BEST.html
+C50.3.tsp	50	5459866	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C50.4.tsp	50	5346148	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C50.5.tsp	50	4994924	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C75.3.tsp	75	7317108	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C75.4.tsp	75	6574984	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C75.5.tsp	75	6432654	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C100.3.tsp	100	8111378	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C100.4.tsp	100	8234430	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C100.5.tsp	100	6891483	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C100.6.tsp	100	8359185	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C150.3.tsp	150	9618614	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C150.4.tsp	150	9024314	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C150.5.tsp	150	8956148	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C200.3.tsp	200	10191064	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+C200.4.tsp	200	10422541	no	LKH, best of 10 runs (t16/refs.json); not proven
+E50.3.tsp	50	5596232	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E50.4.tsp	50	5723756	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E50.5.tsp	50	5346756	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E75.3.tsp	75	6977651	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E75.4.tsp	75	6967969	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E75.5.tsp	75	6472352	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E100.3.tsp	100	7761716	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E100.4.tsp	100	7967274	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E100.5.tsp	100	7367822	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E100.6.tsp	100	7668285	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E150.3.tsp	150	9009221	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E150.4.tsp	150	9624205	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t20/tsp.okeep.jsonl)
+E150.5.tsp	150	9031040	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E200.3.tsp	200	10288632	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+E200.4.tsp	200	11035210	no	LKH, best of 10 runs (t16/refs.json); not proven
+M50.3.mat	50	1757829	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M50.4.mat	50	1783628	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M50.5.mat	50	2059104	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M75.3.mat	75	1987442	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M75.4.mat	75	2090010	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M75.5.mat	75	1902494	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M100.3.mat	100	2016494	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M100.4.mat	100	1993873	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M100.5.mat	100	1905777	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M100.6.mat	100	2119920	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M150.3.mat	150	1991186	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M150.4.mat	150	1888017	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M150.5.mat	150	1964645	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M200.3.mat	200	1961700	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+M200.4.mat	200	2102423	yes	LKH, best of 10 runs (t16/refs.json); proven by the exact prototype (t16/final.jsonl)
+amat100.1.mat	100	1575623	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+amat100.2.mat	100	1448614	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+coin100.1.mat	100	10600	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+coin100.2.mat	100	10980	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+crane100.1.mat	100	7615069	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+crane100.2.mat	100	8062054	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+disk100.1.mat	100	18186198	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+disk100.2.mat	100	15568681	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+rtilt100.1.mat	100	9623330	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+rtilt100.2.mat	100	9411004	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+shop100.1.mat	100	147815	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+shop100.2.mat	100	148602	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+stilt100.1.mat	100	15543791	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+stilt100.2.mat	100	15199456	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+super100.1.mat	100	780	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+super100.2.mat	100	780	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+tmat100.1.mat	100	1530769	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+tmat100.2.mat	100	1377025	yes	published optimum: DIMACS, optvals in atsp.tar.gz
+atex1.mat	16	1812	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+atex3.mat	32	2952	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+atex4.mat	48	3218	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+atex5.mat	72	5269	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+br17.mat	17	39	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+code198.mat	198	4541	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+code253.mat	253	106957	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+dc112.mat	112	11109	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+dc126.mat	126	123235	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+dc134.mat	134	5612	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+dc176.mat	176	8587	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+dc188.mat	188	10225	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ft53.mat	53	6905	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ft70.mat	70	38673	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv33.mat	34	1286	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv35.mat	36	1473	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv38.mat	39	1530	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv44.mat	45	1613	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv47.mat	48	1776	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv55.mat	56	1608	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv64.mat	65	1839	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv70.mat	71	1950	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv90.mat	91	1579	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv100.mat	101	1788	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv110.mat	111	1958	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv120.mat	121	2166	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv130.mat	131	2307	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv140.mat	141	2420	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv150.mat	151	2611	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv160.mat	161	2683	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ftv170.mat	171	2755	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+kro124p.mat	100	36230	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+p43.mat	43	5620	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+rbg323.mat	323	1326	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+rbg358.mat	358	1163	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+rbg403.mat	403	2465	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+rbg443.mat	443	2720	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+ry48p.mat	48	14422	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+td100.1.mat	101	268636	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
+td316.10.mat	317	691502	yes	published optimum: DIMACS, optvals in realfiles.tar.gz
