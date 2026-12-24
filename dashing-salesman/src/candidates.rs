@@ -28,8 +28,8 @@ impl Candidates {
     /// Like [`new`](Self::new), but each city first gets those that `preferred` returns for it, at
     /// most 8 of them. Only for coordinates.
     ///
-    /// The locked edge is never a candidate. The dummy city is one of every other city, if need be
-    /// in place of its dearest one.
+    /// The locked edge is never a candidate. A dummy city is one of every other city, if need be in
+    /// place of its dearest one.
     pub(crate) fn starting_with<C: Costs>(
         costs: &C,
         preferred: impl Fn(usize) -> Vec<usize>,
@@ -39,10 +39,11 @@ impl Candidates {
         let others = cities - 1 - usize::from(costs.locked_edge().is_some());
         let per_city = PER_CITY.min(others);
         let dummy = costs.dummy_city();
-        let mut chosen_by_dummy = dummy.map_or(Vec::new(), &preferred);
+        let chosen_by_dummy = dummy.map_or(Vec::new(), &preferred);
         let rank_ends = dummy.is_some() && chosen_by_dummy.len() < per_city;
         // How well each city would do as an end of the path, if prices do not tell.
-        let mut ends = Vec::new();
+        let dummies = costs.real_cities()..cities;
+        let mut ends = vec![Vec::new(); dummies.len()];
         let tree = costs.coordinates().map(KdTree::new);
         let mut all = Vec::with_capacity(cities * per_city);
         for city in 0..costs.real_cities() {
@@ -55,21 +56,34 @@ impl Candidates {
             };
             let first = all.len();
             add_row(costs, city, chosen, &mut all);
-            if let Some(dummy) = dummy.filter(|&dummy| !costs.is_locked(city, dummy)) {
-                all.truncate(first + per_city - 1);
-                all.push((costs.cost(city, dummy), dummy as u32));
-                all[first..].sort_unstable_by(by_cost);
+            let dummies = dummies.clone().zip(&mut ends);
+            let dummies = dummies.filter(|&(dummy, _)| !costs.is_locked(city, dummy));
+            let mut dummies: Vec<_> = dummies.collect();
+            if dummies.is_empty() {
+                continue;
+            }
+            all.truncate(first + per_city - dummies.len());
+            let second = if rank_ends {
+                second_cheapest(costs, city)
+            } else {
+                0.0
+            };
+            for (dummy, ends) in &mut dummies {
+                let cost = costs.cost(city, *dummy);
+                all.push((cost, *dummy as u32));
                 if rank_ends {
-                    ends.push((second_cheapest(costs, city), city));
+                    ends.push((second - cost, city));
                 }
             }
+            all[first..].sort_unstable_by(by_cost);
         }
-        if let Some(dummy) = dummy {
+        for (dummy, mut ends) in dummies.zip(ends) {
             // Ending in a city saves the second edge that it would have otherwise.
             ends.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
             let ends = ends.into_iter().map(|(_, city)| city);
-            fill_up(&mut chosen_by_dummy, ends, per_city);
-            add_row(costs, dummy, chosen_by_dummy, &mut all);
+            let mut chosen = chosen_by_dummy.clone();
+            fill_up(&mut chosen, ends, per_city);
+            add_row(costs, dummy, chosen, &mut all);
         }
         Ok(Some(Self { all, per_city }))
     }

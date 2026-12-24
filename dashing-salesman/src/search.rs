@@ -151,7 +151,7 @@ pub(crate) struct Search<'a, C> {
     removed: [Removed; MAX_EDGES],
     /// What the tour cost at the last [`keep`](Self::keep), without prices and the locked edge, and
     /// apart from rounding errors. For a piece of a tour, this is the cost of the whole one. If the
-    /// costs are [skewed](Costs::SKEWED), the cheaper direction counts.
+    /// costs are [skewed](Costs::SKEWED), the [direction](Self::goes_backwards) of the tour counts.
     cost: f64,
     /// How many edges cost that much.
     edges: usize,
@@ -202,7 +202,7 @@ impl<'a, C: Costs> Search<'a, C> {
         };
         if C::SKEWED {
             search.skews = RunningSums::new(cities, |position| search.skew_at(position));
-            search.cost -= search.skews.total().abs();
+            search.cost -= search.saved_by_skews();
         }
         search.keep();
         search
@@ -248,13 +248,32 @@ impl<'a, C: Costs> Search<'a, C> {
         self.keep();
     }
 
-    /// The tour, in its cheaper direction if the costs are [skewed](Costs::SKEWED).
+    /// The tour, in its [direction](Self::goes_backwards) if the costs are [skewed](Costs::SKEWED).
     pub(crate) fn order(&self) -> Vec<usize> {
         let mut order: Vec<_> = self.tour().map(|city| city as usize).collect();
-        if C::SKEWED && self.skews.total() > 0.0 {
+        if C::SKEWED && self.goes_backwards() {
             order.reverse();
         }
         order
+    }
+
+    /// Whether the tour goes the other way than its array. Only for [skewed](Costs::SKEWED) costs: a
+    /// locked edge gives the direction, and otherwise the cheaper one counts.
+    fn goes_backwards(&self) -> bool {
+        match self.costs.locked_edge() {
+            Some([from, to]) => self.tour.next(from as u32) != to as u32,
+            None => self.skews.total() > 0.0,
+        }
+    }
+
+    /// How much less the tour costs than the mean of both directions.
+    fn saved_by_skews(&self) -> f64 {
+        let forwards = self.skews.total();
+        if self.goes_backwards() {
+            forwards
+        } else {
+            -forwards
+        }
     }
 
     /// What an edge of the tour cost on average at the last [`keep`](Self::keep), without prices.
@@ -580,11 +599,15 @@ impl<'a, C: Costs> Search<'a, C> {
         if let Some(long_edges) = &mut self.long_edges {
             long_edges.apply(exchange, &ends);
         }
+        let saved = if C::SKEWED {
+            self.saved_by_skews()
+        } else {
+            0.0
+        };
         let written = self.tour.apply(exchange);
         if C::SKEWED {
-            let before = self.skews.total();
             self.update_skews(written);
-            self.change += before.abs() - self.skews.total().abs();
+            self.change += saved - self.saved_by_skews();
         }
     }
 
@@ -601,15 +624,20 @@ impl<'a, C: Costs> Search<'a, C> {
         }
     }
 
-    /// The skew of the edge that begins at `position`.
+    /// The skew of the edge that begins at `position`. Nobody pays for the locked one.
     fn skew_at(&self, position: usize) -> f64 {
         let city = self.tour.city_at(position as u32);
-        self.skew(city, self.tour.next(city))
+        let next = self.tour.next(city);
+        if self.is_locked(city, next) {
+            return 0.0;
+        }
+        self.skew(city, next)
     }
 
     /// What a move that [makes one tour](Exchange::makes_one_tour) saves on top of the mean costs of
     /// its edges. In every stretch it reverses, the skew changes its sign. The cheaper direction of a
-    /// tour costs as much less than the mean as the skews add up to, so larger sums are better.
+    /// tour costs as much less than the mean as the skews add up to, so larger sums are better. With a
+    /// locked edge, the direction is given, and changes if the stretch with that edge is reversed.
     pub(crate) fn gain_from_skews(&self, exchange: &Exchange) -> f64 {
         let ends = self.tour.ends(exchange);
         let edges = exchange.edges();
@@ -622,6 +650,13 @@ impl<'a, C: Costs> Search<'a, C> {
                 self.skews.total() - begin + self.skews.first(exchange.position(0))
             }
         };
+        // The stretch with the locked edge, and whether the tour goes backwards.
+        let mut lock = self.costs.locked_edge().map(|edge| {
+            let backwards = self.goes_backwards();
+            let place = self.tour.position(edge[usize::from(backwards)] as u32);
+            let before = (0..edges).filter(|&number| exchange.position(number) < place as usize);
+            ((before.count() + edges - 1) % edges, backwards)
+        });
         let mut after = 0.0;
         let mut end = 1;
         loop {
@@ -630,12 +665,20 @@ impl<'a, C: Costs> Search<'a, C> {
             after += if end % 2 == 1 {
                 stretch(end / 2)
             } else {
+                if let Some((locked, backwards)) = &mut lock {
+                    *backwards ^= *locked == other / 2;
+                }
                 -stretch(other / 2)
             };
             end = usize::from(exchange.joined()[other]);
             after += self.skew(ends[other], ends[end]);
             if end == 1 {
-                return after.abs() - self.skews.total().abs();
+                let saved = match lock {
+                    Some((_, true)) => after,
+                    Some((_, false)) => -after,
+                    None => after.abs(),
+                };
+                return saved - self.saved_by_skews();
             }
         }
     }
@@ -656,7 +699,8 @@ impl<'a, C: Costs> Search<'a, C> {
                 let next = candidates[random.below(candidates.len())].1;
                 // The dummy city leads to places all over the tour, and changes that are far apart
                 // take long to repair.
-                if Some(next as usize) != self.costs.dummy_city() {
+                let real = self.costs.real_cities();
+                if self.costs.dummy_city().is_none() || (next as usize) < real {
                     city = next;
                     steps += 1;
                 }

@@ -111,9 +111,6 @@ fn nearly_equal_costs_become_the_same_in_both_directions() {
 #[test]
 fn finds_valid_tours_and_paths_from_15_cities_on() {
     let test = |case: &Case| {
-        if !case.symmetric() && case.endpoints != EndpointMode::RoundTrip {
-            return;
-        }
         let stop = &AtomicBool::new(false);
         let trip = case.instance.solve(Duration::from_millis(5), 0, None, stop);
         let trip = trip.unwrap();
@@ -379,26 +376,27 @@ fn finds_the_way_around_a_one_way_circle() {
         let steps = (place(arc % 100) + 100 - place(arc / 100)) % 100;
         if steps == 1 { 1.0 } else { 10.0 }
     });
-    let instance = Instance::from_matrix(costs.collect(), EndpointMode::RoundTrip).unwrap();
-    let budget = Duration::from_millis(100);
-    let trip = instance.solve(budget, 0, None, &AtomicBool::new(false));
-    let trip = trip.unwrap();
-    assert_eq!(trip.cost, 100.0);
-    // Going on by one step of the circle each time: 43 * 7 = 301 = 1 modulo 100.
-    assert!(trip.order.into_iter().eq((0..100).map(|i| i * 43 % 100)));
-}
-
-#[test]
-fn asymmetric_paths_with_more_than_14_cities_have_to_wait() {
-    let mut costs = vec![1.0; 15 * 15];
-    costs[1] = 2.0;
-    for &endpoints in &ENDPOINT_MODES[1..] {
+    let costs: Vec<_> = costs.collect();
+    // Going on by one step of the circle each time: 43 * 7 = 301 = 1 modulo 100. City 97 is one step
+    // before city 40.
+    for (endpoints, steps) in [
+        (EndpointMode::RoundTrip, 100.0),
+        (EndpointMode::FixedStartAndEnd { start: 40, end: 97 }, 99.0),
+        (EndpointMode::FixedStart { start: 40 }, 99.0),
+        (EndpointMode::FreeEnds, 99.0),
+    ] {
         let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
-        assert_eq!(
-            solve(&instance).unwrap_err().to_string(),
-            "solve cannot handle paths on asymmetric instances with more than 14 cities yet, and \
-             there are 15"
-        );
+        let budget = Duration::from_millis(100);
+        let trip = instance.solve(budget, 0, None, &AtomicBool::new(false));
+        let trip = trip.unwrap();
+        assert_eq!(trip.cost, steps, "{endpoints:?}");
+        let first = match endpoints {
+            EndpointMode::RoundTrip => 0,
+            EndpointMode::FreeEnds => trip.order[0],
+            _ => 40,
+        };
+        let around = (0..100).map(|i| (first + i * 43) % 100);
+        assert!(trip.order.into_iter().eq(around), "{endpoints:?}");
     }
 }
 
