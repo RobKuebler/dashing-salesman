@@ -54,6 +54,14 @@ impl<'a> Watch<'a> {
         })
     }
 
+    /// The time since the call began, or always 0 if the number of kicks is fixed.
+    pub(crate) fn now(&self) -> Duration {
+        match self.limit {
+            Limit::Time { began, .. } => began.elapsed(),
+            Limit::Kicks(_) => Duration::ZERO,
+        }
+    }
+
     /// The share of the kicks that is still to come, from 1 down to 0. `began` is when the first
     /// one began, and `kicks` is how many there were.
     pub(crate) fn share_left(&self, began: Duration, kicks: u64) -> f64 {

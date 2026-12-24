@@ -25,6 +25,7 @@ mod initial_city;
 mod insertion;
 mod instance;
 mod kd_tree;
+mod long_edges;
 mod nearest_city;
 mod random;
 mod search;

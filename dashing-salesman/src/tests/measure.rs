@@ -9,7 +9,8 @@ use crate::{EndpointMode, Instance, Metric};
 
 static GO: AtomicBool = AtomicBool::new(false);
 
-/// About 10 s for 10,000 cities.
+/// About 10 s for 10,000 cities, but over a minute if there are long edges, because every local kick
+/// then follows a route kick. Those count neither here nor in the kicks per second.
 const KICKS: u64 = 200_000;
 
 fn for_each_file(measure: impl Fn(&str, &Instance)) {

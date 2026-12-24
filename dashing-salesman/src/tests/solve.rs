@@ -3,6 +3,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::cases::{Case, Random, assert_close, for_each_case};
+use crate::watch::Limit;
 use crate::{EndpointMode, Error, Instance, Metric, Trip};
 
 const ENDPOINT_MODES: [EndpointMode; 4] = [
@@ -146,6 +147,39 @@ fn finds_the_way_around_a_circle() {
                 .eq((0..30).map(|i| i * 13 % 30))
         );
     }
+}
+
+/// Clusters so small that only the route between them matters. Dynamic programming finds the best
+/// one. When this test was written, the search missed it on 1 of the 10 instances, and on 5 without
+/// route kicks.
+#[test]
+fn finds_the_best_route_between_clusters() {
+    let euclidean =
+        |xy| Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip).unwrap();
+    let go = &AtomicBool::new(false);
+    let mut random = Random(1);
+    let mut missed = Vec::new();
+    for number in 0..10 {
+        let clusters: Vec<_> = (0..12)
+            .map(|_| [random.up_to(1e3), random.up_to(1e3)])
+            .collect();
+        let cities = (0..600).map(|city| clusters[city % 12].map(|x| x + random.up_to(1e-3)));
+        let instance = euclidean(cities.collect());
+        let optimum = solve(&euclidean(clusters)).unwrap().cost;
+        if instance.search(Limit::Kicks(100), 0, go).unwrap().cost > optimum + 1.0 {
+            missed.push(number);
+        }
+        // Without route kicks, 1 s is not enough here.
+        if number == 6 {
+            let trip = instance.solve(Duration::from_secs(1), 0, None, go).unwrap();
+            assert!(
+                trip.cost < optimum + 1.0,
+                "{} instead of {optimum}",
+                trip.cost
+            );
+        }
+    }
+    assert!(missed.len() <= 2, "{missed:?}");
 }
 
 fn random_instance(cities: usize) -> Instance {

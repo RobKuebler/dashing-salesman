@@ -28,8 +28,9 @@ fn supported(case: &Case) -> bool {
     case.symmetric() && case.endpoints == EndpointMode::RoundTrip
 }
 
-/// Runs the search step by step and compares each one with a full recalculation.
-fn check_steps<C: Costs>(costs: &C, case: &Case) {
+/// Runs the search step by step and compares each one with a full recalculation. Returns the number
+/// of route kicks.
+fn check_steps<C: Costs>(costs: &C, case: &Case) -> usize {
     let name = &case.name;
     let cost = |search: &Search<C>| {
         let order: Vec<_> = search.tour().map(|city| city as usize).collect();
@@ -54,21 +55,57 @@ fn check_steps<C: Costs>(costs: &C, case: &Case) {
     let mut watch = Watch::new(Limit::Kicks(0), &GO);
     let candidates = Candidates::new(costs, &mut watch).unwrap().unwrap();
     let start = greedy_edge_matching(costs, EndpointMode::RoundTrip, &GO).unwrap();
+    let long_edge = 5.0 * case.cost(&start) / start.len() as f64;
+    let assert_long_edges = |search: &Search<C>| {
+        let order: Vec<_> = search.tour().collect();
+        let cost = |a: u32, b: u32| case.costs[a as usize][b as usize];
+        let is_long = |&[a, b]: &[u32; 2]| {
+            [a, b].into_iter().all(|city| {
+                let candidates = candidates.of(city).iter();
+                let cheapest = candidates.map(|&(_, other)| cost(city, other));
+                cost(a, b) - cheapest.fold(f64::INFINITY, f64::min) > long_edge
+            })
+        };
+        let next = order.iter().cycle().skip(1);
+        let mut expected: Vec<_> = order
+            .iter()
+            .zip(next)
+            .map(|(&a, &b)| [a.min(b), a.max(b)])
+            .filter(|edge| costs.coordinates().is_some() && is_long(edge))
+            .collect();
+        let sorted = |&[a, b]: &[u32; 2]| [a.min(b), a.max(b)];
+        let mut listed: Vec<_> = search.long_edges().iter().map(sorted).collect();
+        expected.sort_unstable();
+        listed.sort_unstable();
+        assert_eq!(listed, expected, "{name}");
+    };
     let mut random = Random(1);
     let mut search = Search::new(costs, &candidates, start);
+    search.find_long_edges();
+    assert_long_edges(&search);
+    let mut route_kicks = 0;
     for kick in 0..30 {
         let order: Vec<_> = search.tour().collect();
         let before = cost(&search);
         let mut now = before;
         if kick > 0 {
-            search.kick(&mut random);
+            // Keeps and undoes both kinds of kick.
+            if kick % 4 < 2 {
+                let possible = search.long_edges().len() >= 2;
+                assert_eq!(search.route_kick(&mut random), possible, "{name}");
+                route_kicks += usize::from(possible);
+            } else {
+                search.kick(&mut random);
+            }
             now = assert_change(&search, before);
+            assert_long_edges(&search);
         }
         while let Some(city) = search.next_in_queue() {
             while search.improve(city) {
                 let after = assert_change(&search, before);
                 assert!(after < now, "{name}: from {now} to {after}");
                 now = after;
+                assert_long_edges(&search);
             }
         }
         if kick % 2 == 0 {
@@ -78,18 +115,23 @@ fn check_steps<C: Costs>(costs: &C, case: &Case) {
             assert!(search.tour().eq(order), "{name}");
         }
         assert_eq!(search.change(), 0.0);
+        assert_long_edges(&search);
     }
+    route_kicks
 }
 
 #[test]
 fn every_move_kick_and_undo_matches_a_full_recalculation() {
+    let route_kicks = Cell::new(0);
     let test = |case: &Case| {
         if supported(case) {
-            with_costs!(&case.instance.costs, costs => check_steps(costs, case));
+            let count = with_costs!(&case.instance.costs, costs => check_steps(costs, case));
+            route_kicks.set(route_kicks.get() + count);
         }
     };
     for_each_case(4..=14, test);
     for_each_case(60..=60, test);
+    assert!(route_kicks.get() > 100, "{}", route_kicks.get());
 }
 
 #[test]
