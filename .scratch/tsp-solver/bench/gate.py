@@ -1,11 +1,11 @@
-"""The release gate for coordinates, for the lower bound and for asymmetric instances (section 11 of the spec):
-measures an installed wheel against the prototype, linkern, fast-tsp and the best known tours, applies the rules and
-says for each whether it passed.
+"""The release gate for coordinates, for the lower bound, for asymmetric instances and for the exact solve (section 11
+of the spec): measures an installed wheel against the prototype, linkern, fast-tsp and the best known tours, applies
+the rules and says for each whether it passed.
 
-    uv run --no-project --with numpy gate.py --wheel WHEEL [--part coordinates|lower-bound|asymmetric] [--short]
+    uv run --no-project --with numpy gate.py --wheel WHEEL [--part coordinates|lower-bound|asymmetric|exact] [--short]
                                              [--data DIR] [--work DIR]
 
---data holds what setup.sh made (inst/ and the linkern binary); nothing is written there. --work gets the fresh
+--data holds what setup.sh made (inst/, exact/ and the linkern binary); nothing is written there. --work gets the fresh
 environment, the prototype builds and the results. Runs are always fresh, one at a time, on one core.
 """
 import argparse, fcntl, functools, hashlib, json, os, platform, shutil, statistics, subprocess, sys, threading, time, zipfile
@@ -244,6 +244,168 @@ def run_asym(meta, todo, measure, runs):
     mine = runs[start:]
     repeated = len({(r["instance"], r["mode"], r["budget"]) for r in mine if r["seed"] in REPEAT})
     return report_asym(meta, evaluate_asym(todo, mine), mine, repeated)
+
+
+# ---- The exact solve ----
+
+EXACT_BUDGET, GOAL_BUDGET = 10, 60  # seconds, including the start
+# (symmetric, cities from, cities to, instances, proven at least): the table in section 11
+GROUPS = [(True, 0, 107, 55, 51), (True, 108, 160, 19, 14),
+          (False, 0, 60, 13, 10), (False, 61, 107, 26, 20), (False, 253, 443, 6, 4)]
+GOAL_FILES = ["pr76.tsp", "kroB150.tsp", "kroA200.tsp"]  # and the asymmetric ones with 100 to 200 cities
+
+
+def exact_rows(short):
+    """The instances of exact.tsv: file, cities, reference cost and whether that is optimal."""
+    header, *lines = (HERE / "exact.tsv").read_text().splitlines()
+    rows = [dict(zip(header.split("\t"), line.split("\t"))) for line in lines]
+    for r in rows:
+        r.update(cities=int(r["cities"]), reference=int(r["reference"]), optimal=r["optimal"] == "yes")
+    return [r for r in rows if not short or r["file"] in ("berlin52.tsp", "br17.mat")]
+
+
+def wrong_in(row, r):
+    """What a run claims that cannot be true. Without an optimum, the reference is the cost of a known tour."""
+    reference = row["reference"]
+    return ", ".join(why for why, found in [
+        ("the cost is not that of the tour", r["reported"] != r["cost"]),
+        ("bound above the reference", not r["bound"] <= reference),  # also if it is NaN
+        ("bound above its own tour", not r["bound"] <= r["cost"]),
+        ("tour below the optimum", row["optimal"] and r["cost"] < reference),
+        ("wrong proof", r["proven"] and r["cost"] > reference),
+    ] if found)
+
+
+def proves(row, r, budget):
+    return "error" not in r and r["proven"] and r["wall"] <= budget and not wrong_in(row, r)
+
+
+def is_goal(row, r):
+    return row["file"] in GOAL_FILES or not r["symmetric"] and 100 <= row["cities"] <= 200
+
+
+def evaluate_exact(rows, runs):
+    """Rule 1: nothing wrong, one entry per instance; a run at the goals' budget adds one only if it is wrong. Rules 2
+    to 6: the groups, proven within EXACT_BUDGET. A group that is not complete is not evaluated."""
+    first = {r["instance"]: r for r in runs if not r["goal"]}
+    by_file = {row["file"]: row for row in rows}
+    out = []
+    for row in rows:
+        r = first.get(row["file"])
+        c = dict(rule=1, instance=row["file"], why="", status="not evaluated")
+        out.append(c)
+        if r is not None:
+            c["why"] = "no valid tour" if "error" in r else wrong_in(row, r)
+            c["status"] = "FAILED" if c["why"] else "passed"
+    for r in runs:
+        if r["goal"] and "error" not in r and (why := wrong_in(by_file[r["instance"]], r)):
+            out.append(dict(rule=1, instance=r["instance"], why=why, status="FAILED"))
+    for rule, (symmetric, low, high, size, least) in enumerate(GROUPS, 2):
+        found = [(row, first[row["file"]]) for row in rows if row["file"] in first and low <= row["cities"] <= high
+                 and first[row["file"]]["symmetric"] == symmetric]
+        proven = sum(proves(row, r, EXACT_BUDGET) for row, r in found)
+        status = "not evaluated" if len(found) != size else "passed" if proven >= least else "FAILED"
+        out.append(dict(rule=rule, symmetric=symmetric, low=low, high=high, size=size, least=least, found=len(found),
+                        proven=proven, status=status))
+    return out
+
+
+def report_exact(meta, rows, comparisons, runs):
+    lines = head(meta, "exact solve")
+    lines += ["One run per instance, the time includes the start. References: exact.tsv.", "",
+              "| Instance | Cities | Budget | Time | Cost | Bound | Reference | Proven | Wrong |",
+              "|---|---|---|---|---|---|---|---|---|"]
+    by_file = {row["file"]: row for row in rows}
+    for r in runs:
+        row = by_file[r["instance"]]
+        values = ([f"{r['wall']:.2f} s", f"{r['cost']}", f"{r['bound']:.0f}"] if "error" not in r else ["-"] * 3)
+        lines.append(f"| {r['instance']} | {row['cities']} | {r['budget']} s | {values[0]} | {values[1]} | {values[2]} | "
+                     f"{row['reference']}{'' if row['optimal'] else '*'} | {'yes' if r.get('proven') else 'no'} | "
+                     f"{'-' if 'error' in r else wrong_in(row, r)} |")
+    lines += ["", "\\* not known to be optimal: a tour with this cost exists."]
+    groups = [c for c in comparisons if c["rule"] > 1]
+    lines += ["", "| Rule | Instances | Cities | Proven | At least | Result |", "|---|---|---|---|---|---|"]
+    for c in groups:
+        lines.append(f"| {c['rule']} | {'symmetric' if c['symmetric'] else 'asymmetric'}, {c['found']} of {c['size']} "
+                     f"measured | {c['low']} to {c['high']} | {c['proven']} | {c['least']} | {c['status']} |")
+    # A proof within the gate's budget also is one within the goals'.
+    first = {r["instance"]: r for r in runs if not r["goal"]}
+    later = {r["instance"]: r for r in runs if r["goal"]}
+    goals = [row for row in rows if row["file"] in first and is_goal(row, first[row["file"]])]
+    met = [row["file"] for row in goals if proves(row, first[row["file"]], EXACT_BUDGET)
+           or row["file"] in later and proves(row, later[row["file"]], GOAL_BUDGET)]
+    lines += ["", f"Goals, which do not block: {len(met)} of {len(goals)} proven within {GOAL_BUDGET} s (pr76, kroB150, "
+              "kroA200 and the asymmetric ones with 100 to 200 cities). Open: "
+              + (", ".join(row["file"] for row in goals if row["file"] not in met) or "none") + "."]
+    late = [r for r in runs if "error" not in r and r["wall"] > 1.05 * r["budget"] + 0.2]
+    if late:
+        lines += ["", f"**WARNING:** {len(late)} runs took longer than their budget, the worst "
+                  f"{max(r['wall'] / r['budget'] for r in late):.2f} times. A proof after {EXACT_BUDGET} s does not count."]
+    errors = [r for r in runs if "error" in r]
+    if errors:
+        lines += ["", f"{len(errors)} runs without a valid tour:"]
+        lines += [f"- {r['instance']} {r['budget']} s: " + " ".join(r["error"].split()) for r in errors]
+    lines += [""]
+    names = {1: "no wrong proof and no bound above a known optimum"}
+    for c in groups:
+        names[c["rule"]] = (f"{'symmetric' if c['symmetric'] else 'asymmetric'} {c['low']} to {c['high']} cities, at "
+                            f"least {c['least']} of {c['size']} proven")
+    return conclude(meta, lines, comparisons, names, "the exact solve")
+
+
+def run_exact(meta, rows, solve):
+    """solve(row, budget, goal) gives the record of one run."""
+    short = meta["short"]
+    budget = meta["budget"] if short else EXACT_BUDGET
+    runs = [solve(row, budget, False) for row in rows]
+    again = [row for row, r in zip(rows, runs) if is_goal(row, r) and not proves(row, r, EXACT_BUDGET)]
+    if short:
+        again = rows[:1]  # tries the step
+    runs += [solve(row, budget if short else GOAL_BUDGET, True) for row in again]
+    return report_exact(meta, rows, evaluate_exact(rows, runs), runs)
+
+
+def load_exact(folder, file):
+    """bench.load for a file of the exact gate."""
+    old, bench.INST = bench.INST, folder
+    try:
+        return bench.load(Path(file).stem)
+    finally:
+        bench.INST = old
+
+
+def solve_one(ctx, row, budget, goal):
+    out = ctx["tmp"] / "exact"
+    out.unlink(missing_ok=True)
+    data, metric = load_exact(ctx["exact"], row["file"])
+    rec = dict(solver="exact", instance=row["file"], mode="tour", budget=budget, goal=goal,
+               symmetric=metric != "ATSP" or bool(np.array_equal(data, data.T)))
+    try:
+        p = subprocess.run(["taskset", "-c", str(bench.CORE), str(ctx["python"]), "-I", __file__, "exact-child",
+                            str(ctx["exact"]), row["file"], str(budget), str(out)], cwd=ctx["tmp"],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+                           timeout=2 * budget + 60, pass_fds=ctx["locks"])
+        if p.returncode or not out.exists():
+            raise ValueError(f"no tour; exit {p.returncode}: {(p.stdout + p.stderr)[-300:]}")
+        found = json.loads(out.read_text())
+        rec["cost"] = cost_of(data, metric, found.pop("tour"), "tour")
+        rec.update(found)
+    except Exception as e:  # an unattended run must go on
+        rec["error"] = repr(e)
+    rec["load1"] = os.getloadavg()[0]
+    return rec
+
+
+def exact_child(folder, file, budget, out):
+    """Runs one exact solve; only the call is timed."""
+    instance = instance_of(installed(), *load_exact(Path(folder), file), "tour")
+    t0 = time.perf_counter()
+    result = instance.solve_exact(time_budget=float(budget))
+    wall = time.perf_counter() - t0
+    order = np.asarray(result.order)
+    assert order.dtype.kind in "iu", f"the order holds {order.dtype}"
+    Path(out).write_text(json.dumps(dict(wall=wall, tour=order.tolist(), reported=result.cost,
+                                         bound=result.lower_bound, proven=result.proven_optimal)))
 
 
 # ---- In the fresh environment: python -I gate.py probe | child ... ----
@@ -565,7 +727,7 @@ def main():
     ap.add_argument("--wheel", type=Path, required=True, help="the version under test")
     ap.add_argument("--data", type=Path, default=HERE / "work", help="setup.sh's folder, only read (default: %(default)s)")
     ap.add_argument("--work", type=Path, default=HERE / "gate-work", help="default: %(default)s")
-    ap.add_argument("--part", choices=("coordinates", "lower-bound", "asymmetric"), help="only this part (default: all)")
+    ap.add_argument("--part", choices=("coordinates", "lower-bound", "asymmetric", "exact"), help="only this part (default: all)")
     ap.add_argument("--short", action="store_true", help="one small instance, 1 s: tries every step, proves nothing")
     ap.add_argument("--budget", type=float, help="with --short only: seconds instead of 1")
     args = ap.parse_args()
@@ -577,12 +739,14 @@ def main():
     todo = cells(args.short) if args.part in (None, "coordinates") else []
     todo_bounds = bound_cells(args.short) if args.part in (None, "lower-bound") else []
     todo_asym = asym_cells(args.short) if args.part in (None, "asymmetric") else []
+    todo_exact = exact_rows(args.short) if args.part in (None, "exact") else []
     if args.budget is not None:
         todo = [(i, mode, args.budget) for i, mode, _ in todo]
         todo_asym = [(i, mode, args.budget) for i, mode, _ in todo_asym]
     instances = sorted({c[0] for c in todo + todo_bounds + todo_asym})
     linkern = data / "concorde/concorde/LINKERN/linkern"
-    missing = [p for p in [wheel, *([linkern] if todo else []), *(data / "inst" / file_of(i) for i in instances)] if not p.is_file()]
+    missing = [p for p in [wheel, *([linkern] if todo else []), *(data / "inst" / file_of(i) for i in instances),
+                           *(data / "exact" / r["file"] for r in todo_exact)] if not p.is_file()]
     if missing:
         sys.exit("Missing (run setup.sh, or pass --data):\n" + "\n".join(map(str, missing)))
 
@@ -606,6 +770,13 @@ def main():
         if hashlib.sha256(copy.read_bytes()).hexdigest() != sums[file_of(i)]:
             sys.exit(f"{data}/inst/{file_of(i)} does not have the checksum in INSTANCES.sha256")
     bench.INST = work / "inst"
+    if todo_exact:
+        (work / "exact").mkdir(exist_ok=True)
+        sums = dict(line.split()[::-1] for line in (HERE / "EXACT.sha256").read_text().splitlines())
+        for r in todo_exact:
+            copy = Path(shutil.copyfile(data / "exact" / r["file"], work / "exact" / r["file"]))
+            if hashlib.sha256(copy.read_bytes()).hexdigest() != sums[r["file"]]:
+                sys.exit(f"{data}/exact/{r['file']} does not have the checksum in EXACT.sha256")
 
     proto = {kind: build_prototype(commit, work) for kind, commit in PROTOTYPE.items()} if todo else {}
     if todo_asym:
@@ -661,6 +832,15 @@ def main():
             runs += bounds + paths
         if todo_asym:
             parts.append(run_asym(meta, todo_asym, measure, runs))
+        if todo_exact:
+            print(f"{len(todo_exact)} exact solves, then those for the goals", flush=True)
+            meta["budget"], ctx["exact"] = args.budget or 1, work / "exact"  # the budget of the short mode
+
+            def solve(row, budget, goal):
+                runs.append(save(solve_one(ctx, row, budget, goal)))
+                return runs[-1]
+
+            parts.append(run_exact(meta, todo_exact, solve))
 
     text, passed = "\n".join(text for text, _ in parts), all(passed for _, passed in parts)
     Path(f"{stem}.md").write_text(text)
@@ -675,6 +855,8 @@ if __name__ == "__main__":
         probe()
     elif sys.argv[1:2] == ["child"]:
         child(*sys.argv[2:])
+    elif sys.argv[1:2] == ["exact-child"]:
+        exact_child(*sys.argv[2:])
     elif sys.argv[1:2] == ["bound-child"]:
         bound_child(*sys.argv[2:])
     else:

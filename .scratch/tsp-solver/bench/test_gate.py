@@ -352,3 +352,107 @@ def test_matrix_paths_and_the_prototype_command(monkeypatch, tmp_path):
         assert cmd[cmd.index("proto") + 1] == str(tmp_path / "code253.mat")
         assert cmd[cmd.index("--cand"):] == ["--cand", "8", "--mode", "mix", *path]
     gate.load.cache_clear()
+
+
+# ---- The exact solve ----
+
+def exact_run(row, symmetric=True, proven=True, goal=False, budget=10, **kw):
+    ref = row["reference"]
+    return dict(solver="exact", instance=row["file"], budget=budget, goal=goal, symmetric=symmetric, wall=1.0,
+                cost=ref, reported=ref, bound=ref if proven else ref - 1, proven=proven, **kw)
+
+
+def row(file="a.tsp", cities=50, reference=1000, optimal=True):
+    return dict(file=file, cities=cities, reference=reference, optimal=optimal)
+
+
+def test_the_instances_and_groups_of_the_exact_gate():
+    rows = gate.exact_rows(short=False)
+    assert len(rows) == 143
+    assert {r["file"] for r in gate.exact_rows(short=True)} == {"berlin52.tsp", "br17.mat"}
+    assert {r["file"] for r in rows if not r["optimal"]} == {"E200.4.tsp", "C200.4.tsp"}
+    assert set(gate.GOAL_FILES) <= {r["file"] for r in rows}
+    assert gate.GROUPS == [(True, 0, 107, 55, 51), (True, 108, 160, 19, 14), (False, 0, 60, 13, 10),
+                           (False, 61, 107, 26, 20), (False, 253, 443, 6, 4)]
+    assert (gate.EXACT_BUDGET, gate.GOAL_BUDGET) == (10, 60)
+
+
+@pytest.mark.parametrize(("change", "why"), [
+    (dict(), ""),
+    (dict(cost=1001, reported=1001, bound=1001), "bound above the reference, wrong proof"),
+    (dict(cost=1001, reported=1001, bound=999), "wrong proof"),
+    (dict(cost=1001, reported=1001, bound=999, proven=False), ""),
+    (dict(proven=False, bound=1001, cost=1002, reported=1002), "bound above the reference"),
+    (dict(bound=float("nan")), "bound above the reference, bound above its own tour"),
+    (dict(cost=999, reported=999, bound=999), "tour below the optimum"),
+    (dict(reported=999), "the cost is not that of the tour"),
+])
+def test_what_is_wrong_in_an_exact_run(change, why):
+    assert gate.wrong_in(row(), {**exact_run(row()), **change}) == why
+
+
+def test_without_an_optimum_a_cheaper_proof_is_right_but_a_higher_bound_is_not():
+    open_ = row(optimal=False)
+    assert not gate.wrong_in(open_, {**exact_run(open_), "cost": 990, "reported": 990, "bound": 990})
+    assert "bound above" in gate.wrong_in(open_, {**exact_run(open_), "proven": False, "cost": 1002,
+                                                  "reported": 1002, "bound": 1001})
+
+
+def made_up_group(symmetric, low, high, size):
+    return [row(f"{symmetric}-{low}-{i}", max(low, 14), 1000) for i in range(size)]
+
+
+@pytest.mark.parametrize(("rule", "group"), list(enumerate(gate.GROUPS, 2)))
+def test_each_group_needs_its_minimum(rule, group):
+    symmetric, low, high, size, least = group
+    rows = made_up_group(symmetric, low, high, size)
+
+    def status(proven, **kw):
+        runs = [{**exact_run(r, symmetric, i < proven), **kw} for i, r in enumerate(rows)]
+        return gate.verdict(rule, gate.evaluate_exact(rows, runs))
+
+    assert status(least) == status(size) == "PASSED"
+    assert status(least - 1) == "FAILED"
+    assert status(size, wall=10) == "PASSED"
+    assert status(size, wall=10.01) == "FAILED"  # a proof after 10 s does not count
+    short = gate.evaluate_exact(rows, [exact_run(r, symmetric) for r in rows[1:]])
+    assert gate.verdict(rule, short) == "NOT EVALUATED"
+    assert gate.verdict(1, short) == "NOT EVALUATED"
+
+
+def test_errors_and_wrong_claims_fail_the_first_rule():
+    rows = [row("a.tsp"), row("b.tsp")]
+    good = [exact_run(r) for r in rows]
+    assert gate.verdict(1, gate.evaluate_exact(rows, good)) == "PASSED"
+    error = dict(instance="b.tsp", goal=False, symmetric=True, error="no tour", budget=10)
+    assert gate.verdict(1, gate.evaluate_exact(rows, [good[0], error])) == "FAILED"
+    # A wrong claim in a run for the goals fails too; a missing result there does not.
+    bad = exact_run(rows[0], goal=True)
+    bad.update(cost=1001, reported=1001, bound=1001)
+    assert gate.verdict(1, gate.evaluate_exact(rows, good + [bad])) == "FAILED"
+    assert gate.verdict(1, gate.evaluate_exact(rows, good + [{**error, "goal": True}])) == "PASSED"
+
+
+@pytest.mark.parametrize("proven", [True, False])
+def test_a_whole_exact_part(proven):
+    rows = [r for symmetric, low, high, size, _ in gate.GROUPS for r in made_up_group(symmetric, low, high, size)]
+    rows[0] = row("pr76.tsp", 76)
+    rows.append(row("big.mat", 171))
+    rows_symmetric = {r["file"]: not r["file"].startswith(("False", "big")) for r in rows}
+    meta = dict(short=False, date="d", version="v", wheel="w", sha256="s", machine="m", runner="r", busy=[])
+    done = []
+
+    def solve(r, budget, goal):
+        done.append((r["file"], budget, goal))
+        return exact_run(r, rows_symmetric[r["file"]], proven or goal, goal, budget)
+
+    text, passed = gate.run_exact(meta, rows, solve)
+    assert passed == proven
+    goals = [f for f, budget, goal in done if goal]
+    assert all(budget == 60 for _, budget, goal in done if goal)
+    if proven:
+        assert goals == []
+    else:
+        # pr76 and every asymmetric instance of 100 to 200 cities that was not proven at 10 s
+        assert goals == ["pr76.tsp", "big.mat"]
+        assert "2 of 2 proven within 60 s" in text
