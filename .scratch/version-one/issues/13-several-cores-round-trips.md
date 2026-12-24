@@ -49,3 +49,5 @@ So at 10,000 clustered cities, 3 threads were no better than one. In single case
 | 2 | 227,198,187 | 226,829,077 | -0.16% |
 | 3 | 227,187,880 | 226,889,714 | -0.13% |
 | Median | 227,187,880 | 226,889,714 | -0.13% |
+
+**Clustered cities, 10,000 each,** the smallest size that uses several threads: 12 instances (`portcgen 10000`, seeds 81 to 92), 10 s, one seed. 4 threads minus 1 is +0.02 ± 0.04% on average, from -0.19% to +0.24%, and 4 threads are better on 7 of 12.
