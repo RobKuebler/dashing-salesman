@@ -49,7 +49,8 @@ def test_two_opt_reverses_up_to_a_free_end():
         ([0, 1, 2, -1], ValueError, "a city in order is -1, which is out of range"),
         ([0, 1, 2, 2**70], ValueError, "a city in order is .*, which is out of range"),
         ([[0, 1], [2, 3]], ValueError, r"the shape is \[2, 2\]"),
-        ([[0, 1], [2]], ValueError, "^order: .*inhomogeneous"),
+        # NumPy before 1.24 accepts the uneven rows, and the cities are refused instead.
+        ([[0, 1], [2]], (ValueError, TypeError), "^order: .*inhomogeneous|^a city in order: 'list'"),
         (3, ValueError, "the shape is"),
         ([0.0, 1.0, 2.0, 3.0], TypeError, "order must hold whole numbers, but holds float64"),
         (["0", "1", "2", "3"], TypeError, "order must hold whole numbers"),
