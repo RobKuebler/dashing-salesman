@@ -23,7 +23,7 @@ const NONE: u32 = u32::MAX;
 
 /// A cheapest assignment, and prices that prove it.
 ///
-/// If all costs are whole numbers and none of the sums reaches 2^53, everything here is exact.
+/// If all costs are whole numbers and none of the sums reaches 2^50, everything here is exact.
 /// Otherwise `next` is only the best one apart from rounding errors, and `cost` and `prices` are
 /// rounded. [`bound`](Self::bound) allows for that.
 pub(crate) struct Assignment {
@@ -357,7 +357,8 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
             if lowest >= listed {
                 continue;
             }
-            // Differences as small as rounding errors are not worth another round.
+            // Differences as small as rounding errors are not worth another round. For whole numbers
+            // up to 2^50, that is less than 1.
             let mut missing: Vec<_> = (0..row.len())
                 .filter(|&to| {
                     let size = row[to] + self.entering[to].abs() + listed.abs();

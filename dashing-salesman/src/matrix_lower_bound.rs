@@ -21,6 +21,9 @@ const MISSING_PER_CITY: usize = 5;
 /// The largest relative rounding error at which one price per city still counts as making a matrix
 /// symmetric.
 const SYMMETRY_TOLERANCE: f64 = 1e-12;
+/// The largest difference that may remain, compared with the costs of the pair itself. Otherwise a
+/// single missing connection at 1e9 would hide that other pairs are far from symmetric.
+const TOLERANCE_WITHIN_PAIR: f64 = 1e-6;
 
 pub(crate) fn for_matrix<const SYMMETRIC: bool>(
     costs: &Matrix<SYMMETRIC>,
@@ -133,8 +136,9 @@ pub(crate) fn equalizing_prices<const SYMMETRIC: bool>(
                 for b in columns.max(a + 1)..cities.min(columns + TILE) {
                     let (there, back) = (costs.cost(a, b), costs.cost(b, a));
                     let left = (there - back) - (dearer[a] - dearer[b]);
+                    let within_pair = TOLERANCE_WITHIN_PAIR * there.max(back);
                     let size = there.max(back).max(sizes[a]).max(sizes[b]);
-                    if left.abs() > SYMMETRY_TOLERANCE * size {
+                    if left.abs() > within_pair.min(SYMMETRY_TOLERANCE * size) {
                         return Ok(None);
                     }
                 }

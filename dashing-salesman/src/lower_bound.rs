@@ -72,7 +72,8 @@ fn for_coordinates<R: Rounding>(
     Ok(without_prices.max(with_prices))
 }
 
-/// The bound after all price rounds, if the first one moves the prices by `step`.
+/// The bound after all price rounds, if the first one moves the prices by `first_step`. It is 0 if
+/// there is no such step.
 pub(crate) fn improved<K: Check>(
     check: &K,
     graph: &mut SparseGraph,
@@ -80,7 +81,7 @@ pub(crate) fn improved<K: Check>(
     mut rounds: PriceRounds,
     first_step: f64,
 ) -> Result<f64, Error> {
-    // If all cities are in one place, there is nothing to find, and all steps would be 0.
+    // If all cities are in one place or all costs are the same, there is nothing to find.
     if first_step <= 0.0 {
         return Ok(0.0);
     }
@@ -413,7 +414,7 @@ pub(crate) trait Check {
             .iter()
             .flat_map(|a| entering_it.iter().map(move |b| (a, b)));
         // A tour comes from another city than it goes on to.
-        let pairs = pairs.filter(|(a, b)| a.1[1] as usize - entering != b.1[0] as usize);
+        let pairs = pairs.filter(|(a, b)| a.1[1] as usize != entering + b.1[0] as usize);
         let dearer = pairs.map(|(a, b)| if a.0 >= b.0 { *a } else { *b });
         let cheapest = dearer.min_by(|a, b| a.0.total_cmp(&b.0));
         cheapest.expect("there are at least 3 cities")

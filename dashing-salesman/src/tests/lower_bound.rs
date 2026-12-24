@@ -150,6 +150,24 @@ fn never_above_the_optimum_with_extreme_matrices() {
     }
 }
 
+/// Sums of such costs and prices can be too large for a number.
+#[test]
+fn copes_with_the_largest_costs() {
+    const CITIES: usize = 25;
+    for seed in 0..10 {
+        let mut random = Random(seed);
+        let costs = matrix(CITIES, |_, _| {
+            if random.up_to(1.0) < 0.15 {
+                0.0
+            } else {
+                0.999 * f64::MAX / CITIES as f64
+            }
+        });
+        let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
+        assert!(instance.lower_bound(&GO).unwrap().is_finite());
+    }
+}
+
 /// With so few cities, there is only one trip or the bound finds the best one.
 #[test]
 fn is_the_optimum_with_up_to_three_cities() {
@@ -657,6 +675,15 @@ fn finds_prices_that_make_a_matrix_symmetric() {
         // Two cities always have such prices.
         costs[1] += 1e-6;
         assert_eq!(equalizing(&costs).is_some(), cities == 2);
+    }
+    // Missing connections of one city hide nothing about the others.
+    for missing in [1e9, 1e15] {
+        let mut random = Random(1);
+        let costs = matrix(10, |a, b| match a.min(b) {
+            0 => missing,
+            _ => 1.0 + random.up_to(1e-3),
+        });
+        assert!(equalizing(&costs).is_none(), "{missing}");
     }
 }
 
