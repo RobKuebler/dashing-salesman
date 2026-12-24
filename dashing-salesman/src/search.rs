@@ -149,9 +149,10 @@ pub(crate) struct Search<'a, C> {
     queued: Vec<bool>,
     /// The edges that the move being tried takes out, in the order it does so.
     removed: [Removed; MAX_EDGES],
-    /// What the tour cost at the last [`keep`](Self::keep), without prices and the locked edge, and
-    /// apart from rounding errors. For a piece of a tour, this is the cost of the whole one. If the
-    /// costs are [skewed](Costs::SKEWED), the [direction](Self::goes_backwards) of the tour counts.
+    /// What the tour cost at the last [`keep`](Self::keep), without the locked edge, and apart from
+    /// rounding errors. City prices only count if they are part of the [`Costs`] of a matrix. For a piece
+    /// of a tour, this is the cost of the whole one. If the costs are [skewed](Costs::SKEWED), the
+    /// [direction](Self::goes_backwards) of the tour counts.
     cost: f64,
     /// How many edges cost that much.
     edges: usize,
@@ -653,6 +654,8 @@ impl<'a, C: Costs> Search<'a, C> {
         // The stretch with the locked edge, and whether the tour goes backwards.
         let mut lock = self.costs.locked_edge().map(|edge| {
             let backwards = self.goes_backwards();
+            // Where the edge begins in the array. Stretch 0 comes after the first edge taken out, and
+            // what lies before that belongs to the last stretch.
             let place = self.tour.position(edge[usize::from(backwards)] as u32);
             let before = (0..edges).filter(|&number| exchange.position(number) < place as usize);
             ((before.count() + edges - 1) % edges, backwards)
@@ -697,10 +700,10 @@ impl<'a, C: Costs> Search<'a, C> {
             while steps < WALK_STEPS || positions[..i].contains(&self.place_to_cut(city)) {
                 let candidates = self.candidates.of(city);
                 let next = candidates[random.below(candidates.len())].1;
-                // The dummy city leads to places all over the tour, and changes that are far apart
+                // A dummy city leads to places all over the tour, and changes that are far apart
                 // take long to repair.
-                let real = self.costs.real_cities();
-                if self.costs.dummy_city().is_none() || (next as usize) < real {
+                // Without one, the first condition holds at compile time.
+                if self.costs.dummy_city().is_none() || (next as usize) < self.costs.real_cities() {
                     city = next;
                     steps += 1;
                 }

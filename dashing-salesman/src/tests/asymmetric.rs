@@ -7,7 +7,10 @@ use std::time::Duration;
 
 use super::cases::{Case, Random, for_each_case};
 use super::tour::random_exchange;
-use crate::asymmetric::{AveragedArcs, Choice, Ends, GuidingPrices, PricedArcs, working_copy};
+use crate::asymmetric::{
+    AveragedArcs, Choice, Ends, GuidingPrices, PricedArcs, add_prices, prices_for_path,
+    working_copy,
+};
 use crate::candidates::Candidates;
 use crate::city_prices::SparseGraph;
 use crate::costs::{AnyCosts, Costs, Matrix};
@@ -117,9 +120,9 @@ fn comes_close_to_the_lower_bound() {
     }
 }
 
-/// The same for paths, also with limits about twice the largest gap. Between clusters, there is none if the
-/// start and the end lie in different ones: both bounds are then too close to each other for trying both
-/// searches, and the one without reversals often gets trapped.
+/// The same for paths, also with limits about twice the largest gap. If the start and the end lie in
+/// different clusters, nearly any path will do: both bounds are then too close to each other for trying both
+/// searches, and the one without reversals often gets trapped. With few connections, the gaps say little.
 #[test]
 fn paths_come_close_to_the_lower_bound() {
     for (kind, limit) in KINDS.into_iter().zip([3.5, 0.12, 3.0, 0.02, 1.0]) {
@@ -131,7 +134,8 @@ fn paths_come_close_to_the_lower_bound() {
             let bound = case.instance.lower_bound(&GO).unwrap();
             let gap = 100.0 * (trip.cost / bound - 1.0);
             let trapped = kind == "clusters" && endpoints == PATHS[1];
-            assert!(trapped || gap < limit, "{}: {gap}%", case.name);
+            let limit = if trapped { 100.0 } else { limit };
+            assert!(gap < limit, "{}: {gap}%", case.name);
         }
     }
 }
@@ -260,6 +264,38 @@ fn chooses_the_search_by_the_costs() {
             );
         }
     }
+}
+
+/// A dummy city that looks too dear hides good moves and makes the mean edge larger. In this instance, only
+/// leaving the start costs a lot, and entering it even more. No path pays the second, and all pay the first.
+#[test]
+fn a_dear_start_does_not_make_the_dummy_city_dear() {
+    let mut costs = case("distances with a service time", 60, 0).costs;
+    let start = 4;
+    for (from, row) in costs.iter_mut().enumerate() {
+        for (to, cost) in row.iter_mut().enumerate() {
+            *cost = (from as f64 - to as f64).abs();
+            *cost += if from == start { 1e6 } else { 0.0 } + if to == start { 1e9 } else { 0.0 };
+        }
+    }
+    let case = Case::from_matrix("dear".into(), costs, EndpointMode::FixedStart { start });
+    let ends = Ends::new(matrix(&case), case.endpoints);
+    let mut watch = Watch::new(Limit::Kicks(0), &GO);
+    let choice = Choice::new(matrix(&case), matrix(&case), &mut watch).unwrap();
+    let Choice::Symmetric { prices, equalizing } = choice else {
+        panic!("one price per city makes the matrix symmetric");
+    };
+    let mut priced = working_copy(matrix(&case), &ends, Vec::new());
+    let prices = prices_for_path(&prices, &equalizing, &ends);
+    add_prices(&mut priced, &prices, &GO).unwrap();
+    let costs = AveragedArcs::<true>::new(priced, ends, &GO).unwrap();
+    let to_dummy = (0..60)
+        .filter(|&city| city != start)
+        .map(|city| costs.cost(city, 60));
+    let cheapest = to_dummy.fold(f64::INFINITY, f64::min);
+    assert!(cheapest.abs() < 1e-3, "{cheapest}");
+    // Otherwise the search would ignore gains that matter.
+    assert!(costs.largest() < 1e7, "{}", costs.largest());
 }
 
 /// Whatever the user enters for arcs that no path can use, the result stays the same.

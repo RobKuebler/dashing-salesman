@@ -172,7 +172,7 @@ fn check_steps<C: Costs>(
             assert!(search.tour().eq(order), "{name}");
         }
         assert_eq!(search.change(), 0.0);
-        // The search measures by real distances, also with prices.
+        // With coordinates, the search measures by real distances, also with prices.
         let kept = search.mean_edge() * costs.cities() as f64;
         let now = cost(&search) + added;
         let rounding = 1e-11 * now.max(largest);
@@ -280,14 +280,10 @@ fn every_move_with_reversals_matches_a_full_recalculation_in_asymmetric_instance
         }
         for (ends, first, second) in variants {
             let mut matrix = working_copy(original, &ends, Vec::new());
-            let cities = matrix.cities;
-            let prices = prices_for_path(first, second, cities);
+            let prices = prices_for_path(first, second, &ends);
             add_prices(&mut matrix, &prices, &GO).unwrap();
-            // Every tour uses each price once, but nobody pays for the locked edge.
-            let mut added: f64 = prices.iter().sum();
-            if let Some([last, start]) = ends.locked {
-                added -= prices[last] + prices[cities + start];
-            }
+            // Every tour uses each price once. Those of the locked edge are 0.
+            let added = prices.iter().sum();
             let costs = AveragedArcs::<PATH>::new(matrix, ends, &GO).unwrap();
             let mut watch = Watch::new(Limit::Kicks(0), &GO);
             let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();

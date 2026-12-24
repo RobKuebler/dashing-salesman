@@ -29,7 +29,7 @@ impl Instance {
 /// to queue the cheapest edge of each city. If it no longer fits when its turn comes, the city's
 /// next one replaces it.
 ///
-/// Leaves out the dummy city, if the costs have one.
+/// Leaves out dummy cities, if the costs have any.
 pub(crate) fn greedy_edge_matching<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,

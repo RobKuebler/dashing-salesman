@@ -29,7 +29,7 @@ impl Candidates {
     /// most 8 of them. Only for coordinates.
     ///
     /// The locked edge is never a candidate. A dummy city is one of every other city, if need be in
-    /// place of its dearest one.
+    /// place of its dearest ones.
     pub(crate) fn starting_with<C: Costs>(
         costs: &C,
         preferred: impl Fn(usize) -> Vec<usize>,
@@ -78,7 +78,7 @@ impl Candidates {
             all[first..].sort_unstable_by(by_cost);
         }
         for (dummy, mut ends) in dummies.zip(ends) {
-            // Ending in a city saves the second edge that it would have otherwise.
+            // A path that ends in a city pays for the dummy city instead of a second edge there.
             ends.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
             let ends = ends.into_iter().map(|(_, city)| city);
             let mut chosen = chosen_by_dummy.clone();
