@@ -111,7 +111,7 @@ fn nearly_equal_costs_become_the_same_in_both_directions() {
 #[test]
 fn finds_valid_tours_and_paths_from_15_cities_on() {
     let test = |case: &Case| {
-        if !case.symmetric() {
+        if !case.symmetric() && case.endpoints != EndpointMode::RoundTrip {
             return;
         }
         let stop = &AtomicBool::new(false);
@@ -370,16 +370,34 @@ fn the_unit_of_coordinates_does_not_matter() {
     }
 }
 
+/// Every step from a city to the next one costs 1, and everything else 10. The cities are numbered in
+/// random order.
 #[test]
-fn asymmetric_instances_with_more_than_14_cities_have_to_wait() {
+fn finds_the_way_around_a_one_way_circle() {
+    let place = |city: usize| city * 7 % 100;
+    let costs = (0..100 * 100).map(|arc| {
+        let steps = (place(arc % 100) + 100 - place(arc / 100)) % 100;
+        if steps == 1 { 1.0 } else { 10.0 }
+    });
+    let instance = Instance::from_matrix(costs.collect(), EndpointMode::RoundTrip).unwrap();
+    let budget = Duration::from_millis(100);
+    let trip = instance.solve(budget, 0, None, &AtomicBool::new(false));
+    let trip = trip.unwrap();
+    assert_eq!(trip.cost, 100.0);
+    // Going on by one step of the circle each time: 43 * 7 = 301 = 1 modulo 100.
+    assert!(trip.order.into_iter().eq((0..100).map(|i| i * 43 % 100)));
+}
+
+#[test]
+fn asymmetric_paths_with_more_than_14_cities_have_to_wait() {
     let mut costs = vec![1.0; 15 * 15];
     costs[1] = 2.0;
-    for endpoints in ENDPOINT_MODES {
+    for &endpoints in &ENDPOINT_MODES[1..] {
         let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
         assert_eq!(
             solve(&instance).unwrap_err().to_string(),
-            "solve cannot handle asymmetric instances with more than 14 cities yet, and there are \
-             15"
+            "solve cannot handle paths on asymmetric instances with more than 14 cities yet, and \
+             there are 15"
         );
     }
 }

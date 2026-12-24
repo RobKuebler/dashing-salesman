@@ -47,6 +47,17 @@ impl CheapestArcs {
         }
         Ok(Self { out_of, into })
     }
+
+    /// What each arc costs with prices, and the city it leaves and the one it enters. Those that are
+    /// among the cheapest of both appear twice.
+    pub(crate) fn arcs(&self) -> impl Iterator<Item = (f64, [u32; 2])> {
+        let by_city = self.out_of.iter().zip(&self.into).zip(0..);
+        by_city.flat_map(|((out_of, into), city)| {
+            let out_of = out_of.iter().map(move |&(cost, to)| (cost, [city, to]));
+            let into = into.iter().map(move |&(cost, from)| (cost, [from, city]));
+            out_of.chain(into)
+        })
+    }
 }
 
 /// Puts an arc of `city` where it belongs among the kept ones, unless it is too dear.

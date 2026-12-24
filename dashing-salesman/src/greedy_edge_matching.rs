@@ -68,10 +68,15 @@ pub(crate) fn greedy_edge_matching_after<C: Costs>(
         }
     }
 
-    // Costs are never negative, so their bits sort like the numbers. Adding 0 turns -0 into 0.
+    // The bits of numbers from 0 on sort like the numbers. With prices, costs can also be below 0,
+    // and those sort the right way with all other bits flipped. Adding 0 turns -0 into 0.
+    let sortable = |cost: f64| {
+        let bits = (cost + 0.0).to_bits() as i64;
+        bits ^ (bits >> 63 & i64::MAX)
+    };
     // Among equal costs, a city keeps its turn until it is done. Otherwise, many cities in one
     // place would all look for a new edge after every single one taken.
-    let entry = |from, to| Reverse(((costs.cost(from, to) + 0.0).to_bits(), from, to));
+    let entry = |from, to| Reverse((sortable(costs.cost(from, to)), from, to));
     let mut queue = BinaryHeap::with_capacity(cities);
     for from in 0..cities {
         check_stop(stop)?;

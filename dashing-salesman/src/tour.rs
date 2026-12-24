@@ -1,8 +1,9 @@
 //! The tour that the search changes. The search only goes through the methods here, so another
 //! structure could take the place of the array.
 
-/// The most edges one move can exchange.
-pub(crate) const MAX_EDGES: usize = 4;
+/// The most edges one move can exchange. In symmetric instances it is one less, see
+/// [`EDGES_WITH_REVERSALS`](crate::search::EDGES_WITH_REVERSALS).
+pub(crate) const MAX_EDGES: usize = 5;
 
 /// A move: takes some edges out of a tour and joins their ends in another way.
 ///

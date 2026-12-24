@@ -26,6 +26,12 @@ pub(crate) trait Costs: Sync {
     /// About the largest cost there is. Rounding errors grow with it.
     fn largest(&self) -> f64;
 
+    /// What temperatures are measured in, if it is not the mean edge of the tour.
+    #[inline]
+    fn temperature_unit(&self) -> Option<f64> {
+        None
+    }
+
     /// Where the cities are, unless the costs come from a matrix. Leaves out the dummy city.
     fn coordinates(&self) -> Option<&[[f64; 2]]> {
         None

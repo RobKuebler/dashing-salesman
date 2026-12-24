@@ -3,7 +3,8 @@
 use crate::candidates::Candidates;
 use crate::costs::Costs;
 use crate::random::Random;
-use crate::tour::{Exchange, MAX_EDGES};
+use crate::search::EDGES_WITH_REVERSALS;
+use crate::tour::Exchange;
 
 /// An edge is long if it costs over this many mean edges more than the cheapest candidate of
 /// either of its cities.
@@ -127,7 +128,7 @@ impl<'a, C: Costs> LongEdges<'a, C> {
             others.select_nth_unstable_by(CLOSEST, |a, b| a.0.total_cmp(&b.0));
             others.truncate(CLOSEST);
         }
-        for _ in 0..(1 + random.below(MAX_EDGES - 1)).min(others.len()) {
+        for _ in 0..(1 + random.below(EDGES_WITH_REVERSALS - 1)).min(others.len()) {
             chosen.push(others.swap_remove(random.below(others.len())).1);
         }
         chosen
