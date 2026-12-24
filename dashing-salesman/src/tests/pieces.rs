@@ -86,7 +86,7 @@ fn sorted(order: &[usize]) -> Vec<usize> {
     cities
 }
 
-fn priced<R: Rounding>(costs: &Coordinates<R>) -> Priced<'_, Coordinates<R>> {
+fn priced<C: Costs>(costs: &C) -> Priced<'_, C> {
     let mut random = Random(2);
     let prices = (0..costs.cities()).map(|_| 1e4 * random.unit());
     Priced::new(costs, prices.collect())
@@ -292,17 +292,16 @@ fn long_edges_of_a_piece_are_long_for_the_whole_tour() {
 fn every_round_cuts_at_new_places() {
     let [xy, ..] = instances(300);
     let costs = &costs_of::<Unrounded>(&xy);
-    // Half of the first and last piece of a path may be missing, and each needs 10 cities.
+    // The first or last piece of a path can be half as long as the others, but needs 10 cities.
     check_cuts_move(costs, 30);
     check_cuts_move(&Path::between(costs, 0, 299), 15);
     check_cuts_move(&Path::from(costs, 0), 15);
     check_cuts_move(&Path::anywhere(costs), 15);
 }
 
+/// `costs` must have 300 real cities.
 fn check_cuts_move<C: Costs>(costs: &C, threads: usize) {
-    let mut prices = Random(2);
-    let prices = (0..costs.cities()).map(|_| 1e4 * prices.unit());
-    let priced = &Priced::new(costs, prices.collect());
+    let priced = &priced(costs);
     let watch = &mut Watch::new(Limit::Kicks(2), &GO);
     let candidates = Candidates::new(priced, watch).unwrap().unwrap();
     let start: Vec<_> = (0..costs.cities()).collect();
@@ -322,9 +321,7 @@ fn check_cuts_move<C: Costs>(costs: &C, threads: usize) {
 /// The round trip behind a path begins with its real cities, the dummy city comes last, and the
 /// locked edge joins the last city to the first.
 fn check_pieces_of_a_path<C: Costs>(costs: &C, order: &[usize]) {
-    let mut random = Random(2);
-    let prices = (0..costs.cities()).map(|_| 1e4 * random.unit());
-    let priced = &Priced::new(costs, prices.collect());
+    let priced = &priced(costs);
     let watch = &mut Watch::new(Limit::Kicks(100), &GO);
     let candidates = Candidates::new(priced, watch).unwrap().unwrap();
     let (random, cold) = (&mut Random(3), cooling(1e-9));

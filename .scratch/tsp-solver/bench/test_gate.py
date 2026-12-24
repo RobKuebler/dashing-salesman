@@ -226,6 +226,7 @@ def test_the_report_on_several_cores_names_every_mode():
     cells = gate.cores_cells(short=False)
     records = [r for cell in cells for threads, cost in ((1, 1000), (4, 990)) for r in cores_runs(threads, [cost] * 3, cell)]
     text, passed = gate.report_cores(meta, gate.evaluate_cores(cells, records), records)
+    assert "core 2" not in text
     assert passed and "| pla85900 | free | 10 s | 1000 | 990 | -1.000% | passed |" in text
     records[-1] = {**records[-1], "error": "no tour"}
     del records[-1]["cost"]

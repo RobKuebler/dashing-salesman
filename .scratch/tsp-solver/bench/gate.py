@@ -422,7 +422,7 @@ def run(ctx, solver, name, mode, budget, seed, threads=None):
         stop.set()
         sampler.join()
     rec.setdefault("wall", time.perf_counter() - t0)
-    rec["mhz"] = round(statistics.mean(mhz)) if mhz and pin else None
+    rec["mhz"] = round(statistics.mean(mhz)) if mhz and pin else None  # sampled on that one core only
     rec["load1"] = os.getloadavg()[0]
     return rec
 
@@ -444,12 +444,12 @@ def run_bound(ctx, name, mode):
     return rec
 
 
-def head(meta, part):
+def head(meta, part, cores=f"core {bench.CORE}"):
     lines = [f"# Gate check, {part}, {meta['date']}", ""]
     if meta["short"]:
         lines += ["**SHORT MODE: a trial of the script, not a gate result.**", ""]
     lines += [f"Version {meta['version']}, wheel `{meta['wheel']}` (sha256 {meta['sha256'][:16]}). "
-              f"{meta['machine']}, core {bench.CORE}. Runner at {meta['runner']}."]
+              f"{meta['machine']}, {cores}. Runner at {meta['runner']}."]
     if meta["busy"]:
         lines += ["", "**The machine was busy at the start:** " + "; ".join(meta["busy"])]
     return lines + [""]
@@ -477,8 +477,8 @@ def report_bounds(meta, comparisons, runs):
 
 def report_cores(meta, comparisons, runs):
     one, several = CORES_THREADS
-    lines = head(meta, "several cores")
-    lines += [f"Median cost over {len(CORES_SEEDS)} seeds. These runs may use every core, also those with one thread.", "",
+    lines = head(meta, "several cores", "all cores, also with one thread")
+    lines += [f"Median cost over {len(CORES_SEEDS)} seeds.", "",
               f"| Instance | Mode | Budget | {one} thread | {several} threads | Difference | Result |",
               "|---|---|---|---|---|---|---|"]
     for c in comparisons:
