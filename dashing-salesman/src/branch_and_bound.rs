@@ -157,6 +157,7 @@ pub(crate) fn branch_and_bound<K: Check, const SYMMETRIC: bool>(
     start: Trip,
     until: Until,
 ) -> Result<Outcome, Error> {
+    // A const parameter cannot come from `K` itself.
     const { assert!(SYMMETRIC == K::Costs::SYMMETRIC) };
     let endpoints = ends.mode;
     let cities = check.costs().cities() + usize::from(ends.dummy.is_some());
@@ -242,10 +243,13 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
     ///
     /// Every tour with the new edge costs at least `bound` + new key - old key, apart from rounding. So
     /// the difference has to be more than `slack`. How large rounding errors can be is explained at
-    /// [`Check::close`]. Exchanging the edges adds at most |new key| + |old key| to `size` there, and
-    /// so `rounding_margin` times that to the margin. If the new key is larger than the old one by
-    /// `slack` + `extra`, it is at most |old key| + `slack` + `extra`. So `extra` is enough from a bit
-    /// more than `rounding_margin` * (`slack` + 2 |old key|) on.
+    /// [`Check::close`]. Exchanging the edges at most doubles `size` there and adds |new key|. The part of
+    /// the margin in `bound` has room for twice the `size`, so only |new key| needs more. If the new key
+    /// is larger than the old one by `slack` + `extra`, it is at most |old key| + `slack` + `extra`. So
+    /// `extra` is enough from a bit more than `rounding_margin` * (`slack` + |old key|) on.
+    ///
+    /// The same holds if two arcs replace two others, with the sums of their keys. `size` at most doubles
+    /// then as well, because the ends of both arcs have different prices, which are all part of it.
     fn limit(&self, bound: f64) -> impl Fn(f64) -> f64 + use<SYMMETRIC> {
         // With whole numbers, the bound has to be more than the next lower one.
         let slack = if self.whole {
@@ -287,7 +291,8 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
             edges: list.clone(),
             bound: proof.bound,
         };
-        // The edges next to a locked one cannot stay. Without one, there is nothing to conclude yet.
+        // A 1-tree could ignore the locked edge as long as others can take its place. Without a locked
+        // edge, there is nothing to conclude yet.
         if self.ends.locked.is_some()
             && draw_conclusions::<SYMMETRIC>(&mut root.edges, self.tree.cities()).is_none()
         {
@@ -323,7 +328,7 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
         Ok(Some((lowest.max(proof.bound), open.is_empty())))
     }
 
-    /// The prices of the root, and one for the dummy city. That one is just high enough for no other edge
+    /// The prices of the root, and those of the dummy city. These are just high enough for no other edge
     /// of the cheapest spanning tree to be dearer than those of the dummy city. So the tree of the real
     /// cities stays the same, and the bound with it.
     fn first_prices(&self, proof: &mut Proof) -> Vec<f64> {
@@ -364,6 +369,7 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
         proof: &mut Proof,
     ) -> Result<Option<Vec<Edge>>, Error> {
         let (costs, prices) = (check.costs(), &proof.prices);
+        // Without the dummy city.
         let cities = costs.cities();
         let most = MOST_OPEN_EDGES / self.tree.cities();
         // Where the prices for entering begin.
@@ -389,9 +395,6 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
         }
         pairs.sort_unstable();
         pairs.dedup();
-        if pairs.len() > most {
-            return Ok(None);
-        }
         let cost = |[from, to]: [u32; 2]| costs.cost(from as usize, to as usize);
         let mut edges: Vec<_> = pairs
             .iter()
@@ -404,8 +407,11 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
                 edges.extend(ways.iter().map(|&ends| (ends, 0.0, false)));
             }
         }
-        if let Some(ends) = self.ends.locked {
-            edges.push((ends.map(|city| city as u32), 0.0, true));
+        if let Some(locked) = self.ends.locked {
+            edges.push((locked.map(|city| city as u32), 0.0, true));
+        }
+        if edges.len() > most {
+            return Ok(None);
         }
         let edges = edges.into_iter().zip(0..);
         let edges = edges.map(|((ends, cost, required), number)| Edge {
@@ -551,6 +557,10 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
             let tour = self.tree.tour(&part.edges);
             let is_tour = tour.is_some();
             if let Some(order) = tour {
+                debug_assert!(
+                    self.tree.has_all_required(&part.edges),
+                    "a tour without a required edge"
+                );
                 let trip = (self.trip)(order);
                 if trip.cost < self.best.cost {
                     self.best = trip;
@@ -616,7 +626,7 @@ enum Sides {
 
 /// Excludes edges that would close a cycle of required ones too early or be the third at a city, and
 /// requires those at cities that have only two left, until nothing changes. In asymmetric instances, a
-/// city has one edge that leaves it and one that enters it instead. Returns how many edges that were,
+/// city has one arc that leaves it and one that enters it instead. Returns how many edges that were,
 /// or `None` if no tour is left.
 fn draw_conclusions<const SYMMETRIC: bool>(edges: &mut Vec<Edge>, cities: usize) -> Option<usize> {
     let in_tours = OneTree::<SYMMETRIC>::IN_TOURS;
@@ -630,7 +640,7 @@ fn draw_conclusions<const SYMMETRIC: bool>(edges: &mut Vec<Edge>, cities: usize)
         let mut group: Vec<_> = (0..cities as u32).collect();
         let mut sizes = vec![1; cities];
         for edge in edges.iter() {
-            let places = OneTree::<SYMMETRIC>::places(cities, edge);
+            let places = OneTree::<SYMMETRIC>::price_places(cities, edge);
             places.iter().for_each(|&place| left[place] += 1);
             if !edge.required {
                 continue;
@@ -655,7 +665,7 @@ fn draw_conclusions<const SYMMETRIC: bool>(edges: &mut Vec<Edge>, cities: usize)
             if edge.required {
                 return true;
             }
-            let [a, b] = OneTree::<SYMMETRIC>::places(cities, edge);
+            let [a, b] = OneTree::<SYMMETRIC>::price_places(cities, edge);
             let [group_a, group_b] = edge.ends.map(|city| first_of_group(&group, city));
             let closes_cycle = group_a == group_b && sizes[group_a] < cities;
             if closes_cycle || required[a] == in_tours || required[b] == in_tours {

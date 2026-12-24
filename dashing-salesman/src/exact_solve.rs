@@ -56,7 +56,7 @@ impl ExactTrip {
 
 impl Instance {
     /// Looks for an optimal tour or path and a proof that no cheaper one exists. If `time_budget` runs out
-    /// before that, it returns the best tour so far, a lower bound and the gap between them. If the
+    /// before that, it returns the best one so far, a lower bound and the gap between them. If the
     /// time is too short to build any tour and to compare all pairs of cities once, it takes longer.
     ///
     /// Without a time budget, it runs until there is a proof. Only if so many edges could be part of a
@@ -92,7 +92,7 @@ impl Instance {
     }
 
     /// The part of [`solve_exact`](Self::solve_exact) that comes after the first tour. `start` can be
-    /// any tour.
+    /// any tour, or any path with the right ends.
     pub(crate) fn prove_optimal(
         &self,
         start: Trip,
@@ -132,7 +132,7 @@ impl Instance {
         until: Until,
         stop: &AtomicBool,
     ) -> Result<Outcome, Error> {
-        let whole = has_whole_costs(costs);
+        let whole = has_whole_costs(costs, self.endpoints);
         let check = RowCheck { costs, whole, stop };
         self.search_exactly::<_, SYMMETRIC>(&check, self.endpoints, &|city| city, start, until)
     }

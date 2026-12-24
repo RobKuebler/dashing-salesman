@@ -107,7 +107,7 @@ It searches until it has proven that no cheaper tour or path exists, or until th
 *Proven optimal* has two meanings:
 
 - With whole-number costs, no cheaper tour or path exists.
-- With fractional costs, none is cheaper by more than one billionth of its cost. The same holds if it costs 2^53 or more.
+- With fractional costs, none is cheaper by more than one billionth of the result's cost. The same holds if the result costs 2^53 or more.
 
 It is for small instances, and it promises nothing about the time. Some small instances take far longer than others of their size. With very large instances it stops without a proof, even without a time budget.
 

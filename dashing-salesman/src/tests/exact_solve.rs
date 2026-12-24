@@ -411,8 +411,42 @@ fn the_way_back_does_not_count_in_paths() {
     }
 }
 
-/// The round trip that costs as much as the best path, written as an asymmetric matrix without any
-/// invented edge or, except for two free ends, city.
+/// If only a cost that no path pays is fractional, the proof is the one for whole numbers.
+#[test]
+fn a_fractional_cost_that_no_path_pays_does_not_count() {
+    const CITIES: usize = 5;
+    let last = CITIES - 1;
+    let both = EndpointMode::FixedStartAndEnd {
+        start: 0,
+        end: last,
+    };
+    let start = EndpointMode::FixedStart { start: 0 };
+    let unpaid: [(&str, bool, EndpointMode, fn(usize, usize) -> bool); 5] = [
+        ("between the ends", true, both, |a, b| a.abs_diff(b) == 4),
+        ("into the start", false, both, |_, b| b == 0),
+        ("out of the end", false, both, |a, _| a == 4),
+        ("from start to end", false, both, |a, b| (a, b) == (0, 4)),
+        ("into the only fixed end", false, start, |_, b| b == 0),
+    ];
+    for (kind, symmetric, endpoints, unpaid) in unpaid {
+        let matrix = if symmetric { matrix } else { asymmetric_matrix };
+        let costs = matrix(CITIES, &mut |a, b| if unpaid(a, b) { 0.5 } else { 1.0 });
+        let path = with_endpoints(&costs, endpoints);
+        assert_eq!(path.symmetric(), symmetric, "{kind}");
+        let result = path.solve_exact(None, &GO).unwrap();
+        assert_eq!((result.cost, result.lower_bound), (4.0, 4.0), "{kind}");
+        assert!(result.proven_optimal && result.gap_percent == 0.0, "{kind}");
+    }
+    // Here the same cost is paid.
+    let costs = asymmetric_matrix(2, &mut |a, _| if a == 0 { 0.5 } else { 1.0 });
+    let path = with_endpoints(&costs, EndpointMode::FixedStartAndEnd { start: 0, end: 1 });
+    let result = path.solve_exact(None, &GO).unwrap();
+    assert_eq!((result.cost, result.lower_bound), (0.5, 0.5));
+    assert!(path.lower_bound(&GO).unwrap() <= 0.5);
+}
+
+/// The round trip that costs as much as the best path, written as an asymmetric matrix without a locked
+/// edge. Only two free ends need a dummy city.
 fn as_round_trip(costs: &Instance, endpoints: EndpointMode) -> Instance {
     let cost = |a, b| with_costs!(&costs.costs, costs => costs.cost(a, b));
     let cities = costs.cities();

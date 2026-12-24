@@ -21,7 +21,7 @@ fn never_loses_a_better_asymmetric_tour() {
 }
 
 /// With any prices, however bad, and for tours that have to contain some edges and must not contain
-/// others. In asymmetric instances, each edge has a direction.
+/// others. In asymmetric instances, all edges are arcs.
 fn never_loses_a_better_tour<const SYMMETRIC: bool>() {
     let (mut excluded, mut required, mut bounds) = (0, 0, 0);
     for seed in 0..3_000 {
@@ -112,4 +112,41 @@ fn never_loses_a_better_tour<const SYMMETRIC: bool>() {
     // Otherwise this test would say nothing.
     let seen = [excluded, required, bounds];
     assert!(seen.iter().all(|&count| count > 100), "{seen:?}");
+}
+
+fn arcs(costs: &[&[f64]]) -> Vec<Edge> {
+    let cities = 0..costs.len();
+    let pairs = cities
+        .clone()
+        .flat_map(|a| cities.clone().map(move |b| (a, b)));
+    let pairs = pairs.filter(|(a, b)| a != b).zip(0..);
+    let arcs = pairs.map(|((a, b), number)| Edge {
+        number,
+        ends: [a as u32, b as u32],
+        cost: costs[a][b],
+        required: false,
+        seen: 0,
+        detour: 0.0,
+    });
+    arcs.collect()
+}
+
+/// Both tours cost 41. Going to the nearest city and straight back would cost far less.
+#[test]
+fn a_tour_never_returns_to_the_city_it_came_from() {
+    let edges = arcs(&[&[0.0, 1.0, 10.0], &[1.0, 0.0, 30.0], &[10.0, 30.0, 0.0]]);
+    let mut tree = OneTree::<false>::new(3);
+    tree.load(&edges);
+    let bound = tree.build(&edges, &[0.0; 6]).unwrap();
+    assert!((40.999..=41.0).contains(&bound), "{bound}");
+}
+
+/// Then there is no bound, but there still are tours.
+#[test]
+fn numbers_that_overflow_do_not_rule_out_all_tours() {
+    let edges = arcs(&[[1.0; 4].as_slice(); 4]);
+    let mut tree = OneTree::<false>::new(4);
+    tree.load(&edges);
+    let bound = tree.build(&edges, &[0.9 * f64::MAX; 8]);
+    assert_eq!(bound, Some(f64::NEG_INFINITY));
 }

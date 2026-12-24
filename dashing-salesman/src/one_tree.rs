@@ -96,7 +96,7 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
 
     /// Where the prices and degrees of the two ends of an edge are.
     #[inline]
-    pub(crate) fn places(cities: usize, edge: &Edge) -> [usize; 2] {
+    pub(crate) fn price_places(cities: usize, edge: &Edge) -> [usize; 2] {
         let [a, b] = edge.ends.map(|city| city as usize);
         [a, b + (Self::KINDS - 1) * cities]
     }
@@ -128,7 +128,7 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
     /// Builds the cheapest 1-tree that contains all required edges, and returns what no tour of these
     /// edges can beat. Returns `None` if they allow no tour.
     ///
-    /// There must be at most two required edges at a city, or one that leaves it and one that enters it,
+    /// There must be at most two required edges at a city, or one arc that leaves it and one that enters it,
     /// and they must not close a cycle, except for a whole tour if there are no other edges left.
     ///
     /// Which city is left out makes a difference. This tries all leaves of the spanning tree of all
@@ -137,7 +137,8 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
     /// tree as well.
     ///
     /// In asymmetric instances, the city gets the cheapest two arcs on which a tour could pass through
-    /// it instead. The bound stays valid if that ignores a required one.
+    /// it instead. That can ignore a required one if others can take its place. The bound is valid even
+    /// so, but any tour that comes up would be wrong. So these others have to be excluded before.
     ///
     /// The bound is safe for the reasons at [`Check::close`](crate::lower_bound::Check::close): the
     /// tree is the cheapest under exactly the rounded keys, only among those with all required edges.
@@ -147,7 +148,7 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
         let cities = self.cities;
         self.keys.clear();
         self.keys.extend(edges.iter().map(|edge| {
-            let [a, b] = Self::places(cities, edge).map(|place| prices[place]);
+            let [a, b] = Self::price_places(cities, edge).map(|place| prices[place]);
             edge.cost + (a + b)
         }));
         self.join_all(edges);
@@ -157,11 +158,12 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
 
         self.degrees.fill(0);
         for city in &self.order[1..] {
-            for place in Self::places(cities, &edges[self.via[*city as usize] as usize]) {
+            for place in Self::price_places(cities, &edges[self.via[*city as usize] as usize]) {
                 self.degrees[place] += 1;
             }
         }
-        let mut dearest = f64::NEG_INFINITY;
+        // How much the bound rises by leaving out a city, apart from what is the same for every city.
+        let mut highest = f64::NEG_INFINITY;
         self.closing = [NONE; 2];
         for (city, &degree) in self.degrees[..self.cities].iter().enumerate() {
             let entering = match SYMMETRIC {
@@ -181,9 +183,9 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
             let key = |edge: u32| self.keys[edge as usize];
             if !SYMMETRIC {
                 let (pair, closing) = self.cheapest_pair(edges, city, NONE)?;
-                let more = pair - key(in_tree);
-                if self.closing[0] == NONE || more > dearest {
-                    dearest = more;
+                let rise = pair - key(in_tree);
+                if self.closing[0] == NONE || rise > highest {
+                    highest = rise;
                     (self.left_out, self.leaf_edge, self.closing) = (city, in_tree, closing);
                 }
                 continue;
@@ -191,21 +193,21 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
             let others = self.around(city).iter().map(|&[_, edge]| edge);
             let others = others.filter(|&edge| edge != in_tree);
             let second = others.min_by(|&a, &b| key(a).total_cmp(&key(b)))?;
-            if self.closing[0] == NONE || key(second) > dearest {
-                dearest = key(second);
+            if self.closing[0] == NONE || key(second) > highest {
+                highest = key(second);
                 (self.left_out, self.leaf_edge) = (city, in_tree);
                 self.closing = [in_tree, second];
             }
         }
         if !SYMMETRIC {
-            for place in Self::places(cities, &edges[self.leaf_edge as usize]) {
+            for place in Self::price_places(cities, &edges[self.leaf_edge as usize]) {
                 self.degrees[place] -= 1;
             }
-            for place in Self::places(cities, &edges[self.closing[0] as usize]) {
+            for place in Self::price_places(cities, &edges[self.closing[0] as usize]) {
                 self.degrees[place] += 1;
             }
         }
-        for place in Self::places(cities, &edges[self.closing[1] as usize]) {
+        for place in Self::price_places(cities, &edges[self.closing[1] as usize]) {
             self.degrees[place] += 1;
         }
 
@@ -313,6 +315,11 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
         joined.chain([self.closing[1]])
     }
 
+    pub(crate) fn has_all_required(&self, edges: &[Edge]) -> bool {
+        let chosen = self.chosen().filter(|&edge| edges[edge as usize].required);
+        chosen.count() == edges.iter().filter(|edge| edge.required).count()
+    }
+
     /// The order of the cities if the 1-tree is a tour.
     pub(crate) fn tour(&self, edges: &[Edge]) -> Option<Vec<usize>> {
         if self.degrees.iter().any(|&degree| degree != Self::IN_TOURS) {
@@ -322,6 +329,7 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
         for edge in self.chosen() {
             let [a, b] = edges[edge as usize].ends;
             if !SYMMETRIC {
+                // An arc leads only one way, whichever city came before.
                 next[a as usize] = [b; 2];
                 continue;
             }
@@ -346,7 +354,8 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
     ///
     /// If an edge replaces another one in the 1-tree, the bound changes by the difference between their
     /// keys. `limit` says for the key of the edge that goes from which key on that rules out every
-    /// better tour, and allows for rounding errors.
+    /// better tour, and allows for rounding errors. The two arcs at the city that is left out are only
+    /// replaced together, so the sums of their keys count.
     pub(crate) fn settle(&self, edges: &mut Vec<Edge>, limit: impl Fn(f64) -> f64) -> usize {
         let key = |edge: u32| self.keys[edge as usize];
         let mut depths = vec![0u32; self.cities];
@@ -356,8 +365,8 @@ impl<const SYMMETRIC: bool> OneTree<SYMMETRIC> {
         let mut chosen = vec![false; edges.len()];
         self.chosen().for_each(|edge| chosen[edge as usize] = true);
         let mut excluded = vec![false; edges.len()];
-        // The cheapest edge that could replace the one above each city, and either edge of the city
-        // that is left out.
+        // The cheapest edge that could replace the one above each city, and in symmetric instances,
+        // either edge of the city that is left out.
         let mut instead = vec![f64::INFINITY; self.cities];
         let mut third = f64::INFINITY;
         let arcs_left_out = match SYMMETRIC {
