@@ -15,6 +15,7 @@ use crate::long_edges::LongEdges;
 use crate::path::with_round_trip;
 use crate::pieces::search_in_pieces;
 use crate::random::Random;
+use crate::running_sums::RunningSums;
 use crate::tour::{Exchange, MAX_EDGES, Tour};
 use crate::watch::{Limit, Watch};
 
@@ -141,13 +142,17 @@ pub(crate) struct Search<'a, C> {
     tour: Tour,
     /// Only for coordinates, and only once [`find_long_edges`](Self::find_long_edges) was called.
     long_edges: Option<LongEdges<'a, C>>,
+    /// What the edges of the tour cost more than the mean of both directions, added up from position 0
+    /// on. Stays empty if the costs are not [skewed](Costs::SKEWED).
+    skews: RunningSums,
     /// The cities where a move may help, because something changed there. Each at most once.
     queue: VecDeque<u32>,
     queued: Vec<bool>,
     /// The edges that the move being tried takes out, in the order it does so.
     removed: [Removed; MAX_EDGES],
     /// What the tour cost at the last [`keep`](Self::keep), without prices and the locked edge, and
-    /// apart from rounding errors. For a piece of a tour, this is the cost of the whole one.
+    /// apart from rounding errors. For a piece of a tour, this is the cost of the whole one. If the
+    /// direction matters, the cheaper one counts.
     cost: f64,
     /// How many edges cost that much.
     edges: usize,
@@ -191,10 +196,15 @@ impl<'a, C: Costs> Search<'a, C> {
             edges: cities,
             tour,
             long_edges: None,
+            skews: RunningSums::default(),
             removed: Default::default(),
             change: 0.0,
             tolerance: 0.0,
         };
+        if C::SKEWED {
+            search.skews = RunningSums::new(cities, |position| search.skew_at(position));
+            search.cost -= search.skews.total().abs();
+        }
         search.keep();
         search
     }
@@ -239,8 +249,13 @@ impl<'a, C: Costs> Search<'a, C> {
         self.keep();
     }
 
+    /// The tour in its cheaper direction.
     pub(crate) fn order(&self) -> Vec<usize> {
-        self.tour().map(|city| city as usize).collect()
+        let mut order: Vec<_> = self.tour().map(|city| city as usize).collect();
+        if C::SKEWED && self.skews.total() > 0.0 {
+            order.reverse();
+        }
+        order
     }
 
     /// What an edge of the tour cost on average at the last [`keep`](Self::keep), without prices.
@@ -362,7 +377,9 @@ impl<'a, C: Costs> Search<'a, C> {
 
     /// Takes back all moves since the last [`keep`](Self::keep).
     pub(crate) fn undo(&mut self) {
-        while self.tour.undo() {}
+        while let Some(written) = self.tour.undo() {
+            self.update_skews(written);
+        }
         if let Some(long_edges) = &mut self.long_edges {
             long_edges.undo();
         }
@@ -433,7 +450,10 @@ impl<'a, C: Costs> Search<'a, C> {
                 // If the move is back at its first city, no edge can close it.
                 if edge.far != first && gain - self.cost(edge.far, first) > self.tolerance {
                     let exchange = self.exchange(count + 1);
-                    if exchange.makes_one_tour() {
+                    let gain = gain - self.cost(edge.far, first);
+                    if exchange.makes_one_tour()
+                        && (!C::SKEWED || gain + self.gain_from_skews(&exchange) > self.tolerance)
+                    {
                         self.apply(&exchange);
                         return true;
                     }
@@ -558,7 +578,64 @@ impl<'a, C: Costs> Search<'a, C> {
         if let Some(long_edges) = &mut self.long_edges {
             long_edges.apply(exchange, &ends);
         }
-        self.tour.apply(exchange);
+        let written = self.tour.apply(exchange);
+        if C::SKEWED {
+            let before = self.skews.total();
+            self.update_skews(written);
+            self.change += before.abs() - self.skews.total().abs();
+        }
+    }
+
+    /// Has to be called after these cities in the tour were written: the first position, and how many
+    /// there are.
+    fn update_skews(&mut self, (first, count): (usize, usize)) {
+        if C::SKEWED {
+            let cities = self.queued.len();
+            let mut skews = std::mem::take(&mut self.skews);
+            // The edge into the first one has changed too.
+            let before = (first + cities - 1) % cities;
+            skews.update(before, count + 1, |position| self.skew_at(position));
+            self.skews = skews;
+        }
+    }
+
+    /// The skew of the edge that begins at `position`.
+    fn skew_at(&self, position: usize) -> f64 {
+        let city = self.tour.city_at(position as u32);
+        self.skew(city, self.tour.next(city))
+    }
+
+    /// What a move that [makes one tour](Exchange::makes_one_tour) saves on top of the mean costs of
+    /// its edges. In every stretch it reverses, the skew changes its sign. The cheaper direction of a
+    /// tour costs as much less than the mean as the skews add up to, so larger sums are better.
+    fn gain_from_skews(&self, exchange: &Exchange) -> f64 {
+        let ends = self.tour.ends(exchange);
+        let edges = exchange.edges();
+        // The edges between two that are taken out.
+        let stretch = |number: usize| {
+            let begin = self.skews.first(exchange.position(number) + 1);
+            if number + 1 < edges {
+                self.skews.first(exchange.position(number + 1)) - begin
+            } else {
+                self.skews.total() - begin + self.skews.first(exchange.position(0))
+            }
+        };
+        let mut after = 0.0;
+        let mut end = 1;
+        loop {
+            let other = exchange.across(end);
+            // Odd ends are where stretches begin.
+            after += if end % 2 == 1 {
+                stretch(end / 2)
+            } else {
+                -stretch(other / 2)
+            };
+            end = usize::from(exchange.joined()[other]);
+            after += self.skew(ends[other], ends[end]);
+            if end == 1 {
+                return after.abs() - self.skews.total().abs();
+            }
+        }
     }
 
     /// Changes the tour around a random place, whether that helps or not.
@@ -695,6 +772,11 @@ impl<'a, C: Costs> Search<'a, C> {
     #[inline]
     fn cost(&self, from: u32, to: u32) -> f64 {
         self.costs.cost(from as usize, to as usize)
+    }
+
+    #[inline]
+    fn skew(&self, from: u32, to: u32) -> f64 {
+        self.costs.skew(from as usize, to as usize)
     }
 }
 

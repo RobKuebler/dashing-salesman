@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use super::cases::{Case, for_each_case};
-use crate::asymmetric::{GuidingPrices, PricedArcs};
+use crate::asymmetric::{AveragedArcs, Guide, GuidingPrices, PricedArcs, working_copy};
 use crate::candidates::Candidates;
 use crate::costs::{AnyCosts, Coordinates, Costs, Priced, Unrounded, with_costs};
 use crate::path::{Path, with_round_trip};
@@ -47,7 +47,7 @@ fn check_steps<C: Costs>(
 ) -> usize {
     let name = &case.name;
     let round_trip = case.endpoints == EndpointMode::RoundTrip;
-    let order = |search: &Search<C>| open(search.tour().map(|city| city as usize).collect());
+    let order = |search: &Search<C>| open(search.order());
     let cost = |search: &Search<C>| {
         let order = order(search);
         // This fails if the locked edge is gone.
@@ -215,9 +215,13 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
         if case.endpoints != EndpointMode::RoundTrip {
             return;
         }
-        let first = GuidingPrices::of_assignment(matrix, &GO).unwrap();
+        let (first, _) = GuidingPrices::of_assignment(matrix, &GO).unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        let (improved, unit) = first.improved(matrix, &mut watch).unwrap();
+        let (guide, _) = first.improved(matrix, &mut watch).unwrap();
+        let Guide {
+            prices: improved,
+            unit,
+        } = guide;
         // Also with prices that say nothing, which leave the search much more to do.
         let none = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities], &GO).unwrap();
         for prices in [improved, none] {
@@ -233,6 +237,35 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
     assert_eq!(
         exchanged.get().map(|count| count > 0),
         [false, false, false, true, false, true]
+    );
+}
+
+/// The search with reversals knows only the mean of both directions and how much they differ.
+#[test]
+fn every_move_with_reversals_matches_a_full_recalculation_in_asymmetric_instances() {
+    let exchanged = &Cell::new([0; 6]);
+    let test = |case: &Case| {
+        let AnyCosts::Asymmetric(matrix) = &case.instance.costs else {
+            return;
+        };
+        if case.endpoints != EndpointMode::RoundTrip {
+            return;
+        }
+        let costs = AveragedArcs::new(working_copy(matrix, Vec::new()), &GO).unwrap();
+        let mut watch = Watch::new(Limit::Kicks(0), &GO);
+        let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
+        let largest = costs.largest();
+        check_steps(&costs, &candidates, |order| order, largest, case, exchanged);
+    };
+    for_each_case(4..=14, test);
+    // From 128 cities on, there are several blocks of running sums.
+    for cities in [60, 300] {
+        for_each_case(cities..=cities, test);
+    }
+    // Moves of 2, 3 and 4 edges.
+    assert_eq!(
+        exchanged.get().map(|count| count > 0),
+        [false, false, true, true, true, false]
     );
 }
 

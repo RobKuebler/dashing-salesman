@@ -18,6 +18,19 @@ pub(crate) enum Limit {
     Kicks(u64),
 }
 
+impl Limit {
+    /// The same limit for a search that begins now.
+    pub(crate) fn from_now(self) -> Self {
+        match self {
+            Self::Time { budget, .. } => Self::Time {
+                began: Instant::now(),
+                budget,
+            },
+            Self::Kicks(_) => self,
+        }
+    }
+}
+
 /// Keeps an eye on the time budget and the stop flag.
 pub(crate) struct Watch<'a> {
     pub(crate) limit: Limit,
@@ -58,6 +71,23 @@ impl<'a> Watch<'a> {
             self.elapsed = began.elapsed();
         }
         Ok(())
+    }
+
+    /// A tenth of the time that is left, or of the kicks. Two searches that get this much each are
+    /// taken off the kicks of this watch.
+    pub(crate) fn tenth_for_two(&mut self) -> Result<Limit, Error> {
+        self.look()?;
+        Ok(match &mut self.limit {
+            Limit::Time { began, budget } => Limit::Time {
+                began: *began,
+                budget: budget.saturating_sub(self.elapsed) / 10,
+            },
+            Limit::Kicks(kicks) => {
+                let tenth = *kicks / 10;
+                *kicks -= 2 * tenth;
+                Limit::Kicks(tenth)
+            }
+        })
     }
 
     /// The time since the call began, or always 0 if the number of kicks is fixed.

@@ -103,11 +103,11 @@ fn exchanges_exactly_the_given_edges_and_takes_them_back() {
             let kept = random.whole(history.len()) as usize;
             for _ in kept + 1..history.len() {
                 history.pop();
-                assert!(tour.undo());
+                assert!(tour.undo().is_some());
                 check(&tour, history.last().unwrap());
             }
             tour.keep();
-            assert!(!tour.undo());
+            assert!(tour.undo().is_none());
             check(&tour, history.last().unwrap());
         }
     }

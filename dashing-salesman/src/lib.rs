@@ -39,6 +39,7 @@ mod one_tree;
 mod path;
 mod pieces;
 mod random;
+mod running_sums;
 mod search;
 mod solve;
 mod tour;
