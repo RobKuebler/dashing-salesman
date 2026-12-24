@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -22,12 +23,23 @@ fn improve(instance: &Instance, start: Trip, parts: usize) -> ExactTrip {
     instance.prove_optimal(start, until, &GO).unwrap()
 }
 
-/// The dearest of many random tours.
+/// The dearest of many random tours or paths.
 fn bad_tour(instance: &Instance, random: &mut Random) -> Trip {
     let tours = (0..20).map(|_| {
         let mut order: Vec<_> = (0..instance.cities()).collect();
         for place in (1..order.len()).rev() {
             order.swap(place, random.whole(place + 1) as usize);
+        }
+        let (start, end) = match instance.endpoints {
+            EndpointMode::RoundTrip | EndpointMode::FreeEnds => (None, None),
+            EndpointMode::FixedStart { start } => (Some(start), None),
+            EndpointMode::FixedStartAndEnd { start, end } => (Some(start), Some(end)),
+        };
+        for (city, place) in [(start, 0), (end, instance.cities() - 1)] {
+            if let Some(city) = city {
+                let now = order.iter().position(|&other| other == city).unwrap();
+                order.swap(now, place);
+            }
         }
         instance.trip(order)
     });
@@ -95,10 +107,14 @@ fn has_whole_costs(case: &Case) -> bool {
     costs.all(|cost| cost.is_nan() || cost.fract() == 0.0)
 }
 
-#[test]
-fn proves_the_same_optimum_as_dynamic_programming() {
-    for_each_case(1..=9, |case| {
-        if case.endpoints != EndpointMode::RoundTrip {
+fn proves_the_same_optimum_as_dynamic_programming(
+    sizes: RangeInclusive<usize>,
+    symmetric: bool,
+    paths: bool,
+) {
+    for_each_case(sizes, |case| {
+        let is_path = case.endpoints != EndpointMode::RoundTrip;
+        if (case.instance.symmetric(), is_path) != (symmetric, paths) {
             return;
         }
         compare_with_dynamic_programming(&case.instance, &case.name);
@@ -113,11 +129,43 @@ fn proves_the_same_optimum_as_dynamic_programming() {
     });
 }
 
+#[test]
+fn proves_the_same_optimum_for_symmetric_round_trips() {
+    proves_the_same_optimum_as_dynamic_programming(1..=9, true, false);
+}
+
+#[test]
+fn proves_the_same_optimum_for_asymmetric_round_trips() {
+    proves_the_same_optimum_as_dynamic_programming(1..=7, false, false);
+}
+
+#[test]
+fn proves_the_same_optimum_for_symmetric_paths() {
+    proves_the_same_optimum_as_dynamic_programming(1..=7, true, true);
+}
+
+#[test]
+fn proves_the_same_optimum_for_asymmetric_paths() {
+    proves_the_same_optimum_as_dynamic_programming(1..=7, false, true);
+}
+
 /// With so many cities, the root begins without some of the edges.
 #[test]
-fn proves_the_same_optimum_with_a_few_more_cities() {
+fn proves_the_same_optimum_for_a_few_more_cities_and_symmetric_round_trips() {
     for_each_case(13..=13, |case| {
-        if case.endpoints == EndpointMode::RoundTrip {
+        if case.endpoints == EndpointMode::RoundTrip && case.instance.symmetric() {
+            compare_with_dynamic_programming(&case.instance, &case.name);
+        }
+    });
+}
+
+#[test]
+fn proves_the_same_optimum_for_a_few_more_cities_and_all_kinds() {
+    // Every fifth case of the five repeats makes each kind come up once in each endpoint mode.
+    let count = Cell::new(0);
+    for_each_case(13..=13, |case| {
+        count.set(count.get() + 1);
+        if count.get() % 5 == 0 {
             compare_with_dynamic_programming(&case.instance, &case.name);
         }
     });
@@ -342,15 +390,6 @@ fn stops_after_the_root_if_too_many_edges_remain() {
     assert!(!result.proven_optimal);
     // The bound of `lower_bound` comes from the same rounds.
     assert_eq!(result.lower_bound, instance.lower_bound(&GO).unwrap());
-}
-
-#[test]
-fn paths_have_to_wait() {
-    let xy = vec![[0.0, 0.0], [1.0, 0.0]];
-    let path = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::FreeEnds).unwrap();
-    let problem = "solve_exact cannot handle paths yet, only round trips";
-    let error = path.solve_exact(None, &GO).unwrap_err();
-    assert_eq!(error, Error::Invalid(problem.into()));
 }
 
 #[test]

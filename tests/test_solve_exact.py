@@ -78,19 +78,6 @@ def test_tiny_instances(cities, cost):
 
 
 @pytest.mark.parametrize(
-    ("ends", "costs", "message"),
-    [
-        ({"path": True}, [[0, 1], [1, 0]], "paths yet"),
-        ({"path": True, "start": 1}, [[0, 1], [1, 0]], "paths yet"),
-        ({"path": True, "start": 1, "end": 0}, [[0, 1], [1, 0]], "paths yet"),
-    ],
-)
-def test_paths_have_to_wait(ends, costs, message):
-    with pytest.raises(ValueError, match=f"solve_exact cannot handle {message}"):
-        ds.Instance.from_matrix(costs, **ends).solve_exact()
-
-
-@pytest.mark.parametrize(
     ("time_budget", "error", "message"),
     [
         (-1, ValueError, "time_budget is -1, but must be"),

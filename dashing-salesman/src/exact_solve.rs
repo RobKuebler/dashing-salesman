@@ -1,14 +1,15 @@
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-use crate::branch_and_bound::{Outcome, Until, branch_and_bound};
-use crate::costs::{AnyCosts, Coordinates, Matrix, Rounding};
+use crate::branch_and_bound::{Ends, Outcome, Until, branch_and_bound};
+use crate::costs::{AnyCosts, Coordinates, Costs, Matrix, Rounding};
 use crate::error::{Error, check_stop};
 use crate::hilbert_curve::along_hilbert_curve;
 use crate::instance::{EndpointMode, Instance};
 use crate::kd_tree::KdTree;
-use crate::lower_bound::NearCheck;
+use crate::lower_bound::{Check, NearCheck};
 use crate::matrix_lower_bound::{RowCheck, has_whole_costs};
+use crate::path::with_round_trip;
 use crate::trip::Trip;
 
 /// How long the search for the first tour takes per city, from this many cities on.
@@ -74,11 +75,6 @@ impl Instance {
     ) -> Result<ExactTrip, Error> {
         let began = Instant::now();
         check_stop(stop)?;
-        if self.endpoints != EndpointMode::RoundTrip {
-            return Err(Error::Invalid(
-                "solve_exact cannot handle paths yet, only round trips".into(),
-            ));
-        }
         let budget = time_budget.unwrap_or(Duration::MAX);
         let for_start = if self.cities() < CITIES_FOR_LONG_START {
             SHORT_START
@@ -103,8 +99,15 @@ impl Instance {
         until: Until,
         stop: &AtomicBool,
     ) -> Result<ExactTrip, Error> {
-        // Then there is only one tour.
-        if self.cities() <= 2 || self.cities() == 3 && self.symmetric() {
+        // With so few cities in the round trip, counting the dummy city, there is only one.
+        let (locked, dummy) = match self.endpoints {
+            EndpointMode::RoundTrip => (false, 0),
+            EndpointMode::FixedStartAndEnd { .. } => (true, 0),
+            EndpointMode::FixedStart { .. } => (true, 1),
+            EndpointMode::FreeEnds => (false, 1),
+        };
+        let cities = self.cities() + dummy;
+        if cities <= 2 || cities == 3 && (locked || self.symmetric()) {
             let cost = start.cost;
             return Ok(ExactTrip::new(start, cost, true));
         }
@@ -131,7 +134,7 @@ impl Instance {
     ) -> Result<Outcome, Error> {
         let whole = has_whole_costs(costs);
         let check = RowCheck { costs, whole, stop };
-        branch_and_bound::<_, SYMMETRIC>(&check, &|order| self.trip(order), start, until)
+        self.search_exactly::<_, SYMMETRIC>(&check, self.endpoints, &|city| city, start, until)
     }
 
     fn with_coordinates<R: Rounding>(
@@ -146,10 +149,27 @@ impl Instance {
         let costs = &costs.renumbered(&cities);
         let near = &KdTree::new(&costs.xy);
         let check = NearCheck { costs, near, stop };
-        let trip = |order: Vec<usize>| {
-            let order = order.into_iter().map(|city| cities[city]);
-            self.trip(order.collect())
-        };
-        branch_and_bound::<_, true>(&check, &trip, start, until)
+        let endpoints = self.endpoints.renumbered(&cities);
+        self.search_exactly::<_, true>(&check, endpoints, &|city| cities[city], start, until)
+    }
+
+    /// `original` says which city of this instance one of `check` and `endpoints` is.
+    fn search_exactly<K: Check, const SYMMETRIC: bool>(
+        &self,
+        check: &K,
+        endpoints: EndpointMode,
+        original: &dyn Fn(usize) -> usize,
+        start: Trip,
+        until: Until,
+    ) -> Result<Outcome, Error> {
+        with_round_trip!(check.costs(), endpoints, tour_costs, open => {
+            let ends = Ends {
+                mode: endpoints,
+                locked: tour_costs.locked_edge(),
+                dummy: tour_costs.dummy_city(),
+            };
+            let trip = |order| self.trip(open(order).into_iter().map(original).collect());
+            branch_and_bound::<_, SYMMETRIC>(check, ends, &trip, start, until)
+        })
     }
 }

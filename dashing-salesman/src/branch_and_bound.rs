@@ -2,6 +2,10 @@
 //! not, and drops a part once its lower bound shows that it holds no better tour than the incumbent.
 //!
 //! Edges are free, required or excluded, and excluded ones are taken out of the list. Costs never change.
+//!
+//! A path is searched as the round trip that [`Path`](crate::path::Path) describes. Its locked edge is
+//! required from the start and costs nothing, and neither do the edges of the dummy city. So the bounds
+//! are those of the path itself.
 
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
@@ -72,6 +76,14 @@ pub(crate) struct Outcome {
     pub(crate) proven: bool,
 }
 
+/// What the tours of the search stand for.
+pub(crate) struct Ends {
+    pub(crate) mode: EndpointMode,
+    /// The locked edge of a path, if it has one, and the dummy city.
+    pub(crate) locked: Option<[usize; 2]>,
+    pub(crate) dummy: Option<usize>,
+}
+
 /// All tours that contain the required ones of these edges and otherwise only the others.
 #[derive(Clone)]
 struct Part {
@@ -115,6 +127,7 @@ impl OpenPart {
 }
 
 struct Solver<'a, const SYMMETRIC: bool> {
+    ends: Ends,
     /// Turns an order from the search into the trip it stands for.
     trip: &'a dyn Fn(Vec<usize>) -> Trip,
     until: Until,
@@ -132,19 +145,23 @@ struct Solver<'a, const SYMMETRIC: bool> {
     counted_trees: usize,
 }
 
-/// Looks for a better tour than `start` until none can exist or it has to give up. Meant for round trips
-/// with at least 3 cities.
+/// Looks for a better trip than `start` until none can exist or it has to give up. The tours it searches
+/// need at least 3 cities, counting the dummy city.
 ///
-/// `check` may number the cities differently, so `trip` turns one of its orders into a trip.
+/// `check` may number the cities differently, and so do `ends`. `trip` turns one of the tours into a
+/// trip.
 pub(crate) fn branch_and_bound<K: Check, const SYMMETRIC: bool>(
     check: &K,
+    ends: Ends,
     trip: &dyn Fn(Vec<usize>) -> Trip,
     start: Trip,
     until: Until,
 ) -> Result<Outcome, Error> {
     const { assert!(SYMMETRIC == K::Costs::SYMMETRIC) };
-    let cities = check.costs().cities();
+    let endpoints = ends.mode;
+    let cities = check.costs().cities() + usize::from(ends.dummy.is_some());
     let mut solver = Solver::<SYMMETRIC> {
+        ends,
         trip,
         until,
         stop: check.stop(),
@@ -163,7 +180,7 @@ pub(crate) fn branch_and_bound<K: Check, const SYMMETRIC: bool>(
         let now = until.began.elapsed();
         now + *reserve.get_or_insert(now - before) >= until.budget
     };
-    let mut proof = check.prove(EndpointMode::RoundTrip, &mut time_is_up)?;
+    let mut proof = check.prove(endpoints, &mut time_is_up)?;
     loop {
         solver.whole = solver.all_whole();
         let outcome = solver.run(check, &mut proof)?;
@@ -178,9 +195,16 @@ pub(crate) fn branch_and_bound<K: Check, const SYMMETRIC: bool>(
             }
         }
         // Prices for a short list can be better or worse for all edges.
-        let prices = std::mem::take(&mut solver.prices);
+        let mut prices = std::mem::take(&mut solver.prices);
         if !prices.is_empty() {
-            let bound = check.bound(&mut proof.graph, EndpointMode::RoundTrip, &prices)?;
+            if solver.ends.dummy.is_some() {
+                let real = prices.chunks_exact(cities);
+                prices = real
+                    .flat_map(|prices| &prices[..cities - 1])
+                    .copied()
+                    .collect();
+            }
+            let bound = check.bound(&mut proof.graph, endpoints, &prices)?;
             if bound >= proof.bound {
                 (proof.bound, proof.prices) = (bound, prices);
             }
@@ -263,7 +287,13 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
             edges: list.clone(),
             bound: proof.bound,
         };
-        self.prices = proof.prices.clone();
+        // The edges next to a locked one cannot stay. Without one, there is nothing to conclude yet.
+        if self.ends.locked.is_some()
+            && draw_conclusions::<SYMMETRIC>(&mut root.edges, self.tree.cities()).is_none()
+        {
+            return Ok(Some((self.goal().max(proof.bound), true)));
+        }
+        self.prices = self.first_prices(proof);
         let mut open = Vec::new();
         if self.ascend_from_last(&mut root, AT_ROOT)? {
             open.push(root.put_aside());
@@ -293,6 +323,29 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
         Ok(Some((lowest.max(proof.bound), open.is_empty())))
     }
 
+    /// The prices of the root, and one for the dummy city. That one is just high enough for no other edge
+    /// of the cheapest spanning tree to be dearer than those of the dummy city. So the tree of the real
+    /// cities stays the same, and the bound with it.
+    fn first_prices(&self, proof: &mut Proof) -> Vec<f64> {
+        let prices = &proof.prices;
+        let Some(real_cities) = self.ends.dummy else {
+            return prices.clone();
+        };
+        let tree = proof.graph.cheapest_tree(prices);
+        let links = tree.link.into_iter().filter(|cost| cost.is_finite());
+        let dearest = links.fold(f64::NEG_INFINITY, f64::max);
+        let with_dummy = |kind: &[f64], at_other_end: &[f64]| {
+            let lowest = at_other_end.iter().copied().fold(f64::INFINITY, f64::min);
+            [kind, &[dearest - lowest]].concat()
+        };
+        let (leaving, entering) = prices.split_at(real_cities);
+        if SYMMETRIC {
+            with_dummy(leaving, leaving)
+        } else {
+            [with_dummy(leaving, entering), with_dummy(entering, leaving)].concat()
+        }
+    }
+
     /// All edges that a better tour could contain, or `None` if there are too many of them.
     ///
     /// Without rounding, the bound is the priced cost of the cheapest tree plus that of the second
@@ -302,6 +355,9 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
     /// is itself the one in question, the tour costs more by the difference to the second cheapest edge.
     /// The same goes for the two arcs of a tour at that city, with the dearer one of the cheapest two on
     /// which a tour could pass through it.
+    ///
+    /// A path is itself a spanning tree of the real cities, so there is no such exception. The edges that
+    /// only its tour has are added to the list, whether a better tour could contain them or not.
     fn useful_edges<K: Check>(
         &self,
         check: &K,
@@ -309,20 +365,22 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
     ) -> Result<Option<Vec<Edge>>, Error> {
         let (costs, prices) = (check.costs(), &proof.prices);
         let cities = costs.cities();
-        let most = MOST_OPEN_EDGES / cities;
+        let most = MOST_OPEN_EDGES / self.tree.cities();
         // Where the prices for entering begin.
         let entering = prices.len() - cities;
         let tree = proof.graph.cheapest_tree(prices);
-        let closed = check.close(&tree, EndpointMode::RoundTrip, prices);
+        let closed = check.close(&tree, self.ends.mode, prices);
         let limit = self.limit(closed.value);
         let Some(mut pairs) = check.cheap_edges(&tree, prices, &limit, most)? else {
             return Ok(None);
         };
-        let (city, second) = closed.at.expect("round trips are closed at a city");
-        for other in (0..cities).filter(|&other| other != city) {
-            for [from, to] in [[city, other], [other, city]] {
-                if costs.cost(from, to) + (prices[from] + prices[entering + to]) <= limit(second) {
-                    pairs.push([from as u32, to as u32]);
+        if let Some((city, second)) = closed.at {
+            for other in (0..cities).filter(|&other| other != city) {
+                for [from, to] in [[city, other], [other, city]] {
+                    let key = costs.cost(from, to) + (prices[from] + prices[entering + to]);
+                    if key <= limit(second) {
+                        pairs.push([from as u32, to as u32]);
+                    }
                 }
             }
         }
@@ -334,11 +392,27 @@ impl<const SYMMETRIC: bool> Solver<'_, SYMMETRIC> {
         if pairs.len() > most {
             return Ok(None);
         }
-        let edges = pairs.into_iter().zip(0..).map(|(ends, number)| Edge {
+        let cost = |[from, to]: [u32; 2]| costs.cost(from as usize, to as usize);
+        let mut edges: Vec<_> = pairs
+            .iter()
+            .map(|&ends| (ends, cost(ends), false))
+            .collect();
+        if let Some(dummy) = self.ends.dummy {
+            for city in 0..dummy as u32 {
+                let both = [[city, dummy as u32], [dummy as u32, city]];
+                let ways = if SYMMETRIC { &both[..1] } else { &both };
+                edges.extend(ways.iter().map(|&ends| (ends, 0.0, false)));
+            }
+        }
+        if let Some(ends) = self.ends.locked {
+            edges.push((ends.map(|city| city as u32), 0.0, true));
+        }
+        let edges = edges.into_iter().zip(0..);
+        let edges = edges.map(|((ends, cost, required), number)| Edge {
             number,
             ends,
-            cost: costs.cost(ends[0] as usize, ends[1] as usize),
-            required: false,
+            cost,
+            required,
             seen: 0,
             detour: f64::NEG_INFINITY,
         });
