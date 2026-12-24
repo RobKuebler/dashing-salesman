@@ -8,10 +8,44 @@
 
 **Status:** ready-for-agent
 
-- [ ] Fixed start and end, fixed start with free end, and both ends free become round trips with a locked edge, a dummy city, or both, as in the table in section 5.
-- [ ] No move or kick, route kicks included, removes a locked edge. The random walks of the kicks never pass through the dummy city.
-- [ ] The dummy city's candidates, its treatment in the price rounds and the greedy start follow section 5.
-- [ ] Neither the locked edge nor the dummy city appears in the returned order or cost. Paths with both ends free begin at the lower-numbered end.
-- [ ] Coordinates and matrices both work, and the temporary error for symmetric paths is gone.
-- [ ] In every path mode, tests check moves and undo against a full recalculation, and the search passes the quality limit from section 11 against dynamic programming.
+- [x] Fixed start and end, fixed start with free end, and both ends free become round trips with a locked edge, a dummy city, or both, as in the table in section 5.
+- [x] No move or kick, route kicks included, removes a locked edge. The random walks of the kicks never pass through the dummy city.
+- [x] The dummy city's candidates, its treatment in the price rounds and the greedy start follow section 5.
+- [x] Neither the locked edge nor the dummy city appears in the returned order or cost. Paths with both ends free begin at the lower-numbered end.
+- [x] Coordinates and matrices both work, and the temporary error for symmetric paths is gone.
+- [x] In every path mode, tests check moves and undo against a full recalculation, and the search passes the quality limit from section 11 against dynamic programming.
 - [ ] Plain round trips are not slower than before: time per kick in fixed-kicks mode stays within measuring noise.
+
+## Comments
+
+**2026-12-24, how it works.** `path.rs` turns a path into a round trip with a locked edge, a dummy city or both, and the search handles those two. All tests from section 11 now run in every endpoint mode. What the way from the end back to the start costs has no influence at all, not even at 1e9 or near the largest number: a test compares the orders.
+
+**Optimum missed on small instances** (6 to 14 cities, 20 kicks per search, `DASHING_SALESMAN_TEST_REPEATS=50`), against dynamic programming. The limit is 1 in 100:
+
+| | Missed | Cases |
+|---|---|---|
+| Round trip, from 5 cities on | 11 | 9,000 |
+| Fixed start and end | 17 | 8,100 |
+| Fixed start | 18 | 8,100 |
+| Both ends free | 26 | 8,100 |
+
+**Round trips are unchanged.** With fixed kicks, 3,868 runs give exactly the same order as `aa39e64`: six generated instances with 10,000 cities in all three metrics, matrices with up to 1,667 cities, and small instances of every kind.
+
+**Against the prototype** (`9486fc7` with `--path`), without a clock: 10,000 local kicks each, one seed, the first and last city as fixed ends. Generated instances with 10,000 cities. The numbers are this version minus the prototype in % of the cost, with the standard error over the instances:
+
+| | 10 uniform | 20 clustered |
+|---|---|---|
+| Round trip | -0.02 ± 0.02 | +0.03 ± 0.08 |
+| Fixed start and end | +0.02 ± 0.03 | +0.03 ± 0.05 (60 instances) |
+| Fixed start | -0.02 ± 0.01 | +0.03 ± 0.07 |
+| Both ends free | -0.01 ± 0.02 | +0.06 ± 0.06 |
+
+On the first 20 clustered instances, fixed start and end was 0.15 ± 0.08 behind, so it got 40 more. The clustered ones are `portcgen 10000` with seeds 41 to 60, and 21 to 80 for fixed start and end.
+
+**Decided here, because the spec leaves it open:**
+
+- In the price rounds, the dummy city's price rises by at most 3 steps per round, as if it had 5 edges. This is the prototype's value.
+- Without prices, the dummy city has no price of its own. The prototype gave it one, but design ticket 17 found no difference.
+- The mean edge that sets the temperature and the limit for long edges leaves out the locked edge. Otherwise a dear way back would make the search accept almost anything.
+
+Not measured: the time per kick, which is the open box above, and equal time against the prototype.

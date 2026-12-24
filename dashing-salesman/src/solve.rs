@@ -6,7 +6,7 @@ use crate::dynamic_programming::{MAX_CITIES, best_order};
 use crate::error::{Error, check_stop};
 use crate::hilbert_curve::along_hilbert_curve;
 use crate::instance::{EndpointMode, Instance};
-use crate::search::find_tour;
+use crate::search::find_order;
 use crate::trip::Trip;
 use crate::watch::{Limit, Watch};
 
@@ -41,34 +41,45 @@ impl Instance {
 
     /// The heuristic part of [`solve`](Self::solve), for any number of cities.
     pub(crate) fn search(&self, limit: Limit, seed: u64, stop: &AtomicBool) -> Result<Trip, Error> {
-        let not_yet = |what| {
-            Err(Error::Invalid(format!(
-                "solve cannot handle {what} with more than {MAX_CITIES} cities yet, and there are {}",
-                self.cities()
-            )))
-        };
-        if self.endpoints != EndpointMode::RoundTrip {
-            return not_yet("paths");
-        }
+        let ends = self.endpoints;
         let watch = &mut Watch::new(limit, stop);
         let order = match &self.costs {
-            AnyCosts::Euclidean(costs) => find_tour_along_curve(costs, watch, seed),
-            AnyCosts::Rounded(costs) => find_tour_along_curve(costs, watch, seed),
-            AnyCosts::RoundedUp(costs) => find_tour_along_curve(costs, watch, seed),
-            AnyCosts::Symmetric(costs) => find_tour(costs, watch, seed),
-            AnyCosts::Asymmetric(_) => return not_yet("asymmetric instances"),
+            AnyCosts::Euclidean(costs) => find_order_along_curve(costs, ends, watch, seed),
+            AnyCosts::Rounded(costs) => find_order_along_curve(costs, ends, watch, seed),
+            AnyCosts::RoundedUp(costs) => find_order_along_curve(costs, ends, watch, seed),
+            AnyCosts::Symmetric(costs) => find_order(costs, ends, watch, seed),
+            AnyCosts::Asymmetric(_) => {
+                return Err(Error::Invalid(format!(
+                    "solve cannot handle asymmetric instances with more than {MAX_CITIES} cities \
+                     yet, and there are {}",
+                    self.cities()
+                )));
+            }
         }?;
         Ok(self.trip(order))
     }
 }
 
 /// Numbers the cities along a Hilbert curve during the search.
-fn find_tour_along_curve<R: Rounding>(
+fn find_order_along_curve<R: Rounding>(
     costs: &Coordinates<R>,
+    endpoints: EndpointMode,
     watch: &mut Watch,
     seed: u64,
 ) -> Result<Vec<usize>, Error> {
     let cities = along_hilbert_curve(&costs.xy);
-    let order = find_tour(&costs.renumbered(&cities), watch, seed)?;
+    let new = |city| {
+        let place = cities.iter().position(|&other| other == city);
+        place.expect("the curve visits every city")
+    };
+    let endpoints = match endpoints {
+        EndpointMode::RoundTrip | EndpointMode::FreeEnds => endpoints,
+        EndpointMode::FixedStart { start } => EndpointMode::FixedStart { start: new(start) },
+        EndpointMode::FixedStartAndEnd { start, end } => EndpointMode::FixedStartAndEnd {
+            start: new(start),
+            end: new(end),
+        },
+    };
+    let order = find_order(&costs.renumbered(&cities), endpoints, watch, seed)?;
     Ok(order.into_iter().map(|city| cities[city]).collect())
 }

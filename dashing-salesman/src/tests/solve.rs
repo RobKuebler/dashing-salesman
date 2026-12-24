@@ -3,6 +3,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::cases::{Case, Random, assert_close, for_each_case};
+use crate::costs::AnyCosts;
+use crate::dynamic_programming::best_order;
 use crate::watch::Limit;
 use crate::{EndpointMode, Error, Instance, Metric, Trip};
 
@@ -107,9 +109,9 @@ fn nearly_equal_costs_become_the_same_in_both_directions() {
 }
 
 #[test]
-fn finds_valid_round_trips_from_15_cities_on() {
+fn finds_valid_tours_and_paths_from_15_cities_on() {
     let test = |case: &Case| {
-        if !case.symmetric() || case.endpoints != EndpointMode::RoundTrip {
+        if !case.symmetric() {
             return;
         }
         let stop = &AtomicBool::new(false);
@@ -119,6 +121,20 @@ fn finds_valid_round_trips_from_15_cities_on() {
     };
     for_each_case(15..=16, test);
     for_each_case(100..=100, test);
+}
+
+#[test]
+fn many_cities_that_cost_nothing_or_all_the_same() {
+    for endpoints in ENDPOINT_MODES {
+        for (cost, cities) in [(0.0, 15), (0.0, 300), (7.0, 15), (7.0, 300)] {
+            let costs = vec![cost; cities * cities];
+            let instance = Instance::from_matrix(costs, endpoints).unwrap();
+            let budget = Duration::from_millis(50);
+            let trip = instance.solve(budget, 0, None, &AtomicBool::new(false));
+            let edges = cities - usize::from(endpoints != EndpointMode::RoundTrip);
+            assert_eq!(trip.unwrap().cost, cost * edges as f64);
+        }
+    }
 }
 
 /// 30 cities on a circle, in random order. The way around it is the only optimum.
@@ -182,73 +198,200 @@ fn finds_the_best_route_between_clusters() {
     assert!(missed.len() <= 2, "{missed:?}");
 }
 
-fn random_instance(cities: usize) -> Instance {
+fn random_instance(cities: usize, endpoints: EndpointMode) -> Instance {
     let mut random = Random(5);
     let xy = (0..cities).map(|_| [random.up_to(1e3), random.up_to(1e3)]);
-    Instance::from_coordinates(xy.collect(), Metric::Euclidean, EndpointMode::RoundTrip).unwrap()
+    Instance::from_coordinates(xy.collect(), Metric::Euclidean, endpoints).unwrap()
 }
 
 #[test]
 fn uses_the_time_budget_and_no_more() {
-    let instance = random_instance(1_000);
-    let budget = Duration::from_millis(500);
-    let began = Instant::now();
-    instance
-        .solve(budget, 0, None, &AtomicBool::new(false))
-        .unwrap();
-    let time = began.elapsed();
-    // Leaves room for slow machines.
-    assert!(time >= budget && time < 3 * budget, "took {time:?}");
+    for endpoints in ENDPOINT_MODES {
+        let instance = random_instance(1_000, endpoints);
+        let budget = Duration::from_millis(500);
+        let began = Instant::now();
+        instance
+            .solve(budget, 0, None, &AtomicBool::new(false))
+            .unwrap();
+        let time = began.elapsed();
+        // Leaves room for slow machines.
+        assert!(time >= budget && time < 3 * budget, "took {time:?}");
+    }
 }
 
 #[test]
 fn returns_the_starting_tour_if_there_is_no_time_for_more() {
-    let instance = random_instance(1_000);
-    let start = instance.greedy_edge_matching(&AtomicBool::new(false));
-    assert!(solve(&instance) == start);
+    for endpoints in ENDPOINT_MODES {
+        let instance = random_instance(1_000, endpoints);
+        let start = instance.greedy_edge_matching(&AtomicBool::new(false));
+        assert!(solve(&instance) == start);
+    }
 }
 
 /// Nothing can be improved here, but the kicks still have to end.
 #[test]
 fn many_cities_in_one_place_end_in_time() {
-    let xy = vec![[1.0, 2.0]; 5_000];
-    let instance = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip);
-    let budget = Duration::from_millis(200);
-    let trip = instance
-        .unwrap()
-        .solve(budget, 0, None, &AtomicBool::new(false));
-    assert_eq!(trip.unwrap().cost, 0.0);
+    for endpoints in ENDPOINT_MODES {
+        let xy = vec![[1.0, 2.0]; 5_000];
+        let instance = Instance::from_coordinates(xy, Metric::Euclidean, endpoints).unwrap();
+        let budget = Duration::from_millis(200);
+        let trip = instance.solve(budget, 0, None, &AtomicBool::new(false));
+        assert_eq!(trip.unwrap().cost, 0.0);
+    }
+}
+
+/// Coordinates and the matrix that goes with them.
+fn both_kinds(xy: &[[f64; 2]], endpoints: EndpointMode) -> [Instance; 2] {
+    let distance = |a: &[f64; 2], b: &[f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let matrix = xy.iter().flat_map(|a| xy.iter().map(|b| distance(a, b)));
+    [
+        Instance::from_coordinates(xy.to_vec(), Metric::Euclidean, endpoints).unwrap(),
+        Instance::from_matrix(matrix.collect(), endpoints).unwrap(),
+    ]
+}
+
+/// 40 cities in random order at the whole numbers from 0 to 39. A path goes to one end of the line
+/// first, then to the other one, and then back to its own end.
+#[test]
+fn finds_the_best_path_on_a_line() {
+    let x = |city: usize| (city * 7 % 40) as f64;
+    let xy: Vec<_> = (0..40).map(|city| [3.0 * x(city), 4.0 * x(city)]).collect();
+    let to_an_end = |x: f64| x.min(39.0 - x);
+    let mut modes = vec![(EndpointMode::FreeEnds, 39.0)];
+    // City 17 is next to city 0, and 39 is the last city.
+    for start in [0, 17, 39, 5] {
+        modes.push((
+            EndpointMode::FixedStart { start },
+            39.0 + to_an_end(x(start)),
+        ));
+        for end in [23, 39, 0, 17] {
+            if start != end {
+                let (first, last) = (x(start).min(x(end)), x(start).max(x(end)));
+                modes.push((
+                    EndpointMode::FixedStartAndEnd { start, end },
+                    39.0 + first + (39.0 - last),
+                ));
+            }
+        }
+    }
+    for (endpoints, steps) in modes {
+        for instance in both_kinds(&xy, endpoints) {
+            let trip = instance.search(Limit::Kicks(300), 0, &AtomicBool::new(false));
+            assert_close(trip.unwrap().cost, 5.0 * steps, &format!("{endpoints:?}"));
+        }
+    }
+}
+
+/// A path between two cities in one place has to go all the way around.
+#[test]
+fn start_and_end_may_be_in_the_same_place() {
+    let angle = |city: usize| (city * 7 % 30) as f64 / 30.0 * std::f64::consts::TAU;
+    let mut xy: Vec<_> = (0..30)
+        .map(|city| [angle(city).cos(), angle(city).sin()])
+        .collect();
+    xy.push(xy[0]);
+    let around = 60.0 * (std::f64::consts::PI / 30.0).sin();
+    for (start, end) in [(0, 30), (30, 0)] {
+        let endpoints = EndpointMode::FixedStartAndEnd { start, end };
+        for instance in both_kinds(&xy, endpoints) {
+            let trip = instance.search(Limit::Kicks(300), 0, &AtomicBool::new(false));
+            let trip = trip.unwrap();
+            assert_eq!([trip.order[0], trip.order[30]], [start, end]);
+            assert!((trip.cost - around).abs() < 1e-12, "{}", trip.cost);
+        }
+    }
+}
+
+/// Nobody travels from the end back to the start, so it does not matter what that costs. The rest
+/// goes from whole numbers up to the largest costs there may be.
+#[test]
+fn finds_the_best_path_whatever_the_way_back_and_the_unit_cost() {
+    let mut random = Random(3);
+    let (start, end) = (4, 11);
+    for repeat in 0..5 {
+        let cities = 15;
+        let mut costs = vec![0.0; cities * cities];
+        for a in 0..cities {
+            for b in 0..a {
+                let cost = 1.0 + random.whole(1_000);
+                (costs[a * cities + b], costs[b * cities + a]) = (cost, cost);
+            }
+        }
+        let endpoints = EndpointMode::FixedStartAndEnd { start, end };
+        let path = |unit: f64, way_back: f64| {
+            let mut costs: Vec<_> = costs.iter().map(|cost| cost * unit).collect();
+            costs[start * cities + end] = way_back;
+            costs[end * cities + start] = way_back;
+            let instance = Instance::from_matrix(costs, endpoints).unwrap();
+            let trip = instance.search(Limit::Kicks(500), 0, &AtomicBool::new(false));
+            let AnyCosts::Symmetric(costs) = &instance.costs else {
+                unreachable!()
+            };
+            (trip.unwrap(), instance.trip(best_order(costs, endpoints)))
+        };
+        // If anything costs more, the total may overflow, and the instance is rejected.
+        let largest = f64::MAX / 15.001;
+        let (expected, best) = path(1.0, 1.0);
+        assert_eq!(expected.cost, best.cost, "repeat {repeat}");
+        for way_back in [0.0, 1e9, 1e18, largest] {
+            assert_eq!(path(1.0, way_back).0, expected, "{way_back}");
+        }
+        let huge = 2f64.powi(1_010);
+        for way_back in [0.0, largest] {
+            let (found, best) = path(huge, way_back);
+            assert_eq!(found.order, expected.order);
+            assert_eq!(found.cost, best.cost);
+        }
+    }
+}
+
+/// A power of two changes no digit, so the search has to find the same order.
+#[test]
+fn the_unit_of_coordinates_does_not_matter() {
+    let mut random = Random(9);
+    let xy: Vec<_> = (0..100)
+        .map(|_| [random.up_to(1.0), random.up_to(1.0)])
+        .collect();
+    for endpoints in ENDPOINT_MODES {
+        let order = |unit: f64| {
+            let xy = xy.iter().map(|city| city.map(|x| x * unit)).collect();
+            let instance = Instance::from_coordinates(xy, Metric::Euclidean, endpoints).unwrap();
+            let trip = instance.search(Limit::Kicks(300), 0, &AtomicBool::new(false));
+            trip.unwrap().order
+        };
+        for power in [-400, 500] {
+            assert_eq!(order(2f64.powi(power)), order(1.0), "{endpoints:?}");
+        }
+    }
 }
 
 #[test]
-fn paths_and_asymmetric_instances_with_more_than_14_cities_have_to_wait() {
-    for endpoints in &ENDPOINT_MODES[1..] {
-        let instance = Instance::from_matrix(vec![1.0; 15 * 15], *endpoints).unwrap();
-        assert_eq!(
-            solve(&instance).unwrap_err().to_string(),
-            "solve cannot handle paths with more than 14 cities yet, and there are 15"
-        );
-    }
+fn asymmetric_instances_with_more_than_14_cities_have_to_wait() {
     let mut costs = vec![1.0; 15 * 15];
     costs[1] = 2.0;
-    let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
-    assert_eq!(
-        solve(&instance).unwrap_err().to_string(),
-        "solve cannot handle asymmetric instances with more than 14 cities yet, and there are 15"
-    );
+    for endpoints in ENDPOINT_MODES {
+        let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
+        assert_eq!(
+            solve(&instance).unwrap_err().to_string(),
+            "solve cannot handle asymmetric instances with more than 14 cities yet, and there are \
+             15"
+        );
+    }
 }
 
 #[test]
 fn stops_during_the_search() {
-    let instance = random_instance(1_000);
-    let stop = AtomicBool::new(false);
-    let result = thread::scope(|scope| {
-        let search = scope.spawn(|| instance.solve(Duration::MAX, 0, None, &stop));
-        thread::sleep(Duration::from_millis(500));
-        stop.store(true, Ordering::Relaxed);
-        search.join().unwrap()
-    });
-    assert_eq!(result, Err(Error::Stopped));
+    for endpoints in ENDPOINT_MODES {
+        let instance = random_instance(1_000, endpoints);
+        let stop = AtomicBool::new(false);
+        let result = thread::scope(|scope| {
+            let search = scope.spawn(|| instance.solve(Duration::MAX, 0, None, &stop));
+            thread::sleep(Duration::from_millis(500));
+            stop.store(true, Ordering::Relaxed);
+            search.join().unwrap()
+        });
+        assert_eq!(result, Err(Error::Stopped));
+    }
 }
 
 #[test]

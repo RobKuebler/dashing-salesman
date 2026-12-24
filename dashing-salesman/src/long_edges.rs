@@ -31,10 +31,12 @@ pub(crate) struct LongEdges<'a, C> {
 }
 
 impl<'a, C: Costs> LongEdges<'a, C> {
+    /// `order` is a tour, with the dummy city if there is one.
     pub(crate) fn new(costs: &'a C, candidates: &'a Candidates, order: &[u32]) -> Self {
         let edges = || {
             let next = order.iter().cycle().skip(1);
-            order.iter().zip(next).map(|(&a, &b)| [a, b])
+            let edges = order.iter().zip(next).map(|(&a, &b)| [a, b]);
+            edges.filter(|&[a, b]| !costs.is_locked(a as usize, b as usize))
         };
         let mut long_edges = Self {
             costs,
@@ -127,6 +129,8 @@ impl<'a, C: Costs> LongEdges<'a, C> {
             .fold(f64::INFINITY, f64::min)
     }
 
+    /// Nobody asks for the locked edge, because no move takes it out. An edge at the dummy city is
+    /// never long, because its distance is 0.
     fn is_long(&self, [a, b]: [u32; 2]) -> bool {
         let distance = self.distance(a, b);
         // Almost all edges fail the first check, which is why the second one may take longer.
@@ -136,10 +140,11 @@ impl<'a, C: Costs> LongEdges<'a, C> {
                 .all(|city| distance - self.cheapest_candidate(city) > self.limit)
     }
 
-    /// What the way to the cheapest candidate of `city` costs.
+    /// What the way to the cheapest candidate of `city` costs, not counting the dummy city.
     fn cheapest_candidate(&self, city: u32) -> f64 {
-        let candidates = self.candidates.of(city).iter();
-        let distances = candidates.map(|&(_, other)| self.distance(city, other));
+        let candidates = self.candidates.of(city).iter().map(|&(_, other)| other);
+        let real = candidates.filter(|&other| Some(other as usize) != self.costs.dummy_city());
+        let distances = real.map(|other| self.distance(city, other));
         distances.fold(f64::INFINITY, f64::min)
     }
 
