@@ -317,12 +317,12 @@ fn the_rounds_fit_into_their_time() {
         for budget in [0, 1, 50, 300, 1_000, 5_000] {
             let time = |round: usize| ms(10 + slower * round as u64 + 40 * (round == 7) as u64);
             let (mut spent, mut done) = (Duration::ZERO, 0);
-            let mut left = rounds_left(0, time(0), ms(budget));
+            let mut left = rounds_left(100, time(0), ms(budget));
             while left > 0 {
                 spent += time(done);
                 done += 1;
                 let average = spent / done as u32;
-                left = rounds_left(done, average, ms(budget).saturating_sub(spent));
+                left = rounds_left(100 - done, average, ms(budget).saturating_sub(spent));
             }
             assert!(done <= 100);
             assert!(
@@ -331,8 +331,8 @@ fn the_rounds_fit_into_their_time() {
             );
         }
     }
-    assert_eq!(rounds_left(0, ms(1), Duration::MAX), 100);
-    assert_eq!(rounds_left(0, Duration::ZERO, Duration::ZERO), 0);
+    assert_eq!(rounds_left(100, ms(1), Duration::MAX), 100);
+    assert_eq!(rounds_left(100, Duration::ZERO, Duration::ZERO), 0);
 }
 
 #[test]

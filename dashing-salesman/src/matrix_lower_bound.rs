@@ -76,12 +76,7 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
     }
     let entering = &prices[prices.len() - cities..];
     let cheapest = CheapestArcs::new(costs, &prices[..cities], entering, CHEAPEST, stop)?;
-    let mut pairs = Vec::with_capacity(2 * CHEAPEST * cities);
-    for (city, (out_of, into)) in cheapest.out_of.iter().zip(&cheapest.into).enumerate() {
-        pairs.extend(out_of.iter().map(|&(_, other)| [city as u32, other]));
-        pairs.extend(into.iter().map(|&(_, other)| [other, city as u32]));
-    }
-    add(&mut graph, pairs);
+    add(&mut graph, cheapest.arcs().map(|(_, arc)| arc).collect());
 
     // If the prices turn out bad, one of these bounds can be the better one. The second is at least
     // what the first prices alone prove, also for paths. They also join the graph if it consists of
@@ -91,13 +86,8 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
     let tree = graph.cheapest_tree(&prices);
     let pairs = check.edges_to_other_parts(&tree, &prices)?;
     add(&mut graph, pairs);
-    let detour = graph.typical_detour(&prices);
     let rounds = PriceRounds::starting_from(&mut graph, prices);
-    // Each of the two can be far too large: the mean edge if it consists mostly of a share that every
-    // tour has to pay, and the detour if most cities have few connections and 1e9 for the others.
-    let sizes = [detour, rounds.mean_edge].into_iter();
-    let step = sizes.filter(|&size| size > 0.0).reduce(f64::min);
-    let step = step.unwrap_or(0.0);
+    let step = graph.unit(&rounds.prices, rounds.mean_edge);
     let with_prices = improved(&check, &mut graph, endpoints, rounds, step)?;
     let of_trees = without_prices.max(at_first).max(with_prices);
     Ok(of_trees.max(of_assignment))

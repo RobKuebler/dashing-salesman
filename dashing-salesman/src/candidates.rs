@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 
+use crate::cheapest_arcs::CheapestArcs;
 use crate::costs::Costs;
 use crate::error::Error;
 use crate::kd_tree::{KdTree, QUADRANTS};
@@ -12,7 +13,8 @@ const PER_QUADRANT: usize = 2;
 
 /// The candidate set: the few cities that the search considers joining directly to each city.
 pub(crate) struct Candidates {
-    /// The candidates of all cities, one city after the other, with what the way there costs.
+    /// The candidates of all cities, one city after the other, with what the way there costs. In
+    /// asymmetric instances, these are the arcs out of each city, and the arcs into each one follow.
     all: Vec<(f64, u32)>,
     per_city: usize,
 }
@@ -120,10 +122,32 @@ impl Candidates {
         }
     }
 
+    /// The cheapest arcs out of and into each city of an asymmetric instance.
+    pub(crate) fn from_arcs(arcs: &CheapestArcs) -> Self {
+        Self {
+            all: arcs
+                .out_of
+                .iter()
+                .chain(&arcs.into)
+                .flatten()
+                .copied()
+                .collect(),
+            per_city: arcs.out_of[0].len(),
+        }
+    }
+
     /// The candidates of `city` and what the way there costs, cheapest first.
     #[inline]
     pub(crate) fn of(&self, city: u32) -> &[(f64, u32)] {
         let first = city as usize * self.per_city;
+        &self.all[first..first + self.per_city]
+    }
+
+    /// The cities to come from on the way into `city`, and what that costs, cheapest first. Only for
+    /// asymmetric instances.
+    #[inline]
+    pub(crate) fn into(&self, city: u32) -> &[(f64, u32)] {
+        let first = self.all.len() / 2 + city as usize * self.per_city;
         &self.all[first..first + self.per_city]
     }
 

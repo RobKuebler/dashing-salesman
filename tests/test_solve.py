@@ -131,8 +131,34 @@ def test_solves_paths_with_coordinates_and_matrices(ends, steps):
         assert trip.cost == 5 * steps
 
 
-@pytest.mark.parametrize("ends", [{}, {"path": True}, {"path": True, "start": 3, "end": 0}])
-def test_asymmetric_instances_with_more_than_14_cities_have_to_wait(ends):
-    message = "asymmetric instances with more than 14 cities yet, and there are 15"
+def test_solves_asymmetric_round_trips():
+    # 200 cities in random order on a one-way circle. The way around it is the only optimum.
+    place = np.random.default_rng(0).permutation(200)
+    steps = (place - place[:, None]) % 200
+    # Entering a city also costs a share of its own, which every tour has to pay.
+    share = np.random.default_rng(1).integers(0, 10_000, 200)
+    costs = steps + share
+    before = costs.copy()
+    start = time.monotonic()
+    trip = ds.Instance.from_matrix(costs).solve(time_budget=1)
+    assert 1 <= time.monotonic() - start < 3
+    assert trip.order.tolist() == np.argsort(place)[(place[0] + np.arange(200)) % 200].tolist()
+    assert trip.cost == 200 + share.sum()
+    assert np.array_equal(costs, before)
+
+
+def test_asymmetric_round_trips_take_longer_if_the_time_is_too_short():
+    costs = np.random.default_rng(0).random((100, 100))
+    trip = ds.Instance.from_matrix(costs).solve(time_budget=0)
+    assert sorted(trip.order) == list(range(100))
+    assert trip.order[0] == 0
+    assert trip.cost == pytest.approx(costs[trip.order, np.roll(trip.order, -1)].sum())
+
+
+@pytest.mark.parametrize(
+    "ends", [{"path": True}, {"path": True, "start": 3}, {"path": True, "start": 3, "end": 0}]
+)
+def test_asymmetric_paths_with_more_than_14_cities_have_to_wait(ends):
+    message = "paths on asymmetric instances with more than 14 cities yet, and there are 15"
     with pytest.raises(ValueError, match=message):
         ds.Instance.from_matrix(np.arange(225).reshape(15, 15), **ends).solve(time_budget=1)

@@ -1,7 +1,7 @@
 use std::sync::atomic::AtomicBool;
 
 use super::cases::{Case, Random, for_each_case, for_each_permutation};
-use crate::costs::with_costs;
+use crate::costs::{Matrix, with_costs};
 use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::{EndpointMode, Error, Instance, Metric, Trip};
 
@@ -219,4 +219,29 @@ fn negative_zero_is_as_cheap_as_zero() {
     }
     let instance = Instance::from_matrix(costs, EndpointMode::FreeEnds).unwrap();
     assert_eq!(greedy_edge_matching(&instance).order, [0, 2, 1, 3]);
+}
+
+/// Prices can lower costs below 0. Here, all of them become cheaper by the same amount, so the order in
+/// which edges are taken stays the same.
+#[test]
+fn costs_may_be_below_0() {
+    let mut random = Random(4);
+    let costs: Vec<_> = (0..50 * 50).map(|_| random.whole(1_000)).collect();
+    let order = |lowered: f64| {
+        let costs = Matrix::<false> {
+            costs: costs.iter().map(|cost| cost - lowered).collect(),
+            cities: 50,
+            largest: 1e3,
+        };
+        greedy_edge_matching_after(
+            &costs,
+            EndpointMode::RoundTrip,
+            &[],
+            &AtomicBool::new(false),
+        )
+        .unwrap()
+    };
+    for lowered in [500.0, 2_000.0] {
+        assert_eq!(order(lowered), order(0.0));
+    }
 }

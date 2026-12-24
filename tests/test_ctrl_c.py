@@ -31,9 +31,11 @@ def test_ctrl_c_interrupts_promptly(cities, path, method, arguments):
     check_ctrl_c_interrupts(instance, method, arguments)
 
 
-def test_ctrl_c_interrupts_the_lower_bound_of_a_matrix():
+# Ctrl-C comes while solve and lower_bound still calculate prices.
+@pytest.mark.parametrize(("method", "arguments"), [("solve", [3600]), ("lower_bound", [])])
+def test_ctrl_c_interrupts_work_on_an_asymmetric_matrix(method, arguments):
     costs = np.random.default_rng(0).random((3_000, 3_000))
-    check_ctrl_c_interrupts(ds.Instance.from_matrix(costs), "lower_bound", [])
+    check_ctrl_c_interrupts(ds.Instance.from_matrix(costs), method, arguments)
 
 
 def check_ctrl_c_interrupts(instance, method, arguments):

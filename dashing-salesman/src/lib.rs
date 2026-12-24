@@ -15,6 +15,7 @@
 //! ```
 
 mod assignment;
+mod asymmetric;
 mod candidates;
 mod cheapest_arcs;
 mod city_prices;

@@ -5,8 +5,9 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use super::cases::{Case, for_each_case};
+use crate::asymmetric::{GuidingPrices, PricedArcs};
 use crate::candidates::Candidates;
-use crate::costs::{Coordinates, Costs, Priced, Unrounded, with_costs};
+use crate::costs::{AnyCosts, Coordinates, Costs, Priced, Unrounded, with_costs};
 use crate::path::{Path, with_round_trip};
 use crate::random::Random;
 use crate::search::Search;
@@ -25,17 +26,24 @@ fn search(case: &Case, kicks: u64, seed: u64) -> Trip {
 }
 
 fn supported(case: &Case) -> bool {
-    case.symmetric() && (case.endpoints == EndpointMode::RoundTrip || case.costs.len() >= 6)
+    case.endpoints == EndpointMode::RoundTrip || (case.symmetric() && case.costs.len() >= 6)
+}
+
+fn symmetric_and_supported(case: &Case) -> bool {
+    case.symmetric() && supported(case)
 }
 
 /// Runs the search step by step and compares each one with a full recalculation. `open` turns its
-/// tour into the order that `case` asks for. No price in `costs` is above `largest_price`. Returns
-/// the number of route kicks.
+/// tour into the order that `case` asks for. Rounding errors come from numbers up to `largest`.
+/// Returns the number of route kicks, and adds how many edges each move of the local search exchanged
+/// to `exchanged`.
 fn check_steps<C: Costs>(
     costs: &C,
+    candidates: &Candidates,
     open: impl Fn(Vec<usize>) -> Vec<usize>,
-    largest_price: f64,
+    largest: f64,
     case: &Case,
+    exchanged: &Cell<[usize; 6]>,
 ) -> usize {
     let name = &case.name;
     let round_trip = case.endpoints == EndpointMode::RoundTrip;
@@ -57,7 +65,7 @@ fn check_steps<C: Costs>(
     };
     let assert_change = |search: &Search<C>, before: f64| {
         let (after, change) = (cost(search), search.change());
-        let rounding = 1e-12 * before.max(after).max(largest_price);
+        let rounding = 1e-12 * before.max(after).max(largest);
         assert!(
             (before + change - after).abs() <= rounding,
             "{name}: from {before} to {after}, but the change is {change}"
@@ -65,8 +73,20 @@ fn check_steps<C: Costs>(
         after
     };
 
-    let mut watch = Watch::new(Limit::Kicks(0), &GO);
-    let candidates = Candidates::new(costs, &mut watch).unwrap().unwrap();
+    let count_exchanged = |before: &[u32], after: &[u32]| {
+        let next = |order: &[u32], city: u32| {
+            let place = order.iter().position(|&other| other == city).unwrap();
+            order[(place + 1) % order.len()]
+        };
+        let kept = |&&city: &&u32| {
+            let (now, then) = (next(after, city), next(before, city));
+            now == then || (costs_are_symmetric::<C>() && next(before, now) == city)
+        };
+        let mut counts = exchanged.get();
+        counts[before.len() - after.iter().filter(kept).count()] += 1;
+        exchanged.set(counts);
+    };
+
     let mut start = case.instance.greedy_edge_matching(&GO).unwrap().order;
     let long_edge = 5.0 * case.cost(&start) / costs.cities() as f64;
     start.extend(costs.dummy_city());
@@ -99,7 +119,7 @@ fn check_steps<C: Costs>(
         assert_eq!(listed, expected, "{name}");
     };
     let mut random = Random(1);
-    let mut search = Search::new(costs, &candidates, start);
+    let mut search = Search::new(costs, candidates, start);
     search.find_long_edges();
     assert_long_edges(&search);
     let mut route_kicks = 0;
@@ -121,8 +141,12 @@ fn check_steps<C: Costs>(
             assert_long_edges(&search);
         }
         while let Some(city) = search.next_in_queue() {
+            let mut order: Vec<_> = search.tour().collect();
             while search.improve(city) {
                 let after = assert_change(&search, before);
+                let improved: Vec<_> = search.tour().collect();
+                count_exchanged(&order, &improved);
+                order = improved;
                 assert!(after < now, "{name}: from {now} to {after}");
                 now = after;
                 assert_long_edges(&search);
@@ -138,26 +162,37 @@ fn check_steps<C: Costs>(
         // The search measures by real distances, also with prices.
         let kept = search.mean_edge() * costs.cities() as f64;
         let now = cost(&search);
-        let rounding = 1e-11 * now.max(largest_price);
+        let rounding = 1e-11 * now.max(largest);
         assert!((kept - now).abs() <= rounding, "{name}: {kept}, not {now}");
         assert_long_edges(&search);
     }
     route_kicks
 }
 
+fn costs_are_symmetric<C: Costs>() -> bool {
+    C::SYMMETRIC
+}
+
 #[test]
 fn every_move_kick_and_undo_matches_a_full_recalculation() {
     let route_kicks = Cell::new(0);
+    let exchanged = &Cell::new([0; 6]);
     let test = |case: &Case| {
-        if supported(case) {
+        if symmetric_and_supported(case) {
             with_costs!(&case.instance.costs, costs => {
                 with_round_trip!(costs, case.endpoints, tour_costs, open => {
-                    let mut count = check_steps(tour_costs, open, 0.0, case);
+                    let candidates = |costs: &dyn Fn(&mut Watch) -> Option<Candidates>| {
+                        costs(&mut Watch::new(Limit::Kicks(0), &GO)).unwrap()
+                    };
+                    let plain = candidates(&|watch| Candidates::new(tour_costs, watch).unwrap());
+                    let mut count = check_steps(tour_costs, &plain, open, 0.0, case, exchanged);
                     if tour_costs.coordinates().is_some() {
                         let mut random = Random(2);
                         let prices = (0..tour_costs.cities()).map(|_| 100.0 * random.unit() - 50.0);
                         let priced = Priced::new(tour_costs, prices.collect());
-                        count += check_steps(&priced, open, 50.0, case);
+                        let with_prices =
+                            candidates(&|watch| Candidates::new(&priced, watch).unwrap());
+                        count += check_steps(&priced, &with_prices, open, 50.0, case, exchanged);
                     }
                     route_kicks.set(route_kicks.get() + count);
                 })
@@ -167,6 +202,42 @@ fn every_move_kick_and_undo_matches_a_full_recalculation() {
     for_each_case(4..=14, test);
     for_each_case(60..=60, test);
     assert!(route_kicks.get() > 100, "{}", route_kicks.get());
+    // Moves of 2, 3 and 4 edges.
+    assert_eq!(
+        exchanged.get().map(|count| count > 0),
+        [false, false, true, true, true, false]
+    );
+}
+
+#[test]
+fn every_move_without_reversals_matches_a_full_recalculation() {
+    let exchanged = &Cell::new([0; 6]);
+    let test = |case: &Case| {
+        let AnyCosts::Asymmetric(matrix) = &case.instance.costs else {
+            return;
+        };
+        if case.endpoints != EndpointMode::RoundTrip {
+            return;
+        }
+        let first = GuidingPrices::of_assignment(matrix, &GO).unwrap();
+        let mut watch = Watch::new(Limit::Kicks(0), &GO);
+        let (improved, unit) = first.improved(matrix, &mut watch).unwrap();
+        // Also with prices that say nothing, which leave the search much more to do.
+        let none = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities], &GO).unwrap();
+        for prices in [improved, none] {
+            let candidates = Candidates::from_arcs(&prices.cheapest);
+            let costs = PricedArcs::new(matrix.clone(), prices.prices, unit, &GO).unwrap();
+            let largest = costs.largest();
+            check_steps(&costs, &candidates, |order| order, largest, case, exchanged);
+        }
+    };
+    for_each_case(3..=14, test);
+    for_each_case(60..=60, test);
+    // Moves of 3 and 5 edges.
+    assert_eq!(
+        exchanged.get().map(|count| count > 0),
+        [false, false, false, true, false, true]
+    );
 }
 
 /// The dummy city is a candidate of all cities, and leads to both ends of the line.
@@ -203,24 +274,32 @@ fn a_fixed_number_of_kicks_gives_the_same_result_twice() {
 ///
 /// It is more in every endpoint mode. With `DASHING_SALESMAN_TEST_REPEATS=50`, 11 of 9,000 round
 /// trips missed the optimum, and of 8,100 paths each, 17 with a fixed start and end, 18 with a fixed
-/// start and 26 with free ends. The worst was 2.7% too long. Many more kicks would hide a weaker
-/// local search.
+/// start and 26 with free ends. The worst was 2.7% too long. Of 1,500 asymmetric round trips, 1
+/// missed it, by 0.2%. Many more kicks would hide a weaker local search.
 #[test]
 fn rarely_misses_the_optimum_of_small_instances() {
     const KICKS: u64 = 20;
-    let counts = [const { Cell::new([0; 2]) }; 4];
+    /// Swapping two stretches changes less than a kick in symmetric instances, and takes less time.
+    const KICKS_ONE_WAY: u64 = 300;
+    let counts = [const { Cell::new([0; 2]) }; 5];
     for_each_case(1..=14, |case| {
         if !supported(case) {
             return;
         }
         // Up to 14 cities, this is dynamic programming.
         let optimum = case.instance.solve(Duration::ZERO, 0, None, &GO).unwrap();
-        let excess = search(case, KICKS, 1).cost - optimum.cost;
+        let kicks = if case.symmetric() {
+            KICKS
+        } else {
+            KICKS_ONE_WAY
+        };
+        let excess = search(case, kicks, 1).cost - optimum.cost;
         assert!(excess <= 0.05 * optimum.cost, "{}: {excess}", case.name);
         // The search ignores gains below 1e-7 mean edges, which matters if a tour needs missing
         // connections.
         if case.costs.len() >= 5 {
             let count = &counts[match case.endpoints {
+                EndpointMode::RoundTrip if !case.symmetric() => 4,
                 EndpointMode::RoundTrip => 0,
                 EndpointMode::FixedStartAndEnd { .. } => 1,
                 EndpointMode::FixedStart { .. } => 2,
@@ -243,7 +322,7 @@ fn rarely_misses_the_optimum_of_small_instances() {
 #[test]
 fn the_first_local_search_remembers_no_moves() {
     for_each_case(60..=60, |case| {
-        if !supported(case) {
+        if !symmetric_and_supported(case) {
             return;
         }
         with_costs!(&case.instance.costs, costs => {
@@ -262,7 +341,7 @@ fn the_first_local_search_remembers_no_moves() {
 fn stops_when_told_to_during_setup_and_search() {
     let stop = &AtomicBool::new(true);
     for_each_case(20..=20, |case| {
-        if !supported(case) {
+        if !symmetric_and_supported(case) {
             return;
         }
         with_costs!(&case.instance.costs, costs => {
