@@ -266,6 +266,7 @@ Edges are marked as free, required or excluded. Costs never change.
 3. Extra steps for whole clusters: each part Kruskal joins on the way to the first tree is priced like one big city, with weight 0.2 and its degree limited to -1 to 1. `solve` does not use these (ticket 21).
 4. Check all pairs, once halfway and at the end, and repeat until no pair is missing. Use the k-d tree for coordinates, and go row by row for matrices.
 5. Subtract the margin from section 8. Round up for whole-number costs.
+6. For coordinates: if the last check took away more than 0.1%, run the rounds once more from prices of 0, on the graph with the added edges and with a check every 10 rounds. Return the higher bound. None of the gate's instances needs this.
 
 - **Asymmetric:** start from the assignment's prices, or from the equalising prices if one price per city makes the matrix symmetric. If the assignment's own value is higher, return that.
 - **Fallback:** also calculate the tree without prices after a full check, and return the higher value.

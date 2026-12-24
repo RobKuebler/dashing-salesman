@@ -9,7 +9,7 @@ use crate::city_prices::{PriceRounds, SparseGraph, Tree, center};
 use crate::costs::{Costs, Matrix};
 use crate::error::{Error, check_stop};
 use crate::instance::EndpointMode;
-use crate::lower_bound::{Check, PartList, add_all, improved};
+use crate::lower_bound::{Check, PARTS, PartList, add_all, improved};
 
 /// How many of the cheapest edges of each city the sparse graph starts with, or how many out of and
 /// into each city.
@@ -98,7 +98,7 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
     let sizes = [detour, rounds.mean_edge].into_iter();
     let step = sizes.filter(|&size| size > 0.0).reduce(f64::min);
     let step = step.unwrap_or(0.0);
-    let with_prices = improved(&check, &mut graph, endpoints, rounds, step)?;
+    let [_, with_prices] = improved(&check, &mut graph, endpoints, rounds, step, PARTS)?;
     let of_trees = without_prices.max(at_first).max(with_prices);
     Ok(of_trees.max(of_assignment))
 }

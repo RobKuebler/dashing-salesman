@@ -21,6 +21,11 @@ const SHRINK: f64 = 0.943_563_673_557_572_3;
 const ROUNDS_WITH_DIRECTIONS: usize = 1_000;
 /// Also makes 0.3% after all rounds.
 const SHRINK_WITH_DIRECTIONS: f64 = 0.994_207_697_455_527_6;
+/// How often edges that the graph lacks are added: once halfway, or 9 times.
+pub(crate) const PARTS: usize = 2;
+const MORE_PARTS: usize = 10;
+/// If the last check takes away more than this share of the bound, the rounds start again.
+const LARGEST_LOSS: f64 = 0.001;
 /// How fast the prices of whole clusters move, compared with those of single cities.
 const CLUSTER_WEIGHT: f64 = 0.2;
 
@@ -28,10 +33,11 @@ impl Instance {
     /// Calculates a cost that no tour or path of this instance can beat. The same instance always
     /// gives the same result.
     ///
-    /// It takes about 6 seconds per 100,000 cities given as coordinates. For a matrix, the time grows
-    /// with the square of the number of cities, and asymmetric instances take longer. Even an optimal
-    /// tour is typically 0.5 to 0.9% above the lower bound, on some instances more. If the cities lie
-    /// along a line or in a long, narrow strip, the bound can be as low as half the optimum.
+    /// It takes about 6 seconds per 100,000 cities given as coordinates, and can take twice as long if
+    /// they lie in clusters far apart. For a matrix, the time grows with the square of the number of
+    /// cities, and asymmetric instances take longer. Even an optimal tour is typically 0.5 to 0.9%
+    /// above the lower bound, on some instances more. If the cities lie along a line or in a long,
+    /// narrow strip, the bound can be as low as half the optimum.
     pub fn lower_bound(&self, stop: &AtomicBool) -> Result<f64, Error> {
         check_stop(stop)?;
         match &self.costs {
@@ -66,24 +72,36 @@ fn for_coordinates<R: Rounding>(
     // If the prices turn out bad, this bound can be the better one. It also joins the graph if it
     // consists of several parts.
     let without_prices = check.bound(&mut graph, endpoints, &vec![0.0; costs.cities()])?;
-    let rounds = PriceRounds::new(&mut graph);
-    let step = rounds.mean_edge;
-    let with_prices = improved(&check, &mut graph, endpoints, rounds, step)?;
-    Ok(without_prices.max(with_prices))
+    let mut best = without_prices;
+    // Between clusters far apart, the graph has few edges. The rounds then push up the prices against
+    // those that it lacks, until the last check takes that away again. It also adds these edges, so
+    // starting again helps.
+    for parts in [PARTS, MORE_PARTS] {
+        let rounds = PriceRounds::new(&mut graph);
+        let step = rounds.mean_edge;
+        let [on_graph, bound] = improved(&check, &mut graph, endpoints, rounds, step, parts)?;
+        best = best.max(bound);
+        if bound >= (1.0 - LARGEST_LOSS) * on_graph {
+            break;
+        }
+    }
+    Ok(best)
 }
 
-/// The bound after all price rounds, if the first one moves the prices by `first_step`. It is 0 if
-/// there is no such step.
+/// The value on the graph after all price rounds, and the bound that is left of it after the last
+/// check. The first round moves the prices by `first_step`. Both are 0 if there is no such step.
+/// Between any two of the `parts`, the graph gets edges that it lacks.
 pub(crate) fn improved<K: Check>(
     check: &K,
     graph: &mut SparseGraph,
     endpoints: EndpointMode,
     mut rounds: PriceRounds,
     first_step: f64,
-) -> Result<f64, Error> {
+    parts: usize,
+) -> Result<[f64; 2], Error> {
     // If all cities are in one place or all costs are the same, there is nothing to find.
     if first_step <= 0.0 {
-        return Ok(0.0);
+        return Ok([0.0; 2]);
     }
     let (count, shrink) = if graph.has_directions() {
         (ROUNDS_WITH_DIRECTIONS, SHRINK_WITH_DIRECTIONS)
@@ -94,8 +112,8 @@ pub(crate) fn improved<K: Check>(
     let mut step = first_step;
     for round in 0..count {
         check_stop(check.stop())?;
-        if round == count / 2 {
-            // The other half can then adapt to edges that the graph lacks.
+        if round > 0 && round % (count / parts) == 0 {
+            // The other rounds can then adapt to edges that the graph lacks.
             let tree = graph.cheapest_tree(&rounds.best);
             add_all(graph, check.costs(), check.missing(&tree, &rounds.best)?);
             rounds.go_on_from_best(graph);
@@ -104,7 +122,8 @@ pub(crate) fn improved<K: Check>(
         rounds.next(graph, step);
         step *= shrink;
     }
-    check.bound(graph, endpoints, &rounds.best)
+    let bound = check.bound(graph, endpoints, &rounds.best)?;
+    Ok([rounds.best_value, bound])
 }
 
 /// The edges for the sparse graph. Many appear twice.

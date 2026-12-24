@@ -122,7 +122,7 @@ pub(crate) struct PriceRounds {
     pub(crate) degrees_before: Vec<u32>,
     /// The prices of the tree with the highest value so far.
     pub(crate) best: Vec<f64>,
-    best_value: f64,
+    pub(crate) best_value: f64,
 }
 
 impl PriceRounds {

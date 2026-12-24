@@ -465,11 +465,12 @@ fn is_the_same_on_every_run() {
 }
 
 /// Optimal tours are typically 0.5 to 0.9% above the bound, and these are a bit longer. On clustered
-/// cities, the bound only gets this close with extra steps for whole clusters.
+/// cities, the bound only gets this close with extra steps for whole clusters. With few clusters, the
+/// price rounds also have to start again, because the graph lacks edges between them.
 #[test]
 fn is_close_to_good_tours() {
-    for clusters in [0, 20] {
-        let xy = random_places(1_000, clusters);
+    for (cities, clusters) in [(1_000, 0), (1_000, 20), (400, 10), (401, 5), (201, 3)] {
+        let xy = random_places(cities, clusters);
         for endpoints in [EndpointMode::RoundTrip, EndpointMode::FreeEnds] {
             let instance = Instance::from_coordinates(xy.clone(), Metric::Rounded, endpoints);
             let instance = instance.unwrap();
@@ -478,7 +479,7 @@ fn is_close_to_good_tours() {
                 .search(Limit::Kicks(1_000), 1, Some(1), &GO)
                 .unwrap();
             let gap = 100.0 * (trip.cost / bound - 1.0);
-            let name = format!("{clusters} clusters, {endpoints:?}");
+            let name = format!("{cities} cities, {clusters} clusters, {endpoints:?}");
             assert!((0.0..2.0).contains(&gap), "{name}: {gap}%");
         }
     }
