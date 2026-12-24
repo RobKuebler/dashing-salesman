@@ -1,7 +1,7 @@
 //! The tour that the search changes. The search only goes through the methods here, so another
 //! structure could take the place of the array.
 
-/// The most edges one move can exchange. In symmetric instances it is one less, see
+/// The most edges one move can exchange. If it may reverse stretches, it is one less, see
 /// [`EDGES_WITH_REVERSALS`](crate::search::EDGES_WITH_REVERSALS).
 pub(crate) const MAX_EDGES: usize = 5;
 
@@ -37,8 +37,18 @@ impl Exchange {
         &self.joined[..2 * self.edges]
     }
 
+    /// How many edges it exchanges.
+    pub(crate) fn edges(&self) -> usize {
+        self.edges
+    }
+
+    /// Where one of these edges begins in the tour.
+    pub(crate) fn position(&self, edge: usize) -> usize {
+        self.positions[..self.edges][edge] as usize
+    }
+
     /// The other end of the stretch that `end` belongs to.
-    fn across(&self, end: usize) -> usize {
+    pub(crate) fn across(&self, end: usize) -> usize {
         let ends = 2 * self.edges;
         if end % 2 == 1 {
             (end + 1) % ends
@@ -133,8 +143,9 @@ impl Tour {
     }
 
     /// Carries out a move that [makes one tour](Exchange::makes_one_tour). The longest stretch
-    /// stays where it is, and all others are written behind it in their new order.
-    pub(crate) fn apply(&mut self, exchange: &Exchange) {
+    /// stays where it is, and all others are written behind it in their new order. Returns the first
+    /// position written to, and how many there were.
+    pub(crate) fn apply(&mut self, exchange: &Exchange) -> (usize, usize) {
         let edges = exchange.edges;
         let position = |edge: usize| exchange.positions[edge % edges] as usize;
         // Stretch i lies between the edges i and i + 1.
@@ -179,14 +190,13 @@ impl Tour {
             first,
             &self.stretches,
         );
+        (first, self.stretches.len())
     }
 
-    /// Takes back the last move, or returns `false` if there is none since the last
-    /// [`keep`](Self::keep).
-    pub(crate) fn undo(&mut self) -> bool {
-        let Some((first, count)) = self.writes.pop() else {
-            return false;
-        };
+    /// Takes back the last move and returns the same as [`apply`](Self::apply), or `None` if there is
+    /// no move since the last [`keep`](Self::keep).
+    pub(crate) fn undo(&mut self) -> Option<(usize, usize)> {
+        let (first, count) = self.writes.pop()?;
         let begin = self.overwritten.len() - count;
         write(
             &mut self.cities,
@@ -195,7 +205,7 @@ impl Tour {
             &self.overwritten[begin..],
         );
         self.overwritten.truncate(begin);
-        true
+        Some((first, count))
     }
 
     /// Makes all moves so far final.

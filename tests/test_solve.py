@@ -147,6 +147,36 @@ def test_solves_asymmetric_round_trips():
     assert np.array_equal(costs, before)
 
 
+def test_solves_asymmetric_round_trips_that_are_nearly_symmetric():
+    # 200 cities on a circle, in random order. Going around it the other way costs 1% more.
+    place = np.random.default_rng(0).permutation(200)
+    steps = (place - place[:, None]) % 200
+    costs = np.where(steps <= 100, 100 * steps, 101 * (200 - steps))
+    before = costs.copy()
+    instance = ds.Instance.from_matrix(costs)
+    assert not instance.symmetric
+    start = time.monotonic()
+    trip = instance.solve(time_budget=1)
+    assert 1 <= time.monotonic() - start < 3
+    assert trip.order.tolist() == np.argsort(place)[(place[0] + np.arange(200)) % 200].tolist()
+    assert trip.cost == 200 * 100
+    assert np.array_equal(costs, before)
+
+
+def test_solves_asymmetric_round_trips_that_service_times_hide():
+    # 200 cities in random order on a circle. Entering one also costs its service time.
+    angle = np.random.default_rng(0).permutation(200) * 2 * np.pi / 200
+    xy = 100 * np.column_stack([np.cos(angle), np.sin(angle)])
+    distances = np.hypot(*(xy[:, None] - xy).T)
+    service = np.random.default_rng(1).integers(0, 10_000, 200)
+    instance = ds.Instance.from_matrix(distances + service)
+    assert not instance.symmetric
+    trip = instance.solve(time_budget=1)
+    assert sorted(trip.order) == list(range(200))
+    around = 200 * distances[distances > 0].min()
+    assert trip.cost - service.sum() == pytest.approx(around)
+
+
 def test_asymmetric_round_trips_take_longer_if_the_time_is_too_short():
     costs = np.random.default_rng(0).random((100, 100))
     trip = ds.Instance.from_matrix(costs).solve(time_budget=0)

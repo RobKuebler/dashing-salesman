@@ -9,18 +9,31 @@ pub(crate) trait Costs: Sync {
     /// What the metric does with distances. Means nothing for a matrix.
     type Rounding: Rounding;
 
-    /// Whether both directions between two cities always cost the same.
+    /// Whether [`cost`](Self::cost) is always the same in both directions between two cities.
     const SYMMETRIC: bool;
+
+    /// Whether `cost` is only the mean of both directions, and [`skew`](Self::skew) says how they
+    /// differ. The search may then reverse stretches of a tour, and pays for what that changes. Costs that
+    /// wrap others have to pass both on.
+    const SKEWED: bool = false;
 
     fn cities(&self) -> usize;
 
-    /// The cost of travelling from one city to a different one.
+    /// The cost of travelling from one city to a different one, or the mean of both directions if the
+    /// costs are [`SKEWED`](Self::SKEWED).
     fn cost(&self, from: usize, to: usize) -> f64;
 
     /// The same without city prices. Anything that is measured as a length needs this one.
     #[inline]
     fn cost_without_prices(&self, from: usize, to: usize) -> f64 {
         self.cost(from, to)
+    }
+
+    /// What going from one city to a different one costs more than `cost`. The way back costs as much
+    /// less.
+    #[inline]
+    fn skew(&self, _from: usize, _to: usize) -> f64 {
+        0.0
     }
 
     /// About the largest cost there is. Rounding errors grow with it.

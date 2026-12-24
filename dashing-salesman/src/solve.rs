@@ -66,7 +66,7 @@ impl Instance {
             AnyCosts::RoundedUp(costs) => find_order_along_curve(costs, ends, threads, watch, seed),
             AnyCosts::Symmetric(costs) => find_order(costs, ends, threads, watch, seed),
             AnyCosts::Asymmetric(costs) if ends == EndpointMode::RoundTrip => {
-                find_round_trip(costs.clone(), watch, seed)
+                find_round_trip(costs, watch, seed)
             }
             AnyCosts::Asymmetric(_) => {
                 return Err(Error::Invalid(format!(
