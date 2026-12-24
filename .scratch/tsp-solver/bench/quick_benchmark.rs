@@ -48,7 +48,7 @@ fn quick_benchmark() {
     };
     let instance = instance.unwrap();
     if let AnyCosts::Asymmetric(costs) = &instance.costs {
-        let choice = Choice::new(costs, &mut Watch::new(Limit::Kicks(0), &go));
+        let choice = Choice::new(costs, costs, &mut Watch::new(Limit::Kicks(0), &go));
         assert!(
             matches!(choice, Ok(Choice::Both(_))),
             "the matrix no longer tries both searches"
