@@ -21,7 +21,7 @@ PROTOTYPE = {"tour": "d1d3fbe", "path": "9486fc7"}
 PATHS = ("fixed", "start", "free")
 ASYM_PROTOTYPE = "dc9f9aa"  # run with --mode mix
 ASYM_EXTRA = ["code253", "stilt1000.20"]  # round trips and paths, no limit
-ASYM = bench.ASYM + ASYM_EXTRA  # all matrices
+MATRICES = bench.ASYM + ASYM_EXTRA
 ASYM_LIMIT = {1: 0.35, 10: 0.10}  # median excess in percent on bench.ASYM, by budget
 FAST = ["pcb3038", "fnl4461", "xmc10150", "d18512"]  # fast-tsp takes distances up to 65,535 only
 EXEMPT = {("linkern", "pla85900"), ("fast-tsp", "pla85900"), ("fast-tsp", "xmc10150")}
@@ -193,7 +193,7 @@ def cost_of(data, metric, order, mode):
 # ---- The asymmetric gate ----
 
 def file_of(name):
-    return f"{name}.mat" if name in ASYM else f"{name}.tsp"
+    return f"{name}.mat" if name in MATRICES else f"{name}.tsp"
 
 
 def asym_cells(short):
@@ -203,7 +203,7 @@ def asym_cells(short):
             + [(i, mode, b) for b in ASYM_LIMIT for i in ASYM_EXTRA for mode in ("tour", *PATHS)])
 
 
-def evaluate_asym(todo_cells, runs, limits=ASYM_LIMIT):
+def evaluate_asym(todo_cells, runs):
     """Rule 1: on bench.ASYM at most the limit, and no worse than the prototype. Rule 2: on the others, no worse than
     the prototype. A miss against the prototype is repeated like any other; the limit is judged on the first five seeds."""
     out = evaluate(todo_cells, runs, others=lambda instance, mode: ["proto"])
@@ -212,7 +212,7 @@ def evaluate_asym(todo_cells, runs, limits=ASYM_LIMIT):
         if c["rule"] == 2:
             continue
         cell = c["instance"], c["mode"], c["budget"]
-        new, limit = c["first"][0], limits.get(c["budget"])
+        new, limit = c["first"][0], ASYM_LIMIT.get(c["budget"])
         broken = any(r["solver"] == "new" and "cost" not in r and (r["instance"], r["mode"], r["budget"]) == cell
                      for r in runs)
         status = ("FAILED" if broken else "not evaluated" if new is None or limit is None
@@ -417,7 +417,7 @@ def run(ctx, solver, name, mode, budget, seed):
     slack = 0
     if solver == "linkern":
         cmd = [ctx["linkern"], "-Q", "-s", seed, "-t", budget, "-R", 2_000_000_000, "-o", out, path]
-    elif solver == "proto" and name in ASYM:
+    elif solver == "proto" and name in MATRICES:
         cmd = ["prlimit", "--as=1500000000", ctx["proto"]["mix"], path, "--budget", budget, "--seed", seed,
                "--out", out, "--cand", 8, "--mode", "mix"]
         if mode != "tour":

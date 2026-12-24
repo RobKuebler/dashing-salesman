@@ -23,18 +23,10 @@
 - **Rule 2,** code253 and stilt1000.20: no worse than the prototype only. code253's round trip is measured against its optimum, everything else here against the best of all runs.
 - The prototype is `dc9f9aa` with `--mode mix --cand 8`, paths with `--path MODE --s 0 --e N-1`.
 
-**Tonight,** from the repository's root. Setup adds `inst/code253.mat` (from `realfiles.tar.gz`, already downloaded) and `inst/stilt1000.20.mat`; it needs no new download.
+**Tonight,** one command, from the root of the main checkout once this is merged (it has `bench/work/`; in a checkout without it, setup downloads everything). Setup adds `inst/code253.mat` (from `realfiles.tar.gz`, already downloaded) and `inst/stilt1000.20.mat`, so it needs no new download. It also builds the rivals again.
 
 ```bash
-.scratch/tsp-solver/bench/setup.sh
-```
-
-```bash
-rm -rf dist && uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist
-```
-
-```bash
-uv run --no-project --python 3.14 --with numpy .scratch/tsp-solver/bench/gate.py --wheel dist/dashing_salesman-*.whl --part asymmetric
+bash .scratch/tsp-solver/bench/setup.sh && rm -rf dist && uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist && uv run --no-project --python 3.14 --with numpy .scratch/tsp-solver/bench/gate.py --wheel dist/dashing_salesman-*.whl --part asymmetric
 ```
 
 **Duration,** from the budgets: 26 minutes of solver time, about 35 minutes with loading and the prototype's build. Each repeated miss adds up to 20 times its budget (20 s or 200 s). Setup's time was not measured.
