@@ -3,7 +3,7 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 use std::{panic, thread};
 
-use dashing_salesman::{EndpointMode, Error};
+use dashing_salesman::{EndpointMode, Error, Move};
 use numpy::{PyReadonlyArrayDyn, PyUntypedArrayMethods};
 use pyo3::exceptions::{PyKeyboardInterrupt, PyOverflowError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -116,6 +116,44 @@ fn endpoint_mode(
     }
 }
 
+/// Reads the argument `order`: anything NumPy can turn into one row of whole numbers.
+fn city_numbers(value: &Bound<'_, PyAny>) -> PyResult<Vec<usize>> {
+    let py = value.py();
+    let array = py
+        .import("numpy")?
+        .call_method1("asarray", (value,))
+        .map_err(|error| PyValueError::new_err(format!("order: {}", error.value(py))))?;
+    let shape: Vec<usize> = array.getattr("shape")?.extract()?;
+    if shape.len() != 1 {
+        return Err(PyValueError::new_err(format!(
+            "order must be one row of city numbers, but the shape is {shape:?}"
+        )));
+    }
+    let dtype = array.getattr("dtype")?;
+    let kind: String = dtype.getattr("kind")?.extract()?;
+    // NumPy makes an empty list an array of floats, and huge numbers an array of objects.
+    if shape != [0] && !["i", "u", "O"].contains(&kind.as_str()) {
+        return Err(PyTypeError::new_err(format!(
+            "order must hold whole numbers, but holds {dtype}"
+        )));
+    }
+    array
+        .call_method0("tolist")?
+        .try_iter()?
+        .map(|city| number("a city in order", &city?))
+        .collect()
+}
+
+fn move_rule(name: &str) -> PyResult<Move> {
+    match name {
+        "best" => Ok(Move::Best),
+        "first" => Ok(Move::First),
+        _ => Err(PyValueError::new_err(format!(
+            "move is {name:?}, but must be \"best\" or \"first\""
+        ))),
+    }
+}
+
 #[pymodule(name = "dashing_salesman")]
 mod python {
     use std::sync::atomic::Ordering;
@@ -127,7 +165,10 @@ mod python {
     use pyo3::exceptions::PyValueError;
     use pyo3::prelude::*;
 
-    use super::{array, endpoint_mode, interruptible, number, to_python, wrong_shape};
+    use super::{
+        array, city_numbers, endpoint_mode, interruptible, move_rule, number, to_python,
+        wrong_shape,
+    };
 
     /// A set of cities, the cost of travelling between each pair, and an endpoint mode.
     ///
@@ -233,6 +274,33 @@ mod python {
                 .map(|threads| number("threads", &threads))
                 .transpose()?;
             let trip = interruptible(py, |stop| self.0.solve(time_budget, seed, threads, stop))?;
+            Ok(Trip::new(py, trip))
+        }
+
+        /// Exchanges two cities of order until no exchange helps, and returns the result.
+        ///
+        /// move is "best" (the best exchange per step) or "first" (the first improving one).
+        /// Fixed ends never move.
+        #[pyo3(signature = (order, r#move="best"))]
+        fn swap(&self, py: Python<'_>, order: &Bound<'_, PyAny>, r#move: &str) -> PyResult<Trip> {
+            let (order, rule) = (city_numbers(order)?, move_rule(r#move)?);
+            let trip = interruptible(py, |stop| self.0.swap(&order, rule, stop))?;
+            Ok(Trip::new(py, trip))
+        }
+
+        /// Reverses a stretch of order until no reversal helps (2-opt), and returns the result.
+        ///
+        /// move is "best" (the best reversal per step) or "first" (the first improving one).
+        /// Fixed ends never move.
+        #[pyo3(signature = (order, r#move="best"))]
+        fn two_opt(
+            &self,
+            py: Python<'_>,
+            order: &Bound<'_, PyAny>,
+            r#move: &str,
+        ) -> PyResult<Trip> {
+            let (order, rule) = (city_numbers(order)?, move_rule(r#move)?);
+            let trip = interruptible(py, |stop| self.0.two_opt(&order, rule, stop))?;
             Ok(Trip::new(py, trip))
         }
     }

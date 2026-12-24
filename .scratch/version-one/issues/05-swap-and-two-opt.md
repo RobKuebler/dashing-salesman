@@ -6,13 +6,24 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Both work on symmetric and asymmetric instances in all endpoint modes, without a size or step limit.
-- [ ] `move="best"` takes the best move per step, `"first"` the first improving one. Every possible move is checked, including those the user's notebooks skip.
-- [ ] A move counts only if it gains more than the tolerance in section 4, so both methods always end.
-- [ ] Fixed cities never move, and `two_opt` can also reverse everything up to a free end.
-- [ ] On asymmetric round trips, `two_opt` checks reversing a stretch and reversing the rest.
-- [ ] An `order` that does not fit the instance or its endpoint mode raises an error that names the problem.
-- [ ] On symmetric round trips with whole-number costs, results match corrected copies of the user's notebook functions. Everything else is checked by brute force on tiny instances: no improving move is left at the end.
-- [ ] 1 to 4 cities, all special cases and Ctrl-C are tested.
+- [x] Both work on symmetric and asymmetric instances in all endpoint modes, without a size or step limit.
+- [x] `move="best"` takes the best move per step, `"first"` the first improving one. Every possible move is checked, including those the user's notebooks skip.
+- [x] A move counts only if it gains more than the tolerance in section 4, so both methods always end.
+- [x] Fixed cities never move, and `two_opt` can also reverse everything up to a free end.
+- [x] On asymmetric round trips, `two_opt` checks reversing a stretch and reversing the rest.
+- [x] An `order` that does not fit the instance or its endpoint mode raises an error that names the problem.
+- [x] On symmetric round trips with whole-number costs, results match corrected copies of the user's notebook functions. Everything else is checked by brute force on tiny instances: no improving move is left at the end.
+- [x] 1 to 4 cities, all special cases and Ctrl-C are tested.
+
+## Comments
+
+**2026-12-24, decisions the spec leaves open**
+
+- **Rust:** `swap` and `two_opt` take the order as `&[usize]` and a `Move`, which is `Best` or `First`.
+- **`"first"`** starts scanning from the beginning again after each move.
+- **`order` in Python** must have a whole-number type. Floats are a `TypeError`, even if their values are whole.
+- **Largest cost in the tolerance:** for coordinates, the diagonal of the box around all cities stands in for it, as in ticket 03's overflow check.
+- **Notebook reference:** the test code follows the notebooks' loops but checks every pair of positions and recalculates the whole cost.
+- **Running totals** for asymmetric `two_opt` gather rounding errors that grow with the total cost. This could matter against the tolerance only for very many cities and very uneven costs (marked `shortcut:` in the code).
