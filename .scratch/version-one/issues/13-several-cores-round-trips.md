@@ -10,7 +10,7 @@
 
 - [x] The time after setup is split into 5 rounds with new cuts every time. For three quarters of a round, each thread searches its piece as a path with fixed ends. In the last quarter, one thread searches the whole tour.
 - [x] All pieces share one cooling schedule, and each has its own random seed.
-- [ ] The default is the number of physical cores, with at most one thread per 1,000 cities.
+- [x] The default is the number of physical cores, with at most one thread per 1,000 cities.
 - [x] `threads` below 1 is rejected. Matrices, smaller instances and, until ticket 14, paths accept `threads` and use one core.
 - [x] The result is always a valid tour with the right cost, and a fixed number of kicks and threads gives the same result twice.
 - [x] Ctrl-C and the time budget work with several threads.
@@ -27,7 +27,7 @@
 - **Candidates outside of a piece** are replaced by the cities visited right before and after. Each city needs 8, and the random walks need a way on. A piece needs at least 10 cities for that, and `solve` never cuts below 1,000.
 - **The best tour between two steps is kept**, because a step can end with a worse tour than it began with.
 - **A panic on one thread** ends the others after their current kick, and then the call panics. If the system has no thread left, the piece stays as it is.
-- **Counting physical cores** (its box is still open because of this) uses the standard library and, on Linux, what the kernel says about shared cores. Section 13 of the spec names the `num_cpus` crate, which was not in the local registry. Without it, Windows and Macs with Intel processors use one thread per logical core, about twice as many.
+- **Counting physical cores** uses the `num_cpus` crate, as section 13 of the spec says. It ignores the limits of containers, so the default is never more than the logical cores that the standard library reports. The user agreed to the download on 2026-12-24.
 
 **One thread is unchanged.** 12,488 runs with fixed kicks give the same order as `2e4a620`: 2 generated instances with 10,000 cities, in all three metrics and all path modes, matrices with up to 1,667 cities, and small instances of every kind.
 
