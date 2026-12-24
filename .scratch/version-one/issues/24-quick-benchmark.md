@@ -21,11 +21,11 @@
 **2026-12-24, script written.** `bench/quick_benchmark.py BEFORE AFTER` takes two commits. It adds `bench/quick_benchmark.rs` to the tests of both, so the fixed-kicks mode stays private. Its comparison is tested by `bench/test_quick_benchmark.py`. Only tried on tiny instances with debug builds. The open box needs a real run.
 
 - **Instances:** read from `bench/work/` of the main checkout: E10k.0, C10k.0, E100k.0 and pr152 (exact solve).
-- **Exact solve:** the first tour comes from fixed kicks, because `solve_exact()` takes it by the clock. That pr152 finishes in a few seconds is only known from the prototype (5 s). `--exact FILE` takes another instance. A run that is not proven within 120 s fails.
-- **Lock:** the gate's. The other scripts in `bench/` take no lock, so it does not notice them.
-- **Time:** the kick counts aim at 5 to 8 s per run. With 36 runs and two release builds, one comparison should take about 5 minutes. Nothing was timed.
+- **Exact solve:** the first tour comes from fixed kicks, because `solve_exact()` takes it by the clock. That pr152 finishes in a few seconds is only known from the prototype (5 s). `--exact FILE` takes another instance. If it is not proven within 120 s, the table shows `inf` and a warning says so.
+- **Lock:** the gate's two, its own and the older scripts' `bench/work/bench.lock`. The other measurement scripts in `bench/` take no lock, so it does not notice them.
+- **Time:** the kick counts aim at 5 to 8 s per run. With 36 runs and two release builds, one comparison should take about 5 minutes. The slowed build adds about 2. Nothing was timed.
 
-**To run tonight,** on an idle machine, from the main checkout with this merged into `main`. Two comparisons, about 10 minutes together.
+**To run tonight,** on an idle machine, from the main checkout with this merged into `main`. Two comparisons, about 12 minutes together.
 
 A build with itself, which should give no warning:
 
@@ -33,14 +33,14 @@ A build with itself, which should give no warning:
 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 python3 .scratch/tsp-solver/bench/quick_benchmark.py main main
 ```
 
-Make a slowed-down build: a commit on no branch with an empty loop of 100,000 rounds after every local kick. It touches neither the checkout nor the stash list:
+Make a slowed-down build: a commit on no branch with an empty loop of 500,000 rounds after every local kick. It touches neither the checkout nor the stash list:
 
 ```bash
 git worktree add --detach ~/.cache/dashing-salesman-slow main
 ```
 
 ```bash
-sed -i 's/^            self\.kick(random);$/&\n            for i in 0..100_000u32 { std::hint::black_box(i); }/' ~/.cache/dashing-salesman-slow/dashing-salesman/src/search.rs
+sed -i 's/^            self\.kick(random);$/&\n            for i in 0..500_000u32 { std::hint::black_box(i); }/' ~/.cache/dashing-salesman-slow/dashing-salesman/src/search.rs
 ```
 
 ```bash

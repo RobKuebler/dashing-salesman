@@ -26,6 +26,9 @@ class Compare(unittest.TestCase):
     def test_faster_is_no_warning(self):
         self.assertEqual(warnings([10], [5]), [])
 
+    def test_says_when_the_exact_solve_did_not_finish(self):
+        self.assertEqual(warnings([1.0], [float("inf")], "exact solve"), ["exact solve did not finish"])
+
     def test_shows_different_results_and_peak_memory(self):
         runs = {("exact solve", "before"): [(1.0, 0, 20, "x")], ("exact solve", "after"): [(1.0, 0, 30, "y")]}
         line, = compare(runs)[0]

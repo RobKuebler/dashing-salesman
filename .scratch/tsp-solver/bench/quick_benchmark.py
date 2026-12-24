@@ -10,7 +10,7 @@ fixed, without making that mode public: quick_benchmark.rs is added to the tests
 while the gate or another quick benchmark runs. Nothing else may run at the same time. Linux only.
 --tiny --debug only tries the script.
 """
-import argparse, fcntl, json, os, shutil, subprocess, sys
+import argparse, fcntl, json, math, os, shutil, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -21,16 +21,16 @@ VERSIONS = ("before", "after")
 CASES = {
     "uniform cities": ("coordinates", "inst/E10k.0.tsp", 10_000, 100_000),
     "clustered cities": ("coordinates", "inst/C10k.0.tsp", 10_000, 15_000),
-    "symmetric matrix": ("symmetric", "inst/E10k.0.tsp", 3_000, 100_000),
+    "symmetric matrix": ("symmetric", "inst/E10k.0.tsp", 2_500, 100_000),
     "asymmetric matrix": ("asymmetric", "inst/E10k.0.tsp", 1_000, 100_000),
     "lower bound": ("lower_bound", "inst/E100k.0.tsp", 100_000, 0),
     "exact solve": ("exact", "exact/pr152.tsp", 152, 2_000),
 }
 
 
-def lock(path):
+def lock(path, mode="a"):
     """Holds the file until the process ends, however it ends."""
-    f = open(path, "a")
+    f = open(path, mode)
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -44,17 +44,19 @@ def compare(runs):
     lines, warnings = [], []
     for case in dict.fromkeys(case for case, _ in runs):
         before, after = (runs[case, v] for v in VERSIONS)
-        kicks = CASES[case][0] not in ("lower_bound", "exact")
-        unit = "µs per kick" if kicks else "s"
+        per_kick = CASES[case][0] not in ("lower_bound", "exact")
+        unit = "µs per kick" if per_kick else "s"
         a, b = (min(r[0] for r in side) for side in (before, after))
         peaks = [max(r[2] for r in side) for side in (before, after)]
         same = len({r[3] for r in before + after}) == 1
         line = f"{case:18} {a:9.3f} {b:9.3f} {unit:11} {100 * (b / a - 1):+6.1f}%   peak {peaks[0]} / {peaks[1]} MB"
-        if kicks:
+        if per_kick:
             line += f"   setup {min(r[1] for r in before):.2f} / {min(r[1] for r in after):.2f} s"
         lines.append(line + ("" if same else "   (different results)"))
         if a <= 0 or b <= 0:
             warnings.append(f"{case}: too fast to measure")
+        elif math.inf in (a, b):
+            warnings.append(f"{case} did not finish")
         elif b >= 1.1 * a * (1 - 1e-9):  # exactly 10% counts, despite rounding
             warnings.append(f"{case} is {100 * (b / a - 1):.1f}% slower")
     return lines, warnings
@@ -88,9 +90,9 @@ def build(commit, src, target, profile):
 
 def measure(program, kind, file, cities, kicks, held):
     env = {**os.environ, "CASE": kind, "FILE": str(file), "CITIES": str(cities), "KICKS": str(kicks)}
-    # The run inherits the lock: should this script be killed, no benchmark starts while the run still goes on.
+    # The run inherits the locks: should this script be killed, no benchmark starts while the run still goes on.
     out = call(["taskset", "-c", os.environ.get("CORE", "2"), program, "--ignored", "--exact",
-                "tests::quick_benchmark::quick_benchmark", "--nocapture"], env=env, pass_fds=[held.fileno()]).decode()
+                "tests::quick_benchmark::quick_benchmark", "--nocapture"], env=env, pass_fds=[f.fileno() for f in held]).decode()
     if "RESULT " not in out:
         sys.exit(f"FAILED: no result\n{out[-3000:]}")
     value, setup, peak, answer = out.split("RESULT ", 1)[1].split()[:4]
@@ -107,10 +109,12 @@ def main():
     ap.add_argument("--tiny", action="store_true", help="60 cities and 100 kicks, to try the script")
     ap.add_argument("--debug", action="store_true", help="debug builds, to try the script")
     args = ap.parse_args()
-    held = lock(LOCK)
+    held = [lock(LOCK)]
     if not args.data:
         git = call(["git", "-C", HERE, "rev-parse", "--path-format=absolute", "--git-common-dir"]).decode().strip()
         args.data = Path(git).parent / ".scratch/tsp-solver/bench/work"
+    if (args.data / "bench.lock").exists():  # the older scripts' lock, as in gate.py; nothing is written
+        held.append(lock(args.data / "bench.lock", "r"))
     files = {case: (args.data / file).resolve() for case, (_, file, _, _) in CASES.items()}
     if args.exact:
         files["exact solve"] = args.exact.resolve()

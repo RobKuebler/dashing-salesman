@@ -4,8 +4,10 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
+use crate::asymmetric::Choice;
 use crate::branch_and_bound::Until;
-use crate::watch::Limit;
+use crate::costs::AnyCosts;
+use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Instance, Metric};
 
 #[test]
@@ -45,6 +47,13 @@ fn quick_benchmark() {
         Instance::from_coordinates(xy, Metric::Rounded, mode)
     };
     let instance = instance.unwrap();
+    if let AnyCosts::Asymmetric(costs) = &instance.costs {
+        let choice = Choice::new(costs, &mut Watch::new(Limit::Kicks(0), &go));
+        assert!(
+            matches!(choice, Ok(Choice::Both(_))),
+            "the matrix no longer tries both searches"
+        );
+    }
 
     let search = |kicks| {
         let trip = instance.search(Limit::Kicks(kicks), 1, Some(1), &go);
@@ -71,9 +80,10 @@ fn quick_benchmark() {
             };
             let result = instance.prove_optimal(start, until, &go).unwrap();
             let took = began.elapsed().as_secs_f64();
-            assert!(result.proven_optimal, "the exact solve did not finish");
             result.order.hash(&mut answer);
-            (took, 0.0)
+            // An infinite time says that there is no proof. The other cases still get their table.
+            let proven = result.proven_optimal;
+            (if proven { took } else { f64::INFINITY }, 0.0)
         }
         _ => {
             let began = Instant::now();
