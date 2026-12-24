@@ -85,8 +85,8 @@ const PATHS: [EndpointMode; 5] = [
 
 const MODES: [EndpointMode; 4] = [EndpointMode::RoundTrip, PATHS[1], PATHS[3], PATHS[4]];
 
-/// The same with a random service time per city of up to `most`, which every tour has to pay. Also returns
-/// what they add up to.
+/// The same with a random service time of up to `most` for entering each city. Also returns what they add up
+/// to without that of a fixed start, because every tour or path with fixed ends has to pay that.
 fn with_service_times(case: &Case, most: f64) -> (Case, f64) {
     let mut random = Random(9);
     let mut costs = case.costs.clone();
@@ -98,7 +98,13 @@ fn with_service_times(case: &Case, most: f64) -> (Case, f64) {
     }
     let name = format!("{}, service times up to {most}", case.name);
     let case = Case::from_matrix(name, costs, case.endpoints);
-    (case, times.iter().sum())
+    let never_entered = match case.endpoints {
+        EndpointMode::FixedStartAndEnd { start, .. } | EndpointMode::FixedStart { start } => {
+            times[start]
+        }
+        _ => 0.0,
+    };
+    (case, times.iter().sum::<f64>() - never_entered)
 }
 
 /// The same costs in another endpoint mode.
@@ -376,9 +382,14 @@ fn service_times_do_not_make_the_tour_longer() {
 /// reversals needs prices then, and is the better one here. The lower bound is that without service times.
 #[test]
 fn service_times_do_not_make_asymmetric_tours_longer() {
-    for (kind, seeds, limit) in [("nearly symmetric", 3, 2.6), ("clusters", 4, 1.0)] {
-        for seed in 0..seeds {
-            let plain = case(kind, 100, seed);
+    for (kind, endpoints, seeds, limit) in [
+        ("nearly symmetric", MODES[0], 0..3, 2.6),
+        ("clusters", MODES[0], 0..4, 1.0),
+        ("clusters", PATHS[1], 0..1, 1.0),
+        ("clusters", PATHS[3], 2..4, 1.0),
+    ] {
+        for seed in seeds {
+            let plain = with_ends(case(kind, 100, seed), endpoints);
             let bound = plain.instance.lower_bound(&GO).unwrap();
             let (case, times) = with_service_times(&plain, 1e5);
             let trip = case.instance.search(Limit::Kicks(1_000), 1, None, &GO);

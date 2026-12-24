@@ -15,13 +15,74 @@
 | Without service times, both searches tried | 0 of 200 | 1.95% |
 | With random service times up to 10,000 or 100,000 per city, both never tried | 22 of 40 | 30.5% |
 
-- [ ] The difference between the two bounds is compared with something that service times do not change. First idea: `Guide::unit`, how much dearer the fifth candidate of a city typically is than the first.
-- [ ] The search with reversals gets the prices that are already calculated, added before both directions are averaged. Without them, large service times hide the distances from it.
-- [ ] A test adds service times to instances and checks that the choice stays the same, and that cluster tours stay within the limit of `comes_close_to_the_lower_bound`.
+- [x] The difference between the two bounds is compared with something that service times do not change. First idea: `Guide::unit`, how much dearer the fifth candidate of a city typically is than the first.
+- [x] The search with reversals gets the prices that are already calculated, added before both directions are averaged. Without them, large service times hide the distances from it.
+- [x] A test adds service times to instances and checks that the choice stays the same, and that cluster tours stay within the limit of `comes_close_to_the_lower_bound`.
 - [ ] The new threshold is set on generated instances only, never on the benchmark instances. It is compared with the 7% rule on the kinds of instances from design tickets 20 and 25, and is not worse without service times.
 - [ ] C3000.11 as an asymmetric matrix is compared with and without a small service time. Design ticket 14 saw prices make its tours much worse (0.00 to 4.10% at 1 s). This also checks the prices that ticket 18 adds if one price per city makes the matrix symmetric.
 - [ ] If no threshold works well, both searches are always tried. That costs up to a fifth of the time where one was enough. The figures are noted under `## Comments`.
-- [ ] Section 7 of the spec describes the new rule.
-- [ ] Results on symmetric instances with fixed kicks stay the same.
+- [x] Section 7 of the spec describes the new rule.
+- [x] Results on symmetric instances with fixed kicks stay the same.
 
 The comparisons are benchmarks, so they need an idle machine.
+
+## Comments
+
+**2026-12-24, built.** The new rule also solves what ticket 19 found for paths between clusters. Two boxes stay open because they need benchmarks, see the end. "Always try both" was not needed.
+
+**The rule:** both searches are tried if `(1-tree value - assignment bound) / cities` is more than 0.05 times `Guide::unit`. The search with reversals then gets the prices of the other one (`Ends::prices_before_merging` splits them up again if start and end are one city). Its temperature still goes by the mean edge, now with prices. `Guide::unit` was tried there and made a difference of at most 0.06% on average, better for clusters and worse for nearly symmetric costs.
+
+**The threshold,** set on generated instances with 100 cities (the `KINDS` in `tests/asymmetric.rs`, 4 seeds, all endpoint modes, service times up to 0, 10,000 and 100,000):
+
+| Kind | Difference by the new rule |
+|---|---|
+| Random costs, few connections | at most 0.024 |
+| Nearly symmetric, distances with a share per city | 0.137 to 0.260 |
+| Clusters | 0.285 and more |
+
+With 20, 50 and 200 cities (round trips and fixed ends, no service times), the first group stays below 0.07 and the others at 0.08 or more. With 20 cities both searches are therefore sometimes tried for random costs. The kinds from design tickets 20 and 25 were **not** looked at.
+
+**Tours with the same number of kicks,** old rule against new, 100 cities and 1,000 kicks unless stated. Excess over the best tour of all runs in the same comparison, service times not counted:
+
+| | Old, mean and worst | New, mean and worst |
+|---|---|---|
+| Paths between clusters, 5 instances | 1.9%, 9.0% | 0.01%, 0.04% |
+| The same with service times up to 100,000 | 2.6%, 12.4% | 0.02%, 0.05% |
+| Round trips in clusters, 200 cities, service times, 3 instances | 11.4%, 28.4% | 0.00%, 0.00% |
+| The same without service times | 0.00%, 0.01% | 0.05%, 0.11% |
+| Distances with a share per city, 12 instances | 0.00%, 0.00% | 0.00%, 0.00% |
+
+- **A small loss without service times:** the fourth row. The rule tries both there as before, so it comes from the prices in the search with reversals. That is the point from design ticket 14, and why the comparisons below matter.
+- **Distances with a share per city now try both searches.** They lose up to a fifth of their kicks. The tours above were no worse, but at 1,000 cities and more, that is not known. It could also hit disk1000.20, shop1000.20 and super1000.20 in the gate of ticket 20.
+- **Without prices,** the search with reversals alone made nearly symmetric tours 68% too long on average with service times up to 100,000.
+
+**Checked:** 732 results on symmetric instances and on matrices that one price per city makes symmetric, in all endpoint modes, are the same as at `45719ec` to the last bit. Only `asymmetric.rs` changed outside the tests.
+
+**To measure on an idle machine.** `service_times.py` compares two versions with and without service times. From the root of the repository, with the instances in `.scratch/tsp-solver/bench/work/`, first the two wheels:
+
+```bash
+git worktree add --detach ../t27-before 45719ec
+```
+
+```bash
+(cd ../t27-before && uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out "$OLDPWD/dist/before") && uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist/after
+```
+
+**1. The kinds from design tickets 20 and 25** (750 instances with 15 to 60 cities, 60 with 80 and 100). About 25 minutes:
+
+```bash
+for v in before after; do taskset -c 2 uv run --isolated --no-project --with numpy --with dist/$v/*.whl python .scratch/tsp-solver/bench/service_times.py run dist/kinds.jsonl $v --budget 0.2 --service 100000 .scratch/tsp-solver/bench/work/t20/{small,mid}/*.mat; done; python3 .scratch/tsp-solver/bench/service_times.py report dist/kinds.jsonl
+```
+
+In the rows with service times up to 0, "after" must not be worse than "before" (design ticket 20 had a mean of 0.01% and 3% above the optimum). In the rows with 100000, "after" should be as good as without service times.
+
+**2. C3000.11,** only as a check, never for tuning. About 10 minutes:
+
+```bash
+for v in before after; do for s in 1 10; do taskset -c 2 uv run --isolated --no-project --with numpy --with dist/$v/*.whl python .scratch/tsp-solver/bench/service_times.py run dist/c3000.jsonl $v --budget $s --seeds 5 .scratch/tsp-solver/bench/work/tune/C3000.11.tsp; done; done; python3 .scratch/tsp-solver/bench/service_times.py report dist/c3000.jsonl
+```
+
+- "symmetric" with service times up to 1000 against 0: whether ticket 18's prices from the assignment problem hurt. "Before" and "after" do the same there.
+- "uneven": whether the prices of the 1-tree hurt the search with reversals. If "after" is clearly worse than "before" in the row with 0, prices should only be added where the shares per city are large.
+
+Afterwards, `git worktree remove ../t27-before`. The gate of ticket 20 has to run again too.

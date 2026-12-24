@@ -193,27 +193,29 @@ All pieces share one cooling schedule. Each piece has its own random seed.
 
 Always a matrix, always one core, worked on without conversion. There are two searches. Both share the array, the kick-and-undo loop and the time budget with the symmetric search.
 
-- **Without reversals:** exchanges 3 or 5 edges, trying 5, 5, 3 and 3 candidates. Kicks swap two neighbouring stretches, together at most 50 cities. Starting temperature 0.1, in units of how much dearer the fifth candidate is than the first, leaving out the largest tenth.
-- **With reversals:** the symmetric matrix search from section 5 on the average of both directions, without prices. The exact cost of a reversal comes from running sums, kept in blocks of 128.
+- **Without reversals:** exchanges 3 or 5 edges, trying 5, 5, 3 and 3 candidates. Kicks swap two neighbouring stretches, together at most 50 cities. Starting temperature 0.1, in units of how much dearer the fifth candidate is than the first, leaving out the largest tenth. If that is more than 30 mean edges of the 1-tree, it comes from missing connections, and the mean edge is the unit.
+- **With reversals:** the symmetric matrix search from section 5 on the average of both directions, after adding prices to every arc. Without them, large service times hide the distances. The exact cost of a reversal comes from running sums, kept in blocks of 128.
 
 **Which one runs**
 
-1. If one price per city makes the matrix symmetric, only the search with reversals runs. For round trips that is then the plain symmetric search.
+1. If one price per city makes the matrix symmetric, only the search with reversals runs, with the prices of the assignment problem. For round trips that is then the plain symmetric search.
 2. Otherwise calculate prices: first the assignment problem, then up to 300 rounds with 1-trees (at most 20% of the budget), with separate prices for leaving and entering a city.
-3. If the assignment bound is at most 7% below the 1-tree value, only the search without reversals runs.
-4. If it is further below, both run for a tenth of the remaining time each. The better one continues from its tour.
+3. Take how far the assignment bound is below the 1-tree value, per city, in the unit of the temperature above. If that is at most 0.05, only the search without reversals runs. A service time per city raises both bounds alike, so it does not change this.
+4. If it is more, both run for a tenth of the remaining time each, with the prices from step 2. The better one continues from its tour.
 
 **Details that matter**
 
 - Candidates for the search without reversals are the 8 cheapest arcs out of and into each city, by cost plus prices. Break ties at random.
 - Prices count only if the tree is still better after adding the arcs that became cheap. Centre the prices for leaving and entering, so that they cannot drift apart.
 - Assignment: build a full matching first and add its arcs, run Jonker and Volgenant's row reduction, and skip most of the matrix in the scans. Never cut it short.
-- Keep one matrix and rewrite it in place between the two searches. Reserve the space for a dummy city beforehand. 10,000 cities then need about 0.8 GB, besides the copy of the matrix that the `Instance` keeps. From Python, that is 1.6 GB besides the NumPy array, which the user may delete.
+- Keep one matrix and rewrite it in place between the two searches. Reserve the space for two dummy cities beforehand. 10,000 cities then need about 0.8 GB, besides the copy of the matrix that the `Instance` keeps. From Python, that is 1.6 GB besides the NumPy array, which the user may delete.
 - Setup takes 2 to 8 s at 10,000 cities. A shorter budget is overrun.
 
 **Paths**
 
 - With reversals: locked edge and dummy city as in section 5. The lock has a direction: end to start, or dummy city to start. Keep the per-city share of the direction differences, because it does not cancel out at the ends of a path.
+- Arcs that no path can use (into the start, out of the end) get the cost of their way back there, so that they do not distort the average.
+- If one price per city makes the matrix symmetric, the edges of the dummy city hold what each city adds at the ends of the path. With both ends free there are then two dummy cities with a locked edge between them, because beginning and ending in a city cost different amounts.
 - Without reversals: a changed matrix and no locks.
 
 | Mode | Changed matrix |
