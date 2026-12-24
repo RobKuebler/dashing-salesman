@@ -3,6 +3,9 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 use std::{panic, thread};
 
+use dashing_salesman::{EndpointMode, Error};
+use numpy::{PyReadonlyArrayDyn, PyUntypedArrayMethods};
+use pyo3::exceptions::{PyKeyboardInterrupt, PyOverflowError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 
 /// How long Ctrl-C may go unnoticed.
@@ -16,7 +19,7 @@ const SIGNAL_CHECK_INTERVAL: Duration = Duration::from_millis(50);
 /// thread cannot be interrupted.
 fn interruptible<T: Send>(
     py: Python<'_>,
-    work: impl FnOnce(&AtomicBool) -> T + Send,
+    work: impl FnOnce(&AtomicBool) -> Result<T, Error> + Send,
 ) -> PyResult<T> {
     let stop = AtomicBool::new(false);
     py.detach(|| {
@@ -33,36 +36,237 @@ fn interruptible<T: Send>(
                     return Err(interrupt);
                 }
             }
-            Ok(worker
+            worker
                 .join()
-                .unwrap_or_else(|payload| panic::resume_unwind(payload)))
+                .unwrap_or_else(|payload| panic::resume_unwind(payload))
+                .map_err(to_python)
         })
     })
 }
 
+fn to_python(error: Error) -> PyErr {
+    match error {
+        Error::Invalid(message) => PyValueError::new_err(message),
+        Error::Stopped => PyKeyboardInterrupt::new_err(()),
+    }
+}
+
+/// Reads the number passed as the argument `name`. Unlike PyO3's own conversion, it raises
+/// `ValueError` instead of `OverflowError` for negative or huge numbers.
+fn number<'py, T>(name: &str, value: &Bound<'py, PyAny>) -> PyResult<T>
+where
+    T: for<'a> FromPyObject<'a, 'py, Error = PyErr>,
+{
+    value.extract().map_err(|error: PyErr| {
+        if error.is_instance_of::<PyOverflowError>(value.py()) {
+            PyValueError::new_err(format!("{name} is {value}, which is out of range"))
+        } else {
+            PyTypeError::new_err(format!("{name}: {}", error.value(value.py())))
+        }
+    })
+}
+
+/// Turns the argument `name` into an array of `f64` whose rows lie one after the other. It only
+/// copies if the argument is not such an array already.
+fn array<'py>(name: &str, value: &Bound<'py, PyAny>) -> PyResult<PyReadonlyArrayDyn<'py, f64>> {
+    let py = value.py();
+    let requirements = ["C_CONTIGUOUS", "ALIGNED"];
+    let array = py
+        .import("numpy")?
+        .call_method1("require", (value, numpy::dtype::<f64>(py), requirements))
+        .map_err(|error| {
+            let message = format!("{name}: {}", error.value(py));
+            if error.is_instance_of::<PyTypeError>(py) {
+                PyTypeError::new_err(message)
+            } else if error.is_instance_of::<PyValueError>(py)
+                || error.is_instance_of::<PyOverflowError>(py)
+            {
+                PyValueError::new_err(message)
+            } else {
+                error
+            }
+        })?;
+    array.extract()
+}
+
+fn wrong_shape(expected: &str, array: &PyReadonlyArrayDyn<'_, f64>) -> PyErr {
+    let shape = array.shape();
+    PyValueError::new_err(format!("{expected}, but the shape is {shape:?}"))
+}
+
+fn endpoint_mode(
+    path: bool,
+    start: Option<Bound<'_, PyAny>>,
+    end: Option<Bound<'_, PyAny>>,
+) -> PyResult<EndpointMode> {
+    let start = start.map(|city| number("start", &city)).transpose()?;
+    let end = end.map(|city| number("end", &city)).transpose()?;
+    match (path, start, end) {
+        (false, None, None) => Ok(EndpointMode::RoundTrip),
+        (false, _, _) => Err(PyValueError::new_err(
+            "start and end only work with path=True, because a round trip has no ends",
+        )),
+        (true, None, None) => Ok(EndpointMode::FreeEnds),
+        (true, Some(start), None) => Ok(EndpointMode::FixedStart { start }),
+        (true, Some(start), Some(end)) => Ok(EndpointMode::FixedStartAndEnd { start, end }),
+        (true, None, Some(_)) => Err(PyValueError::new_err(
+            "end does not work without start. Instead, pass the city as start and reverse the \
+             order in the result. If the matrix is asymmetric, also transpose it first",
+        )),
+    }
+}
+
 #[pymodule(name = "dashing_salesman")]
 mod python {
-    use std::time::Duration;
+    use std::sync::atomic::Ordering;
+    use std::thread;
+    use std::time::{Duration, Instant};
 
-    use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1};
+    use dashing_salesman::Metric;
+    use numpy::{IntoPyArray, PyArray1, PyUntypedArrayMethods};
     use pyo3::exceptions::PyValueError;
     use pyo3::prelude::*;
 
-    /// Stands in for a solve until there is one: works for `seconds`, then
-    /// returns the positions of `values` from smallest to largest.
+    use super::{array, endpoint_mode, interruptible, number, to_python, wrong_shape};
+
+    /// A set of cities, the cost of travelling between each pair, and an endpoint mode.
+    ///
+    /// The cities are numbered from 0. Without further arguments, the trip is a round trip. With
+    /// path=True it is a path, whose ends are free unless you pass start, or start and end.
+    #[pyclass(frozen, module = "dashing_salesman")]
+    struct Instance(dashing_salesman::Instance);
+
+    #[pymethods]
+    impl Instance {
+        /// Creates an instance from an array with one row per city, holding its x and y.
+        ///
+        /// metric is "euclidean" (the straight-line distance), "rounded" (to the nearest whole
+        /// number, EUC_2D in TSPLIB) or "rounded_up" (CEIL_2D).
+        #[staticmethod]
+        #[pyo3(signature = (xy, metric="euclidean", path=false, start=None, end=None))]
+        fn from_coordinates(
+            xy: &Bound<'_, PyAny>,
+            metric: &str,
+            path: bool,
+            start: Option<Bound<'_, PyAny>>,
+            end: Option<Bound<'_, PyAny>>,
+        ) -> PyResult<Self> {
+            let metric = match metric {
+                "euclidean" => Metric::Euclidean,
+                "rounded" => Metric::Rounded,
+                "rounded_up" => Metric::RoundedUp,
+                _ => {
+                    return Err(PyValueError::new_err(format!(
+                        "metric is {metric:?}, but must be \"euclidean\", \"rounded\" or \
+                         \"rounded_up\""
+                    )));
+                }
+            };
+            let endpoints = endpoint_mode(path, start, end)?;
+            let xy = array("xy", xy)?;
+            // NumPy gives an empty list the shape (0,).
+            if !matches!(xy.shape(), [0] | [_, 2]) {
+                return Err(wrong_shape(
+                    "xy needs one row per city with its x and y",
+                    &xy,
+                ));
+            }
+            let xy = xy
+                .as_slice()?
+                .chunks_exact(2)
+                .map(|city| [city[0], city[1]]);
+            dashing_salesman::Instance::from_coordinates(xy.collect(), metric, endpoints)
+                .map(Self)
+                .map_err(to_python)
+        }
+
+        /// Creates an instance from a square matrix, where costs[a, b] is the cost of travelling
+        /// from city a to city b. The diagonal is never read.
+        ///
+        /// For a missing connection, enter a large finite cost.
+        #[staticmethod]
+        #[pyo3(signature = (costs, path=false, start=None, end=None))]
+        fn from_matrix(
+            costs: &Bound<'_, PyAny>,
+            path: bool,
+            start: Option<Bound<'_, PyAny>>,
+            end: Option<Bound<'_, PyAny>>,
+        ) -> PyResult<Self> {
+            let endpoints = endpoint_mode(path, start, end)?;
+            let costs = array("costs", costs)?;
+            if !matches!(costs.shape(), [0]) && !matches!(costs.shape(), [a, b] if a == b) {
+                return Err(wrong_shape("costs must be a square matrix", &costs));
+            }
+            dashing_salesman::Instance::from_matrix(costs.as_slice()?.to_vec(), endpoints)
+                .map(Self)
+                .map_err(to_python)
+        }
+
+        /// Whether travelling from A to B always costs the same as from B to A, apart from a
+        /// relative 1e-12.
+        #[getter]
+        fn symmetric(&self) -> bool {
+            self.0.symmetric()
+        }
+
+        /// Finds a very good tour or path within time_budget seconds. With up to 14 cities it
+        /// returns at once.
+        ///
+        /// threads is the number of threads to use, by default one per physical core. The same
+        /// seed need not give the same result twice, because the search depends on the clock.
+        #[pyo3(signature = (time_budget, seed=None, threads=None), text_signature = "($self, time_budget, seed=0, threads=None)")]
+        fn solve(
+            &self,
+            py: Python<'_>,
+            time_budget: &Bound<'_, PyAny>,
+            seed: Option<Bound<'_, PyAny>>,
+            threads: Option<Bound<'_, PyAny>>,
+        ) -> PyResult<Trip> {
+            let seconds: f64 = number("time_budget", time_budget)?;
+            let time_budget = Duration::try_from_secs_f64(seconds).map_err(|_| {
+                PyValueError::new_err(format!(
+                    "time_budget is {seconds}, but must be a finite number of seconds from 0"
+                ))
+            })?;
+            let seed = seed.map_or(Ok(0), |seed| number("seed", &seed))?;
+            let threads = threads
+                .map(|threads| number("threads", &threads))
+                .transpose()?;
+            let trip = interruptible(py, |stop| self.0.solve(time_budget, seed, threads, stop))?;
+            Ok(Trip::new(py, trip))
+        }
+    }
+
+    /// A tour or path through all cities, and what it costs.
+    #[pyclass(frozen, module = "dashing_salesman")]
+    struct Trip {
+        /// The cities as they are visited, without the first city repeated at the end.
+        #[pyo3(get)]
+        order: Py<PyArray1<i64>>,
+        #[pyo3(get)]
+        cost: f64,
+    }
+
+    impl Trip {
+        fn new(py: Python<'_>, trip: dashing_salesman::Trip) -> Self {
+            let order: Vec<i64> = trip.order.into_iter().map(|city| city as i64).collect();
+            Self {
+                order: order.into_pyarray(py).unbind(),
+                cost: trip.cost,
+            }
+        }
+    }
+
+    /// Lets the tests press Ctrl-C while no method runs long enough for that. Remove it with the
+    /// first one that does.
     #[pyfunction]
-    fn dummy<'py>(
-        py: Python<'py>,
-        values: PyReadonlyArray1<'py, f64>,
-        seconds: f64,
-    ) -> PyResult<Bound<'py, PyArray1<i64>>> {
-        let duration = Duration::try_from_secs_f64(seconds)
-            .map_err(|error| PyValueError::new_err(format!("seconds is {seconds}: {error}")))?;
-        let values: Vec<f64> = values.as_array().iter().copied().collect();
-        let positions =
-            super::interruptible(py, |stop| dashing_salesman::dummy(&values, duration, stop))?
-                .expect("only Ctrl-C stops the work, and that has returned already");
-        let positions: Vec<i64> = positions.into_iter().map(|p| p as i64).collect();
-        Ok(positions.into_pyarray(py))
+    fn _wait_for_ctrl_c(py: Python<'_>) -> PyResult<()> {
+        interruptible(py, |stop| {
+            let start = Instant::now();
+            while !stop.load(Ordering::Relaxed) && start.elapsed() < Duration::from_secs(5) {
+                thread::sleep(Duration::from_millis(1));
+            }
+            Ok(())
+        })
     }
 }

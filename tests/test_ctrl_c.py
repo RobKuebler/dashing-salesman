@@ -4,28 +4,9 @@ import sysconfig
 import threading
 import time
 
-import numpy as np
 import pytest
 
 import dashing_salesman as ds
-
-
-def test_takes_and_returns_numpy_arrays():
-    positions = ds.dummy(np.array([2.5, -1.0, 7.0, 0.0]), seconds=0)
-    assert isinstance(positions, np.ndarray)
-    assert positions.dtype == np.int64
-    assert positions.tolist() == [1, 3, 0, 2]
-
-
-def test_reads_arrays_that_are_not_contiguous():
-    values = np.array([[2.5, 9.0], [-1.0, 9.0], [7.0, 9.0], [0.0, 9.0]])
-    assert ds.dummy(values[:, 0], seconds=0).tolist() == [1, 3, 0, 2]
-
-
-@pytest.mark.parametrize("seconds", [-1, float("nan"), float("inf")])
-def test_rejects_impossible_durations(seconds):
-    with pytest.raises(ValueError, match="seconds"):
-        ds.dummy(np.array([1.0]), seconds=seconds)
 
 
 def test_ctrl_c_interrupts_promptly():
@@ -41,7 +22,7 @@ def test_ctrl_c_interrupts_promptly():
     timer = threading.Timer(0.3, press_ctrl_c)
     timer.start()
     with pytest.raises(KeyboardInterrupt):
-        ds.dummy(np.array([1.0]), seconds=5)
+        ds._wait_for_ctrl_c()
     assert time.monotonic() - raised_at[0] < 1
 
 

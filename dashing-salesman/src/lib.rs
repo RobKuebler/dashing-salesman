@@ -1,21 +1,29 @@
 //! A fast traveling salesman solver.
+//!
+//! ```
+//! use std::sync::atomic::AtomicBool;
+//! use std::time::Duration;
+//!
+//! use dashing_salesman::{EndpointMode, Instance, Metric};
+//!
+//! let cities = vec![[0.0, 0.0], [3.0, 4.0], [0.0, 4.0], [3.0, 0.0]];
+//! let instance = Instance::from_coordinates(cities, Metric::Euclidean, EndpointMode::RoundTrip)?;
+//! let trip = instance.solve(Duration::from_secs(1), 0, None, &AtomicBool::new(false))?;
+//! assert_eq!(trip.order, [0, 2, 1, 3]);
+//! assert_eq!(trip.cost, 14.0);
+//! # Ok::<(), dashing_salesman::Error>(())
+//! ```
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+mod costs;
+mod dynamic_programming;
+mod error;
+mod instance;
+mod solve;
+mod trip;
 
-/// Stands in for a solve until there is one: works for `duration`, then
-/// returns the positions of `values` from smallest to largest.
-///
-/// Returns `None` if `stop` becomes true before that.
-pub fn dummy(values: &[f64], duration: Duration, stop: &AtomicBool) -> Option<Vec<usize>> {
-    let start = Instant::now();
-    while start.elapsed() < duration {
-        if stop.load(Ordering::Relaxed) {
-            return None;
-        }
-        std::hint::spin_loop();
-    }
-    let mut positions: Vec<usize> = (0..values.len()).collect();
-    positions.sort_by(|&a, &b| values[a].total_cmp(&values[b]));
-    Some(positions)
-}
+pub use error::Error;
+pub use instance::{EndpointMode, Instance, Metric};
+pub use trip::Trip;
+
+#[cfg(test)]
+mod tests;

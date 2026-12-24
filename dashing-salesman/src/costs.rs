@@ -1,0 +1,141 @@
+//! The costs of an instance. Every kind has its own type, so that code written once for any
+//! [`Costs`] is compiled separately for each kind.
+
+use std::fmt::Debug;
+use std::marker::PhantomData;
+
+/// Cost access for algorithms, resolved at compile time.
+pub(crate) trait Costs {
+    /// Whether both directions between two cities always cost the same.
+    const SYMMETRIC: bool;
+
+    fn cities(&self) -> usize;
+
+    /// The cost of travelling from one city to a different one.
+    fn cost(&self, from: usize, to: usize) -> f64;
+}
+
+/// Costs calculated from coordinates whenever they are needed.
+#[derive(Clone, Debug)]
+pub(crate) struct Coordinates<R> {
+    pub(crate) xy: Vec<[f64; 2]>,
+    rounding: PhantomData<R>,
+}
+
+impl<R> Coordinates<R> {
+    pub(crate) fn new(xy: Vec<[f64; 2]>) -> Self {
+        Self {
+            xy,
+            rounding: PhantomData,
+        }
+    }
+}
+
+impl<R: Rounding> Costs for Coordinates<R> {
+    const SYMMETRIC: bool = true;
+
+    fn cities(&self) -> usize {
+        self.xy.len()
+    }
+
+    #[inline]
+    fn cost(&self, from: usize, to: usize) -> f64 {
+        let ([x1, y1], [x2, y2]) = (self.xy[from], self.xy[to]);
+        let (width, height) = (x1 - x2, y1 - y2);
+        R::round((width * width + height * height).sqrt())
+    }
+}
+
+/// What a metric does with the straight-line distance.
+pub(crate) trait Rounding {
+    fn round(distance: f64) -> f64;
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Unrounded;
+
+#[derive(Clone, Debug)]
+pub(crate) struct ToNearest;
+
+#[derive(Clone, Debug)]
+pub(crate) struct Up;
+
+/// From 2^52 on, every `f64` is a whole number.
+const ALWAYS_WHOLE: f64 = (1u64 << 52) as f64;
+
+impl Rounding for Unrounded {
+    #[inline]
+    fn round(distance: f64) -> f64 {
+        distance
+    }
+}
+
+// Both go through `i64` because `f64::round` and `f64::ceil` are function calls in portable
+// x86-64 builds.
+
+impl Rounding for ToNearest {
+    #[inline]
+    fn round(distance: f64) -> f64 {
+        if distance >= ALWAYS_WHOLE {
+            return distance;
+        }
+        (distance + 0.5) as i64 as f64
+    }
+}
+
+impl Rounding for Up {
+    #[inline]
+    fn round(distance: f64) -> f64 {
+        if distance >= ALWAYS_WHOLE {
+            return distance;
+        }
+        let down = distance as i64 as f64;
+        if down < distance { down + 1.0 } else { down }
+    }
+}
+
+/// Costs given by the user, row by row: `costs[from * cities + to]`. The diagonal holds whatever
+/// the user passed.
+#[derive(Clone, Debug)]
+pub(crate) struct Matrix<const SYMMETRIC: bool> {
+    pub(crate) costs: Vec<f64>,
+    pub(crate) cities: usize,
+}
+
+impl<const SYMMETRIC: bool> Costs for Matrix<SYMMETRIC> {
+    const SYMMETRIC: bool = SYMMETRIC;
+
+    fn cities(&self) -> usize {
+        self.cities
+    }
+
+    #[inline]
+    fn cost(&self, from: usize, to: usize) -> f64 {
+        self.costs[from * self.cities + to]
+    }
+}
+
+/// The costs of any instance. [`with_costs`] gets from here to one of the types above.
+#[derive(Clone, Debug)]
+pub(crate) enum AnyCosts {
+    Euclidean(Coordinates<Unrounded>),
+    Rounded(Coordinates<ToNearest>),
+    RoundedUp(Coordinates<Up>),
+    Symmetric(Matrix<true>),
+    Asymmetric(Matrix<false>),
+}
+
+/// `with_costs!(&instance.costs, costs => f(costs))` compiles `f` for every kind of costs and
+/// calls the right one.
+macro_rules! with_costs {
+    ($any:expr, $costs:ident => $body:expr) => {
+        match $any {
+            $crate::costs::AnyCosts::Euclidean($costs) => $body,
+            $crate::costs::AnyCosts::Rounded($costs) => $body,
+            $crate::costs::AnyCosts::RoundedUp($costs) => $body,
+            $crate::costs::AnyCosts::Symmetric($costs) => $body,
+            $crate::costs::AnyCosts::Asymmetric($costs) => $body,
+        }
+    };
+}
+pub(crate) use with_costs;
