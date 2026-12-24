@@ -8,10 +8,47 @@
 
 **Status:** ready-for-agent
 
-- [ ] It covers the six cases in section 11: uniform and clustered cities, a symmetric matrix, an asymmetric matrix that tries both searches, `lower_bound` at 100,000 cities, and one exact solve that finishes.
-- [ ] It uses one core, fixed kicks and the fastest of three runs, alternating between the two versions.
-- [ ] It can reach the fixed-kicks mode without making it part of the public API.
-- [ ] It warns from 10% slower per kick, or per run where there are no kicks, and never reports failure because of speed.
-- [ ] Peak memory is recorded for every case.
+- [x] It covers the six cases in section 11: uniform and clustered cities, a symmetric matrix, an asymmetric matrix that tries both searches, `lower_bound` at 100,000 cities, and one exact solve that finishes.
+- [x] It uses one core, fixed kicks and the fastest of three runs, alternating between the two versions.
+- [x] It can reach the fixed-kicks mode without making it part of the public API.
+- [x] It warns from 10% slower per kick, or per run where there are no kicks, and never reports failure because of speed.
+- [x] Peak memory is recorded for every case.
 - [ ] Comparing a build with itself gives no warning, and a build slowed down on purpose gives one.
-- [ ] It refuses to start while another benchmark is running.
+- [x] It refuses to start while another benchmark is running.
+
+## Comments
+
+**2026-12-24, script written.** `bench/quick_benchmark.py BEFORE AFTER` takes two commits. It adds `bench/quick_benchmark.rs` to the tests of both, so the fixed-kicks mode stays private. Its comparison is tested by `bench/test_quick_benchmark.py`. Only tried on tiny instances with debug builds. The open box needs a real run.
+
+- **Instances:** read from `bench/work/` of the main checkout: E10k.0, C10k.0, E100k.0 and pr152 (exact solve).
+- **Exact solve:** the first tour comes from fixed kicks, because `solve_exact()` takes it by the clock. That pr152 finishes in a few seconds is only known from the prototype (5 s). `--exact FILE` takes another instance. A run that is not proven within 120 s fails.
+- **Lock:** the gate's. The other scripts in `bench/` take no lock, so it does not notice them.
+- **Time:** the kick counts aim at 5 to 8 s per run. With 36 runs and two release builds, one comparison should take about 5 minutes. Nothing was timed.
+
+**To run tonight,** on an idle machine, from the main checkout with this merged into `main`. Two comparisons, about 10 minutes together.
+
+A build with itself, which should give no warning:
+
+```bash
+systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 python3 .scratch/tsp-solver/bench/quick_benchmark.py main main
+```
+
+Make a slowed-down build: a commit on no branch with an empty loop of 100,000 rounds after every local kick. It touches neither the checkout nor the stash list:
+
+```bash
+git worktree add --detach ~/.cache/dashing-salesman-slow main
+```
+
+```bash
+sed -i 's/^            self\.kick(random);$/&\n            for i in 0..100_000u32 { std::hint::black_box(i); }/' ~/.cache/dashing-salesman-slow/dashing-salesman/src/search.rs
+```
+
+```bash
+slow=$(git -C ~/.cache/dashing-salesman-slow stash create) && git worktree remove --force ~/.cache/dashing-salesman-slow && echo "$slow"
+```
+
+Compare with it, which should warn for the four cases with kicks:
+
+```bash
+systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 python3 .scratch/tsp-solver/bench/quick_benchmark.py main "$slow"
+```
