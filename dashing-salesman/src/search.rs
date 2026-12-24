@@ -150,8 +150,8 @@ pub(crate) struct Search<'a, C> {
     /// The edges that the move being tried takes out, in the order it does so.
     removed: [Removed; MAX_EDGES],
     /// What the tour cost at the last [`keep`](Self::keep), without the locked edge, and apart from
-    /// rounding errors. City prices only count if they are part of the [`Costs`] of a matrix. For a piece
-    /// of a tour, this is the cost of the whole one. If the costs are [skewed](Costs::SKEWED), the
+    /// rounding errors. Prices only count if [`Costs::cost_without_prices`] does not know them. For a
+    /// piece of a tour, this is the cost of the whole one. If the costs are [skewed](Costs::SKEWED), the
     /// [direction](Self::goes_backwards) of the tour counts.
     cost: f64,
     /// How many edges cost that much.
@@ -277,7 +277,7 @@ impl<'a, C: Costs> Search<'a, C> {
         }
     }
 
-    /// What an edge of the tour cost on average at the last [`keep`](Self::keep), without prices.
+    /// What an edge of the tour cost on average at the last [`keep`](Self::keep). Prices count as in `cost`.
     pub(crate) fn mean_edge(&self) -> f64 {
         self.cost / self.edges as f64
     }

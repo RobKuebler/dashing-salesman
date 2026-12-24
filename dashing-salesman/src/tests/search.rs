@@ -41,7 +41,8 @@ fn symmetric_and_supported(case: &Case) -> bool {
 
 /// Runs the search step by step and compares each one with a full recalculation. `open` turns its
 /// tour into the order that `case` asks for. Rounding errors come from numbers up to `largest`.
-/// Every tour costs `added` more in `costs` than in `case`, apart from [`Priced`].
+/// Every tour costs `added` more in `costs` than in `case`, without the prices that
+/// [`Costs::cost_without_prices`] leaves out.
 /// Returns the number of route kicks, and adds how many edges each move of the local search exchanged
 /// to `exchanged`.
 fn check_steps<C: Costs>(
@@ -172,7 +173,7 @@ fn check_steps<C: Costs>(
             assert!(search.tour().eq(order), "{name}");
         }
         assert_eq!(search.change(), 0.0);
-        // With coordinates, the search measures by real distances, also with prices.
+        // The search leaves out the same prices.
         let kept = search.mean_edge() * costs.cities() as f64;
         let now = cost(&search) + added;
         let rounding = 1e-11 * now.max(largest);

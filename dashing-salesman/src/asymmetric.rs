@@ -139,14 +139,14 @@ fn find_order_of<const PATH: bool>(
 /// and if the start is fixed, the arc into it is locked. Here, the dummy city is part of the matrix,
 /// because prices can change what its arcs cost.
 ///
-/// Without reversals there are no locks. Instead, the two cities of a locked arc become one, see
+/// Without reversals there are no locks. Instead, the two cities of a locked edge become one, see
 /// [`merged`](Self::merged). If the end is free, that is the same as a way back into the start that costs
 /// nothing.
 #[derive(Clone, Copy)]
 pub(crate) struct Ends {
-    /// The last city and the start.
+    /// The last city of the path, which can be a dummy city, and the start.
     pub(crate) locked: Option<[usize; 2]>,
-    /// With the dummy cities, which come last.
+    /// With the dummy cities, which have the highest numbers.
     cities: usize,
     real_cities: usize,
     /// The dearest arc that the path could use.
@@ -187,7 +187,7 @@ impl Ends {
 
     /// Only needed if one price per city makes the matrix symmetric, see [`prices_for_path`].
     ///
-    /// Has a dummy city for each end if both are free, with a locked arc from the one after the end to
+    /// Has a dummy city for each end if both are free, with a locked edge from the one after the end to
     /// the one before the start. So the costs of beginning and of ending in a city can differ, although
     /// the search with reversals sees no direction in the mean costs.
     pub(crate) fn told_apart(self) -> Self {
