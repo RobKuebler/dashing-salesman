@@ -17,11 +17,15 @@
 mod costs;
 mod dynamic_programming;
 mod error;
+mod initial_city;
+mod insertion;
 mod instance;
+mod nearest_city;
 mod solve;
 mod trip;
 
 pub use error::Error;
+pub use initial_city::InitialCity;
 pub use instance::{EndpointMode, Instance, Metric};
 pub use trip::Trip;
 
