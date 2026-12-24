@@ -27,3 +27,10 @@
 - **Largest cost in the tolerance:** for coordinates, the diagonal of the box around all cities stands in for it, as in ticket 03's overflow check.
 - **Notebook reference:** the test code follows the notebooks' loops but checks every pair of positions and recalculates the whole cost.
 - **Running totals** for asymmetric `two_opt` gather rounding errors that grow with the total cost. This could matter against the tolerance only for very many cities and very uneven costs (marked `shortcut:` in the code).
+
+**2026-12-24, times.** Uniform cities, starting from the `nearest_city` tour, release build on the laptop, one core, nothing else running, one run each:
+
+| Method | 500 cities, best / first | 1,000 cities, best / first |
+|---|---|---|
+| `two_opt` | 0.12 / 0.01 s | 0.90 / 0.05 s |
+| `swap` | 0.09 / 0.01 s | 0.87 / 0.05 s |

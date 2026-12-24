@@ -35,7 +35,16 @@
 
 Uniform cities are level. On clustered ones the winner depends on the instance, not the seed: the search stays on the route between clusters that its starting tour took. Route kicks (ticket 09) are meant for that.
 
-**Speed is not measured yet.** Two ignored tests do that, on TSPLIB files, for example the tuning instances in the Git-ignored `bench/work/tune/` of the main checkout. The first one takes about a minute and needs an idle machine. It prints kicks per second, and the cost after 10 s. The second one compares costs after a fixed number of kicks:
+**Speed against the prototype,** one core, 10,000 cities with rounded distances, seed 1, same settings. Nothing else was running. One run each:
+
+| Instance | Kicks per second, here | Prototype | Cost after 10 s, here | Prototype |
+|---|---|---|---|---|
+| E10000.11 | 17,719 | 16,813 | 72,159,868 | 72,130,137 |
+| C10000.11 | 11,180 | 11,019 | 33,692,452 | 33,352,077 |
+
+Setup and the first local search take 0.05 s. C10000.11 is the clustered instance on which the starting route decides, see above.
+
+**To measure again,** there are two ignored tests that work on TSPLIB files, for example the tuning instances in the Git-ignored `bench/work/tune/` of the main checkout. The first one takes about a minute and needs an idle machine. It prints kicks per second, and the cost after 10 s. The second one compares costs after a fixed number of kicks:
 
 ```bash
 DASHING_SALESMAN_FILES="$(echo /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/tune/{E,C}10000.11.tsp)" cargo test --release --locked -p dashing-salesman --lib -- --ignored --nocapture measure_speed
