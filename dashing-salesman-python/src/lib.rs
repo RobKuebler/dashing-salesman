@@ -364,6 +364,13 @@ mod python {
             let trip = interruptible(py, |stop| self.0.two_opt(&order, rule, stop))?;
             Ok(Trip::new(py, trip))
         }
+
+        /// Builds a tour or path by always taking the cheapest edge that still fits, until all
+        /// cities are joined. If several edges cost the same, it may take any of them first.
+        fn greedy_edge_matching(&self, py: Python<'_>) -> PyResult<Trip> {
+            let trip = interruptible(py, |stop| self.0.greedy_edge_matching(stop))?;
+            Ok(Trip::new(py, trip))
+        }
     }
 
     /// A tour or path through all cities, and what it costs.

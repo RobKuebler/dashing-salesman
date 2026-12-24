@@ -17,10 +17,12 @@
 mod costs;
 mod dynamic_programming;
 mod error;
+mod greedy_edge_matching;
 mod improvement;
 mod initial_city;
 mod insertion;
 mod instance;
+mod kd_tree;
 mod nearest_city;
 mod solve;
 mod trip;
