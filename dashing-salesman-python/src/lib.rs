@@ -365,7 +365,8 @@ mod python {
         /// apart. For a matrix, the time grows with the square of the number of cities, and
         /// asymmetric instances take longer. Even an optimal tour is typically 0.5 to 0.9% above the
         /// lower bound, on some instances more. If the cities lie along a line or in a long, narrow
-        /// strip, the bound can be as low as half the optimum.
+        /// strip, the bound can be as low as half the optimum. With a matrix, it can be far too low if a
+        /// few cities are much cheaper to reach than all others.
         ///
         /// Returns the bound. Raises KeyboardInterrupt on Ctrl-C.
         fn lower_bound(&self, py: Python<'_>) -> PyResult<f64> {
