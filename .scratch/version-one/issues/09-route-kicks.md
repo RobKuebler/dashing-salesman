@@ -57,3 +57,38 @@ The counts of evaluated moves come from counters in a scratch copy, which are no
 | C10000.15 | 0.31 / 0.40 / 0.41 | 0.00 / 0.22 / 0.02 |
 
 The median over the instances is 0.40 against 0.08. Uniform cities are level. Here, all seeds of an instance end close together, so the search probably stays on one route. The cause is not known yet.
+
+**2026-12-24, the gap to the prototype: chance, not a defect.** On C10000.11 to .15 the starting tour decides, and there it happens to suit the prototype. On 75 other clustered instances with 10,000 cities the two are level. No code was changed.
+
+Compared without a clock: 300 million evaluated moves stand in for 10 s in both programs, and cooling and the 60% share go by them too. That gives about 65,000 local and 19,000 to 23,000 route kicks, close to a real 10 s run. Differences are ours minus prototype in points of excess, ± is the standard error over the instances. Seed 1:
+
+| Instances | Number | Median here | Prototype | Mean difference |
+|---|---|---|---|---|
+| C10000.11 to .15 | 5 | 0.48 | 0.12 | +0.33 ± 0.12 |
+| K01 to K15, own generator | 15 | 0.31 | 0.39 | -0.02 ± 0.09 |
+| `portcgen` 21 to 40 | 20 | 0.24 | 0.16 | +0.15 ± 0.08 |
+| `portcgen` 41 to 80 | 40 | 0.24 | 0.18 | -0.01 ± 0.06 |
+| **All but the first row** | 75 | **0.24** | **0.18** | **+0.03 ± 0.04** |
+
+With seeds 1 and 2 on `portcgen` 21 to 80: median 0.27 against 0.24, difference +0.03 ± 0.04. The medians are within rule 1. A real gap of up to about 0.1 points cannot be ruled out.
+
+- **The gap follows the start.** On C10000.11 to .15 with 40,000 local and as many route kicks, the prototype reached 0.15% from its own starting tour and 0.42% from ours. Ours reached 0.32% from its own and 0.24% from the prototype's.
+- **Neither start is better in general.** On `portcgen` 41 to 80, ours from the prototype's start was 0.03 ± 0.04 worse than the prototype. The two starts share only about a third of their long edges, so they lead to different routes between the clusters.
+- **The five instances were not a neutral sample.** Design ticket 15 tuned the prototype on exactly these.
+
+What was ruled out, one at a time against ours. The first three rows are on 40 instances, C10000.11 to .15 included:
+
+| Difference | Effect |
+|---|---|
+| Temperature in mean edges of the starting tour, as in the prototype | -0.02 ± 0.02 after 10,000 kicks |
+| Long edges and their closeness with prices, as in the prototype | -0.02 ± 0.04 after 10,000 kicks |
+| Both, its limit for long edges, and its way to draw the 4 ways | -0.02 ± 0.04 after 10,000 kicks |
+| First local search from the same start, 35 instances | +0.12 ± 0.12 against the prototype |
+| Joining the last pieces of the start by cost with prices, `portcgen` 41 to 80 | about +0.04, no gain |
+| Work per pair of kicks | up to 9% more instructions here (with the counters for this test), 10 to 20% fewer branch misses |
+
+Tried as improvements and not adopted: route kicks with 3, 10 or 30 times the temperature, 1 or 12 instead of 4 ways, and long edges from 3 or 8 mean edges did not help, and choosing from the 4 closest edges was worse. Choosing from the 40 closest instead of 8 looked better on the first 40 instances (-0.08 ± 0.03), but not on `portcgen` 21 to 80 with two seeds (-0.02 ± 0.02).
+
+**What this means for the check at equal time.** On a single clustered instance the two programs differ by 0.3 to 0.4 points (standard deviation), in either direction. More seeds hardly help, because all of them begin with the same starting tour. With two seeds, ours is over the limit of rule 1 on 27 of 60 instances, and the prototype would be on 18 if the roles were swapped. By simulation, a solver just as good as the prototype misses the rule in 28% of the cases when the median is taken over 5 instances, in 14% over 20 and in 6% over 40. So the open box needs about 40 instances. The gate has the same problem on C10k.0, C31k.0 and C100k.0, where each is judged on its own.
+
+`portcgen 10000 SEED` makes the instances. The runner, all results and the patches for both programs are in the notes folder of the sessions, in `09-gap-to-prototype/`.
