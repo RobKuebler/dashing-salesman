@@ -22,7 +22,7 @@ Settled with the user while charting (2026-12-22):
 - **Endpoint modes:** round trip, fixed start and end, fixed start with free end, both ends free. Symmetric: a locked edge and a dummy city. Asymmetric search without reversals: a round trip on a changed matrix, without locks (ticket 17).
 - **Exact solve:** branch and bound, no linear programming. The heuristic supplies the incumbent. When the time budget runs out it returns the incumbent, lower bound and gap, marked as not proven optimal. No promised maximum size. Coordinates never become a matrix; if too many edges remain after the root, it stops there with a lower bound, even without a time budget (ticket 16).
 - **Named heuristics:** nearest city, cheapest insertion (the articles' greedy insertion), k-regret insertion, greedy edge matching, swap and 2-opt are in the library; convex hull is not (ticket 12).
-- **Cores:** a `threads` setting, only on `solve`; its default is all physical cores (ticket 19). Comparisons with rivals use one core.
+- **Cores:** a `threads` setting, only on `solve`; its default is all physical cores (ticket 19). Only coordinates with at least 10,000 cities, round trips and paths, use more than one (ticket 24). Comparisons with rivals use one core.
 - **Code:** our own algorithm code. Do not copy from sources whose licence is incompatible with MIT/Apache-2.0.
 
 ## Decisions so far
@@ -53,15 +53,18 @@ Settled with the user while charting (2026-12-22):
 - [Measure trying both asymmetric searches with fixed and free ends](issues/26-mix-endpoint-modes.md): works as well as on round trips (optimum missed in 3% of small paths, 27% with the old rule), with one matrix rewritten in place, 0.8 GB at 10,000 cities.
 - [Decide whether the asymmetric release gate changes](issues/27-asymmetric-gate.md): two more instances that try both searches, as round trips and in the three path modes, only required to be no worse than the prototype.
 - [Decide on tests and quick benchmarks](issues/22-tests-benchmarks.md): the prototypes' checks become the package's tests and run on GitHub on every push; Python tests on all four platforms before a release; a side-by-side speed benchmark that only warns; several cores must beat one.
+- [Assemble the spec](issues/24-assemble-spec.md): [spec.md](spec.md) is written; several cores only for coordinates from 10,000 cities on.
 
 ## Not yet specified
 
-- A real road matrix was never measured: it needs the user's permission for a download (ticket 20)
-- Around 1 million cities: computing city prices needs more than 1.5 GB in the search prototype, although the whole lower bound takes 0.8 to 0.9 GB (ticket 18), so it is a matter of memory layout; and route kicks spend most of their time looking through all long edges on clustered cities (ticket 09)
-- From which size `solve` splits the tour between threads: nothing under 10,000 cities was measured (ticket 19)
+Nothing. The way to the spec is clear.
 
 ## Out of scope
 
+- **Reminder from the user: try more cores everywhere** after version one: matrices, asymmetric instances, fewer than 10,000 cities, and the other methods ([spec.md](spec.md), section 16)
+- Manhattan and maximum metrics for coordinates: postponed by the user (ticket 24)
+- A real road matrix was never measured: it needs the user's permission for a download (ticket 20)
+- Around 1 million cities: no target; what is known about memory and route kicks is in the spec, section 15
 - Fixing large circuit layouts before the spec: pla85900 stays far behind linkern (0.49% against 0.22% at 60 s), cause unknown. It is exempt from the release gate and remains a goal (ticket 11)
 - Extending fast-tsp: its core is built around a full matrix, so coordinate input would be a deep change
 - Linear programming (cutting planes): ruled out for now by the user

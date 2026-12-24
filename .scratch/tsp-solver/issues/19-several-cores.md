@@ -23,7 +23,9 @@ Decided with the user on 2026-12-23, after prototyping it first:
 2. **The default for `threads` is all physical cores.** The docs say so. Rust's standard library only reports logical CPUs, so counting physical cores needs a crate or own code.
 3. **Only `solve` takes `threads`** in version one. `solve_exact`, `lower_bound` and the named heuristics use one core.
 
-Comparisons with rivals and the release check (ticket 11) use `threads=1`. Below 10,000 cities nothing was measured, so from which size `solve` splits the tour is open.
+Comparisons with rivals and the release check (ticket 11) use `threads=1`.
+
+**Added with the user on 2026-12-24** ([ticket 24](24-assemble-spec.md)): `solve` splits the tour from 10,000 cities on, only for coordinates, round trips and paths. Everything else uses one core in version one.
 
 ## Findings (2026-12-23)
 
