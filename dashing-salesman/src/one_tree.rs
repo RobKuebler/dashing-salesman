@@ -123,8 +123,8 @@ impl OneTree {
         }
         let mut dearest = f64::NEG_INFINITY;
         self.closing = [NONE; 2];
-        for city in 0..self.cities {
-            if self.degrees[city] != 1 {
+        for (city, &degree) in self.degrees.iter().enumerate() {
+            if degree != 1 {
                 continue;
             }
             // The first city was not joined to another one, but the second one to it.
@@ -177,8 +177,8 @@ impl OneTree {
         loop {
             self.order.push(city as u32);
             self.lowest[city] = JOINED;
-            for place in self.first[city]..self.first[city + 1] {
-                let [other, edge] = self.around[place as usize];
+            let places = self.first[city] as usize..self.first[city + 1] as usize;
+            for &[other, edge] in &self.around[places] {
                 let (to, edge_place) = (other as usize, edge as usize);
                 let key = if edges[edge_place].required {
                     REQUIRED
