@@ -31,6 +31,24 @@ pub enum EndpointMode {
     FreeEnds,
 }
 
+impl EndpointMode {
+    /// The same ends after city `i` became the one that was `order[i]`.
+    pub(crate) fn renumbered(self, order: &[usize]) -> Self {
+        let new = |city| {
+            let place = order.iter().position(|&other| other == city);
+            place.expect("an order visits every city")
+        };
+        match self {
+            Self::RoundTrip | Self::FreeEnds => self,
+            Self::FixedStart { start } => Self::FixedStart { start: new(start) },
+            Self::FixedStartAndEnd { start, end } => Self::FixedStartAndEnd {
+                start: new(start),
+                end: new(end),
+            },
+        }
+    }
+}
+
 /// A set of cities, the cost of travelling between each pair, and an endpoint mode.
 ///
 /// Every method that searches takes a stop flag. Setting it from another thread ends the call

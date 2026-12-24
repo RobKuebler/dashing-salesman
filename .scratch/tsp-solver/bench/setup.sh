@@ -58,7 +58,7 @@ make -C lkh/LKH-2.0.11
  gcc -O2 -std=gnu89 -w portcgen10.c -o portcgen10 -lm)
 make -C atsp/atspgens CFLAGS="-O2 -std=gnu89 -w"
 
-for i in pcb3038 fnl4461 d18512 pla85900; do zcat big/$i.tsp.gz > inst/$i.tsp; done
+for i in pcb3038 fnl4461 d18512 pla33810 pla85900; do zcat big/$i.tsp.gz > inst/$i.tsp; done
 cp dl/xmc10150.tsp inst/
 # These programs return a random exit code even on success; the checksums below decide.
 gen() { local out=$1; shift; "$@" > "$out" || true; }

@@ -268,7 +268,7 @@ Edges are marked as free, required or excluded. Costs never change.
 5. Subtract the margin from section 8. Round up for whole-number costs.
 
 - **Asymmetric:** start from the assignment's prices, or from the equalising prices if one price per city makes the matrix symmetric. If the assignment's own value is higher, return that.
-- **Fallback, not built yet:** also calculate the tree without prices after a full check, and return the higher value.
+- **Fallback:** also calculate the tree without prices after a full check, and return the higher value.
 - **Endpoint modes:** leave the invented city between end and start out of the tree. The bound is the spanning tree of the real cities plus the prices of the two ends. No locked edge and no dummy city is needed.
 
 ## 10. Named heuristics

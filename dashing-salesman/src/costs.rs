@@ -89,8 +89,7 @@ impl<R: Rounding> Costs for Coordinates<R> {
     #[inline]
     fn cost(&self, from: usize, to: usize) -> f64 {
         let ([x1, y1], [x2, y2]) = (self.xy[from], self.xy[to]);
-        let (width, height) = (x1 - x2, y1 - y2);
-        R::round((width * width + height * height).sqrt())
+        length::<R>([x1 - x2, y1 - y2])
     }
 
     fn largest(&self) -> f64 {
@@ -102,8 +101,18 @@ impl<R: Rounding> Costs for Coordinates<R> {
     }
 }
 
+/// The cost between two cities whose x and y differ by this much. It never falls when one of the two
+/// grows, not even through rounding.
+#[inline]
+pub(crate) fn length<R: Rounding>([width, height]: [f64; 2]) -> f64 {
+    R::round((width * width + height * height).sqrt())
+}
+
 /// What a metric does with the straight-line distance.
 pub(crate) trait Rounding {
+    /// Whether all costs are whole numbers.
+    const WHOLE: bool = true;
+
     fn round(distance: f64) -> f64;
 }
 
@@ -120,6 +129,8 @@ pub(crate) struct Up;
 const ALWAYS_WHOLE: f64 = (1u64 << 52) as f64;
 
 impl Rounding for Unrounded {
+    const WHOLE: bool = false;
+
     #[inline]
     fn round(distance: f64) -> f64 {
         distance

@@ -124,6 +124,67 @@ def test_the_full_check_is_the_one_in_section_11():
     assert seconds / 3600 == pytest.approx(3.81, abs=0.01)
 
 
+def bound_status(instance="E10k.0", mode="tour", cities=10_000, bound=None, wall=0.5, ref=None, **kw):
+    ref = ref or gate.BOUND_REF.get(instance)
+    record = dict(instance=instance, mode=mode, cities=cities, bound=ref / 1.005 if bound is None else bound, wall=wall)
+    paths = [] if mode == "tour" else [dict(instance=instance, mode=mode, cost=ref)]
+    [found] = gate.evaluate_bounds([(instance, mode)], [{**record, **kw}], paths)
+    assert found["status"] == ("FAILED" if found["why"] else "passed")
+    return found["why"] or found["status"]
+
+
+def test_a_bound_above_the_best_known_tour_fails():
+    ref = gate.BOUND_REF["E10k.0"]
+    assert bound_status(bound=ref) == "passed"
+    assert "above" in bound_status(bound=ref + 1)
+    assert "above" in bound_status(bound=float("inf"))
+    for mode in gate.PATHS:
+        assert bound_status(mode=mode, ref=1e6, bound=1e6) == "passed"
+        assert "above" in bound_status(mode=mode, ref=1e6, bound=1e6 + 1)
+        assert "above" in bound_status(mode=mode, ref=1e6, bound=float("nan"))
+
+
+def test_the_gap_of_a_bound_is_relative_to_the_bound():
+    ref = gate.BOUND_REF["E10k.0"]
+    assert bound_status(bound=ref / 1.00999) == "passed"
+    assert "gap" in bound_status(bound=ref / 1.01001)
+    assert bound_status("xmc10150", bound=gate.BOUND_REF["xmc10150"] / 1.0199) == "passed"
+    assert "gap" in bound_status("xmc10150", bound=gate.BOUND_REF["xmc10150"] / 1.0201)
+    assert "gap" in bound_status(bound=0.0)
+    # The path to compare with is only the best one found, so it says nothing about the gap.
+    assert bound_status(mode="free", ref=1e6, bound=0.9e6) == "passed"
+
+
+@pytest.mark.parametrize(("cities", "limit"), [(3_038, 1), (10_000, 1), (10_150, 1), (18_512, 10), (100_000, 10)])
+def test_time_limits_of_a_bound(cities, limit):
+    assert bound_status(cities=cities, wall=limit) == "passed"
+    assert "slow" in bound_status(cities=cities, wall=limit + 0.01)
+    assert "slow" in bound_status(mode="free", ref=1e6, cities=cities, wall=limit + 0.01)
+
+
+def test_bounds_that_are_missing_or_failed_never_pass():
+    good = dict(instance="E10k.0", mode="tour", cities=10_000, bound=71_400_000.0, wall=0.5)
+    cells = [("E10k.0", "tour"), ("E10k.0", "free")]
+    verdict = lambda runs, paths=(): gate.verdict(gate.BOUND_RULE, gate.evaluate_bounds(cells, runs, paths))
+    assert verdict([good]) == "NOT EVALUATED"
+    free = {**good, "mode": "free"}
+    assert verdict([good, free]) == "NOT EVALUATED"  # no path to compare with
+    path = dict(instance="E10k.0", mode="free", cost=71_700_000)
+    assert verdict([good, free], [path]) == "PASSED"
+    assert verdict([good, free], [{**path, "cost": 71_000_000}]) == "FAILED"
+    error = dict(instance="E10k.0", mode="tour", error="no bound")
+    assert verdict([error, free], [path]) == "FAILED"
+
+
+def test_the_bounds_are_those_of_section_11():
+    cells = gate.bound_cells(short=False)
+    tours = {i for i, mode in cells if mode == "tour"}
+    assert tours == {"pcb3038", "fnl4461", "xmc10150", "E10k.0", "C10k.0", "d18512", "E31k.0", "C31k.0", "pla33810",
+                     "pla85900", "E100k.0", "C100k.0"}
+    assert tours == set(gate.BOUND_REF)
+    assert {(i, mode) for i, mode in cells if mode != "tour"} == {(i, m) for i in ("E10k.0", "C10k.0") for m in gate.PATHS}
+
+
 def test_scorer_checks_paths_and_their_ends():
     square = np.array([(0, 0), (0, 1), (1, 1), (1, 0)], float)
     assert gate.cost_of(square, "EUC_2D", [0, 1, 2, 3], "tour") == 4
