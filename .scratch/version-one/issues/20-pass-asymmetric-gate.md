@@ -8,9 +8,33 @@
 
 **Status:** ready-for-agent
 
-- [ ] The gate runner runs the eight asymmetric instances at 1 and 10 s, and the prototype with `--mode mix` from the commit in section 11.
-- [ ] code253 and stilt1000.20 are included, as round trips and in the three path modes. The setup script generates stilt1000.20 with the command in section 11.
+- [x] The gate runner runs the eight asymmetric instances at 1 and 10 s, and the prototype with `--mode mix` from the commit in section 11.
+- [x] code253 and stilt1000.20 are included, as round trips and in the three path modes. The setup script generates stilt1000.20 with the command in section 11.
 - [ ] A complete run passes both rules on one core. The results are committed, with the version, the machine and the date.
 - [ ] If settings had to be tuned, that was done on generated instances only, never on the benchmark instances, and all tests still pass.
 - [ ] If a rule cannot be met after a serious attempt, the ticket stays open, with the numbers and the suspected cause under `## Comments`. The rules are not relaxed without the user.
 - [ ] No other benchmark or build ran at the same time.
+
+## Comments
+
+**2026-12-24, gate runner.** `gate.py --part asymmetric` is built; without `--part` it runs after the coordinates and the lower bound. Nothing was measured: only the tests with made-up results and one trial on a tiny made-up matrix. Paths need ticket 19: until then their runs fail, and so does rule 2.
+
+- **Rule 1,** the six instances: median excess at most 0.35% at 1 s and 0.10% at 10 s, and no worse than the prototype (ticket 11's 0.10 points or 25%, a miss repeated with ten new seeds). The limit is judged on the first five seeds and not repeated.
+- **Rule 2,** code253 and stilt1000.20: no worse than the prototype only. code253's round trip is measured against its optimum, everything else here against the best of all runs.
+- The prototype is `dc9f9aa` with `--mode mix --cand 8`, paths with `--path MODE --s 0 --e N-1`.
+
+**Tonight,** from the repository's root. Setup adds `inst/code253.mat` (from `realfiles.tar.gz`, already downloaded) and `inst/stilt1000.20.mat`; it needs no new download.
+
+```bash
+.scratch/tsp-solver/bench/setup.sh
+```
+
+```bash
+rm -rf dist && uvx --from 'maturin>=1.16,<2' maturin build --release --locked --out dist
+```
+
+```bash
+uv run --no-project --python 3.14 --with numpy .scratch/tsp-solver/bench/gate.py --wheel dist/dashing_salesman-*.whl --part asymmetric
+```
+
+**Duration,** from the budgets: 26 minutes of solver time, about 35 minutes with loading and the prototype's build. Each repeated miss adds up to 20 times its budget (20 s or 200 s). Setup's time was not measured.

@@ -73,6 +73,8 @@ gen inst/rtilt1000.20.mat $A/rtiltgen 1000 20 1 0 2 1000000
 gen inst/disk1000.20.mat $A/diskgen 1000 20 10 10.0000 1000000
 gen inst/shop1000.20.mat $A/shopgen 1000 20 50 1000 1.000
 gen inst/super1000.20.mat $A/supergen 1000 20 20 2
+gen inst/stilt1000.20.mat $A/stiltgen 1000 20 2 1 4 1000000
+cp real/forftp/code253 inst/code253.mat
 cp real/forftp/ftv170 inst/ftv170.mat
 cp real/forftp/rbg443 inst/rbg443.mat
 (cd inst && sha256sum -c ../../INSTANCES.sha256)
