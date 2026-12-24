@@ -12,7 +12,7 @@
 - [x] If one price per city makes the matrix symmetric, only the search with reversals runs.
 - [x] If the assignment bound is at most 7% below the 1-tree value, only the search without reversals runs. If it is further below, both get a tenth of the remaining time, and the better one continues from its tour.
 - [x] One matrix is rewritten in place between the two searches, with the space for a dummy city reserved beforehand. After both rewrites, the matrix is as it was, within rounding.
-- [ ] 10,000 cities need about 0.8 GB besides the user's own matrix. The measured value is noted under `## Comments`.
+- [ ] 10,000 cities need about 0.8 GB besides the copy of the matrix that the `Instance` keeps. The measured value is noted under `## Comments`.
 - [x] In fixed-kicks mode the share of time for trying both searches is fixed too, so results stay repeatable.
 - [x] Tests cover all three outcomes of the choice, and the quality limit from section 11 holds with the choice switched on.
 
@@ -32,7 +32,7 @@
 - **If one price per city makes the matrix symmetric, the search needs prices.** The spec takes the plain mean of both directions. That is right for the cost of a tour, but if service times are much larger than the distances, the same few cities are candidates everywhere, and the temperature is far too high. Tours were then up to about 290% too long. So the prices of the assignment problem are added first. In 12 settings with 200 cities and 1,000 kicks, tours were then at most 0.32% too long on average, against 1.4 to 11.4% without reversals. The price is that the assignment problem runs here too, which took the prototype 0.7 to 6.3 s at 10,000 cities. **Not compared on more than 200 cities.** Design ticket 14 found that prices made a symmetric matrix of 3,000 clustered cities much worse (C3000.11, from 0.00 to 4.10% at 1 s), though with prices from 1-trees on top. So C3000.11 with a small service time should be compared with plain C3000.11 on an idle machine. If it is worse, prices should only be added where the shares per city are large.
 - **The matrix is not calculated back.** Between the searches, the one working copy is filled again from the matrix that the `Instance` keeps. It is then exactly as it was, not only within rounding. It is still one block of memory, with room for a dummy city.
 
-**The memory box depends on what "the user's own matrix" means.** `solve` holds one working copy, 0.8 GB at 10,000 cities by calculation. The `Instance` keeps its own copy, as section 3 asks. Besides that one, 0.8 GB is what `solve` adds. Besides the NumPy array it is 1.6 GB, unless the user deletes the array. Getting to 0.8 GB there would mean rewriting the `Instance`'s matrix during `solve`. This needs a decision.
+**The memory box, decided by the user on 2026-12-24:** the 0.8 GB count besides the copy of the matrix that the `Instance` keeps, as section 3 asks. That is the one working copy that `solve` holds, 0.8 GB at 10,000 cities by calculation. From Python, both copies are 1.6 GB besides the NumPy array, which the user may delete. Needing only 0.8 GB there would mean rewriting the `Instance`'s matrix during `solve`, and a call that is stopped or fails could leave it broken. The box and section 7 now say so.
 
 **Clusters: ticket 17's failing test on GitHub.** `comes_close_to_the_lower_bound` failed there with a tour 15.6% above the bound. The tour was at fault, not the bound: clusters far apart trap the search without reversals in a wrong route between them. The three seeds of the test only passed by luck.
 

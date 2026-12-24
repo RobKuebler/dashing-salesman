@@ -208,7 +208,7 @@ Always a matrix, always one core, worked on without conversion. There are two se
 - Candidates for the search without reversals are the 8 cheapest arcs out of and into each city, by cost plus prices. Break ties at random.
 - Prices count only if the tree is still better after adding the arcs that became cheap. Centre the prices for leaving and entering, so that they cannot drift apart.
 - Assignment: build a full matching first and add its arcs, run Jonker and Volgenant's row reduction, and skip most of the matrix in the scans. Never cut it short.
-- Keep one matrix and rewrite it in place between the two searches. Reserve the space for a dummy city beforehand. 10,000 cities then need about 0.8 GB, besides the user's own matrix.
+- Keep one matrix and rewrite it in place between the two searches. Reserve the space for a dummy city beforehand. 10,000 cities then need about 0.8 GB, besides the copy of the matrix that the `Instance` keeps. From Python, that is 1.6 GB besides the NumPy array, which the user may delete.
 - Setup takes 2 to 8 s at 10,000 cities. A shorter budget is overrun.
 
 **Paths**
