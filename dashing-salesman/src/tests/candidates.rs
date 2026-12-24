@@ -3,7 +3,7 @@ use std::sync::atomic::AtomicBool;
 use super::cases::for_each_case;
 use crate::EndpointMode;
 use crate::candidates::Candidates;
-use crate::costs::{Coordinates, Matrix, Unrounded, with_costs};
+use crate::costs::{Coordinates, Matrix, Priced, Unrounded, with_costs};
 use crate::watch::{Limit, Watch};
 
 macro_rules! candidates {
@@ -33,6 +33,33 @@ fn coordinates_give_every_quadrant_its_nearest() {
     let cities: Vec<_> = candidates.of(0).iter().map(|&(_, city)| city).collect();
     // Two in the upper left, one each in the lower ones, and four in the upper right.
     assert_eq!(cities, [1, 2, 3, 4, 10, 11, 12, 13]);
+}
+
+/// The given cities come first, then those of the quadrants, nearest first. Costs may contain
+/// prices, which change the order but not what counts as near.
+#[test]
+fn preferred_cities_come_before_the_nearest() {
+    let mut xy = vec![[0.0, 0.0]];
+    xy.extend((1..=9).map(|i| [i as f64, 1.0]));
+    xy.extend([[-50.0, 1.0], [-60.0, -1.0], [70.0, -1.0]]);
+    let costs = Coordinates::<Unrounded>::new(xy, 200.0);
+    let mut prices = vec![0.0; 13];
+    prices[12] = -100.0;
+    let candidates = Candidates::starting_with(
+        &Priced::new(&costs, prices),
+        |city| {
+            if city == 0 {
+                vec![9, 8, 7, 6, 12]
+            } else {
+                vec![]
+            }
+        },
+        &mut Watch::new(Limit::Kicks(0), &AtomicBool::new(false)),
+    );
+    let candidates = candidates.unwrap().unwrap();
+    let cities: Vec<_> = candidates.of(0).iter().map(|&(_, city)| city).collect();
+    assert_eq!(cities, [12, 1, 2, 6, 7, 8, 9, 10]);
+    assert_eq!(candidates.of(0)[0].0, 70f64.hypot(1.0) - 100.0);
 }
 
 /// City 0 has two groups of cities around it. The near one hides the far one from a plain look at

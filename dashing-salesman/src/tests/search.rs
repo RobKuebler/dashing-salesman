@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::cases::{Case, for_each_case};
 use crate::candidates::Candidates;
-use crate::costs::{Costs, with_costs};
+use crate::costs::{Costs, Priced, with_costs};
 use crate::greedy_edge_matching::greedy_edge_matching;
 use crate::random::Random;
 use crate::search::Search;
@@ -28,8 +28,9 @@ fn supported(case: &Case) -> bool {
     case.symmetric() && case.endpoints == EndpointMode::RoundTrip
 }
 
-/// Runs the search step by step and compares each one with a full recalculation.
-fn check_steps<C: Costs>(costs: &C, case: &Case) {
+/// Runs the search step by step and compares each one with a full recalculation. No price in `costs`
+/// is above `largest_price`.
+fn check_steps<C: Costs>(costs: &C, largest_price: f64, case: &Case) {
     let name = &case.name;
     let cost = |search: &Search<C>| {
         let order: Vec<_> = search.tour().map(|city| city as usize).collect();
@@ -43,7 +44,7 @@ fn check_steps<C: Costs>(costs: &C, case: &Case) {
     };
     let assert_change = |search: &Search<C>, before: f64| {
         let (after, change) = (cost(search), search.change());
-        let rounding = 1e-12 * before.max(after);
+        let rounding = 1e-12 * before.max(after).max(largest_price);
         assert!(
             (before + change - after).abs() <= rounding,
             "{name}: from {before} to {after}, but the change is {change}"
@@ -78,6 +79,11 @@ fn check_steps<C: Costs>(costs: &C, case: &Case) {
             assert!(search.tour().eq(order), "{name}");
         }
         assert_eq!(search.change(), 0.0);
+        // The search measures by real distances, also with prices.
+        let kept = search.mean_edge() * case.costs.len() as f64;
+        let now = cost(&search);
+        let rounding = 1e-11 * now.max(largest_price);
+        assert!((kept - now).abs() <= rounding, "{name}: {kept}, not {now}");
     }
 }
 
@@ -85,7 +91,14 @@ fn check_steps<C: Costs>(costs: &C, case: &Case) {
 fn every_move_kick_and_undo_matches_a_full_recalculation() {
     let test = |case: &Case| {
         if supported(case) {
-            with_costs!(&case.instance.costs, costs => check_steps(costs, case));
+            with_costs!(&case.instance.costs, costs => {
+                check_steps(costs, 0.0, case);
+                if costs.coordinates().is_some() {
+                    let mut random = Random(2);
+                    let prices = (0..case.costs.len()).map(|_| 100.0 * random.unit() - 50.0);
+                    check_steps(&Priced::new(costs, prices.collect()), 50.0, case);
+                }
+            });
         }
     };
     for_each_case(4..=14, test);
