@@ -421,7 +421,8 @@ fn a_fractional_cost_that_no_path_pays_does_not_count() {
         end: last,
     };
     let start = EndpointMode::FixedStart { start: 0 };
-    let unpaid: [(&str, bool, EndpointMode, fn(usize, usize) -> bool); 5] = [
+    type Unpaid = fn(usize, usize) -> bool;
+    let unpaid: [(&str, bool, EndpointMode, Unpaid); 5] = [
         ("between the ends", true, both, |a, b| a.abs_diff(b) == 4),
         ("into the start", false, both, |_, b| b == 0),
         ("out of the end", false, both, |a, _| a == 4),
