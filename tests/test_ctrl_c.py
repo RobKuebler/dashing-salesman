@@ -10,9 +10,18 @@ import pytest
 import dashing_salesman as ds
 
 
-def test_ctrl_c_interrupts_promptly():
-    # Trying every initial city of this many takes hours.
-    xy = np.random.default_rng(0).random((20_000, 2))
+@pytest.mark.parametrize(
+    ("cities", "method", "argument"),
+    [
+        # Trying every initial city of this many takes hours.
+        (20_000, "nearest_city", "all"),
+        (1_000, "solve", 3600),
+        # Still builds the starting tour when Ctrl-C comes.
+        (500_000, "solve", 3600),
+    ],
+)
+def test_ctrl_c_interrupts_promptly(cities, method, argument):
+    xy = np.random.default_rng(0).random((cities, 2))
     instance = ds.Instance.from_coordinates(xy)
     # Python leaves Ctrl-C ignored if its parent did, like a shell's background jobs.
     signal.signal(signal.SIGINT, signal.default_int_handler)
@@ -26,7 +35,7 @@ def test_ctrl_c_interrupts_promptly():
     timer = threading.Timer(0.3, press_ctrl_c)
     timer.start()
     with pytest.raises(KeyboardInterrupt):
-        instance.nearest_city(initial_city="all")
+        getattr(instance, method)(argument)
     assert time.monotonic() - raised_at[0] < 1
 
 

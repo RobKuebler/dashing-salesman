@@ -77,6 +77,28 @@ def test_names_arguments_of_the_wrong_type(argument):
         ds.Instance.from_matrix(CIRCLE).solve(**{"time_budget": 1, argument: "1"})
 
 
-def test_more_than_14_cities_have_to_wait():
-    with pytest.raises(ValueError, match="more than 14 cities yet, and there are 15"):
-        ds.Instance.from_matrix(np.ones((15, 15))).solve(time_budget=1)
+def test_solves_round_trips_with_coordinates_and_matrices():
+    # 200 cities on a circle, in random order. The way around it is the only optimum.
+    angle = np.random.default_rng(0).permutation(200) * 2 * np.pi / 200
+    xy = 100 * np.column_stack([np.cos(angle), np.sin(angle)])
+    costs = np.hypot(*(xy[:, None] - xy).T)
+    around = 200 * costs[costs > 0].min()
+    for instance in [ds.Instance.from_coordinates(xy), ds.Instance.from_matrix(costs)]:
+        start = time.monotonic()
+        trip = instance.solve(time_budget=0.5)
+        assert 0.5 <= time.monotonic() - start < 1.5
+        assert sorted(trip.order) == list(range(200))
+        assert trip.order[0] == 0 and trip.order[1] < trip.order[-1]
+        assert trip.cost == pytest.approx(around)
+
+
+@pytest.mark.parametrize(
+    ("ends", "costs", "what"),
+    [
+        ({"path": True}, np.ones((15, 15)), "paths"),
+        ({}, np.arange(225).reshape(15, 15), "asymmetric instances"),
+    ],
+)
+def test_some_instances_with_more_than_14_cities_have_to_wait(ends, costs, what):
+    with pytest.raises(ValueError, match=f"{what} with more than 14 cities yet, and there are 15"):
+        ds.Instance.from_matrix(costs, **ends).solve(time_budget=1)

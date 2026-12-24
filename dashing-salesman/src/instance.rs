@@ -68,9 +68,9 @@ impl Instance {
             return invalid("the cities are so far apart that a tour's total would overflow");
         }
         let costs = match metric {
-            Metric::Euclidean => AnyCosts::Euclidean(Coordinates::new(xy)),
-            Metric::Rounded => AnyCosts::Rounded(Coordinates::new(xy)),
-            Metric::RoundedUp => AnyCosts::RoundedUp(Coordinates::new(xy)),
+            Metric::Euclidean => AnyCosts::Euclidean(Coordinates::new(xy, farthest)),
+            Metric::Rounded => AnyCosts::Rounded(Coordinates::new(xy, farthest)),
+            Metric::RoundedUp => AnyCosts::RoundedUp(Coordinates::new(xy, farthest)),
         };
         Ok(Self { costs, endpoints })
     }
@@ -88,10 +88,15 @@ impl Instance {
             ));
         }
         check_endpoints(endpoints, cities)?;
+        let mut largest = 0.0;
         for from in 0..cities {
             for to in 0..cities {
                 let cost = costs[from * cities + to];
-                if from == to || (cost >= 0.0 && (cost * cities as f64).is_finite()) {
+                if from == to {
+                    continue;
+                }
+                if cost >= 0.0 && (cost * cities as f64).is_finite() {
+                    largest = cost.max(largest);
                     continue;
                 }
                 let problem = if cost.is_finite() && cost >= 0.0 {
@@ -120,9 +125,17 @@ impl Instance {
                     costs[a * cities + b] = costs[b * cities + a];
                 }
             }
-            AnyCosts::Symmetric(Matrix { costs, cities })
+            AnyCosts::Symmetric(Matrix {
+                costs,
+                cities,
+                largest,
+            })
         } else {
-            AnyCosts::Asymmetric(Matrix { costs, cities })
+            AnyCosts::Asymmetric(Matrix {
+                costs,
+                cities,
+                largest,
+            })
         };
         Ok(Self { costs, endpoints })
     }

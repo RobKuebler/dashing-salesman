@@ -1,15 +1,19 @@
 use std::sync::atomic::AtomicBool;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use crate::costs::with_costs;
+use crate::costs::{AnyCosts, Coordinates, Rounding, with_costs};
 use crate::dynamic_programming::{MAX_CITIES, best_order};
 use crate::error::{Error, check_stop};
-use crate::instance::Instance;
+use crate::hilbert_curve::along_hilbert_curve;
+use crate::instance::{EndpointMode, Instance};
+use crate::search::find_tour;
 use crate::trip::Trip;
+use crate::watch::{Limit, Watch};
 
 impl Instance {
     /// Finds a very good tour or path within `time_budget`. With up to 14 cities it returns at
-    /// once.
+    /// once, otherwise it uses all the time. If that is too short to build any tour, it takes
+    /// longer.
     ///
     /// `threads` is the number of threads to use, by default one per physical core. The same
     /// `seed` need not give the same result twice, because the search depends on the clock.
@@ -20,20 +24,51 @@ impl Instance {
         threads: Option<usize>,
         stop: &AtomicBool,
     ) -> Result<Trip, Error> {
-        // Only instances with more than 14 cities will need these.
-        let _ = (time_budget, seed);
+        let began = Instant::now();
         if threads == Some(0) {
             return Err(Error::Invalid(
                 "threads is 0, but must be at least 1".into(),
             ));
         }
         check_stop(stop)?;
-        let cities = self.cities();
-        if cities > MAX_CITIES {
-            return Err(Error::Invalid(format!(
-                "solve cannot handle more than {MAX_CITIES} cities yet, and there are {cities}"
-            )));
+        if self.cities() <= MAX_CITIES {
+            let order = with_costs!(&self.costs, costs => best_order(costs, self.endpoints));
+            return Ok(self.trip(order));
         }
-        Ok(self.trip(with_costs!(&self.costs, costs => best_order(costs, self.endpoints))))
+        let budget = time_budget;
+        self.search(Limit::Time { began, budget }, seed, stop)
     }
+
+    /// The heuristic part of [`solve`](Self::solve), for any number of cities.
+    pub(crate) fn search(&self, limit: Limit, seed: u64, stop: &AtomicBool) -> Result<Trip, Error> {
+        let not_yet = |what| {
+            Err(Error::Invalid(format!(
+                "solve cannot handle {what} with more than {MAX_CITIES} cities yet, and there are {}",
+                self.cities()
+            )))
+        };
+        if self.endpoints != EndpointMode::RoundTrip {
+            return not_yet("paths");
+        }
+        let watch = &mut Watch::new(limit, stop);
+        let order = match &self.costs {
+            AnyCosts::Euclidean(costs) => find_tour_along_curve(costs, watch, seed),
+            AnyCosts::Rounded(costs) => find_tour_along_curve(costs, watch, seed),
+            AnyCosts::RoundedUp(costs) => find_tour_along_curve(costs, watch, seed),
+            AnyCosts::Symmetric(costs) => find_tour(costs, watch, seed),
+            AnyCosts::Asymmetric(_) => return not_yet("asymmetric instances"),
+        }?;
+        Ok(self.trip(order))
+    }
+}
+
+/// Numbers the cities along a Hilbert curve during the search.
+fn find_tour_along_curve<R: Rounding>(
+    costs: &Coordinates<R>,
+    watch: &mut Watch,
+    seed: u64,
+) -> Result<Vec<usize>, Error> {
+    let cities = along_hilbert_curve(&costs.xy);
+    let order = find_tour(&costs.renumbered(&cities), watch, seed)?;
+    Ok(order.into_iter().map(|city| cities[city]).collect())
 }
