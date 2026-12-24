@@ -31,8 +31,15 @@
 **Steps only you can do, in this order**
 
 1. **Decide the version.** It is still `0.0.0`, and the tag check would let `v0.0.0` through. Set it in `Cargo.toml` under `[workspace.package]`, run `cargo update --workspace` so that `Cargo.lock` follows, and push to `main`.
-2. **Finish the open boxes above on that commit.** On GitHub under Actions, run `Tests` and `Wheels` with "Run workflow" on `main`. Starting `Wheels` by hand never publishes. Then run the release gate.
-3. **PyPI:** create the account and turn on two-factor authentication. Under your account's [Publishing](https://pypi.org/manage/account/publishing/) page, add a pending GitHub publisher:
+2. **Test and measure that commit.** This is for the boxes on the long tests, the wheels and the gate. On GitHub under Actions, run `Tests` and `Wheels` with "Run workflow" on `main`. Starting `Wheels` by hand never publishes. Put the `cp311-abi3` wheel of the run's `linux-x86-64` files in an empty `dist/` and run the release gate (section 11 of the spec) with nothing else running:
+
+   ```bash
+   systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 uv run --no-project --python 3.14 --with numpy .scratch/tsp-solver/bench/gate.py --wheel dist/dashing_salesman-*.whl
+   ```
+
+   Publishing the release builds the wheels again from the same code. The uploaded files pass the Python tests, but they are not the very file the gate measured. If that is not enough for the gate's box, run the gate again on the released wheel; a failure then means withdrawing the version.
+3. **Put the gate's numbers in the README** and settle its `TODO` notes. Push, and run `Tests` and `Wheels` again on the new commit. The gate need not run again if only documents changed.
+4. **PyPI:** create the account, verify your email address and turn on two-factor authentication. Under your account's [Publishing](https://pypi.org/manage/account/publishing/) page, add a pending GitHub publisher:
 
    | Field | Value |
    |---|---|
@@ -43,10 +50,10 @@
    | Environment name | `pypi` |
 
    A pending publisher does not reserve the name. Until the first upload, someone else can still take it.
-4. **GitHub environment `pypi`:** the first run creates it if it is missing. If your plan lets you configure it (on GitHub Free only public repositories can), you may limit it to release tags.
-5. **crates.io:** sign in, verify your email address under Account Settings, and create an API token that may publish new crates. The first publish of a crate needs a token.
-6. **Know what becomes public.** Publishing puts the source code on PyPI and crates.io, even while the repository is private. PyPI's attestations also record the repository and workflow in a public log. The `Repository` link in the package data leads nowhere for others while the repository is private.
-7. **Approve and create the release.** This is the point of no return. On GitHub, draft a release with a new tag `v<version>` on `main` and publish it. That starts `Wheels`, and its last job uploads to PyPI.
-8. **crates.io:** in a clean checkout of that tag, run `cargo login`, then `cargo publish --locked -p dashing-salesman`. Revoke the token afterwards.
-9. **Check both installs** in an empty folder: `pip install dashing-salesman` in a new environment, and `cargo add dashing-salesman` in a new project, each solving a small example.
-10. **Keep the released wheel** for the quick benchmark (`pip download --no-deps dashing-salesman==<version>`).
+5. **GitHub environment `pypi`:** the first run creates it if it is missing. If your plan lets you configure it (on GitHub Free only public repositories can), you may limit it to release tags.
+6. **crates.io:** sign in, verify your email address under Account Settings, and create an API token that may publish new crates. The first publish of a crate needs a token.
+7. **Know what becomes public.** Publishing puts the source code on PyPI and crates.io, even while the repository is private. PyPI's attestations also record the repository and workflow in a public log. The `Repository` link in the package data leads nowhere for others while the repository is private.
+8. **Approve and create the release.** This is the point of no return. On GitHub, draft a release with a new tag `v<version>` on `main` and publish it. That starts `Wheels`, and its last job, `publish`, uploads to PyPI. Wait for the whole run to pass before the next step. If the tag was wrong, delete the release and the tag and start this step again; if the upload failed because of the PyPI settings, correct them and re-run the failed job.
+9. **crates.io:** in a clean checkout of that tag, run `cargo login`, then `cargo publish --locked -p dashing-salesman`. Revoke the token afterwards.
+10. **Check both installs** in an empty folder: `pip install dashing-salesman` in a new environment, and `cargo add dashing-salesman` in a new project, each solving a small example.
+11. **Keep the released wheel** for the quick benchmark (`pip download --no-deps dashing-salesman==<version>`).
