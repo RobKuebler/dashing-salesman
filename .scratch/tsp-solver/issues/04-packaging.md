@@ -26,3 +26,5 @@ Full findings with sources: branch `research/packaging`, read with `git show res
 - Benchmark the release wheel, installed in a clean environment. Publish from GitHub Actions with PyPI trusted publishing.
 
 Unverified, test first when building: rust-numpy with plain `abi3` (the wheel plan depends on it), Ctrl-C behaviour, borrowing across a released GIL, speed cost of `abi3`, older pip versions accepting `abi3t` wheels.
+
+Superseded in part by ticket 10: matrices are always copied, never borrowed.
