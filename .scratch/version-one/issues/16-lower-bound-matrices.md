@@ -56,3 +56,22 @@ The prototype took 2.5 and 3.6 s for the symmetric ones, and 16 s for C10k.0 as 
 **2026-12-24, clusters far apart.** Bounds of symmetric matrices with 2 to 5 clusters were up to 25% too low, because prices of single cities ran away. The steps of whole clusters overshoot now and then, and for a round or two the tree has up to 208 edges between two clusters instead of 1 or 2. A city where many of these meet got a price that the shrinking steps of all later rounds could not take back. A price now rises as if its city had at most 8 edges. Gaps to a tour from 300 kicks: 201 cities in 3 clusters 11.2 → 1.8%, 600 in 2 clusters 19.1 → 1.9%, 1,001 in 5 clusters 25.4 → 0.9%. Uniform matrices keep their bounds. Asymmetric matrices, also those with service times, have no such limit. With service times, limits from 5 to 8 moved the bounds of clustered ones by anything from 0.8% down to 4.2% up. Without, a limit changed next to nothing (at most 0.03%).
 
 **2026-12-24, decided by the user:** the limit is built in, as a new rule in section 9 of the spec. The running time has not been measured with it. The commands above, under "To measure on an idle machine", cover it.
+
+**2026-12-24, found in review: the limit of 8 edges made other bounds far too low.** If one city is cheap to reach from everywhere, nearly all cities have an edge to it in the first trees, and its price has to rise a lot. With the limit it could not rise fast enough. The new rule lets the number of edges that counts double from tree to tree, and the first tree counts in full, because no cluster has moved before it. Overshooting only lasts a round or two, so it still counts little. Bounds against those without any limit, round trips:
+
+| Symmetric matrix | Limit 8 | New rule |
+|---|---|---|
+| 600 cities, city 0 costs 1, all others 1,000 | -66.9% | 0.0% |
+| 400 uniform cities and a dummy city | -39.9% | 0.0% |
+| 400 cities in 3 clusters and a dummy city | -23.8% | 0.0% |
+| 201 cities in 3 clusters | +9.2% | +10.2% |
+| 600 cities in 2 clusters | +16.8% | +18.0% |
+| 500 cities in 5 clusters | +6.2% | +6.2% |
+| 300 cities in 3 clusters, half the connections missing | +4.9% | +5.6% |
+
+Uniform cities and 10 or 20 clusters are at worst 0.022% lower than without a limit. Doubling from the first tree on, and growing four times instead of twice, were tried too. The first lost up to 2.7% with a dummy city, the second gained slightly less on clusters.
+
+- **Decided by the user on 2026-12-24:** the new rule in section 9 of the spec replaces the one decided above.
+- **Open: cheap cities are still a weak spot,** and were before the limit too. The bound is valid, but can be far too low:
+  - 300 uniform cities and a dummy city: 7.1% gap to a good path (59.1% with the limit of 8). For 200 cities in 5 clusters and a dummy city, the gap is 195%. The path modes do not have this problem.
+  - 3 cities that cost 1 to 201 to reach, and 297 that cost 1,000 to 1,200 from each other: about 62,700, and 30,777 without any limit. Every tour costs at least 294,000.

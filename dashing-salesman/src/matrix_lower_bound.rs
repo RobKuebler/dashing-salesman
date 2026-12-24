@@ -9,7 +9,7 @@ use crate::city_prices::{PriceRounds, SparseGraph, Tree, center};
 use crate::costs::{Costs, Matrix};
 use crate::error::{Error, check_stop};
 use crate::instance::EndpointMode;
-use crate::lower_bound::{Check, PARTS, PartList, Proof, add_all, improved};
+use crate::lower_bound::{CHECKS, Check, PartList, Proof, add_all, improved};
 
 /// How many of the cheapest edges of each city the sparse graph starts with, or how many out of and
 /// into each city.
@@ -18,10 +18,6 @@ const CHEAPEST: usize = 8;
 const TO_OTHER_PARTS: usize = 5;
 /// How many edges the check names per city at most. More would hardly save further checks.
 const MISSING_PER_CITY: usize = 5;
-/// The steps of whole clusters can overshoot, and then hundreds of edges between two clusters may meet
-/// at one city. Without this limit, its price would jump too high to come back in the rounds left. A
-/// lower limit would help such instances slightly more, but change the bounds of all others too.
-const HIGHEST_DEGREE: f64 = 8.0;
 /// The largest relative rounding error at which one price per city still counts as making a matrix
 /// symmetric.
 const SYMMETRY_TOLERANCE: f64 = 1e-12;
@@ -105,11 +101,11 @@ fn prove<const SYMMETRIC: bool>(
     add(&mut graph, pairs);
     let mut rounds = PriceRounds::starting_from(&mut graph, prices);
     if SYMMETRIC {
-        rounds.highest_degree = HIGHEST_DEGREE;
+        rounds.limit_degrees();
     }
     let step = graph.first_step(&rounds.prices, rounds.mean_edge);
     let (_, with_prices) = improved(
-        check, &mut graph, endpoints, rounds, step, PARTS, time_is_up,
+        check, &mut graph, endpoints, rounds, step, CHECKS, time_is_up,
     )?;
     let mut proof = Proof::highest([without_prices, at_first, with_prices], graph);
     proof.bound = proof.bound.max(of_assignment);
