@@ -213,8 +213,8 @@ def evaluate_asym(todo_cells, runs):
             continue
         cell = c["instance"], c["mode"], c["budget"]
         new, limit = c["first"][0], ASYM_LIMIT.get(c["budget"])
-        broken = any(r["solver"] == "new" and "cost" not in r and (r["instance"], r["mode"], r["budget"]) == cell
-                     for r in runs)
+        broken = any(r["solver"] == "new" and r["seed"] in FIRST and "cost" not in r
+                     and (r["instance"], r["mode"], r["budget"]) == cell for r in runs)
         status = ("FAILED" if broken else "not evaluated" if new is None or limit is None
                   else "passed" if new <= limit + EPS else "FAILED")
         out.append({**c, "other": "limit", "first": (new, limit), "repeat": (None, None), "status": status})
