@@ -126,6 +126,7 @@ It needs no tour and gives the same result on every run. Use it to judge how goo
 - It can take longer if the cities lie in clusters far apart. <!-- TODO ticket 15: how much longer -->
 - With a matrix, the time grows with the square of the number of cities, and asymmetric instances take longer. <!-- TODO ticket 16: time and memory at 10,000 cities, symmetric and asymmetric -->
 - **A gap is normal.** Even an optimal tour is typically 0.5 to 0.9% above the bound, on some instances more. If the cities lie along a line or in a long, narrow strip, the bound can be as low as half the optimum, a gap of 100%.
+- **With a matrix, the bound can be far too low** if a few cities are much cheaper to reach than all others.
 
 ### Named heuristics, `swap` and `two_opt`
 
@@ -164,11 +165,11 @@ An empty cell was not measured. `initial_city="all"` builds once per city, so it
 
 ## Cores
 
-For round trips given as coordinates with at least 10,000 cities, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says.
+For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says.
 
-<!-- TODO ticket 14: whether paths given as coordinates use several cores too -->
+<!-- TODO ticket 14: whether paths gain from several cores. If a path mode does not, paths use one core. -->
 
-More cores help modestly. On 100,000 uniform cities with 10 s, 4 cores gave tours about 0.1% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
+More cores help modestly on round trips. On 100,000 uniform cities with 10 s, 4 cores gave tours about 0.1% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
 
 ## Ctrl-C
 
@@ -201,6 +202,7 @@ The methods are the same as in Python. A matrix is one `Vec<f64>`, row by row. E
 ## Known limits
 
 - **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
+- **Asymmetric matrices with clustered cities** can end with a far too long tour or path: a path from one cluster to another, or any trip if each city adds its own cost, such as a service time. <!-- TODO ticket 27: remove or reword this once the choice between the two searches is fixed -->
 - **Matrices with random costs** stayed far above the lower bound in tests of the prototype, when they were large. <!-- TODO no ticket yet: check this with the release -->
 - **No real road matrix** was measured.
 - **Metrics:** only the three above. For any other, pass a matrix.
