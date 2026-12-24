@@ -196,10 +196,52 @@ def test_asymmetric_round_trips_take_longer_if_the_time_is_too_short():
     assert trip.cost == pytest.approx(costs[trip.order, np.roll(trip.order, -1)].sum())
 
 
-@pytest.mark.parametrize(
-    "ends", [{"path": True}, {"path": True, "start": 3}, {"path": True, "start": 3, "end": 0}]
-)
-def test_asymmetric_paths_with_more_than_14_cities_have_to_wait(ends):
-    message = "paths on asymmetric instances with more than 14 cities yet, and there are 15"
-    with pytest.raises(ValueError, match=message):
-        ds.Instance.from_matrix(np.arange(225).reshape(15, 15), **ends).solve(time_budget=1)
+ASYMMETRIC_PATHS = pytest.mark.parametrize("ends", [{}, {"start": 3}, {"start": 3, "end": 0}])
+
+
+@ASYMMETRIC_PATHS
+def test_solves_asymmetric_paths(ends):
+    # From each city, one other is much cheaper to reach. That leads around a circle, in random order.
+    # Entering a city also costs a share of its own. City 0 comes right before city 3, and entering city 3
+    # is the dearest.
+    order = np.random.default_rng(0).permutation(np.arange(1, 200))
+    order = np.roll(order, -np.flatnonzero(order == 3)[0])
+    order = np.append(order, 0)
+    place = np.argsort(order)
+    steps = np.where((place - place[:, None]) % 200 == 1, 1, 10)
+    share = np.random.default_rng(1).integers(0, 10_000, 200)
+    share[3] = 10_000
+    costs = steps + share
+    before = costs.copy()
+    start = time.monotonic()
+    trip = ds.Instance.from_matrix(costs, path=True, **ends).solve(time_budget=1)
+    assert 1 <= time.monotonic() - start < 3
+    assert trip.order.tolist() == order.tolist()
+    assert trip.cost == 199 + share.sum() - share[3]
+    assert np.array_equal(costs, before)
+
+
+@ASYMMETRIC_PATHS
+def test_solves_asymmetric_paths_that_are_nearly_symmetric(ends):
+    # 200 cities in random order on a line. Going back costs 1% more. City 3 is at the beginning and city
+    # 0 at the end.
+    order = np.append(3, np.random.default_rng(0).permutation(np.setdiff1d(np.arange(200), [0, 3])))
+    order = np.append(order, 0)
+    place = np.argsort(order)
+    steps = place - place[:, None]
+    costs = np.where(steps > 0, 100 * steps, -101 * steps)
+    instance = ds.Instance.from_matrix(costs, path=True, **ends)
+    assert not instance.symmetric
+    trip = instance.solve(time_budget=1)
+    assert trip.order.tolist() == order.tolist()
+    assert trip.cost == 199 * 100
+
+
+@ASYMMETRIC_PATHS
+def test_asymmetric_paths_take_longer_if_the_time_is_too_short(ends):
+    costs = np.random.default_rng(0).random((100, 100))
+    trip = ds.Instance.from_matrix(costs, path=True, **ends).solve(time_budget=0)
+    assert sorted(trip.order) == list(range(100))
+    assert trip.order[0] == ends.get("start", trip.order[0])
+    assert trip.order[-1] == ends.get("end", trip.order[-1])
+    assert trip.cost == pytest.approx(costs[trip.order[:-1], trip.order[1:]].sum())

@@ -2,7 +2,7 @@ use std::sync::atomic::AtomicBool;
 use std::thread::available_parallelism;
 use std::time::{Duration, Instant};
 
-use crate::asymmetric::find_round_trip;
+use crate::asymmetric::find_asymmetric_order;
 use crate::costs::{AnyCosts, Coordinates, Rounding, with_costs};
 use crate::dynamic_programming::{MAX_CITIES, best_order};
 use crate::error::{Error, check_stop};
@@ -70,16 +70,7 @@ impl Instance {
             AnyCosts::Rounded(costs) => find_order_along_curve(costs, ends, threads, watch, seed),
             AnyCosts::RoundedUp(costs) => find_order_along_curve(costs, ends, threads, watch, seed),
             AnyCosts::Symmetric(costs) => find_order(costs, ends, threads, watch, seed),
-            AnyCosts::Asymmetric(costs) if ends == EndpointMode::RoundTrip => {
-                find_round_trip(costs, watch, seed)
-            }
-            AnyCosts::Asymmetric(_) => {
-                return Err(Error::Invalid(format!(
-                    "solve cannot handle paths on asymmetric instances with more than \
-                     {MAX_CITIES} cities yet, and there are {}",
-                    self.cities()
-                )));
-            }
+            AnyCosts::Asymmetric(costs) => find_asymmetric_order(costs, ends, watch, seed),
         }?;
         Ok(self.trip(order))
     }

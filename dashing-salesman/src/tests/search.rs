@@ -5,9 +5,12 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use super::cases::{Case, for_each_case};
-use crate::asymmetric::{AveragedArcs, Guide, GuidingPrices, PricedArcs, working_copy};
+use crate::asymmetric::{
+    AveragedArcs, Ends, Guide, GuidingPrices, PricedArcs, add_prices, prices_for_path, working_copy,
+};
 use crate::candidates::Candidates;
-use crate::costs::{AnyCosts, Coordinates, Costs, Priced, Unrounded, with_costs};
+use crate::costs::{AnyCosts, Coordinates, Costs, Matrix, Priced, Unrounded, with_costs};
+use crate::greedy_edge_matching::greedy_edge_matching;
 use crate::path::{Path, with_round_trip};
 use crate::random::Random;
 use crate::search::Search;
@@ -15,6 +18,9 @@ use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Error, Trip};
 
 static GO: AtomicBool = AtomicBool::new(false);
+
+/// How many moves exchanged how many edges.
+type Exchanged = Cell<[usize; 6]>;
 
 fn search(case: &Case, kicks: u64, seed: u64) -> Trip {
     let trip = case
@@ -26,7 +32,7 @@ fn search(case: &Case, kicks: u64, seed: u64) -> Trip {
 }
 
 fn supported(case: &Case) -> bool {
-    case.endpoints == EndpointMode::RoundTrip || (case.symmetric() && case.costs.len() >= 6)
+    case.endpoints == EndpointMode::RoundTrip || case.costs.len() >= 6
 }
 
 fn symmetric_and_supported(case: &Case) -> bool {
@@ -35,6 +41,8 @@ fn symmetric_and_supported(case: &Case) -> bool {
 
 /// Runs the search step by step and compares each one with a full recalculation. `open` turns its
 /// tour into the order that `case` asks for. Rounding errors come from numbers up to `largest`.
+/// Every tour costs `added` more in `costs` than in `case`, without the prices that
+/// [`Costs::cost_without_prices`] leaves out.
 /// Returns the number of route kicks, and adds how many edges each move of the local search exchanged
 /// to `exchanged`.
 fn check_steps<C: Costs>(
@@ -42,8 +50,9 @@ fn check_steps<C: Costs>(
     candidates: &Candidates,
     open: impl Fn(Vec<usize>) -> Vec<usize>,
     largest: f64,
+    added: f64,
     case: &Case,
-    exchanged: &Cell<[usize; 6]>,
+    exchanged: &Exchanged,
 ) -> usize {
     let name = &case.name;
     let round_trip = case.endpoints == EndpointMode::RoundTrip;
@@ -89,7 +98,12 @@ fn check_steps<C: Costs>(
 
     let mut start = case.instance.greedy_edge_matching(&GO).unwrap().order;
     let long_edge = 5.0 * case.cost(&start) / costs.cities() as f64;
-    start.extend(costs.dummy_city());
+    if C::SYMMETRIC {
+        start.extend((costs.real_cities()..costs.cities()).rev());
+    } else {
+        // Without reversals, the matrix of a path can have other cities.
+        start = greedy_edge_matching(costs, EndpointMode::RoundTrip, &GO).unwrap();
+    }
     let assert_long_edges = |search: &Search<C>| {
         let order: Vec<_> = order(search).into_iter().map(|city| city as u32).collect();
         let cost = |a: u32, b: u32| case.costs[a as usize][b as usize];
@@ -159,9 +173,9 @@ fn check_steps<C: Costs>(
             assert!(search.tour().eq(order), "{name}");
         }
         assert_eq!(search.change(), 0.0);
-        // The search measures by real distances, also with prices.
+        // The search leaves out the same prices.
         let kept = search.mean_edge() * costs.cities() as f64;
-        let now = cost(&search);
+        let now = cost(&search) + added;
         let rounding = 1e-11 * now.max(largest);
         assert!((kept - now).abs() <= rounding, "{name}: {kept}, not {now}");
         assert_long_edges(&search);
@@ -181,14 +195,14 @@ fn every_move_kick_and_undo_matches_a_full_recalculation() {
                         costs(&mut Watch::new(Limit::Kicks(0), &GO)).unwrap()
                     };
                     let plain = candidates(&|watch| Candidates::new(tour_costs, watch).unwrap());
-                    let mut count = check_steps(tour_costs, &plain, open, 0.0, case, exchanged);
+                    let mut count = check_steps(tour_costs, &plain, open, 0.0, 0.0, case, exchanged);
                     if tour_costs.coordinates().is_some() {
                         let mut random = Random(2);
                         let prices = (0..tour_costs.cities()).map(|_| 100.0 * random.unit() - 50.0);
                         let priced = Priced::new(tour_costs, prices.collect());
                         let with_prices =
                             candidates(&|watch| Candidates::new(&priced, watch).unwrap());
-                        count += check_steps(&priced, &with_prices, open, 50.0, case, exchanged);
+                        count += check_steps(&priced, &with_prices, open, 50.0, 0.0, case, exchanged);
                     }
                     route_kicks.set(route_kicks.get() + count);
                 })
@@ -212,7 +226,9 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
         let AnyCosts::Asymmetric(matrix) = &case.instance.costs else {
             return;
         };
-        if case.endpoints != EndpointMode::RoundTrip {
+        let ends = Ends::new(matrix, case.endpoints);
+        let matrix = &ends.merged(working_copy(matrix, &ends, Vec::new()));
+        if matrix.cities < 3 {
             return;
         }
         let (first, _) = GuidingPrices::of_assignment(matrix, &GO).unwrap();
@@ -228,7 +244,15 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
             let candidates = Candidates::from_arcs(&prices.cheapest);
             let costs = PricedArcs::new(matrix.clone(), prices.prices, unit, &GO).unwrap();
             let largest = costs.largest();
-            check_steps(&costs, &candidates, |order| order, largest, case, exchanged);
+            check_steps(
+                &costs,
+                &candidates,
+                |order| ends.open_merged(order),
+                largest,
+                0.0,
+                case,
+                exchanged,
+            );
         }
     };
     for_each_case(3..=14, test);
@@ -240,26 +264,49 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
     );
 }
 
-/// The search with reversals knows only the mean of both directions and how much they differ.
+/// The search with reversals knows only the mean of both directions and how much they differ. With
+/// prices, that includes what they add at the ends of a path.
 #[test]
 fn every_move_with_reversals_matches_a_full_recalculation_in_asymmetric_instances() {
+    fn check<const PATH: bool>(case: &Case, original: &Matrix<false>, exchanged: &Exchanged) {
+        let mut random = Random(3);
+        let cities = original.cities;
+        let mut prices = || -> Vec<_> { (0..2 * cities).map(|_| 9.0 * random.unit()).collect() };
+        let (first, second) = (prices(), prices());
+        let nothing = vec![0.0; 2 * cities];
+        let one = Ends::new(original, case.endpoints);
+        let mut variants = vec![(one, &nothing, &nothing), (one, &first, &second)];
+        if case.endpoints == EndpointMode::FreeEnds {
+            variants.push((one.told_apart(), &first, &second));
+        }
+        for (ends, first, second) in variants {
+            let mut matrix = working_copy(original, &ends, Vec::new());
+            let prices = prices_for_path(first, second, &ends);
+            add_prices(&mut matrix, &prices, &GO).unwrap();
+            // Every tour uses each price once. Those of the locked edge are 0.
+            let added = prices.iter().sum();
+            let costs = AveragedArcs::<PATH>::new(matrix, ends, &GO).unwrap();
+            let mut watch = Watch::new(Limit::Kicks(0), &GO);
+            let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
+            let open = |order| ends.open(order);
+            let largest = costs.largest();
+            check_steps(&costs, &candidates, open, largest, added, case, exchanged);
+        }
+    }
     let exchanged = &Cell::new([0; 6]);
     let test = |case: &Case| {
         let AnyCosts::Asymmetric(matrix) = &case.instance.costs else {
             return;
         };
-        if case.endpoints != EndpointMode::RoundTrip {
-            return;
+        if case.endpoints == EndpointMode::RoundTrip {
+            check::<false>(case, matrix, exchanged);
+        } else if (6..300).contains(&case.costs.len()) {
+            check::<true>(case, matrix, exchanged);
         }
-        let costs = AveragedArcs::new(working_copy(matrix, Vec::new()), &GO).unwrap();
-        let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
-        let largest = costs.largest();
-        check_steps(&costs, &candidates, |order| order, largest, case, exchanged);
     };
     for_each_case(4..=14, test);
     // From 128 cities on, there are several blocks of running sums.
-    for cities in [60, 300] {
+    for cities in [60, 150, 300] {
         for_each_case(cities..=cities, test);
     }
     // Moves of 2, 3 and 4 edges.
@@ -289,6 +336,33 @@ fn local_kicks_stay_local_despite_the_dummy_city() {
     }
 }
 
+/// The same with a dummy city for each end.
+#[test]
+fn kicks_stay_local_despite_two_dummy_cities() {
+    let costs = (0..400).flat_map(|a| (0..400).map(move |b| f64::from(i32::abs(a - b))));
+    let line = Matrix {
+        costs: costs.collect(),
+        cities: 400,
+        largest: 399.0,
+    };
+    let ends = Ends::new(&line, EndpointMode::FreeEnds).told_apart();
+    let costs = working_copy(&line, &ends, Vec::new());
+    let costs = AveragedArcs::<true>::new(costs, ends, &GO).unwrap();
+    let mut watch = Watch::new(Limit::Kicks(0), &GO);
+    let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
+    let mut search = Search::new(&costs, &candidates, (0..400).chain([401, 400]).collect());
+    while search.next_in_queue().is_some() {}
+    let mut random = Random(1);
+    for _ in 0..1_000 {
+        search.kick(&mut random);
+        let changed = std::iter::from_fn(|| search.next_in_queue()).filter(|&city| city < 400);
+        let changed: Vec<_> = changed.collect();
+        let (first, last) = (changed.iter().min(), changed.iter().max());
+        assert!(last.unwrap() - first.unwrap() < 200, "{changed:?}");
+        search.undo();
+    }
+}
+
 #[test]
 fn a_fixed_number_of_kicks_gives_the_same_result_twice() {
     for_each_case(60..=60, |case| {
@@ -304,13 +378,14 @@ fn a_fixed_number_of_kicks_gives_the_same_result_twice() {
 /// It is more in every endpoint mode. With `DASHING_SALESMAN_TEST_REPEATS=50`, 11 of 9,000 round
 /// trips missed the optimum, and of 8,100 paths each, 17 with a fixed start and end, 18 with a fixed
 /// start and 26 with free ends. The worst was 2.7% too long. Of 1,500 asymmetric round trips, 2
-/// missed it, by at most 0.9%. Many more kicks would hide a weaker local search.
+/// missed it, by at most 0.9%. Of 648 asymmetric paths with 8 repeats, it was 1, with a fixed start. Many
+/// more kicks would hide a weaker local search.
 #[test]
 fn rarely_misses_the_optimum_of_small_instances() {
     const KICKS: u64 = 20;
     /// Swapping two stretches changes less than a kick in symmetric instances, and takes less time.
     const KICKS_ONE_WAY: u64 = 300;
-    let counts = [const { Cell::new([0; 2]) }; 5];
+    let counts = [const { Cell::new([0; 2]) }; 8];
     for_each_case(1..=14, |case| {
         if !supported(case) {
             return;
@@ -327,13 +402,13 @@ fn rarely_misses_the_optimum_of_small_instances() {
         // The search ignores gains below 1e-7 mean edges, which matters if a tour needs missing
         // connections.
         if case.costs.len() >= 5 {
-            let count = &counts[match case.endpoints {
-                EndpointMode::RoundTrip if !case.symmetric() => 4,
+            let mode = match case.endpoints {
                 EndpointMode::RoundTrip => 0,
                 EndpointMode::FixedStartAndEnd { .. } => 1,
                 EndpointMode::FixedStart { .. } => 2,
                 EndpointMode::FreeEnds => 3,
-            }];
+            };
+            let count = &counts[mode + if case.symmetric() { 0 } else { 4 }];
             let [cases, missed] = count.get();
             let miss = excess > 1e-7 * optimum.cost;
             count.set([cases + 1, missed + usize::from(miss)]);

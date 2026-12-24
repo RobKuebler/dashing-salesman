@@ -34,6 +34,8 @@ impl Instance {
 /// An edge that does not fit never fits again later, because the pieces only grow. So it is enough
 /// to queue the cheapest edge of each city. If it no longer fits when its turn comes, the city's
 /// next one replaces it.
+///
+/// Leaves out dummy cities, if the costs have any.
 pub(crate) fn greedy_edge_matching<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,
@@ -49,7 +51,7 @@ pub(crate) fn greedy_edge_matching_after<C: Costs>(
     first: &[[u32; 2]],
     stop: &AtomicBool,
 ) -> Result<Vec<usize>, Error> {
-    let cities = costs.cities();
+    let cities = costs.real_cities();
     if cities == 1 {
         return Ok(vec![0]);
     }
@@ -145,7 +147,7 @@ impl<C: Costs> Lookups<'_, C> {
         if let Some(tree) = &self.tree {
             return tree.nearest(from, count, None);
         }
-        let mut edges: Vec<_> = (0..self.costs.cities())
+        let mut edges: Vec<_> = (0..self.costs.real_cities())
             .filter(|&to| to != from && pieces.free_side(to, ENTER).is_some())
             .map(|to| (self.costs.cost(from, to), to))
             .collect();
@@ -155,7 +157,10 @@ impl<C: Costs> Lookups<'_, C> {
             edges.truncate(count);
         }
         edges.sort_unstable_by(by_cost);
-        edges.into_iter().map(|(_, to)| to).collect()
+        let mut found: Vec<_> = edges.into_iter().map(|(_, to)| to).collect();
+        // It took over the memory of all edges. Kept for every city, that is more than the matrix.
+        found.shrink_to_fit();
+        found
     }
 }
 

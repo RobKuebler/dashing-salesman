@@ -16,6 +16,7 @@ mod kd_tree;
 mod long_edges;
 mod lower_bound;
 mod measure;
+mod memory;
 mod nearest_city;
 mod one_tree;
 mod pieces;

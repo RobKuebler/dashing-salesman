@@ -1,4 +1,4 @@
-//! Asymmetric round trips too large for dynamic programming. `tests/search.rs` checks the search step
+//! Asymmetric instances too large for dynamic programming. `tests/search.rs` checks the search step
 //! by step.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -6,11 +6,15 @@ use std::thread;
 use std::time::Duration;
 
 use super::cases::{Case, Random, for_each_case};
+use super::memory::most_held;
 use super::tour::random_exchange;
-use crate::asymmetric::{AveragedArcs, Choice, GuidingPrices, PricedArcs, working_copy};
+use crate::asymmetric::{
+    AveragedArcs, Choice, Ends, GuidingPrices, PricedArcs, add_prices, prices_for_path,
+    working_copy,
+};
 use crate::candidates::Candidates;
 use crate::city_prices::SparseGraph;
-use crate::costs::{AnyCosts, Matrix};
+use crate::costs::{AnyCosts, Costs, Matrix};
 use crate::search::Search;
 use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Error, Instance, random};
@@ -69,6 +73,24 @@ fn case(kind: &str, cities: usize, seed: u64) -> Case {
     Case::from_matrix(name, costs, EndpointMode::RoundTrip)
 }
 
+/// The end comes before and after the start, because without reversals, all cities after it get other
+/// numbers.
+const PATHS: [EndpointMode; 5] = [
+    EndpointMode::FixedStartAndEnd { start: 0, end: 5 },
+    EndpointMode::FixedStartAndEnd { start: 5, end: 3 },
+    EndpointMode::FixedStart { start: 0 },
+    EndpointMode::FixedStart { start: 4 },
+    EndpointMode::FreeEnds,
+];
+
+const MODES: [EndpointMode; 4] = [EndpointMode::RoundTrip, PATHS[1], PATHS[3], PATHS[4]];
+
+/// The same costs in another endpoint mode.
+fn with_ends(case: Case, endpoints: EndpointMode) -> Case {
+    let name = format!("{}, {endpoints:?}", case.name);
+    Case::from_matrix(name, case.costs, endpoints)
+}
+
 fn matrix(case: &Case) -> &Matrix<false> {
     let AnyCosts::Asymmetric(matrix) = &case.instance.costs else {
         unreachable!("{} is asymmetric", case.name)
@@ -102,18 +124,46 @@ fn comes_close_to_the_lower_bound() {
     }
 }
 
+/// The same for paths, also with limits about twice the largest gap. If the start and the end lie in
+/// different clusters, nearly any path will do: both bounds are then too close to each other for trying both
+/// searches, and the one without reversals often gets trapped. With few connections, the gaps say little.
+#[test]
+fn paths_come_close_to_the_lower_bound() {
+    for (kind, limit) in KINDS.into_iter().zip([3.5, 0.12, 3.0, 0.02, 1.0]) {
+        for endpoints in PATHS {
+            let case = with_ends(case(kind, 100, 0), endpoints);
+            let trip = case.instance.search(Limit::Kicks(2_000), 1, None, &GO);
+            let trip = trip.unwrap();
+            case.check(&trip);
+            let bound = case.instance.lower_bound(&GO).unwrap();
+            let gap = 100.0 * (trip.cost / bound - 1.0);
+            let trapped = kind == "clusters" && endpoints == PATHS[1];
+            let limit = if trapped { 100.0 } else { limit };
+            assert!(gap < limit, "{}: {gap}%", case.name);
+        }
+    }
+}
+
 /// `rarely_misses_the_optimum_of_small_instances` draws both directions apart from each other, so it
 /// hardly ever gets costs that are nearly symmetric.
 #[test]
 fn rarely_misses_the_optimum_of_nearly_symmetric_instances() {
-    for (kind, kicks) in [
+    let kinds = [
         ("distances with a service time", 20),
         ("nearly symmetric", 300),
-    ] {
+        ("clusters", 300),
+    ];
+    for ((kind, kicks), endpoints) in kinds.into_iter().flat_map(|kind| MODES.map(|m| (kind, m))) {
+        // Twice as often as when this test was written.
+        let limit = if endpoints == EndpointMode::FreeEnds {
+            4
+        } else {
+            2
+        };
         let mut missed = 0;
-        for cities in 5..=14 {
+        for cities in 6..=14 {
             for seed in 0..20 {
-                let case = case(kind, cities, seed);
+                let case = with_ends(case(kind, cities, seed), endpoints);
                 // Up to 14 cities, this is dynamic programming.
                 let optimum = case.instance.solve(Duration::ZERO, 0, None, &GO).unwrap();
                 let trip = case.instance.search(Limit::Kicks(kicks), 1, None, &GO);
@@ -122,40 +172,62 @@ fn rarely_misses_the_optimum_of_nearly_symmetric_instances() {
                 missed += usize::from(excess > 1e-7 * optimum.cost);
             }
         }
-        assert!(missed <= 2, "{kind}: missed {missed} of 200");
+        assert!(
+            missed <= limit,
+            "{kind}, {endpoints:?}: missed {missed} of 180"
+        );
     }
 }
 
 /// If the search expected too little from a move, it would only find worse tours, and nothing else would
-/// fail.
+/// fail. `every_move_with_reversals_matches_a_full_recalculation_in_asymmetric_instances` checks that the
+/// change itself is right.
 #[test]
 fn knows_what_a_reversal_changes_before_making_it() {
     let mut random = Random(1);
-    for cities in [20, 300] {
+    for (cities, endpoints) in [20, 300]
+        .into_iter()
+        .flat_map(|n| MODES.map(|mode| (n, mode)))
+    {
         let case = case("random costs", cities, 0);
-        let costs = AveragedArcs::new(working_copy(matrix(&case), Vec::new()), &GO).unwrap();
+        let ends = Ends::new(matrix(&case), endpoints);
+        let costs = working_copy(matrix(&case), &ends, Vec::new());
+        let costs = AveragedArcs::<true>::new(costs, ends, &GO).unwrap();
+        let cities = costs.cities();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
         let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
-        let mut search = Search::new(&costs, &candidates, (0..cities).collect());
-        // How much the two directions of the tour differ from their mean.
-        let skew = |search: &Search<AveragedArcs>| {
-            let mut order: Vec<_> = search.tour().map(|city| city as usize).collect();
-            let there = case.cost(&order);
-            order.reverse();
-            (there - case.cost(&order)).abs() / 2.0
+        // Joins the last city to the start.
+        let start = costs.locked_edge().map_or(0, |[_, start]| start);
+        let order = (0..cities).map(|city| (start + city) % cities);
+        let mut order: Vec<_> = order.collect();
+        if let Some([last, _]) = costs.locked_edge() {
+            order.retain(|&city| city != last);
+            order.push(last);
+        }
+        let mut search = Search::new(&costs, &candidates, order);
+        // What the tour would cost if both directions cost their mean, and the ends of the locked edge.
+        let look = |search: &Search<_>| {
+            let order: Vec<_> = search.tour().map(|city| city as usize).collect();
+            let next = |place: usize| order[(place + 1) % cities];
+            let mean = |place: usize| costs.cost(order[place], next(place));
+            let locked = (0..cities).find(|&place| costs.is_locked(order[place], next(place)));
+            ((0..cities).map(mean).sum::<f64>(), locked)
         };
         let mut moves = 0;
         while moves < 500 {
             let (exchange, ..) = random_exchange(&mut random, cities);
-            if !exchange.makes_one_tour() {
+            let (mean, locked) = look(&search);
+            let mut cuts = (0..exchange.edges()).map(|edge| exchange.position(edge));
+            if !exchange.makes_one_tour() || cuts.any(|place| Some(place) == locked) {
                 continue;
             }
-            let (before, gain) = (skew(&search), search.gain_from_skews(&exchange));
+            let (change, gain) = (search.change(), search.gain_from_skews(&exchange));
             search.apply(&exchange);
-            let after = skew(&search);
+            let expected = look(&search).0 - mean - gain;
+            let change = search.change() - change;
             assert!(
-                (after - before - gain).abs() < 1e-6,
-                "{exchange:?}: from {before} to {after}, but expected {gain}"
+                (change - expected).abs() < 1e-6,
+                "{endpoints:?}, {exchange:?}: {change}, but expected {expected}"
             );
             moves += 1;
         }
@@ -165,23 +237,105 @@ fn knows_what_a_reversal_changes_before_making_it() {
 /// Which searches a matrix gets.
 #[test]
 fn chooses_the_search_by_the_costs() {
-    let choice = |kind, cities, seed| {
+    let choice = |kind, seed, endpoints| {
+        let case = case(kind, 200, seed);
+        let ends = Ends::new(matrix(&case), endpoints);
+        let changed = ends.merged(working_copy(matrix(&case), &ends, Vec::new()));
         let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-        match Choice::new(matrix(&case(kind, cities, seed)), watch).unwrap() {
-            Choice::Symmetric(_) => "symmetric",
+        match Choice::new(matrix(&case), &changed, watch).unwrap() {
+            Choice::Symmetric { .. } => "symmetric",
             Choice::WithoutReversals(_) => "without reversals",
             Choice::Both(_) => "both",
         }
     };
-    for seed in 0..5 {
-        for (kind, expected) in [
-            ("distances with a service time", "symmetric"),
-            ("nearly symmetric", "both"),
-            ("clusters", "both"),
-            ("random costs", "without reversals"),
-            ("distances with a share per city", "without reversals"),
-        ] {
-            assert_eq!(choice(kind, 200, seed), expected, "{kind}, seed {seed}");
+    for (kind, expected) in [
+        ("distances with a service time", "symmetric"),
+        ("nearly symmetric", "both"),
+        ("clusters", "both"),
+        ("random costs", "without reversals"),
+        ("distances with a share per city", "without reversals"),
+    ] {
+        for seed in 0..5 {
+            let found = choice(kind, seed, EndpointMode::RoundTrip);
+            assert_eq!(found, expected, "{kind}, seed {seed}");
+        }
+        // For paths between clusters, the two bounds are about 7% apart, so it can be either.
+        for endpoints in PATHS.into_iter().filter(|_| kind != "clusters") {
+            assert_eq!(
+                choice(kind, 0, endpoints),
+                expected,
+                "{kind}, {endpoints:?}"
+            );
+        }
+    }
+}
+
+/// A dummy city that looks too dear hides good moves and makes the mean edge larger. In this instance, only
+/// leaving the start costs a lot, and entering it even more. No path pays the second, and all pay the first.
+#[test]
+fn a_dear_start_does_not_make_the_dummy_city_dear() {
+    let mut costs = case("distances with a service time", 60, 0).costs;
+    let start = 4;
+    for (from, row) in costs.iter_mut().enumerate() {
+        for (to, cost) in row.iter_mut().enumerate() {
+            *cost = (from as f64 - to as f64).abs();
+            *cost += if from == start { 1e6 } else { 0.0 } + if to == start { 1e9 } else { 0.0 };
+        }
+    }
+    let case = Case::from_matrix("dear".into(), costs, EndpointMode::FixedStart { start });
+    let ends = Ends::new(matrix(&case), case.endpoints);
+    let mut watch = Watch::new(Limit::Kicks(0), &GO);
+    let choice = Choice::new(matrix(&case), matrix(&case), &mut watch).unwrap();
+    let Choice::Symmetric { prices, equalizing } = choice else {
+        panic!("one price per city makes the matrix symmetric");
+    };
+    let mut priced = working_copy(matrix(&case), &ends, Vec::new());
+    let prices = prices_for_path(&prices, &equalizing, &ends);
+    add_prices(&mut priced, &prices, &GO).unwrap();
+    let costs = AveragedArcs::<true>::new(priced, ends, &GO).unwrap();
+    let to_dummy = (0..60)
+        .filter(|&city| city != start)
+        .map(|city| costs.cost(city, 60));
+    let cheapest = to_dummy.fold(f64::INFINITY, f64::min);
+    assert!(cheapest.abs() < 1e-3, "{cheapest}");
+    // Otherwise the search would ignore gains that matter.
+    assert!(costs.largest() < 1e7, "{}", costs.largest());
+}
+
+/// Whatever the user enters for arcs that no path can use, the result stays the same. The exception, which
+/// is not tested here: they can hide that one price per city makes the matrix symmetric.
+#[test]
+fn arcs_into_the_start_and_out_of_the_end_do_not_matter() {
+    for kind in ["nearly symmetric", "random costs"] {
+        for endpoints in PATHS {
+            let (start, end) = match endpoints {
+                EndpointMode::FixedStartAndEnd { start, end } => (start, Some(end)),
+                EndpointMode::FixedStart { start } => (start, None),
+                _ => continue,
+            };
+            let path = |unused: f64| {
+                let mut costs = case(kind, 60, 0).costs;
+                for (from, row) in costs.iter_mut().enumerate() {
+                    if from != start {
+                        row[start] = unused;
+                    }
+                    if Some(from) == end {
+                        row.fill(unused);
+                    }
+                }
+                if let Some(end) = end {
+                    costs[start][end] = unused;
+                }
+                let case = Case::from_matrix(kind.into(), costs, endpoints);
+                let trip = case.instance.search(Limit::Kicks(200), 1, None, &GO);
+                let trip = trip.unwrap();
+                case.check(&trip);
+                trip
+            };
+            let expected = path(500.0);
+            for unused in [0.0, 1e9, f64::MAX / 60.001] {
+                assert_eq!(path(unused), expected, "{kind}, {endpoints:?}, {unused}");
+            }
         }
     }
 }
@@ -209,29 +363,57 @@ fn service_times_do_not_make_the_tour_longer() {
     }
 }
 
-/// Between them, the searches rewrite the same memory. It has room for a dummy city.
+/// Between them, the searches rewrite the same memory. It has room for two dummy cities.
 #[test]
 fn all_searches_share_one_matrix() {
     let case = case("nearly symmetric", 100, 0);
     let original = matrix(&case);
     let bits = |costs: &[f64]| -> Vec<_> { costs.iter().map(|cost| cost.to_bits()).collect() };
-    let first = working_copy(original, Vec::new());
-    assert!(first.costs.capacity() >= 101 * 101);
-    let place = first.costs.as_ptr();
-    let prices = (0..200).map(f64::from).collect();
-    let priced = PricedArcs::new(first, prices, 1.0, &GO).unwrap();
-    let second = working_copy(original, priced.into_memory());
-    let averaged = AveragedArcs::new(second, &GO).unwrap();
-    let last = working_copy(original, averaged.into_memory());
-    assert_eq!(last.costs.as_ptr(), place);
-    assert!(bits(&last.costs) == bits(&original.costs));
+    for endpoints in MODES {
+        let ends = Ends::new(original, endpoints);
+        let first = working_copy(original, &ends, Vec::new());
+        assert!(first.costs.capacity() >= 102 * 102);
+        let place = first.costs.as_ptr();
+        let first = ends.merged(first);
+        let expected = bits(&first.costs);
+        let prices = (0..2 * first.cities).map(|price| price as f64).collect();
+        let priced = PricedArcs::new(first, prices, 1.0, &GO).unwrap();
+        let second = working_copy(original, &ends, priced.into_memory());
+        let averaged = AveragedArcs::<true>::new(second, ends, &GO).unwrap();
+        let last = ends.merged(working_copy(original, &ends, averaged.into_memory()));
+        assert_eq!(last.costs.as_ptr(), place, "{endpoints:?}");
+        assert!(bits(&last.costs) == expected, "{endpoints:?}");
+    }
+}
+
+/// In the whole search, on top of the one of the instance. The rest needs little.
+#[test]
+fn the_search_holds_one_matrix() {
+    for (kind, endpoints) in [
+        "distances with a service time",
+        "nearly symmetric",
+        "random costs",
+    ]
+    .into_iter()
+    .flat_map(|kind| MODES.map(|mode| (kind, mode)))
+    {
+        let case = with_ends(case(kind, 300, 0), endpoints);
+        let most = most_held(|| {
+            let trip = case.instance.search(Limit::Kicks(20), 1, None, &GO);
+            case.check(&trip.unwrap());
+        });
+        let matrices = most as f64 / (8.0 * 300.0 * 300.0);
+        assert!((1.0..1.7).contains(&matrices), "{}: {matrices}", case.name);
+    }
 }
 
 #[test]
 fn trying_both_searches_with_fixed_kicks_gives_the_same_result_twice() {
-    let case = case("nearly symmetric", 100, 0);
-    let search = || case.instance.search(Limit::Kicks(200), 3, None, &GO);
-    assert_eq!(search(), search());
+    for endpoints in MODES {
+        let case = with_ends(case("nearly symmetric", 100, 0), endpoints);
+        let search = || case.instance.search(Limit::Kicks(200), 3, None, &GO);
+        assert_eq!(search(), search());
+    }
 }
 
 /// The value of the 1-tree over all arcs.
@@ -281,9 +463,11 @@ fn price_rounds_never_make_the_prices_worse() {
 #[test]
 fn finishes_the_setup_if_there_is_no_time() {
     for kind in KINDS {
-        let case = case(kind, 100, 0);
-        for budget in [0, 1, 10].map(Duration::from_millis) {
-            case.check(&case.instance.solve(budget, 0, None, &GO).unwrap());
+        for endpoints in MODES {
+            let case = with_ends(case(kind, 100, 0), endpoints);
+            for budget in [0, 1, 10].map(Duration::from_millis) {
+                case.check(&case.instance.solve(budget, 0, None, &GO).unwrap());
+            }
         }
     }
 }
@@ -367,13 +551,11 @@ fn copes_with_the_largest_costs() {
     let with_shares = (0..400).map(|arc| pair(arc) + largest / 200.0 * (arc % 20) as f64);
     for costs in [few, many, nearly_symmetric, with_shares.collect()] {
         let costs: Vec<_> = costs.chunks(20).map(|row| row.to_vec()).collect();
-        let case = Case::from_matrix("large".into(), costs, EndpointMode::RoundTrip);
-        case.check(
-            &case
-                .instance
-                .search(Limit::Kicks(100), 0, None, &GO)
-                .unwrap(),
-        );
+        for endpoints in MODES {
+            let case = Case::from_matrix(format!("{endpoints:?}"), costs.clone(), endpoints);
+            let trip = case.instance.search(Limit::Kicks(100), 0, None, &GO);
+            case.check(&trip.unwrap());
+        }
     }
 }
 
@@ -389,5 +571,28 @@ fn stops_during_setup_and_search() {
             search.join().unwrap()
         });
         assert_eq!(result, Err(Error::Stopped));
+    }
+}
+
+/// Every kind of search has to notice it. Otherwise this test would never end.
+#[test]
+fn stops_every_search_for_paths() {
+    for (kind, endpoints) in [
+        "distances with a service time",
+        "nearly symmetric",
+        "random costs",
+    ]
+    .into_iter()
+    .flat_map(|kind| PATHS.map(|mode| (kind, mode)))
+    {
+        let case = with_ends(case(kind, 100, 0), endpoints);
+        let stop = AtomicBool::new(false);
+        let result = thread::scope(|scope| {
+            let search = scope.spawn(|| case.instance.solve(Duration::MAX, 0, None, &stop));
+            thread::sleep(Duration::from_millis(300));
+            stop.store(true, Ordering::Relaxed);
+            search.join().unwrap()
+        });
+        assert_eq!(result, Err(Error::Stopped), "{}", case.name);
     }
 }
