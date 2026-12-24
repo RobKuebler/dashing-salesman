@@ -13,7 +13,8 @@ impl Instance {
     /// Builds a tour or path by repeatedly inserting the city that makes it grow least, at the
     /// position where it does so.
     ///
-    /// `initial_city` is where building begins. Returns the trip. Setting `stop` from another thread ends the call.
+    /// `initial_city` is where building begins. Returns the trip. Setting `stop` from another
+    /// thread ends the call.
     ///
     /// # Errors
     ///
@@ -35,7 +36,8 @@ impl Instance {
     /// the lowest number. While there are fewer than `k` positions, it takes the cheapest
     /// insertion.
     ///
-    /// `k` is at least 2, and `initial_city` is where building begins. Returns the trip. Setting `stop` from another thread ends the call.
+    /// `k` is at least 2, and `initial_city` is where building begins. Returns the trip. Setting
+    /// `stop` from another thread ends the call.
     ///
     /// # Errors
     ///

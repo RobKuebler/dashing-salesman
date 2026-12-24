@@ -23,7 +23,7 @@
 
 The README and docstrings describe the finished version one. Until tickets 19 and 22 are merged, asymmetric paths above 14 cities and `solve_exact` on asymmetric instances and paths still raise errors. No example needs them.
 
-**What is missing.** Each place in the README has a marker: `grep -n "TODO ticket" README.md`.
+**What is missing.** Each place in the README has a marker: `grep -n "TODO" README.md`.
 
 | Number or statement | From ticket |
 |---|---|
@@ -35,8 +35,9 @@ The README and docstrings describe the finished version one. Until tickets 19 an
 | Exact solve: sizes usually proven within 10 s, and the exceptions (the spec's "150, 80, often 100" and pr76, p43 are the prototype's) | 23 |
 | Whether paths use several cores | 14 |
 | `lower_bound` time and memory with a matrix of 10,000 cities | 16 |
+| Whether matrices with random costs still stay far above the bound | none yet (marked `TODO no ticket yet`) |
 | `lower_bound`: how much longer for clusters far apart | 15 (open point in its comments) |
 
-In the sources, which have no markers, these need the same update: `solve`'s docstring on threads for paths (ticket 14, Rust and Python), and `lower_bound`'s docstrings on matrices (ticket 16) and on "twice as long" (ticket 15, not measured in version one).
+In the sources, which have no markers, these need the same update: `solve`'s docstring on threads for paths (ticket 14, Rust and Python), and `lower_bound`'s docstrings on matrices (ticket 16) and on clusters far apart (ticket 15). What the README says about rivals and random costs rests on prototype tests until ticket 12, and for random costs a ticket still to be named, check it.
 
 **The other open boxes:** "Every point in section 12", "benchmark numbers" and the statement about cores wait for the numbers above. The package pages need `cargo package` and the PyPI upload of ticket 26 to be seen. Rough times for the named heuristics come from tickets 04, 05 and 06: coordinates only, and not every size.

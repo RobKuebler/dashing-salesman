@@ -327,7 +327,7 @@ mod python {
             Ok(Trip::new(py, trip))
         }
 
-        /// Looks for an optimal tour and a proof that no cheaper one exists. If time_budget, in
+        /// Looks for an optimal tour or path and a proof that no cheaper one exists. If time_budget, in
         /// seconds, runs out before that, it returns the best tour so far, a lower bound and the gap
         /// between them. If the time is too short to build any tour and to compare all pairs of
         /// cities once, it takes longer.
@@ -361,7 +361,7 @@ mod python {
         /// gives the same result.
         ///
         /// It takes about 6 seconds per 100,000 cities given as coordinates, and about 90 seconds
-        /// and 0.5 GB of memory for 1 million. It can take twice as long if they lie in clusters far
+        /// and 0.5 GB of memory for 1 million. It can take longer if they lie in clusters far
         /// apart. For a matrix, the time grows with the square of the number of cities, and
         /// asymmetric instances take longer. Even an optimal tour is typically 0.5 to 0.9% above the
         /// lower bound, on some instances more. If the cities lie along a line or in a long, narrow
@@ -498,7 +498,7 @@ mod python {
         }
     }
 
-    /// The best tour that an exact solve found, and what it could prove about it.
+    /// The best tour or path that an exact solve found, and what it could prove about it.
     #[pyclass(frozen, module = "dashing_salesman")]
     struct ExactTrip {
         /// The cities as they are visited, without the first city repeated at the end.
@@ -507,14 +507,14 @@ mod python {
         /// The sum of the costs along order, including the way back in a round trip.
         #[pyo3(get)]
         cost: f64,
-        /// A cost that no tour of the instance can beat.
+        /// A cost that no tour or path of the instance can beat.
         #[pyo3(get)]
         lower_bound: f64,
         /// How far cost is above lower_bound, as a percentage of lower_bound. Infinite if only
         /// lower_bound is 0.
         #[pyo3(get)]
         gap_percent: f64,
-        /// Whether it is proven that no cheaper tour exists. With fractional costs, or if a tour costs
+        /// Whether it is proven that no cheaper one exists. With fractional costs, or if a tour costs
         /// 2**53 or more, it means that none is cheaper by more than one billionth of cost.
         #[pyo3(get)]
         proven_optimal: bool,

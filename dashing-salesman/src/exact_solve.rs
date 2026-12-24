@@ -17,20 +17,20 @@ const CITIES_FOR_LONG_START: usize = 100;
 /// How long it takes for fewer cities.
 const SHORT_START: Duration = Duration::from_millis(25);
 
-/// The result of an exact solve: the best tour it found, and what it could prove about it.
+/// The result of an exact solve: the best tour or path it found, and what it could prove about it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExactTrip {
     /// The cities as they are visited, in the same form as in [`Trip::order`].
     pub order: Vec<usize>,
     /// The sum of the costs along `order`, including the way back in a round trip.
     pub cost: f64,
-    /// A cost that no tour of the instance can beat. Equals `cost` if that is proven optimal and all
+    /// A cost that no tour or path of the instance can beat. Equals `cost` if that is proven optimal and all
     /// costs are whole numbers.
     pub lower_bound: f64,
     /// How far `cost` is above `lower_bound`, as a percentage of `lower_bound`. Infinite if only
     /// `lower_bound` is 0.
     pub gap_percent: f64,
-    /// Whether it is proven that no cheaper tour exists. With fractional costs, or if a tour costs
+    /// Whether it is proven that no cheaper one exists. With fractional costs, or if a tour costs
     /// 2^53 or more, it means that none is cheaper by more than one billionth of `cost`.
     pub proven_optimal: bool,
 }
@@ -54,7 +54,7 @@ impl ExactTrip {
 }
 
 impl Instance {
-    /// Looks for an optimal tour and a proof that no cheaper one exists. If `time_budget` runs out
+    /// Looks for an optimal tour or path and a proof that no cheaper one exists. If `time_budget` runs out
     /// before that, it returns the best tour so far, a lower bound and the gap between them. If the
     /// time is too short to build any tour and to compare all pairs of cities once, it takes longer.
     ///

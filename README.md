@@ -76,7 +76,7 @@ ds.Instance.from_coordinates(xy, path=True)                  # both ends free
 | Method | What you get |
 |---|---|
 | `solve(time_budget, seed=0, threads=None)` | a very good tour or path, without a proof. **Use this one.** |
-| `solve_exact(time_budget=None)` | a tour with a lower bound, and often a proof that it is optimal |
+| `solve_exact(time_budget=None)` | a tour or path with a lower bound, and often a proof that it is optimal |
 | `lower_bound()` | a cost that no tour or path can beat |
 | `nearest_city`, `cheapest_insertion`, `regret_insertion`, `greedy_edge_matching` | a tour or path built by one simple rule |
 | `swap`, `two_opt` | a better version of an order you pass |
@@ -87,7 +87,7 @@ A round trip begins at city 0. On symmetric instances it goes to the lower-numbe
 
 ### `solve`
 
-The default heuristic. It is tuned for 5,000 to 100,000 cities given as coordinates and works to about 1 million, without a speed target there. It takes matrices up to any size that fits in memory, and is tuned for up to 10,000 cities.
+The default heuristic solve. It is tuned for 5,000 to 100,000 cities given as coordinates and works to about 1 million, without a speed target there. It takes matrices up to any size that fits in memory, and is tuned for up to 10,000 cities.
 
 `seed` does not promise identical results, because the search depends on the clock.
 
@@ -120,7 +120,7 @@ bound = instance.lower_bound()
 print(100 * (result.cost - bound) / bound)  # the gap in percent
 ```
 
-It needs no tour and gives the same result on every run. Use it to judge how good a tour of a large instance is.
+It needs no tour and gives the same result on every run. Use it to judge how good a tour or path of a large instance is.
 
 - **Time and memory** for coordinates, one core of a laptop (Intel i5-10300H): about 6 seconds per 100,000 cities. At 1 million cities, 76 to 93 seconds and 0.45 GB.
 - It can take longer if the cities lie in clusters far apart. <!-- TODO ticket 15: how much longer -->
@@ -141,9 +141,9 @@ They are here for teaching and comparing. For good tours, use `solve`.
 | `two_opt` | reverse a stretch until no reversal helps |
 
 ```python
-start = instance.nearest_city(initial_city="all")  # try every initial city, keep the best
-better = instance.two_opt(start.order, move="best")  # or move="first"
-print(start.cost, better.cost)
+first_trip = instance.nearest_city(initial_city="all")  # try every initial city, keep the best
+better = instance.two_opt(first_trip.order, move="best")  # or move="first"
+print(first_trip.cost, better.cost)
 ```
 
 Rough times on uniform coordinates, one core of a laptop (Intel i5-10300H):
@@ -164,7 +164,7 @@ An empty cell was not measured. `initial_city="all"` builds once per city, so it
 
 ## Cores
 
-`solve` uses all physical cores by default, but **only for round trips given as coordinates with at least 10,000 cities**, and at most one core per 1,000 cities. Everything else runs on one core, whatever `threads` says. That includes all matrices, smaller instances, and every other method.
+For round trips given as coordinates with at least 10,000 cities, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says.
 
 <!-- TODO ticket 14: whether paths given as coordinates use several cores too -->
 
@@ -172,7 +172,7 @@ More cores help modestly. On 100,000 uniform cities with 10 s, 4 cores gave tour
 
 ## Ctrl-C
 
-Every method can be stopped with Ctrl-C and then raises `KeyboardInterrupt`. The tour found so far is lost. This only works from Python's main thread.
+Every method that searches can be stopped with Ctrl-C and then raises `KeyboardInterrupt`. The best tour or path found so far is lost. This only works from Python's main thread.
 
 ## Rust
 
@@ -195,13 +195,13 @@ The methods are the same as in Python. A matrix is one `Vec<f64>`, row by row. E
 
 - **[LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/)** finds shorter tours if it gets enough time.
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
-- **linkern**, from Concorde, is ahead of `solve` on pla85900, a circuit board instance with 85,900 cities. <!-- TODO ticket 12: by how much at 10 and 60 s -->
-- **[fast-tsp](https://pypi.org/project/fast-tsp/)** is ahead on xmc10150, an integrated circuit instance with 10,150 cities. <!-- TODO ticket 12: by how much at 1, 10 and 60 s -->
+- **linkern**, from Concorde, was ahead of a prototype of `solve` on pla85900, a circuit board instance with 85,900 cities. <!-- TODO ticket 12: whether the release still trails, and by how much at 10 and 60 s -->
+- **[fast-tsp](https://pypi.org/project/fast-tsp/)** was ahead of the prototype on xmc10150, an integrated circuit instance with 10,150 cities. <!-- TODO ticket 12: whether the release still trails, and by how much at 1, 10 and 60 s -->
 
 ## Known limits
 
-- **Clustered cities** can trap the search in a wrong route between the clusters, most of all with a fixed start. Nearly every seed then gives the same, somewhat longer result.
-- **Matrices with random costs** stay far above the lower bound when they are large.
+- **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
+- **Matrices with random costs** stayed far above the lower bound in tests of the prototype, when they were large. <!-- TODO no ticket yet: check this with the release -->
 - **No real road matrix** was measured.
 - **Metrics:** only the three above. For any other, pass a matrix.
 - **Not there:** time windows, several vehicles, passing a tour to `solve`, progress callbacks and city labels.

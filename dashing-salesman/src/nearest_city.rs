@@ -10,7 +10,8 @@ impl Instance {
     /// Builds a tour or path by going to the nearest unvisited city, the lowest-numbered one
     /// among equals. A fixed end comes last.
     ///
-    /// `initial_city` is where building begins. Returns the trip. Setting `stop` from another thread ends the call.
+    /// `initial_city` is where building begins. Returns the trip. Setting `stop` from another
+    /// thread ends the call.
     ///
     /// # Errors
     ///

@@ -26,7 +26,8 @@ impl Instance {
     /// Exchanges two cities of `order` until no exchange helps. Fixed cities never move.
     ///
     /// `order` holds every city exactly once and fits the fixed ends. `rule` says which improving
-    /// exchange to take in each step. Returns the improved trip. Setting `stop` from another thread ends the call.
+    /// exchange to take in each step. Returns the improved trip. Setting `stop` from another thread
+    /// ends the call.
     ///
     /// # Errors
     ///
@@ -39,7 +40,8 @@ impl Instance {
     /// Reverses a stretch of `order` until no reversal helps. Fixed cities never move.
     ///
     /// `order` holds every city exactly once and fits the fixed ends. `rule` says which improving
-    /// reversal to take in each step. Returns the improved trip. Setting `stop` from another thread ends the call.
+    /// reversal to take in each step. Returns the improved trip. Setting `stop` from another thread
+    /// ends the call.
     ///
     /// # Errors
     ///
