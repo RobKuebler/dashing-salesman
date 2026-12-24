@@ -3,12 +3,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
+use super::assignment::cheapest_by_brute_force;
 use super::cases::{Random, for_each_case};
 use crate::city_prices::{SparseGraph, Tree};
-use crate::costs::{AnyCosts, Coordinates, Costs, Rounding};
+use crate::costs::{AnyCosts, Coordinates, Costs, Matrix, Rounding};
 use crate::kd_tree::KdTree;
 use crate::lower_bound::{Check, NearCheck};
-use crate::matrix_lower_bound::RowCheck;
+use crate::matrix_lower_bound::{RowCheck, equalizing_prices};
 use crate::watch::Limit;
 use crate::{EndpointMode, Error, Instance, Metric};
 
@@ -66,6 +67,86 @@ fn never_above_the_optimum_with_extreme_coordinates() {
                 }
             }
         }
+    }
+}
+
+/// A matrix with a cost for each pair of different cities.
+fn matrix(cities: usize, mut cost: impl FnMut(usize, usize) -> f64) -> Vec<f64> {
+    let pairs = (0..cities).flat_map(|from| (0..cities).map(move |to| (from, to)));
+    let cost = pairs.map(|(from, to)| if from == to { f64::NAN } else { cost(from, to) });
+    cost.collect()
+}
+
+#[test]
+fn never_above_the_optimum_with_extreme_matrices() {
+    for cities in 1..=9 {
+        let mut random = Random(cities as u64);
+        let xy = random_places(cities, 0);
+        let distance = |a: usize, b: usize| f64::hypot(xy[a][0] - xy[b][0], xy[a][1] - xy[b][1]);
+        let service: Vec<_> = (0..cities).map(|_| random.up_to(1e7)).collect();
+        let largest = 0.999 * f64::MAX / cities as f64;
+        let mut check = |kind: &str, cost: &dyn Fn(&mut Random, usize, usize) -> f64| {
+            let costs = matrix(cities, |from, to| cost(&mut random, from, to));
+            let mirrored = matrix(cities, |a, b| costs[a.min(b) * cities + a.max(b)]);
+            for costs in [costs, mirrored] {
+                let mut all_ends = vec![EndpointMode::RoundTrip, EndpointMode::FreeEnds];
+                if cities > 1 {
+                    all_ends.push(EndpointMode::FixedStartAndEnd { start: 1, end: 0 });
+                    all_ends.push(EndpointMode::FixedStart { start: 1 });
+                }
+                for endpoints in all_ends {
+                    let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
+                    checked_bound(&instance, &format!("{kind}, {endpoints:?}, {costs:?}"));
+                }
+            }
+        };
+        check("all equal", &|_, _, _| 0.1);
+        check("all zero", &|_, _, _| 0.0);
+        check("all as large as allowed", &|_, _, _| largest);
+        check("up to the largest", &|random, _, _| random.up_to(largest));
+        check("tiny", &|random, _, _| random.up_to(1e-310));
+        check("of very different sizes", &|random, _, _| {
+            10f64.powf(random.up_to(40.0) - 20.0)
+        });
+        check("whole beyond 2^53", &|random, _, _| {
+            random.up_to(1e18).round()
+        });
+        check("whole, close to 2^53", &|random, _, _| {
+            random.up_to(2e15).round()
+        });
+        check("mostly missing", &|random, _, _| {
+            if random.whole(3) > 0.0 {
+                1e9
+            } else {
+                random.up_to(1.0)
+            }
+        });
+        check("missing at 1e15", &|random, _, _| {
+            if random.whole(3) > 0.0 {
+                1e15
+            } else {
+                random.up_to(1.0)
+            }
+        });
+        check(
+            "nothing into city 0, nothing out of city 1",
+            &|random, from, to| {
+                if to == 0 || from == 1 {
+                    1e9
+                } else {
+                    random.up_to(100.0)
+                }
+            },
+        );
+        check("symmetric with service times", &|_, from, to| {
+            distance(from, to) + service[from]
+        });
+        check("almost symmetric", &|random, from, to| {
+            distance(from, to) * (1.0 + random.up_to(1e-11))
+        });
+        check("nearly symmetric", &|random, from, to| {
+            distance(from, to) + random.up_to(1.0)
+        });
     }
 }
 
@@ -385,17 +466,222 @@ fn is_close_to_good_tours() {
     }
 }
 
+/// In clusters, all of the cheapest edges stay within one. What every tour pays at a city must not
+/// matter either, no matter how much more it is than the rest.
+#[test]
+fn bounds_of_matrices_are_close_to_good_tours() {
+    for (cities, clusters) in [(300, 0), (400, 10)] {
+        let xy = random_places(cities, clusters);
+        let costs = matrix(cities, |a, b| {
+            f64::hypot(xy[a][0] - xy[b][0], xy[a][1] - xy[b][1])
+        });
+        let mut random = Random(1);
+        let service: Vec<_> = (0..cities).map(|_| random.up_to(1e6)).collect();
+        let with_service = matrix(cities, |a, b| costs[a * cities + b] + service[a]);
+        let path = EndpointMode::FixedStart { start: 7 };
+        for (costs, paid, endpoints) in [
+            (&costs, 0.0, path),
+            (&costs, 0.0, EndpointMode::RoundTrip),
+            (&with_service, service.iter().sum(), EndpointMode::RoundTrip),
+        ] {
+            let instance = Instance::from_coordinates(xy.clone(), Metric::Euclidean, endpoints);
+            let instance = instance.unwrap();
+            let trip = instance
+                .search(Limit::Kicks(1_000), 1, Some(1), &GO)
+                .unwrap();
+            let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
+            let bound = instance.lower_bound(&GO).unwrap() - paid;
+            let gap = 100.0 * (trip.cost / bound - 1.0);
+            let name = format!("{cities}, {clusters}, {endpoints:?}, service {paid}");
+            assert!((0.0..3.0).contains(&gap), "{name}: {gap}%");
+        }
+    }
+}
+
+/// The cost of a cheapest spanning tree, which any trip contains, by Prim's method.
+fn cheapest_tree_directly(costs: &[Vec<f64>]) -> f64 {
+    let mut left: Vec<_> = (1..costs.len()).map(|city| (f64::INFINITY, city)).collect();
+    let (mut last, mut total) = (0, 0.0);
+    while !left.is_empty() {
+        for (cheapest, city) in &mut left {
+            *cheapest = cheapest.min(costs[last][*city]).min(costs[*city][last]);
+        }
+        let next = (0..left.len()).min_by(|&a, &b| left[a].0.total_cmp(&left[b].0));
+        let (cost, city) = left.swap_remove(next.unwrap());
+        total += cost;
+        last = city;
+    }
+    total
+}
+
+#[test]
+fn never_below_the_assignment() {
+    for_each_case(3..=7, |case| {
+        if case.endpoints != EndpointMode::RoundTrip || case.symmetric() {
+            return;
+        }
+        let bound = case.instance.lower_bound(&GO).unwrap();
+        let cities = case.costs.len();
+        let costs = matrix(cities, |from, to| case.costs[from][to]);
+        let assignment = cheapest_by_brute_force(&costs, cities);
+        assert!(
+            bound >= (1.0 - 1e-12) * assignment,
+            "{}: {bound} < {assignment}",
+            case.name
+        );
+    });
+}
+
+/// Prices that turn out bad must not make the bound worse than having none.
+#[test]
+fn never_below_a_tree_without_prices() {
+    let check = |instance: &Instance, costs: &[Vec<f64>], name: &str| {
+        let bound = instance.lower_bound(&GO).unwrap();
+        let tree = cheapest_tree_directly(costs);
+        assert!(bound >= (1.0 - 1e-12) * tree, "{name}: {bound} < {tree}");
+    };
+    for_each_case(3..=9, |case| {
+        check(&case.instance, &case.costs, &case.name);
+    });
+    // Every city hangs on city 0 alone, so taking out what each city has to pay costs this one most.
+    for cities in [10, 50] {
+        for symmetric in [true, false] {
+            let mut random = Random(cities as u64);
+            let costs = matrix(cities, |a, b| {
+                let extra = if symmetric { 0.0 } else { random.whole(3) };
+                extra + if a == 0 || b == 0 { 100.0 } else { 150.0 }
+            });
+            let rows: Vec<_> = costs.chunks(cities).map(|row| row.to_vec()).collect();
+            for endpoints in [EndpointMode::RoundTrip, EndpointMode::FreeEnds] {
+                let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
+                let name = format!("hub, {cities} cities, {symmetric}, {endpoints:?}");
+                check(&instance, &rows, &name);
+            }
+        }
+    }
+}
+
+/// Missing connections must neither get into the bound nor into its margin, if a trip can do without.
+#[test]
+fn missing_connections_do_not_spoil_the_bound() {
+    const CITIES: usize = 300;
+    for symmetric in [true, false] {
+        for whole in [true, false] {
+            let mut random = Random(9);
+            let steps: Vec<_> = (0..CITIES).map(|_| random.up_to(100.0)).collect();
+            let steps = steps
+                .iter()
+                .map(|cost| if whole { cost.ceil() } else { *cost });
+            let steps: Vec<_> = steps.collect();
+            // Only the way around is left.
+            let costs = matrix(CITIES, |from, to| {
+                if to == (from + 1) % CITIES {
+                    steps[from]
+                } else if symmetric && from == (to + 1) % CITIES {
+                    steps[to]
+                } else {
+                    1e9
+                }
+            });
+            for (endpoints, count) in [
+                (EndpointMode::RoundTrip, CITIES),
+                (EndpointMode::FixedStart { start: 0 }, CITIES - 1),
+            ] {
+                let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
+                let bound = instance.lower_bound(&GO).unwrap();
+                let optimum = steps[..count].iter().sum::<f64>();
+                let name = format!("{symmetric}, {whole}, {endpoints:?}: {bound} of {optimum}");
+                assert!(
+                    bound <= optimum && bound >= 0.999_999_999 * optimum,
+                    "{name}"
+                );
+                assert!(!whole || bound == optimum, "{name}");
+            }
+        }
+    }
+}
+
+/// On such costs, the assignment alone is far too low, and so is a tree without prices.
+#[test]
+fn asymmetric_bounds_are_close_to_the_optimum() {
+    let mut gaps = Vec::new();
+    for seed in 0..20 {
+        let mut random = Random(seed);
+        let xy = random_places(12, 0);
+        let costs = matrix(12, |a, b| {
+            let distance = f64::hypot(xy[a][0] - xy[b][0], xy[a][1] - xy[b][1]);
+            distance * (1.0 + random.up_to(0.3))
+        });
+        for endpoints in [
+            EndpointMode::RoundTrip,
+            EndpointMode::FixedStartAndEnd { start: 1, end: 0 },
+            EndpointMode::FixedStart { start: 1 },
+            EndpointMode::FreeEnds,
+        ] {
+            let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
+            let bound = checked_bound(&instance, "distances with a random surcharge");
+            let optimum = instance.solve(Duration::ZERO, 0, None, &GO).unwrap().cost;
+            gaps.push(100.0 * (optimum / bound - 1.0));
+        }
+    }
+    let mean = gaps.iter().sum::<f64>() / gaps.len() as f64;
+    assert!(mean < 2.0, "{mean}%");
+}
+
+#[test]
+fn finds_prices_that_make_a_matrix_symmetric() {
+    let equalizing = |costs: &[f64]| {
+        let cities = costs.len().isqrt();
+        let costs = Matrix::<false> {
+            costs: costs.to_vec(),
+            cities,
+            largest: 0.0,
+        };
+        equalizing_prices(&costs, &GO).unwrap()
+    };
+    for cities in [2, 3, 10, 150] {
+        let mut random = Random(cities as u64);
+        let shared = matrix(cities, |_, _| random.up_to(1.0));
+        let shares: Vec<_> = (0..2 * cities).map(|_| random.up_to(1e3)).collect();
+        let mut costs = matrix(cities, |a, b| {
+            shared[a.min(b) * cities + a.max(b)] + shares[a] + shares[cities + b]
+        });
+        let prices = equalizing(&costs).expect("one price per city is enough");
+        let priced = matrix(cities, |a, b| {
+            costs[a * cities + b] + prices[a] + prices[cities + b]
+        });
+        for (a, b) in (0..cities).flat_map(|a| (0..a).map(move |b| (a, b))) {
+            let difference = priced[a * cities + b] - priced[b * cities + a];
+            assert!(difference.abs() < 1e-9, "{cities}: {difference}");
+        }
+        // Two cities always have such prices.
+        costs[1] += 1e-6;
+        assert_eq!(equalizing(&costs).is_some(), cities == 2);
+    }
+}
+
 #[test]
 fn stops_when_told_to() {
     let xy = random_places(20_000, 0);
-    let instance = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip);
-    let instance = instance.unwrap();
+    stops_early(
+        Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip).unwrap(),
+    );
+    let mut random = Random(1);
+    let costs = matrix(1_000, |_, _| random.up_to(1.0));
+    let mirrored = matrix(1_000, |a, b| costs[a.min(b) * 1_000 + a.max(b)]);
+    for costs in [costs, mirrored] {
+        stops_early(Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap());
+    }
+}
+
+fn stops_early(instance: Instance) {
     assert_eq!(
         instance.lower_bound(&AtomicBool::new(true)),
         Err(Error::Stopped)
     );
-    // Even a release build would otherwise take several times as long.
-    for after in [1, 30, 200].map(Duration::from_millis) {
+    // Even a release build would otherwise take several times as long with coordinates.
+    let last = if instance.cities() > 1_000 { 200 } else { 10 };
+    for after in [1, 5, last].map(Duration::from_millis) {
         let stop = AtomicBool::new(false);
         thread::scope(|scope| {
             let call = scope.spawn(|| instance.lower_bound(&stop));

@@ -36,6 +36,31 @@ def test_two_cities():
     assert path.lower_bound() == pytest.approx(5) and path.lower_bound() <= 5
 
 
-def test_matrices_have_to_wait():
-    with pytest.raises(ValueError, match="cannot handle instances from a matrix yet"):
-        ds.Instance.from_matrix(np.ones((3, 3))).lower_bound()
+@pytest.mark.parametrize("symmetric", [True, False])
+@pytest.mark.parametrize("missing", [True, False])
+@pytest.mark.parametrize("ends", ENDS)
+def test_no_tour_or_path_beats_it_for_matrices(symmetric, missing, ends):
+    rng = np.random.default_rng(1)
+    costs = rng.integers(1, 100, (14, 14)).astype(float)
+    if missing:
+        costs[rng.random((14, 14)) < 0.3] = 1e9
+    if symmetric:
+        costs = np.maximum(costs, costs.T)
+    np.fill_diagonal(costs, np.nan)
+    instance = ds.Instance.from_matrix(costs, **ends)
+    assert instance.symmetric == symmetric
+    bound = instance.lower_bound()
+    assert type(bound) is float
+    # With 14 cities, this is the optimum.
+    cost = instance.solve(time_budget=1).cost
+    assert 0.8 * cost < bound <= cost
+    assert bound.is_integer()
+    assert instance.lower_bound() == bound
+
+
+def test_tiny_matrices():
+    assert ds.Instance.from_matrix([[5]]).lower_bound() == 0
+    assert ds.Instance.from_matrix([[0, 1], [2, 0]]).lower_bound() == 3
+    path = ds.Instance.from_matrix([[0, 1], [2, 0]], path=True, start=1, end=0)
+    assert path.lower_bound() == 2
+    assert ds.Instance.from_matrix(np.ones((3, 3))).lower_bound() == 3

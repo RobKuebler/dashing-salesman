@@ -309,9 +309,8 @@ impl SparseGraph {
         [a, b - self.entering]
     }
 
-    /// How much dearer a further edge typically is than the cheapest one at a city, with prices. That
-    /// is a good size for the first step. The mean edge can be far too large for that, if it consists
-    /// mostly of a share that every tour has to pay. The dearest tenth of the cities does not count,
+    /// How much dearer a further edge typically is than the cheapest one at a city, with prices. What
+    /// every tour has to pay at a city does not count. Neither does the dearest tenth of the cities,
     /// so that a few missing connections change nothing.
     ///
     /// Zero if that gives nothing to go by.

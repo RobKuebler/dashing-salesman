@@ -25,20 +25,20 @@ fn matrix(cities: usize, mut cost: impl FnMut(usize, usize) -> f64) -> Matrix<fa
     }
 }
 
-fn cheapest_by_brute_force(costs: &Matrix<false>) -> f64 {
+pub fn cheapest_by_brute_force(costs: &[f64], cities: usize) -> f64 {
     let mut lowest = f64::INFINITY;
-    for_each_permutation(&mut (0..costs.cities).collect(), 0, &mut |next| {
+    for_each_permutation(&mut (0..cities).collect(), 0, &mut |next| {
         let mut pairs = next.iter().enumerate();
         if pairs.all(|(from, &to)| from != to) {
-            lowest = lowest.min(cost_of(costs, next.iter().copied()));
+            lowest = lowest.min(cost_of(costs, cities, next.iter().copied()));
         }
     });
     lowest
 }
 
-fn cost_of(costs: &Matrix<false>, next: impl Iterator<Item = usize>) -> f64 {
+fn cost_of(costs: &[f64], cities: usize, next: impl Iterator<Item = usize>) -> f64 {
     next.enumerate()
-        .map(|(from, to)| costs.costs[from * costs.cities + to])
+        .map(|(from, to)| costs[from * cities + to])
         .sum()
 }
 
@@ -56,7 +56,7 @@ fn solved(costs: &Matrix<false>, whole: bool, name: &str) -> Assignment {
         found.next
     );
     assert!(next().enumerate().all(|(from, to)| from != to), "{name}");
-    assert_eq!(found.cost, cost_of(costs, next()), "{name}");
+    assert_eq!(found.cost, cost_of(&costs.costs, cities, next()), "{name}");
 
     let (leaving, entering) = found.prices.split_at(cities);
     let sizes = found.prices.iter().map(|price| price.abs());
@@ -87,7 +87,7 @@ fn is_as_cheap_as_brute_force() {
         let costs = matrix(case.costs.len(), |from, to| case.costs[from][to]);
         let whole = costs.costs.iter().all(|x| x.is_nan() || x.fract() == 0.0);
         let found = solved(&costs, whole, &case.name);
-        let cheapest = cheapest_by_brute_force(&costs);
+        let cheapest = cheapest_by_brute_force(&costs.costs, costs.cities);
         if whole {
             assert_eq!(found.cost, cheapest, "{}", case.name);
         } else {
@@ -96,6 +96,9 @@ fn is_as_cheap_as_brute_force() {
     });
 }
 
+/// The cost from one city to another, which may be random.
+type CostOfPair<'a> = Box<dyn FnMut(&mut Random, usize, usize) -> f64 + 'a>;
+
 /// Too large for brute force, but the prices prove that no assignment is cheaper.
 #[test]
 fn prices_prove_it_for_more_cities() {
@@ -103,7 +106,7 @@ fn prices_prove_it_for_more_cities() {
         let mut random = Random(cities as u64);
         let mut shares = || -> Vec<f64> { (0..cities).map(|_| random.whole(1_000)).collect() };
         let (leaving, entering) = (shares(), shares());
-        let cost = |name| -> Box<dyn FnMut(&mut Random, usize, usize) -> f64 + '_> {
+        let cost = |name| -> CostOfPair<'_> {
             match name {
                 "whole numbers" => Box::new(|random, _, _| random.whole(1_000)),
                 "all equal" => Box::new(|_, _, _| 7.0),

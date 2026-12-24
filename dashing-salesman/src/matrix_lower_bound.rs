@@ -40,19 +40,35 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
     };
     let mut graph = SparseGraph::closed_for(endpoints, cities);
     let mut of_assignment = 0.0;
-    let mut prices = vec![0.0; cities];
-    if !SYMMETRIC {
+    let equalizing = if SYMMETRIC {
+        Some(vec![0.0; cities])
+    } else {
         graph = graph.with_directions();
-        prices = match equalizing_prices(costs, stop)? {
-            Some(prices) => prices,
-            None => {
-                let assignment = assignment(costs, stop)?;
-                if endpoints == EndpointMode::RoundTrip {
-                    of_assignment = assignment.bound(check.whole);
-                }
-                assignment.prices
+        equalizing_prices(costs, stop)?
+    };
+    // One direction of an edge is then as good as the other. If the graph had only one, the price
+    // rounds would push up the prices against it, and the check would take that away again.
+    let both_ways = !SYMMETRIC && equalizing.is_some();
+    let add = |graph: &mut SparseGraph, mut pairs: Vec<[u32; 2]>| {
+        if both_ways {
+            pairs.extend_from_within(..);
+            let half = pairs.len() / 2;
+            pairs[half..].iter_mut().for_each(|pair| pair.reverse());
+        }
+        graph.remove_known(&mut pairs);
+        add_all(graph, costs, pairs);
+    };
+    let mut prices = match equalizing {
+        Some(prices) => without_shares(costs, prices, stop)?,
+        None => {
+            let assignment = assignment(costs, stop)?;
+            if endpoints == EndpointMode::RoundTrip {
+                of_assignment = assignment.bound(check.whole);
             }
-        };
+            assignment.prices
+        }
+    };
+    if !SYMMETRIC {
         center(&mut prices);
     }
     let entering = &prices[prices.len() - cities..];
@@ -62,20 +78,26 @@ pub(crate) fn for_matrix<const SYMMETRIC: bool>(
         pairs.extend(out_of.iter().map(|&(_, other)| [city as u32, other]));
         pairs.extend(into.iter().map(|&(_, other)| [other, city as u32]));
     }
-    add_all(&mut graph, costs, pairs);
+    add(&mut graph, pairs);
 
-    // If the later prices turn out bad, this bound can be the better one. It also joins the graph if
-    // it consists of several parts.
+    // If the prices turn out bad, one of these bounds can be the better one. The second is at least
+    // what the first prices alone prove, also for paths. They also join the graph if it consists of
+    // several parts.
+    let without_prices = check.bound(&mut graph, endpoints, &vec![0.0; prices.len()])?;
     let at_first = check.bound(&mut graph, endpoints, &prices)?;
     let tree = graph.cheapest_tree(&prices);
-    let mut pairs = check.edges_to_other_parts(&tree, &prices)?;
-    graph.remove_known(&mut pairs);
-    add_all(&mut graph, costs, pairs);
-    let step = graph.typical_detour(&prices);
+    let pairs = check.edges_to_other_parts(&tree, &prices)?;
+    add(&mut graph, pairs);
+    let detour = graph.typical_detour(&prices);
     let rounds = PriceRounds::starting_from(&mut graph, prices);
-    let step = if step > 0.0 { step } else { rounds.mean_edge };
+    // Each of the two can be far too large: the mean edge if it consists mostly of a share that every
+    // tour has to pay, and the detour if most cities have few connections and 1e9 for the others.
+    let sizes = [detour, rounds.mean_edge].into_iter();
+    let step = sizes.filter(|&size| size > 0.0).reduce(f64::min);
+    let step = step.unwrap_or(0.0);
     let with_prices = improved(&check, &mut graph, endpoints, rounds, step)?;
-    Ok(at_first.max(with_prices).max(of_assignment))
+    let of_trees = without_prices.max(at_first).max(with_prices);
+    Ok(of_trees.max(of_assignment))
 }
 
 fn has_whole_costs<const SYMMETRIC: bool>(costs: &Matrix<SYMMETRIC>) -> bool {
@@ -122,6 +144,50 @@ pub(crate) fn equalizing_prices<const SYMMETRIC: bool>(
     let leaving = dearer.iter().map(|dearer| -dearer / 2.0);
     let entering = dearer.iter().map(|dearer| dearer / 2.0);
     Ok(Some(leaving.chain(entering).collect()))
+}
+
+/// Takes what every tour has to pay at each city out of the costs, for a matrix that is symmetric with
+/// `prices`. The price rounds would take very long to find that if it is much more than the rest, like
+/// long service times.
+///
+/// This lowers all edges into a city by the cheapest one, and then all edges out of a city. Because
+/// the matrix is symmetric, doing it the other way around is as good, and so is the mean of both. That
+/// keeps it symmetric.
+fn without_shares<const SYMMETRIC: bool>(
+    costs: &Matrix<SYMMETRIC>,
+    mut prices: Vec<f64>,
+    stop: &AtomicBool,
+) -> Result<Vec<f64>, Error> {
+    let cities = costs.cities;
+    let mut into = vec![f64::INFINITY; cities];
+    let mut out_of = vec![f64::INFINITY; cities];
+    {
+        let (leaving, entering) = (&prices[..cities], &prices[prices.len() - cities..]);
+        let rows = || costs.costs.chunks_exact(cities).enumerate();
+        for (from, row) in rows() {
+            check_stop(stop)?;
+            for (to, (cost, cheapest)) in row.iter().zip(&mut into).enumerate() {
+                if to != from {
+                    *cheapest = cheapest.min(cost + (leaving[from] + entering[to]));
+                }
+            }
+        }
+        for (from, row) in rows() {
+            check_stop(stop)?;
+            for (to, (cost, cheapest)) in row.iter().zip(&into).enumerate() {
+                if to != from {
+                    let left = cost + (leaving[from] + entering[to]) - cheapest;
+                    out_of[from] = out_of[from].min(left);
+                }
+            }
+        }
+    }
+    for prices in prices.chunks_exact_mut(cities) {
+        for (price, (into, out_of)) in prices.iter_mut().zip(into.iter().zip(&out_of)) {
+            *price -= (into + out_of) / 2.0;
+        }
+    }
+    Ok(prices)
 }
 
 /// The check of all pairs for matrices, one row after the other.

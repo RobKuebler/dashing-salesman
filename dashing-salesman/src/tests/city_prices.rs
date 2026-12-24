@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 
 use super::cases::{Case, Random, for_each_case};
 use crate::city_prices::{
-    Closest, PriceRounds, SparseGraph, best_prices, city_prices, rounds_left,
+    Closest, PriceRounds, SparseGraph, best_prices, center, city_prices, rounds_left,
 };
-use crate::costs::{Coordinates, Costs, Unrounded, with_costs};
+use crate::costs::{Coordinates, Costs, Matrix, Unrounded, with_costs};
 use crate::path::{Path, with_round_trip};
 use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Error};
@@ -228,6 +228,45 @@ fn prices_make_the_dummy_city_much_like_the_others() {
         "{}",
         tree.degrees[1_000]
     );
+}
+
+/// Raising all prices for leaving and lowering those for entering by as much changes no tour, but
+/// would let both grow without end.
+#[test]
+fn prices_for_leaving_and_entering_stay_centered() {
+    const CITIES: usize = 30;
+    let mut random = Random(3);
+    let costs = Matrix::<false> {
+        costs: (0..CITIES * CITIES).map(|_| random.up_to(100.0)).collect(),
+        cities: CITIES,
+        largest: 100.0,
+    };
+    let graph = SparseGraph::closed_for(EndpointMode::RoundTrip, CITIES);
+    let mut graph = graph.with_directions();
+    for (a, b) in (0..CITIES).flat_map(|a| (0..CITIES).map(move |b| (a, b))) {
+        if a != b {
+            graph.add(&costs, a, b);
+        }
+    }
+    let shifted: Vec<_> = (0..2 * CITIES)
+        .map(|end| random.up_to(10.0) + if end < CITIES { 1e3 } else { -2e3 })
+        .collect();
+    let apart = |prices: &[f64]| {
+        let (leaving, entering) = prices.split_at(CITIES);
+        (leaving.iter().sum::<f64>() - entering.iter().sum::<f64>()).abs()
+    };
+
+    let mut centered = shifted.clone();
+    center(&mut centered);
+    assert!(apart(&centered) < 1e-9);
+    let [before, after] = [&shifted, &centered].map(|prices| graph.cheapest_tree(prices).value);
+    assert!((before - after).abs() < 1e-9, "{before}, {after}");
+
+    let mut rounds = PriceRounds::starting_from(&mut graph, shifted);
+    for _ in 0..20 {
+        rounds.next(&mut graph, 5.0);
+        assert!(apart(&rounds.prices) < 1e-9);
+    }
 }
 
 fn find(xy: &[[f64; 2]], limit: Limit) -> (Vec<f64>, Closest) {

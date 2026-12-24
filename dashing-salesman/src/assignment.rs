@@ -64,6 +64,11 @@ impl Assignment {
             let bound = value - margin;
             if whole { bound.ceil() } else { bound }
         };
+        debug_assert!(
+            bound <= self.cost || bound.is_nan(),
+            "{bound} > {}",
+            self.cost
+        );
         // Also if the largest possible costs have led to infinite numbers.
         if bound > 0.0 { bound } else { 0.0 }
     }

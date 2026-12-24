@@ -297,12 +297,11 @@ mod python {
         /// Calculates a cost that no tour or path of this instance can beat. The same instance always
         /// gives the same result.
         ///
-        /// It takes about 6 seconds per 100,000 cities, and about 90 seconds and 0.5 GB of memory
-        /// for 1 million. Even an optimal tour is typically 0.5 to 0.9% above the lower bound, on
-        /// some instances more. If the cities lie along a line or in a long, narrow strip, the bound
-        /// can be as low as half the optimum.
-        ///
-        /// Instances from a matrix do not work yet.
+        /// It takes about 6 seconds per 100,000 cities given as coordinates, and about 90 seconds
+        /// and 0.5 GB of memory for 1 million. For a matrix, the time grows with the square of the
+        /// number of cities, and asymmetric instances take longer. Even an optimal tour is typically
+        /// 0.5 to 0.9% above the lower bound, on some instances more. If the cities lie along a line
+        /// or in a long, narrow strip, the bound can be as low as half the optimum.
         fn lower_bound(&self, py: Python<'_>) -> PyResult<f64> {
             interruptible(py, |stop| self.0.lower_bound(stop))
         }
