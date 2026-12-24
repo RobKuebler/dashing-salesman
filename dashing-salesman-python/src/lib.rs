@@ -3,7 +3,7 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 use std::{panic, thread};
 
-use dashing_salesman::{EndpointMode, Error};
+use dashing_salesman::{EndpointMode, Error, InitialCity};
 use numpy::{PyReadonlyArrayDyn, PyUntypedArrayMethods};
 use pyo3::exceptions::{PyKeyboardInterrupt, PyOverflowError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -116,18 +116,30 @@ fn endpoint_mode(
     }
 }
 
+/// Reads the argument `initial_city`: a city number, "all" or nothing.
+fn initial(value: Option<Bound<'_, PyAny>>) -> PyResult<InitialCity> {
+    let Some(value) = value else {
+        return Ok(InitialCity::First);
+    };
+    match value.extract::<&str>() {
+        Ok("all") => Ok(InitialCity::All),
+        Ok(other) => Err(PyValueError::new_err(format!(
+            "initial_city is {other:?}, but must be a city number or \"all\""
+        ))),
+        Err(_) => number("initial_city", &value).map(InitialCity::City),
+    }
+}
+
 #[pymodule(name = "dashing_salesman")]
 mod python {
-    use std::sync::atomic::Ordering;
-    use std::thread;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     use dashing_salesman::Metric;
     use numpy::{IntoPyArray, PyArray1, PyUntypedArrayMethods};
     use pyo3::exceptions::PyValueError;
     use pyo3::prelude::*;
 
-    use super::{array, endpoint_mode, interruptible, number, to_python, wrong_shape};
+    use super::{array, endpoint_mode, initial, interruptible, number, to_python, wrong_shape};
 
     /// A set of cities, the cost of travelling between each pair, and an endpoint mode.
     ///
@@ -235,6 +247,55 @@ mod python {
             let trip = interruptible(py, |stop| self.0.solve(time_budget, seed, threads, stop))?;
             Ok(Trip::new(py, trip))
         }
+
+        /// Builds a tour or path by going to the nearest unvisited city. A fixed end comes last.
+        ///
+        /// initial_city is where building begins: by default city 0 or the fixed start. "all"
+        /// tries every city and keeps the best. It cannot be passed when the start is fixed.
+        #[pyo3(signature = (initial_city=None))]
+        fn nearest_city(
+            &self,
+            py: Python<'_>,
+            initial_city: Option<Bound<'_, PyAny>>,
+        ) -> PyResult<Trip> {
+            let initial_city = initial(initial_city)?;
+            let trip = interruptible(py, |stop| self.0.nearest_city(initial_city, stop))?;
+            Ok(Trip::new(py, trip))
+        }
+
+        /// Builds a tour or path by repeatedly inserting the city that makes it grow least, at
+        /// the position where it does so. Some call this greedy insertion.
+        ///
+        /// initial_city works as for nearest_city.
+        #[pyo3(signature = (initial_city=None))]
+        fn cheapest_insertion(
+            &self,
+            py: Python<'_>,
+            initial_city: Option<Bound<'_, PyAny>>,
+        ) -> PyResult<Trip> {
+            let initial_city = initial(initial_city)?;
+            let trip = interruptible(py, |stop| self.0.cheapest_insertion(initial_city, stop))?;
+            Ok(Trip::new(py, trip))
+        }
+
+        /// Builds a tour or path by repeatedly inserting the city with the largest regret for k:
+        /// how much more its k-th best position costs than its best one.
+        ///
+        /// Equal regrets go to the city that is cheapest to insert, then to the lowest number.
+        /// While there are fewer than k positions, it takes the cheapest insertion.
+        /// initial_city works as for nearest_city.
+        #[pyo3(signature = (k=None, initial_city=None), text_signature = "($self, k=2, initial_city=None)")]
+        fn regret_insertion(
+            &self,
+            py: Python<'_>,
+            k: Option<Bound<'_, PyAny>>,
+            initial_city: Option<Bound<'_, PyAny>>,
+        ) -> PyResult<Trip> {
+            let k = k.map_or(Ok(2), |k| number("k", &k))?;
+            let initial_city = initial(initial_city)?;
+            let trip = interruptible(py, |stop| self.0.regret_insertion(k, initial_city, stop))?;
+            Ok(Trip::new(py, trip))
+        }
     }
 
     /// A tour or path through all cities, and what it costs.
@@ -255,18 +316,5 @@ mod python {
                 cost: trip.cost,
             }
         }
-    }
-
-    /// Lets the tests press Ctrl-C while no method runs long enough for that. Remove it with the
-    /// first one that does.
-    #[pyfunction]
-    fn _wait_for_ctrl_c(py: Python<'_>) -> PyResult<()> {
-        interruptible(py, |stop| {
-            let start = Instant::now();
-            while !stop.load(Ordering::Relaxed) && start.elapsed() < Duration::from_secs(5) {
-                thread::sleep(Duration::from_millis(1));
-            }
-            Ok(())
-        })
     }
 }
