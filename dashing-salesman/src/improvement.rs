@@ -136,37 +136,101 @@ fn swap<C: Costs>(
     stop: &AtomicBool,
 ) -> Result<(), Error> {
     let n = order.len();
-    let edges = n - usize::from(endpoints != EndpointMode::RoundTrip);
+    let round = endpoints == EndpointMode::RoundTrip;
+    // A round trip of 2 cities stays the same, and both its cities are each other's neighbours
+    // twice.
+    if round && n == 2 {
+        return Ok(());
+    }
     let (low, high) = movable(endpoints, n);
     loop {
         let mut best = (tolerance, None);
-        'pairs: for j in low..high {
+        let mut moved = false;
+        for j in low..high {
             check_stop(stop)?;
             for i in low..j {
-                // The edges at both positions, by the position they leave from.
-                let touched = [(i + n - 1) % n, i, (j + n - 1) % n, j];
-                let around = |order: &[usize]| -> f64 {
-                    (0..4)
-                        .filter(|&k| touched[k] < edges && !touched[..k].contains(&touched[k]))
-                        .map(|k| costs.cost(order[touched[k]], order[(touched[k] + 1) % n]))
-                        .sum()
+                // `x` comes before `y`. At the closing edge, the last position comes before the
+                // first one.
+                let closing = round && i == 0 && j == n - 1;
+                let (x, y) = if closing { (j, i) } else { (i, j) };
+                let (a, b) = (order[x], order[y]);
+                let mut gain = if closing || j == i + 1 {
+                    costs.cost(a, b) - costs.cost(b, a)
+                } else {
+                    let (after_a, before_b) = (order[i + 1], order[j - 1]);
+                    costs.cost(a, after_a) - costs.cost(b, after_a) + costs.cost(before_b, b)
+                        - costs.cost(before_b, a)
                 };
-                let before = around(order);
-                order.swap(i, j);
-                let gain = before - around(order);
-                order.swap(i, j);
+                if round || x > 0 {
+                    let before_a = order[(x + n - 1) % n];
+                    gain += costs.cost(before_a, a) - costs.cost(before_a, b);
+                }
+                if round || y < n - 1 {
+                    let after_b = order[(y + 1) % n];
+                    gain += costs.cost(b, after_b) - costs.cost(a, after_b);
+                }
                 if gain > best.0 {
-                    best = (gain, Some((i, j)));
                     if rule == Move::First {
-                        break 'pairs;
+                        order.swap(i, j);
+                        moved = true;
+                    } else {
+                        best = (gain, Some((i, j)));
                     }
                 }
             }
         }
-        let Some((i, j)) = best.1 else {
-            return Ok(());
-        };
-        order.swap(i, j);
+        match best.1 {
+            Some((i, j)) => order.swap(i, j),
+            None if !moved => return Ok(()),
+            None => {}
+        }
+    }
+}
+
+/// The running totals of the edges up to each position, along the order and against it, and the
+/// totals of all edges. With symmetric costs both directions are the same, and all stay unused.
+// shortcut: their rounding errors grow with the total, which could matter against the tolerance
+// for very many cities and very uneven asymmetric costs.
+struct Totals {
+    along: Vec<f64>,
+    against: Vec<f64>,
+    total: f64,
+    total_against: f64,
+}
+
+impl Totals {
+    /// Brings the totals up to date after `order` has changed at position `changed` or later.
+    fn update<C: Costs>(&mut self, costs: &C, order: &[usize], round: bool, changed: usize) {
+        if C::SYMMETRIC {
+            return;
+        }
+        let n = order.len();
+        let from = changed.saturating_sub(1);
+        let (mut total, mut total_against) = (self.along[from], self.against[from]);
+        for k in from..n - usize::from(!round) {
+            (self.along[k], self.against[k]) = (total, total_against);
+            total += costs.cost(order[k], order[(k + 1) % n]);
+            total_against += costs.cost(order[(k + 1) % n], order[k]);
+        }
+        if !round {
+            (self.along[n - 1], self.against[n - 1]) = (total, total_against);
+        }
+        (self.total, self.total_against) = (total, total_against);
+    }
+
+    /// Reverses the stretch from `i` to `j`, and with `turn` then the whole order.
+    fn reverse<C: Costs>(
+        &mut self,
+        costs: &C,
+        order: &mut [usize],
+        round: bool,
+        (i, j, turn): (usize, usize, bool),
+    ) {
+        order[i..=j].reverse();
+        if turn {
+            order.reverse();
+        }
+        self.update(costs, order, round, if turn { 0 } else { i });
     }
 }
 
@@ -181,29 +245,19 @@ fn two_opt<C: Costs>(
 ) -> Result<(), Error> {
     let n = order.len();
     let round = endpoints == EndpointMode::RoundTrip;
-    let edges = n - usize::from(!round);
     let (low, high) = movable(endpoints, n);
-    // Running totals of the edges up to each position, along the order and against it. With
-    // symmetric costs both are the same, and they stay unused.
-    // shortcut: their rounding errors grow with the total, which could matter against the
-    // tolerance for very many cities and very uneven asymmetric costs.
-    let mut along = vec![0.0; n];
-    let mut against = vec![0.0; n];
+    let mut totals = Totals {
+        along: vec![0.0; n],
+        against: vec![0.0; n],
+        total: 0.0,
+        total_against: 0.0,
+    };
+    totals.update(costs, order, round, 0);
     loop {
-        let (mut total, mut total_against) = (0.0, 0.0);
-        if !C::SYMMETRIC {
-            for k in 0..edges {
-                (along[k], against[k]) = (total, total_against);
-                total += costs.cost(order[k], order[(k + 1) % n]);
-                total_against += costs.cost(order[(k + 1) % n], order[k]);
-            }
-            if !round {
-                (along[n - 1], against[n - 1]) = (total, total_against);
-            }
-        }
         // The gain, the stretch, and whether to turn the whole order around afterwards.
         let mut best = (tolerance, None);
-        'stretches: for j in low..high {
+        let mut moved = false;
+        for j in low..high {
             check_stop(stop)?;
             for i in low..j {
                 let (first, last) = (order[i], order[j]);
@@ -213,13 +267,16 @@ fn two_opt<C: Costs>(
                 let (inside, inside_against) = if C::SYMMETRIC {
                     (0.0, 0.0)
                 } else {
-                    (along[j] - along[i], against[j] - against[i])
+                    (
+                        totals.along[j] - totals.along[i],
+                        totals.against[j] - totals.against[i],
+                    )
                 };
                 let gain = if whole {
                     if C::SYMMETRIC {
                         0.0
                     } else {
-                        total - total_against
+                        totals.total - totals.total_against
                     }
                 } else {
                     let mut gain = inside - inside_against;
@@ -233,33 +290,34 @@ fn two_opt<C: Costs>(
                 };
                 if gain > best.0 {
                     best = (gain, Some((i, j, false)));
-                    if rule == Move::First {
-                        break 'stretches;
-                    }
                 }
                 // Reversing the rest of a round trip instead. A rest of one city would not change.
-                if !C::SYMMETRIC && round && j - i + 2 < n {
+                // With `First`, a reversal of the stretch itself goes first.
+                let taken = rule == Move::First && best.1.is_some();
+                if !C::SYMMETRIC && round && j - i + 2 < n && !taken {
                     let (a, d) = (order[(i + n - 1) % n], order[(j + 1) % n]);
-                    let new =
-                        total_against - inside_against - costs.cost(first, a) - costs.cost(d, last)
-                            + inside
-                            + costs.cost(d, first)
-                            + costs.cost(last, a);
-                    if total - new > best.0 {
-                        best = (total - new, Some((i, j, true)));
-                        if rule == Move::First {
-                            break 'stretches;
-                        }
+                    let new = totals.total_against
+                        - inside_against
+                        - costs.cost(first, a)
+                        - costs.cost(d, last)
+                        + inside
+                        + costs.cost(d, first)
+                        + costs.cost(last, a);
+                    if totals.total - new > best.0 {
+                        best = (totals.total - new, Some((i, j, true)));
                     }
+                }
+                if let Some(reversal) = best.1.filter(|_| rule == Move::First) {
+                    totals.reverse(costs, order, round, reversal);
+                    best = (tolerance, None);
+                    moved = true;
                 }
             }
         }
-        let Some((i, j, turn)) = best.1 else {
-            return Ok(());
-        };
-        order[i..=j].reverse();
-        if turn {
-            order.reverse();
+        match best.1 {
+            Some(reversal) => totals.reverse(costs, order, round, reversal),
+            None if !moved => return Ok(()),
+            None => {}
         }
     }
 }

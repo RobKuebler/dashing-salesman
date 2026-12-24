@@ -22,7 +22,7 @@
 **2026-12-24, decisions the spec leaves open**
 
 - **Rust:** `swap` and `two_opt` take the order as `&[usize]` and a `Move`, which is `Best` or `First`.
-- **`"first"`** starts scanning from the beginning again after each move.
+- **`"first"`** continues its scan after each move, and ends after a whole scan without an improving one.
 - **`order` in Python** must have a whole-number type. Floats are a `TypeError`, even if their values are whole.
 - **Largest cost in the tolerance:** for coordinates, the diagonal of the box around all cities stands in for it, as in ticket 03's overflow check.
 - **Notebook reference:** the test code follows the notebooks' loops but checks every pair of positions and recalculates the whole cost.
