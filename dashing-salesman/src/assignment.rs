@@ -64,8 +64,8 @@ impl Assignment {
             let bound = value - margin;
             if whole { bound.ceil() } else { bound }
         };
-        // Also turns -0 into 0.
-        if bound <= 0.0 { 0.0 } else { bound }
+        // Also if the largest possible costs have led to infinite numbers.
+        if bound > 0.0 { bound } else { 0.0 }
     }
 }
 

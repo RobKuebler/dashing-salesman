@@ -30,6 +30,7 @@ mod instance;
 mod kd_tree;
 mod long_edges;
 mod lower_bound;
+mod matrix_lower_bound;
 mod nearest_city;
 mod path;
 mod random;
