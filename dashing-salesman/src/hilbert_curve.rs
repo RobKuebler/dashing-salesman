@@ -40,7 +40,7 @@ fn place_on_curve([mut x, mut y]: [u16; 2]) -> u32 {
             (_, 1) => 2,
             _ => 3,
         };
-        place = place << 2 | quarter;
+        place = (place << 2) | quarter;
         match quarter {
             0 => (x, y) = (y, x),
             3 => (x, y) = (!y, !x),
