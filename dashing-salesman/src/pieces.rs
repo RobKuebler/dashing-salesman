@@ -1,5 +1,5 @@
-//! Several threads for one round trip: each searches its own piece of the tour, as a path between
-//! the ends of the piece. So the pieces always join back into one tour.
+//! Several threads for one tour or path: each searches its own piece of it, as a path between the
+//! ends of the piece. So the pieces always join back into one.
 
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,7 +21,8 @@ const ROUNDS: usize = 5;
 const WHOLE_TOUR_SHARE: f64 = 0.25;
 
 /// Goes on from the locally optimal round trip `order` until the time is up. There must be at least
-/// 10 cities per thread, because each needs 8 candidates in its piece.
+/// 10 cities per thread, because each needs 8 candidates in its piece. For the round trip behind a
+/// path it takes 20, because the first and last piece can be half as long as the others.
 ///
 /// A fixed number of kicks stands for the time, as it does everywhere. So every thread makes as
 /// many kicks as one thread alone would make in the same step.
@@ -52,7 +53,7 @@ pub(crate) fn search_in_pieces<C: Costs>(
                 kicks = search.run(cooling, kicks, |left| left <= until, watch, random)?;
                 order = search.order();
             } else {
-                let first = random.below(order.len());
+                let first = first_place(costs, &order, random);
                 order.rotate_left(first);
                 (order, kicks) = improve_pieces(
                     costs, candidates, &order, threads, cooling, kicks, until, watch, random,
@@ -67,16 +68,38 @@ pub(crate) fn search_in_pieces<C: Costs>(
     Ok(best.1)
 }
 
-/// What a round trip costs without prices.
+/// The place in a round trip where the first piece begins. For a path, this is one of its ends, so
+/// that no piece contains the dummy city or the locked edge. Otherwise it is random.
+fn first_place<C: Costs>(costs: &C, order: &[usize], random: &mut Random) -> usize {
+    let place = |city| {
+        let place = order.iter().position(|&other| other == city);
+        place.expect("an order visits every city")
+    };
+    if let Some(dummy) = costs.dummy_city() {
+        return place(dummy) + 1;
+    }
+    let Some([one, other]) = costs.locked_edge() else {
+        return random.below(order.len());
+    };
+    let first = place(one);
+    let next = (first + 1) % order.len();
+    if order[next] == other { next } else { first }
+}
+
+/// What a round trip costs without prices and the locked edge.
 fn cost_of<C: Costs>(costs: &C, order: &[usize]) -> f64 {
     let next = order.iter().cycle().skip(1);
     let edges = order.iter().zip(next);
+    let edges = edges.filter(|&(&a, &b)| !costs.is_locked(a, b));
     edges.map(|(&a, &b)| costs.cost_without_prices(a, b)).sum()
 }
 
 /// Cuts `order` into one piece per thread, the first one beginning at its first city. Then every
 /// thread searches its piece until only the share `until` of the time is left. Returns the new order,
 /// in which every piece still has its place and its ends, and how many kicks there were so far.
+///
+/// The round trip behind a path must begin at one of its ends, with the dummy city as the last one.
+/// Its first cut cannot move, so all others are shifted at random.
 #[expect(clippy::too_many_arguments)]
 pub(crate) fn improve_pieces<C: Costs>(
     costs: &Priced<C>,
@@ -89,7 +112,20 @@ pub(crate) fn improve_pieces<C: Costs>(
     watch: &Watch,
     random: &mut Random,
 ) -> Result<(Vec<usize>, u64), Error> {
-    let pieces = &Pieces::new(order, threads);
+    let cities = costs.real_cities();
+    let mut cuts: Vec<_> = (0..=threads)
+        .map(|piece| piece * cities / threads)
+        .collect();
+    if costs.dummy_city().is_some() || costs.locked_edge().is_some() {
+        // By up to half a piece in either direction. So apart from the first and last half piece,
+        // every edge is as likely to be cut as in a round trip.
+        let length = cities / threads;
+        let shift = random.below(length);
+        for cut in &mut cuts[1..threads] {
+            *cut = *cut + shift - length / 2;
+        }
+    }
+    let pieces = &Pieces::new(&order[..cities], cuts);
     let cost = cost_of(costs, order);
     let abandoned = &AtomicBool::new(false);
     let search = |piece: usize, mut random: Random| {
@@ -103,7 +139,8 @@ pub(crate) fn improve_pieces<C: Costs>(
         let priced = &Priced::new(&part, prices);
         let path = &Path::between(priced, first, last);
         let number = |city: u32| {
-            let [owner, number] = pieces.places[city as usize];
+            // The dummy city is in no piece.
+            let &[owner, number] = pieces.places.get(city as usize)?;
             (owner as usize == piece).then_some(number as usize)
         };
         let candidates = &candidates.within(path, cities, number, &start);
@@ -141,6 +178,7 @@ pub(crate) fn improve_pieces<C: Costs>(
             joined.extend(found);
             made = kicks;
         }
+        joined.extend(costs.dummy_city());
         Ok((joined, made))
     })
 }
@@ -157,10 +195,11 @@ impl Drop for AbandonOnPanic<'_> {
     }
 }
 
-/// A round trip cut into pieces of the same length, apart from one city. Every piece numbers its
-/// cities from 0.
+/// The real cities of a round trip, cut into pieces. Every piece numbers its cities from 0.
 struct Pieces<'a> {
     order: &'a [usize],
+    /// Where each piece begins, and where the last one ends.
+    cuts: Vec<usize>,
     /// The piece that each city is in, and its number there.
     places: Vec<[u32; 2]>,
     /// The cities of each piece. They keep the order they have in the instance, where cities with
@@ -169,11 +208,13 @@ struct Pieces<'a> {
 }
 
 impl<'a> Pieces<'a> {
-    fn new(order: &'a [usize], count: usize) -> Self {
+    fn new(order: &'a [usize], cuts: Vec<usize>) -> Self {
+        let count = cuts.len() - 1;
         let mut pieces = Self {
             order,
+            cuts,
             places: vec![[0; 2]; order.len()],
-            cities: vec![Vec::with_capacity(order.len().div_ceil(count)); count],
+            cities: vec![Vec::new(); count],
         };
         for piece in 0..count {
             for &city in pieces.order(piece) {
@@ -190,7 +231,6 @@ impl<'a> Pieces<'a> {
 
     /// The cities of a piece as the tour visits them, with their numbers in the instance.
     fn order(&self, piece: usize) -> &'a [usize] {
-        let cut = |piece| piece * self.order.len() / self.cities.len();
-        &self.order[cut(piece)..cut(piece + 1)]
+        &self.order[self.cuts[piece]..self.cuts[piece + 1]]
     }
 }

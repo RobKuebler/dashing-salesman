@@ -185,6 +185,71 @@ def test_the_bounds_are_those_of_section_11():
     assert {(i, mode) for i, mode in cells if mode != "tour"} == {(i, m) for i in ("E10k.0", "C10k.0") for m in gate.PATHS}
 
 
+CORES_CELL = ("E100k.0", "free", 10)
+
+
+def cores_runs(threads, costs, cell=CORES_CELL):
+    instance, mode, budget = cell
+    return [dict(instance=instance, mode=mode, budget=budget, threads=threads, seed=seed, cost=cost)
+            for seed, cost in zip(gate.CORES_SEEDS, costs)]
+
+
+def test_several_cores_need_a_lower_median_cost():
+    one = cores_runs(1, [1000, 1010, 1020])
+    status = lambda several: gate.evaluate_cores([CORES_CELL], one + cores_runs(4, several))[0]["status"]
+    assert status([1009, 900, 9999]) == "passed"
+    assert status([1010, 900, 9999]) == "FAILED"  # level is not lower
+    assert status([1011, 900, 9999]) == "FAILED"
+
+
+def test_every_mode_has_its_own_verdict_for_several_cores():
+    tours, paths = [[(i, mode, 10) for i in ("E100k.0", "pla85900")] for mode in ("tour", "free")]
+    records = [r for cell in tours + paths for r in cores_runs(1, [10, 10, 10], cell)]
+    records += [r for cell in tours + paths[:1] for r in cores_runs(4, [9, 9, 9], cell)]
+    verdicts = lambda runs: [gate.verdict(mode, gate.evaluate_cores(tours + paths, runs)) for mode in ("tour", "free", "start")]
+    assert verdicts(records) == ["PASSED", "NOT EVALUATED", "NOT EVALUATED"]
+    assert verdicts(records + cores_runs(4, [11, 11, 11], paths[1])) == ["PASSED", "FAILED", "NOT EVALUATED"]
+    # On either side, it is the version under test that found no tour.
+    for threads in gate.CORES_THREADS:
+        error = dict(instance="E100k.0", mode="tour", budget=10, threads=threads, seed=1, error="no tour")
+        assert verdicts(records + [error])[0] == "FAILED"
+
+
+def test_the_runs_on_several_cores_are_those_of_section_11():
+    cells = gate.cores_cells(short=False)
+    assert sorted(cells) == sorted((i, mode, 10) for i in ("E100k.0", "pla85900") for mode in ("tour", "fixed", "start", "free"))
+    assert (gate.CORES_THREADS, list(gate.CORES_SEEDS)) == ((1, 4), [1, 2, 3])
+
+
+def test_the_report_on_several_cores_names_every_mode():
+    meta = dict(date="", short=False, version="", wheel="", sha256="", machine="", runner="", busy=[])
+    cells = gate.cores_cells(short=False)
+    records = [r for cell in cells for threads, cost in ((1, 1000), (4, 990)) for r in cores_runs(threads, [cost] * 3, cell)]
+    text, passed = gate.report_cores(meta, gate.evaluate_cores(cells, records), records)
+    assert passed and "| pla85900 | free | 10 s | 1000 | 990 | -1.000% | passed |" in text
+    records[-1] = {**records[-1], "error": "no tour"}
+    del records[-1]["cost"]
+    text, passed = gate.report_cores(meta, gate.evaluate_cores(cells, records), records)
+    assert not passed and "- free: **FAILED**" in text and "- start: **PASSED**" in text
+    assert "- pla85900 free, threads 4, seed 3: no tour" in text
+    assert not gate.report_cores({**meta, "short": True}, gate.evaluate_cores(cells, records), records)[1]
+
+
+def test_only_runs_on_several_cores_may_leave_the_one_core(monkeypatch, tmp_path):
+    called = []
+
+    def fake(cmd, **kw):
+        called.append(cmd)
+        raise RuntimeError("not run")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    monkeypatch.setattr(gate, "load", lambda name: (np.zeros((100_000, 2)), "EUC_2D"))
+    ctx = dict(tmp=tmp_path, python=sys.executable, locks=[])
+    assert "threads" not in gate.run(ctx, "new", "E100k.0", "free", 10, 1)
+    assert [gate.run(ctx, "new", "E100k.0", "free", 10, 1, threads)["threads"] for threads in (1, 4)] == [1, 4]
+    assert [(cmd[0], cmd[-1]) for cmd in called] == [("taskset", "1"), (sys.executable, "1"), (sys.executable, "4")]
+
+
 def test_scorer_checks_paths_and_their_ends():
     square = np.array([(0, 0), (0, 1), (1, 1), (1, 0)], float)
     assert gate.cost_of(square, "EUC_2D", [0, 1, 2, 3], "tour") == 4

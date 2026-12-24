@@ -58,6 +58,17 @@ def test_solves_large_round_trips_on_any_number_of_threads(threads):
     assert trip.cost == pytest.approx(np.hypot(*steps.T).sum())
 
 
+@pytest.mark.parametrize("ends", [{"start": 7, "end": 3}, {"start": 7}, {}])
+def test_solves_large_paths_on_several_threads(ends):
+    xy = np.random.default_rng(0).random((10_000, 2))
+    trip = ds.Instance.from_coordinates(xy, path=True, **ends).solve(1, threads=3)
+    assert np.array_equal(np.sort(trip.order), np.arange(10_000))
+    assert trip.order[0] == ends.get("start", trip.order[0])
+    assert trip.order[-1] == ends.get("end", trip.order[-1])
+    steps = np.diff(xy[trip.order], axis=0)
+    assert trip.cost == pytest.approx(np.hypot(*steps.T).sum())
+
+
 def test_needs_a_time_budget():
     with pytest.raises(TypeError, match="time_budget"):
         ds.Instance.from_matrix(CIRCLE).solve()

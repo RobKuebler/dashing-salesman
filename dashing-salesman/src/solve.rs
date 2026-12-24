@@ -22,7 +22,7 @@ impl Instance {
     /// once, otherwise it uses all the time. If that is too short to build any tour, it takes
     /// longer.
     ///
-    /// `threads` is the number of threads to use, by default one per physical core. Only round trips
+    /// `threads` is the number of threads to use, by default one per physical core. Only instances
     /// given as coordinates with at least 10,000 cities use more than one, and at most one per 1,000
     /// cities. Everything else runs on one, whatever `threads` says.
     ///
@@ -83,8 +83,7 @@ impl Instance {
     pub(crate) fn threads(&self, threads: Option<usize>) -> usize {
         let cities = self.cities();
         let matrix = matches!(self.costs, AnyCosts::Symmetric(_) | AnyCosts::Asymmetric(_));
-        let path = self.endpoints != EndpointMode::RoundTrip;
-        if matrix || path || cities < CITIES_FOR_SEVERAL_THREADS {
+        if matrix || cities < CITIES_FOR_SEVERAL_THREADS {
             return 1;
         }
         let threads = threads.unwrap_or_else(physical_cores);

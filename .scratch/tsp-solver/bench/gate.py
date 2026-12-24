@@ -1,10 +1,12 @@
-"""The release gate for coordinates and for the lower bound (section 11 of the spec): measures an installed wheel
-against the prototype, linkern, fast-tsp and the best known tours, applies the rules and says for each whether it passed.
+"""The release gate for coordinates, for the lower bound and for several cores (section 11 of the spec): measures an
+installed wheel against the prototype, linkern, fast-tsp, the best known tours and itself on one core, applies the rules
+and says for each whether it passed.
 
-    uv run --no-project --with numpy gate.py --wheel WHEEL [--part coordinates|lower-bound] [--short] [--data DIR] [--work DIR]
+    uv run --no-project --with numpy gate.py --wheel WHEEL [--part coordinates|lower-bound|several-cores] [--short] [--data DIR] [--work DIR]
 
 --data holds what setup.sh made (inst/ and the linkern binary); nothing is written there. --work gets the fresh
-environment, the prototype builds and the results. Runs are always fresh, one at a time, on one core.
+environment, the prototype builds and the results. Runs are always fresh, one at a time, on one core
+except in the check for several cores.
 """
 import argparse, fcntl, functools, hashlib, json, os, platform, shutil, statistics, subprocess, sys, threading, time, zipfile
 from pathlib import Path
@@ -24,6 +26,7 @@ BOUND_REF = {**{i: bench.REF[i] for i in bench.SMALL + bench.MID + bench.LARGE},
              "pla33810": 66048945}  # the optimum on the DIMACS page that setup.sh saves as opts.html
 BOUND_RULE = "lower bound"
 BOUND_PATH_BUDGET = 1  # seconds for the path that a bound in a path mode is compared with
+CORES_THREADS, CORES_SEEDS = (1, 4), range(1, 4)
 EPS = 1e-9  # a value exactly on a limit passes despite rounding; one unit of cost is far above this
 
 
@@ -169,6 +172,31 @@ def evaluate_bounds(todo_cells, runs, paths):
     return out
 
 
+def cores_cells(short):
+    """(instance, mode, budget) of the check for several cores. Below 10,000 cities the solver uses only one."""
+    if short:
+        return [("E10k.0", mode, 1) for mode in ("tour", *PATHS)]
+    return [(i, mode, 10) for i in ("E100k.0", "pla85900") for mode in ("tour", *PATHS)]
+
+
+def evaluate_cores(todo_cells, runs):
+    """One comparison per cell: the median cost with 4 threads must be lower than with 1. Every mode is a rule of its
+    own. runs are records with instance, mode, budget, threads, seed and either cost or error."""
+    index, out = {(r["instance"], r["mode"], r["budget"], r["threads"], r["seed"]): r for r in runs}, []
+    for cell in todo_cells:
+        instance, mode, budget = cell
+        c = dict(rule=mode, instance=instance, mode=mode, budget=budget, medians=(None, None), status="not evaluated")
+        out.append(c)
+        sides = [[index.get((*cell, threads, seed)) for seed in CORES_SEEDS] for threads in CORES_THREADS]
+        found = [r for side in sides for r in side]
+        if any(r is not None and "cost" not in r for r in found):
+            c["status"] = "FAILED"  # both sides are the version under test, so no tour is its failure
+        elif None not in found:
+            one, several = c["medians"] = tuple(statistics.median(r["cost"] for r in side) for side in sides)
+            c["status"] = "passed" if several < one else "FAILED"
+    return out
+
+
 def cost_of(data, metric, order, mode):
     """The scorer's cost of a tour, or of a path with the ends its mode prescribes."""
     closed = bench.score(data, metric, order)  # raises unless every city is there once
@@ -214,7 +242,7 @@ def probe():
                           version=importlib.metadata.version("dashing-salesman"), unavailable=unavailable)))
 
 
-def child(solver, inst, name, mode, budget, seed, out):
+def child(solver, inst, name, mode, budget, seed, out, threads=1):
     """Runs one solver that is a Python package; only the call from coordinates or matrix to tour is timed."""
     bench.INST = Path(inst)
     budget, seed = float(budget), int(seed)
@@ -222,7 +250,7 @@ def child(solver, inst, name, mode, budget, seed, out):
     if solver == "new":
         ds = installed()
         t0 = time.perf_counter()
-        order = instance_of(ds, data, metric, mode).solve(budget, seed=seed, threads=1).order
+        order = instance_of(ds, data, metric, mode).solve(budget, seed=seed, threads=int(threads)).order
     else:
         import fast_tsp
         matrix = bench.full_matrix(data, metric, np.uint16)
@@ -344,7 +372,8 @@ def load(name):
     return bench.load(name)
 
 
-def run(ctx, solver, name, mode, budget, seed):
+def run(ctx, solver, name, mode, budget, seed, threads=None):
+    """With threads, the version under test may use every core, also with one thread, so that both sides are alike."""
     out, path = ctx["tmp"] / "tour", bench.INST / f"{name}.tsp"
     out.unlink(missing_ok=True)
     data, metric = load(name)
@@ -357,16 +386,19 @@ def run(ctx, solver, name, mode, budget, seed):
         if mode != "tour":
             cmd += ["--path", mode, "--s", 0, "--e", len(data) - 1]
     else:
-        cmd = [ctx["python"], "-I", __file__, "child", solver, bench.INST, name, mode, budget, seed, out]
+        cmd = [ctx["python"], "-I", __file__, "child", solver, bench.INST, name, mode, budget, seed, out, threads or 1]
         slack = 60  # untimed imports and matrix building
     rec = dict(solver=solver, instance=name, mode=mode, budget=budget, seed=seed)
+    pin = ["taskset", "-c", str(bench.CORE)]
+    if threads:
+        rec["threads"], pin = threads, []
     stop, mhz = threading.Event(), []
     sampler = threading.Thread(target=bench.sample_mhz, args=(stop, mhz), daemon=True)
     sampler.start()
     t0 = time.perf_counter()
     try:
         # The solver inherits the locks: should the runner be killed, none starts while this one still runs.
-        p = subprocess.run(["taskset", "-c", str(bench.CORE), *map(str, cmd)], cwd=ctx["tmp"],
+        p = subprocess.run([*pin, *map(str, cmd)], cwd=ctx["tmp"],
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
                            timeout=2 * budget + slack, pass_fds=ctx["locks"])
         rec["wall"] = time.perf_counter() - t0
@@ -390,7 +422,7 @@ def run(ctx, solver, name, mode, budget, seed):
         stop.set()
         sampler.join()
     rec.setdefault("wall", time.perf_counter() - t0)
-    rec["mhz"] = round(statistics.mean(mhz)) if mhz else None
+    rec["mhz"] = round(statistics.mean(mhz)) if mhz and pin else None
     rec["load1"] = os.getloadavg()[0]
     return rec
 
@@ -443,6 +475,30 @@ def report_bounds(meta, comparisons, runs):
     return "\n".join(lines) + "\n", not meta["short"] and found == "PASSED"
 
 
+def report_cores(meta, comparisons, runs):
+    one, several = CORES_THREADS
+    lines = head(meta, "several cores")
+    lines += [f"Median cost over {len(CORES_SEEDS)} seeds. These runs may use every core, also those with one thread.", "",
+              f"| Instance | Mode | Budget | {one} thread | {several} threads | Difference | Result |",
+              "|---|---|---|---|---|---|---|"]
+    for c in comparisons:
+        a, b = c["medians"]
+        numbers = "- | - | -" if a is None else f"{a:.0f} | {b:.0f} | {100 * (b / a - 1):+.3f}%"
+        lines.append(f"| {c['instance']} | {c['mode']} | {c['budget']} s | {numbers} | {c['status']} |")
+    errors = [r for r in runs if "error" in r]
+    if errors:
+        lines += ["", f"{len(errors)} runs without a valid tour:"]
+        lines += [f"- {r['instance']} {r['mode']}, threads {r['threads']}, seed {r['seed']}: " + " ".join(r["error"].split())
+                  for r in errors]
+    verdicts = {mode: verdict(mode, comparisons) for mode in ("tour", *PATHS)}
+    lines += [""] + [f"- {mode}: **{v}**" + (" (short mode, not a gate result)" if meta["short"] else "")
+                     for mode, v in verdicts.items()]
+    passed = not meta["short"] and all(v == "PASSED" for v in verdicts.values())
+    overall = "no gate verdict (short mode)" if meta["short"] else "PASSED" if passed else "NOT PASSED"
+    lines += ["", f"**Gate for several cores: {overall}**"]
+    return "\n".join(lines) + "\n", passed
+
+
 def report(meta, comparisons, runs, repeated):
     short = meta["short"]
     lines = head(meta, "coordinates")
@@ -485,7 +541,7 @@ def main():
     ap.add_argument("--wheel", type=Path, required=True, help="the version under test")
     ap.add_argument("--data", type=Path, default=HERE / "work", help="setup.sh's folder, only read (default: %(default)s)")
     ap.add_argument("--work", type=Path, default=HERE / "gate-work", help="default: %(default)s")
-    ap.add_argument("--part", choices=("coordinates", "lower-bound"), help="only this part (default: both)")
+    ap.add_argument("--part", choices=("coordinates", "lower-bound", "several-cores"), help="only this part (default: all)")
     ap.add_argument("--short", action="store_true", help="one small instance, 1 s: tries every step, proves nothing")
     ap.add_argument("--budget", type=float, help="with --short only: seconds instead of 1")
     args = ap.parse_args()
@@ -494,11 +550,13 @@ def main():
     wheel, data, work = args.wheel.resolve(), args.data.resolve(), args.work.resolve()
     if data == work or data in work.parents or work in data.parents:
         sys.exit("--work and --data must not contain each other: nothing may be written into --data")
-    todo = [] if args.part == "lower-bound" else cells(args.short)
-    todo_bounds = [] if args.part == "coordinates" else bound_cells(args.short)
+    todo = cells(args.short) if args.part in (None, "coordinates") else []
+    todo_bounds = bound_cells(args.short) if args.part in (None, "lower-bound") else []
+    todo_cores = cores_cells(args.short) if args.part in (None, "several-cores") else []
     if args.budget is not None:
         todo = [(i, mode, args.budget) for i, mode, _ in todo]
-    instances = sorted({c[0] for c in todo + todo_bounds})
+        todo_cores = [(i, mode, args.budget) for i, mode, _ in todo_cores]
+    instances = sorted({c[0] for c in todo + todo_bounds + todo_cores})
     linkern = data / "concorde/concorde/LINKERN/linkern"
     missing = [p for p in [wheel, *([linkern] if todo else []), *(data / f"inst/{i}.tsp" for i in instances)] if not p.is_file()]
     if missing:
@@ -575,6 +633,13 @@ def main():
             paths = [save(run(ctx, "new", name, mode, BOUND_PATH_BUDGET, 1)) for name, mode in todo_bounds if mode != "tour"]
             parts.append(report_bounds(meta, evaluate_bounds(todo_bounds, bounds, paths), bounds + paths))
             runs += bounds + paths
+        if todo_cores:
+            # Thread counts alternate inside each seed, so slow drifts hit both.
+            cores_jobs = [(*cell, seed, threads) for seed in CORES_SEEDS for cell in todo_cores for threads in CORES_THREADS]
+            print(f"{len(cores_jobs)} runs, at least {sum(j[2] for j in cores_jobs) / 60:.0f} minutes", flush=True)
+            cores = [save(run(ctx, "new", *job)) for job in cores_jobs]
+            parts.append(report_cores(meta, evaluate_cores(todo_cores, cores), cores))
+            runs += cores
 
     text, passed = "\n".join(text for text, _ in parts), all(passed for _, passed in parts)
     Path(f"{stem}.md").write_text(text)
