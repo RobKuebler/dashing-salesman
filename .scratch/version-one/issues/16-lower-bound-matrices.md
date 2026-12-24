@@ -15,3 +15,7 @@
 - [ ] The prices for leaving and entering are centred, so that they cannot drift apart.
 - [ ] Tests on small instances show no bound above the optimum, for symmetric and asymmetric matrices in every endpoint mode, including ties and missing connections at 1e9.
 - [ ] Time and memory at 10,000 cities are measured for both kinds and noted under `## Comments`.
+
+## Comments
+
+**2026-12-24, started, then interrupted.** The work so far is on the local branch `t16-matrix-bound` (`8b3a098`): the assignment problem, and the bound for matrices with its row-by-row check. More changes and tests lie uncommitted in the worktree `.claude/worktrees/t08-city-prices-1a21f1`. Nothing of it is reviewed or merged, so all boxes stay open.

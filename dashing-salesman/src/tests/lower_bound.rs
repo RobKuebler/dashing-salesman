@@ -337,7 +337,9 @@ fn is_close_to_good_tours() {
             let instance = Instance::from_coordinates(xy.clone(), Metric::Rounded, endpoints);
             let instance = instance.unwrap();
             let bound = instance.lower_bound(&GO).unwrap();
-            let trip = instance.search(Limit::Kicks(1_000), 1, &GO).unwrap();
+            let trip = instance
+                .search(Limit::Kicks(1_000), 1, Some(1), &GO)
+                .unwrap();
             let gap = 100.0 * (trip.cost / bound - 1.0);
             let name = format!("{clusters} clusters, {endpoints:?}");
             assert!((0.0..2.0).contains(&gap), "{name}: {gap}%");
