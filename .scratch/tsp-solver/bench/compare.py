@@ -31,8 +31,8 @@ def paired(runs, new, old):
 
 def main(part, trial):
     import bench, gate, night
-    night = HERE / "night-work"
-    python = {name: night / f"env/{name}/bin/python" for name in ("new", "before27")}
+    wheels = HERE / "night-work"
+    python = {name: wheels / f"env/{name}/bin/python" for name in ("new", "before27")}
     proto = {kind: HERE / f"gate-work/proto-{commit}/target/release/proto"
              for kind, commit in [*gate.PROTOTYPE.items(), ("mix", gate.ASYM_PROTOTYPE)]}
     locks = [gate.lock(path) for path in night.BENCH_LOCKS]
