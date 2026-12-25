@@ -23,19 +23,19 @@ def paired(runs, new, old):
     out = []
     for (family, mode, budget), pairs in groups.items():
         diffs = [100 * (a / b - 1) for a, b in pairs if a is not None and b is not None]
-        out.append(dict(instance=family, mode=mode, budget=budget, pairs=len(diffs), failed=len(pairs) - len(diffs),
+        out.append(dict(family=family, mode=mode, budget=budget, pairs=len(diffs), failed=len(pairs) - len(diffs),
                         worse=sum(d > 0 for d in diffs), mean=statistics.mean(diffs) if diffs else math.nan,
                         error=statistics.stdev(diffs) / len(diffs) ** .5 if len(diffs) > 1 else math.nan))
     return out
 
 
 def main(part, trial):
-    import bench, gate
+    import bench, gate, night
     night = HERE / "night-work"
     python = {name: night / f"env/{name}/bin/python" for name in ("new", "before27")}
     proto = {kind: HERE / f"gate-work/proto-{commit}/target/release/proto"
              for kind, commit in [*gate.PROTOTYPE.items(), ("mix", gate.ASYM_PROTOTYPE)]}
-    locks = [gate.lock(gate.LOCK), gate.lock(HERE / "work/bench.lock")]
+    locks = [gate.lock(path) for path in night.BENCH_LOCKS]
     OUT.mkdir(exist_ok=True)
     ctx = dict(proto=proto, tmp=OUT, locks=[f.fileno() for f in locks])
     for warning in gate.busy():
@@ -96,7 +96,7 @@ def main(part, trial):
                     print(json.dumps(rec), file=f, flush=True)
     for old in solvers[:-1]:
         for row in paired(runs, "new", old):
-            print(f"new against {old}: {row['instance']} {row['mode']} {row['budget']} s: {row['mean']:+.3f} "
+            print(f"new against {old}: {row['family']} {row['mode']} {row['budget']} s: {row['mean']:+.3f} "
                   f"± {row['error']:.3f}%, worse in {row['worse']} of {row['pairs']}, failed {row['failed']}")
 
 
