@@ -31,7 +31,7 @@ const KINDS: [&str; 7] = [
     "hardly any connections",
 ];
 
-/// A round trip with costs of one of the [`KINDS`].
+/// A round trip with costs of one of the [`KINDS`], or nearly symmetric ones with few connections.
 fn case(kind: &str, cities: usize, seed: u64) -> Case {
     let mut random = Random(seed);
     let place = |random: &mut Random| [0; 2].map(|_| random.up_to(1e3));
@@ -51,6 +51,16 @@ fn case(kind: &str, cities: usize, seed: u64) -> Case {
             "distances with a service time" => distance(xy[from], xy[to]) + shares[to],
             "nearly symmetric" => (0.9 + 0.2 * uneven) * distance(xy[from], xy[to]),
             "distances with a share per city" => within + shares[to],
+            // The same pairs have a connection in both directions: a way around, and about 2 more per city.
+            "nearly symmetric with few connections" => {
+                let pair = 1e3 * (xy[from][0] + xy[to][0]) % 1.0;
+                let next = from.abs_diff(to) == 1 || from.abs_diff(to) == cities - 1;
+                if next || pair < 2.0 / cities as f64 {
+                    (0.9 + 0.2 * uneven) * distance(xy[from], xy[to])
+                } else {
+                    1e9
+                }
+            }
             "clusters" => within + 1e3 * uneven * distance(centers[a], centers[b]),
             // Always one way around, and a few more per city.
             _ => {
@@ -84,6 +94,20 @@ const PATHS: [EndpointMode; 5] = [
 ];
 
 const MODES: [EndpointMode; 4] = [EndpointMode::RoundTrip, PATHS[1], PATHS[3], PATHS[4]];
+
+/// The same with a random service time of up to `most` for entering each city.
+fn with_service_times(case: &Case, most: f64) -> Case {
+    let mut random = Random(9);
+    let mut costs = case.costs.clone();
+    let times: Vec<_> = costs.iter().map(|_| random.up_to(most)).collect();
+    for row in &mut costs {
+        row.iter_mut()
+            .zip(&times)
+            .for_each(|(cost, time)| *cost += time);
+    }
+    let name = format!("{}, service times up to {most}", case.name);
+    Case::from_matrix(name, costs, case.endpoints)
+}
 
 /// The same costs in another endpoint mode.
 fn with_ends(case: Case, endpoints: EndpointMode) -> Case {
@@ -124,12 +148,11 @@ fn comes_close_to_the_lower_bound() {
     }
 }
 
-/// The same for paths, also with limits about twice the largest gap. If the start and the end lie in
-/// different clusters, nearly any path will do: both bounds are then too close to each other for trying both
-/// searches, and the one without reversals often gets trapped. With few connections, the gaps say little.
+/// The same for paths, also with limits about twice the largest gap. With few connections, the gaps say
+/// little.
 #[test]
 fn paths_come_close_to_the_lower_bound() {
-    for (kind, limit) in KINDS.into_iter().zip([3.5, 0.12, 3.0, 0.02, 1.0]) {
+    for (kind, limit) in KINDS.into_iter().zip([3.5, 0.12, 3.0, 0.02, 0.5]) {
         for endpoints in PATHS {
             let case = with_ends(case(kind, 100, 0), endpoints);
             let trip = case.instance.search(Limit::Kicks(2_000), 1, None, &GO);
@@ -137,8 +160,6 @@ fn paths_come_close_to_the_lower_bound() {
             case.check(&trip);
             let bound = case.instance.lower_bound(&GO).unwrap();
             let gap = 100.0 * (trip.cost / bound - 1.0);
-            let trapped = kind == "clusters" && endpoints == PATHS[1];
-            let limit = if trapped { 100.0 } else { limit };
             assert!(gap < limit, "{}: {gap}%", case.name);
         }
     }
@@ -234,15 +255,14 @@ fn knows_what_a_reversal_changes_before_making_it() {
     }
 }
 
-/// Which searches a matrix gets.
+/// Which searches a matrix gets. Service times cost every tour the same, so they must not change it.
 #[test]
 fn chooses_the_search_by_the_costs() {
-    let choice = |kind, seed, endpoints| {
-        let case = case(kind, 200, seed);
-        let ends = Ends::new(matrix(&case), endpoints);
-        let changed = ends.merged(working_copy(matrix(&case), &ends, Vec::new()));
+    let choice = |case: &Case| {
+        let ends = Ends::new(matrix(case), case.endpoints);
+        let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new()));
         let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-        match Choice::new(matrix(&case), &changed, watch).unwrap() {
+        match Choice::new(matrix(case), &changed, watch).unwrap() {
             Choice::Symmetric { .. } => "symmetric",
             Choice::WithoutReversals(_) => "without reversals",
             Choice::Both(_) => "both",
@@ -252,20 +272,18 @@ fn chooses_the_search_by_the_costs() {
         ("distances with a service time", "symmetric"),
         ("nearly symmetric", "both"),
         ("clusters", "both"),
+        ("nearly symmetric with few connections", "both"),
         ("random costs", "without reversals"),
-        ("distances with a share per city", "without reversals"),
+        ("few connections", "both"),
+        ("distances with a share per city", "both"),
     ] {
-        for seed in 0..5 {
-            let found = choice(kind, seed, EndpointMode::RoundTrip);
-            assert_eq!(found, expected, "{kind}, seed {seed}");
-        }
-        // For paths between clusters, the two bounds are about 7% apart, so it can be either.
-        for endpoints in PATHS.into_iter().filter(|_| kind != "clusters") {
-            assert_eq!(
-                choice(kind, 0, endpoints),
-                expected,
-                "{kind}, {endpoints:?}"
-            );
+        let round_trips = (0..3).map(|seed| case(kind, 100, seed));
+        let paths = PATHS.map(|endpoints| with_ends(case(kind, 100, 0), endpoints));
+        for case in round_trips.chain(paths) {
+            for service in [0.0, 1e5] {
+                let case = with_service_times(&case, service);
+                assert_eq!(choice(&case), expected, "{}", case.name);
+            }
         }
     }
 }
@@ -360,6 +378,41 @@ fn service_times_do_not_make_the_tour_longer() {
         };
         let (with, without) = (length(&service), length(&[0.0; 200]));
         assert!(with < 1.02 * without, "seed {seed}: {with} and {without}");
+    }
+}
+
+/// The same where the costs are not symmetric apart from that, so both searches are tried. The one with
+/// reversals needs prices then, and is the better one here.
+///
+/// The gaps are in % of the lower bound without service times, and the limits about twice the largest one.
+/// These seeds include paths that the search without reversals alone makes up to 34% too long. With few
+/// connections, service times make the bound itself weak, so that limit only rules out missing ones at 1e9.
+#[test]
+fn service_times_do_not_make_asymmetric_tours_longer() {
+    for (kind, endpoints, seeds, limit) in [
+        ("nearly symmetric", EndpointMode::RoundTrip, 0..3, 2.6),
+        (
+            "nearly symmetric with few connections",
+            EndpointMode::RoundTrip,
+            3..5,
+            50.0,
+        ),
+        ("clusters", EndpointMode::RoundTrip, 0..4, 0.7),
+        ("clusters", PATHS[1], 0..1, 0.7),
+        ("clusters", PATHS[3], 2..4, 0.7),
+        ("clusters", EndpointMode::FreeEnds, 0..2, 0.7),
+    ] {
+        for seed in seeds {
+            let plain = with_ends(case(kind, 100, seed), endpoints);
+            let case = with_service_times(&plain, 1e5);
+            let trip = case.instance.search(Limit::Kicks(1_000), 1, None, &GO);
+            let trip = trip.unwrap();
+            case.check(&trip);
+            let [bound, plain_bound] =
+                [&case, &plain].map(|c| c.instance.lower_bound(&GO).unwrap());
+            let gap = 100.0 * (trip.cost - bound) / plain_bound;
+            assert!(gap < limit, "{}: {gap}%", case.name);
+        }
     }
 }
 
