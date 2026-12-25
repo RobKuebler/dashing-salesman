@@ -10,7 +10,7 @@
 
 - [x] The search with reversals is the symmetric matrix search on the average of both directions. The exact cost of a reversal comes from running sums in blocks of 128, tested against a full recalculation.
 - [x] If one price per city makes the matrix symmetric, only the search with reversals runs.
-- [x] If the assignment bound is at most 7% below the 1-tree value, only the search without reversals runs. If it is further below, both get a tenth of the remaining time, and the better one continues from its tour.
+- [x] If the assignment bound is at most 7% below the 1-tree value, only the search without reversals runs. If it is further below, both get a tenth of the remaining time, and the better one continues from its tour. (The rule was replaced by [ticket 27](27-choice-with-service-times.md).)
 - [x] One matrix is rewritten in place between the two searches, with the space for a dummy city reserved beforehand. After both rewrites, the matrix is as it was, within rounding.
 - [x] 10,000 cities need about 0.8 GB besides the copy of the matrix that the `Instance` keeps. The measured value is noted under `## Comments`.
 - [x] In fixed-kicks mode the share of time for trying both searches is fixed too, so results stay repeatable.

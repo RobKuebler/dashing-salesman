@@ -97,6 +97,8 @@ Afterwards, `git worktree remove ../t27-before`. The gate of ticket 20 has to ru
 | Service times | Old rule: mean, worst, above 1% | New rule |
 |---|---|---|
 | none | 0.005%, 0.86%, 0 | 0.005%, 1.08%, 1 |
-| up to 100,000 | 0.024%, 2.42%, 13 | 0.007%, 1.56%, 3 |
+| up to 100,000 | 0.025%, 2.42%, 13 | 0.007%, 1.56%, 3 |
+
+**Two small losses:** without service times, one crane run ends above 1% (worst 0.86 → 1.08%). With service times, the stilt instances are worse (mean 0.01 → 0.04%, worst 0.86 → 1.56%, runs above 1% 0 → 2 of 108). The gate of ticket 20 fails on stilt1000.20; whether this change plays a part there is not checked.
 
 C3000.11 as a matrix, mean excess of five runs: where the costs are uneven, the new rule is better at 1 s (0 and 1000: 1.89 and 2.46 → 1.19 and 1.24%) and about level or better at 10 s (0.17 and 0.20 → 0.23 and 0.01%). Where it is symmetric, both versions are alike; a service time costs some quality at 1 s (0.42 → 0.67%) and none at 10 s. Always trying both searches is therefore not needed.

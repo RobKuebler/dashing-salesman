@@ -209,6 +209,7 @@ The methods are the same as in Python. A matrix is one `Vec<f64>`, row by row. E
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
 - **linkern**, from Concorde, was ahead on pla85900 by 0.43 points at 10 s and 0.32 at 60 s, and on xmc10150 by 0.27 at 1 s and 0.12 at 10 s.
 - **[fast-tsp](https://pypi.org/project/fast-tsp/)** was ahead on xmc10150 by 0.32 points at 1 s, 0.31 at 10 s and 0.02 at 60 s, and on pcb3038 by 0.13 at 1 s.
+- Smaller leads of up to 0.06 points: both on pcb3038 at 10 s, linkern also on pcb3038 and fnl4461 at 1 s.
 
 ## Known limits
 

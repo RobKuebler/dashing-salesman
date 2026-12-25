@@ -41,7 +41,7 @@ impl Instance {
     /// low if a few cities are much cheaper to reach than all others.
     ///
     /// At 10,000 cities, a symmetric matrix takes a few seconds on a laptop, and an asymmetric one up
-    /// to about 40.
+    /// to about 36.
     ///
     /// Returns the bound. Setting `stop` from another thread ends the call.
     ///

@@ -38,7 +38,7 @@ const ABSURD_DETOUR: f64 = 30.0;
 ///
 /// Where the costs are nearly symmetric, a cheapest assignment mostly goes back and forth between two
 /// cities, so its bound is low. On generated instances with 20 to 200 cities, distances of any kind gave
-/// 0.08 or more, and random costs at most 0.07, or 0.03 from 50 cities on.
+/// 0.08 or more, and random costs at most 0.07.
 const FAR_BELOW: f64 = 0.05;
 
 /// Finds a very good tour or path. Holds one copy of the matrix, which it rewrites for each search: more

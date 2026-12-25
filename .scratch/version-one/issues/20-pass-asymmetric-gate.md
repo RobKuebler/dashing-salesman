@@ -33,11 +33,12 @@ bash .scratch/tsp-solver/bench/setup.sh && rm -rf dist && uvx --from 'maturin>=1
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `gate-asymmetric`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.
 
-**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). **The gate does not pass** ([report](../results/2026-12-25-gate-asymmetric.md)). Rule 1 passes. Rule 2 fails on stilt1000.20 at 10 s, on repeat too. Nothing was tuned, as agreed with the user.
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). **The gate does not pass** ([report](../results/2026-12-25-gate-asymmetric.md)). Rule 1 passes. Rule 2 fails on stilt1000.20 in three cases, each on repeat too. Nothing was tuned, as agreed with the user.
 
-| Mode | New | Prototype | New, repeat | Prototype, repeat |
+| Mode and time | New | Prototype | New, repeat | Prototype, repeat |
 |---|---|---|---|---|
-| Round trip | 0.400 | 0.207 | 0.438 | 0.144 |
-| Fixed start and end | 0.410 | 0.276 | 0.514 | 0.384 |
+| Round trip, 1 s | 0.809 | 0.457 | 0.922 | 0.669 |
+| Round trip, 10 s | 0.400 | 0.207 | 0.438 | 0.144 |
+| Fixed start and end, 10 s | 0.410 | 0.276 | 0.514 | 0.384 |
 
-**Cause not known.** At 1 s the round trip is also behind (0.809 against 0.457 on the first seeds) but within the rule. It was not checked whether ticket 27 changed which searches run on stilt1000.20: compare with `45719ec` there first.
+**Cause not known.** With service times, ticket 27's comparison also got a little worse on small stilt instances. It was not checked whether ticket 27 changed which searches run on stilt1000.20: compare with `45719ec` there first.

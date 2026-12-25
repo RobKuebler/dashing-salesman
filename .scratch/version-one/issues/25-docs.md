@@ -6,9 +6,9 @@
 
 **Blocked by:** 04, 05, 12, 14, 20, 23
 
-**Status:** resolved
+**Status:** ready-for-agent
 
-- [x] Every point in section 12 is covered.
+- [ ] Every point in section 12 is covered.
 - [x] Every public method has a docstring in Python and in Rust, with its arguments, result and errors.
 - [x] The benchmark numbers are the ones measured in tickets 12, 14, 15, 20 and 23, not the prototype's. It is stated plainly where rivals are better.
 - [x] The statement about cores matches what ticket 14 decided for paths.
@@ -47,4 +47,4 @@ In the sources, which have no markers, these may need the same update: `solve`'s
 
 **Packages, checked without uploading.** `cargo package --no-verify` puts the README and both licence files into the crate, identical to those in the root. The source distribution and a debug wheel hold them too, the README as the long description, and `twine check --strict` passes on both. The README has no relative links or images. How the pages look is seen for certain only after the upload in ticket 26.
 
-**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). The README now has the numbers of this night and no `TODO` for a ticket. One is left for the matrices with random costs, which has no ticket. The gates of tickets [12](12-pass-coordinates-gate.md) and [20](20-pass-asymmetric-gate.md) do not pass yet: if tuning changes the solver, the numbers have to be measured again.
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). One point of section 12 is open: "up to about 10 s of setup at 10,000 cities" for matrices. Setup alone was not measured, so the README does not claim it. The README now has the numbers of this night and no `TODO` for a ticket. One is left for the matrices with random costs, which has no ticket. The gates of tickets [12](12-pass-coordinates-gate.md) and [20](20-pass-asymmetric-gate.md) do not pass yet: if tuning changes the solver, the numbers have to be measured again.

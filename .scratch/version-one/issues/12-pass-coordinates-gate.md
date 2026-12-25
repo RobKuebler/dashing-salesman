@@ -39,6 +39,6 @@ Median excess in percent, first five seeds:
 | 3 | C10k.0 fixed start and end 1 s | 0.678 | prototype 0.095 |
 | 3 | C10k.0 fixed start 10 s | 0.559 | prototype 0.174 |
 
-**Suspected cause, not checked.** Seven of the nine misses are on clustered instances. The comment on rule 1 above says that single clustered instances are partly chance, but five of these misses are on C10k.0, C31k.0 and C100k.0 with 60 s or a gap of 0.2 points and more, and the two path misses are large. So a real weakness against the prototype on clusters is likely. Next step: compare on many generated clustered instances, round trips and paths, before any tuning.
+**Suspected cause, not checked.** Seven of the nine misses are on clustered instances. The comment on rule 1 above says that single clustered instances are partly chance, but five of these misses are on C10k.0, C31k.0 and C100k.0 with 60 s or a difference of 0.2 points and more, and the two path misses are large. So a real weakness against the prototype on clusters is likely. Next step: compare on many generated clustered instances, round trips and paths, before any tuning.
 
 **Goals:** LKH is not run by the gate, so that goal is not measured. The best rival is still ahead on pla85900 (linkern) and xmc10150 (fast-tsp).
