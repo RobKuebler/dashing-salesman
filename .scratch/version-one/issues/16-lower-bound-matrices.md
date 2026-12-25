@@ -6,7 +6,7 @@
 
 **Blocked by:** 15
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The sparse graph for matrices follows section 9, and the check of all pairs goes row by row.
 - [x] The assignment problem is solved completely, with the shortcuts in section 7. Its value is tested against brute force.
@@ -14,7 +14,7 @@
 - [x] If the assignment's own value is higher, that is returned.
 - [x] The prices for leaving and entering are centred, so that they cannot drift apart.
 - [x] Tests on small instances show no bound above the optimum, for symmetric and asymmetric matrices in every endpoint mode, including ties and missing connections at 1e9.
-- [ ] Time and memory at 10,000 cities are measured for both kinds and noted under `## Comments`.
+- [x] Time and memory at 10,000 cities are measured for both kinds and noted under `## Comments`.
 
 ## Comments
 
@@ -77,3 +77,5 @@ Uniform cities and 10 or 20 clusters are at worst 0.022% lower than without a li
   - 3 cities that cost 1 to 201 to reach, and 297 that cost 1,000 to 1,200 from each other: about 62,700, and 30,777 without any limit. Every tour costs at least 294,000.
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `matrix-lower-bound`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). At 10,000 cities, uniform and clustered: symmetric 3.4 and 4.9 s, asymmetric 12.1 and 17.2 s, with service times 25.9 and 36.1 s. The process peaks at 826 to 833 MB, of which 820 MB are in use before the call. The README and the docstrings give these times.

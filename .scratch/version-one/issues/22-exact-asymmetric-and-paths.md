@@ -6,12 +6,12 @@
 
 **Blocked by:** 19, 21
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The same branch and bound handles asymmetric instances on the original costs, without conversion, starting from the assignment's prices.
 - [x] Paths use a locked edge that is required from the start at cost 0, and a dummy city with cost 0 to all others. Neither appears in cost, bound or gap, nor in the tolerance for fractional costs.
 - [x] The start comes from the heuristic solve for that kind of instance and endpoint mode.
-- [ ] Symmetric and asymmetric instances are told apart at compile time, so ticket 21's proofs do not get slower beyond measuring noise.
+- [x] Symmetric and asymmetric instances are told apart at compile time, so ticket 21's proofs do not get slower beyond measuring noise.
 - [x] Tests compare with dynamic programming for symmetric and asymmetric instances in all endpoint modes, and half of the cases start from a deliberately bad tour.
 - [x] 1 to 4 cities and all special cases from section 11 work in every mode. The temporary error from ticket 21 is gone.
 
@@ -55,3 +55,5 @@ for run in 1 2 3; do for side in before after; do echo "$run $side"; systemd-run
 The start depends on the clock, so single times vary. Compare the medians.
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `exact-before-and-after`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet. It compares with the version under test instead of this ticket's merge.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). The six proofs of about 100 cities take the same time before (`a84b867`) and after, three runs each, within 0.02 s.

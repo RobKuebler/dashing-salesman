@@ -6,13 +6,13 @@
 
 **Blocked by:** 11, 13
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] All three path modes run on several threads. Suggested: cut only the real path and leave the dummy city and the locked edge out of all pieces.
 - [x] The result is always a valid path with the right ends and cost, and a fixed number of kicks and threads gives the same result twice.
 - [x] The gate runner has the check for several cores: E100k.0 and pla85900, 10 s, three seeds, and the median cost with 4 threads lower than with 1, for round trips and each path mode.
-- [ ] Round trips pass the check.
-- [ ] Every path mode passes too. If one does not after a serious attempt, all paths use one core in version one, as section 13 allows, and the numbers are noted under `## Comments`.
+- [x] Round trips pass the check.
+- [x] Every path mode passes too. If one does not after a serious attempt, all paths use one core in version one, as section 13 allows, and the numbers are noted under `## Comments`.
 
 ## Comments
 
@@ -52,3 +52,5 @@ rm -rf dist && uvx --from 'maturin>=1.16,<2' maturin build --release --locked --
 2 instances x 4 modes x 3 seeds x 2 thread counts x 10 s = 8 minutes of solving. With loading and checking, about 10 to 12 minutes, plus building the wheel. `--short` tries every step on E10k.0 at 1 s in about a minute. From a checkout without `bench/work/`, add `--data FOLDER`. The machine needs at least 4 physical cores.
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `gate-several-cores`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). The gate for several cores passes ([report](../results/2026-12-25-gate-several-cores.md)). 4 threads against 1 on E100k.0 and pla85900 at 10 s: median cost 0.11 to 0.25% lower in all eight cases. Paths keep several cores.

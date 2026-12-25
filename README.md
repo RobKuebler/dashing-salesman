@@ -59,7 +59,7 @@ About matrices:
 - **Missing connection:** enter a large finite cost, such as `1e9`. Infinity and `NaN` are rejected.
 - **Noisy matrices** that are only nearly symmetric: average the matrix with its transpose, `(costs + costs.T) / 2`, if the difference means nothing to you.
 - **Memory** grows with the square of the number of cities. The instance keeps its own copy of the matrix: 8 MB at 1,000 cities, 0.8 GB at 10,000, 3.2 GB at 20,000. On asymmetric instances, `solve` needs one more such copy.
-- **Setup time** also grows with the square. With many thousands of cities, `solve` can overrun a short time budget. <!-- TODO ticket 18: setup time and peak memory of solve at 10,000 cities -->
+- **Setup time** also grows with the square. With many thousands of cities, `solve` can overrun a short time budget. At 10,000 cities, an asymmetric `solve` with a budget of 10 s took 10.5 s on a laptop (Intel i5-10300H) and needed 0.8 GB besides the copy of the instance.
 
 ## Paths
 
@@ -91,8 +91,21 @@ The default heuristic solve. It is tuned for 5,000 to 100,000 cities given as co
 
 `seed` does not promise identical results, because the search depends on the clock.
 
-<!-- TODO ticket 12: how close solve comes to the best known tours on coordinates, by size and time budget, against linkern and fast-tsp -->
-<!-- TODO ticket 20: how close solve comes to the optimum on asymmetric instances, at 1 and 10 s -->
+How close it comes on one core of a laptop (Intel i5-10300H). Each number is how many percent a tour is above the shortest known one, or above the shortest that any run found, as the median of five seeds. The three numbers are for `solve`, [linkern](https://www.math.uwaterloo.ca/tsp/concorde.html) and [fast-tsp](https://pypi.org/project/fast-tsp/); a dash means not run.
+
+| Instance | Cities | 1 s | 10 s | 60 s |
+|---|---|---|---|---|
+| pcb3038 (circuit board) | 3,038 | 0.31 / 0.28 / 0.18 | 0.18 / 0.12 / 0.12 | 0.02 / 0.06 / 0.05 |
+| fnl4461 (map) | 4,461 | 0.27 / 0.23 / 0.40 | 0.09 / 0.11 / 0.08 | 0.04 / 0.08 / 0.04 |
+| xmc10150 (integrated circuit) | 10,150 | 0.96 / 0.69 / 0.64 | 0.50 / 0.38 / 0.19 | 0.19 / 0.31 / 0.17 |
+| E10k.0 (uniform) | 10,000 | 0.40 / 0.55 / - | 0.22 / 0.25 / - | 0.10 / 0.14 / - |
+| C10k.0 (clustered) | 10,000 | 0.97 / 2.28 / - | 0.69 / 1.38 / - | 0.44 / 1.16 / - |
+| d18512 (map) | 18,512 | 0.51 / 0.57 / 1.60 | 0.17 / 0.20 / 0.45 | 0.09 / 0.12 / 0.10 |
+| pla85900 (circuit board) | 85,900 | | 0.78 / 0.35 / - | 0.54 / 0.22 / - |
+| E100k.0 (uniform) | 100,000 | | 0.45 / 0.63 / - | 0.26 / 0.28 / - |
+| C100k.0 (clustered) | 100,000 | | 1.22 / 2.58 / - | 1.02 / 1.31 / - |
+
+On asymmetric matrices of 171 to 1,000 cities (ftv170, rbg443 and generated rtilt, disk, shop and super instances), the median was at most 0.20% above the best tour found at 1 s and 0.03% at 10 s. It was higher on a generated stacker crane instance with 1,000 cities: 0.81% at 1 s and 0.40% at 10 s.
 
 ### `solve_exact`
 
@@ -111,7 +124,7 @@ It searches until it has proven that no cheaper tour or path exists, or until th
 
 It is for small instances, and it promises nothing about the time. Some small instances take far longer than others of their size. With very large instances it stops without a proof, even without a time budget.
 
-<!-- TODO ticket 23: up to which size a proof usually takes at most 10 s, symmetric and asymmetric, and the exceptions (such as pr76 and p43) -->
+A proof usually takes at most 10 s for symmetric instances of up to about 150 cities and asymmetric ones of up to about 80, often up to 100. That is no promise: pr76 (76 cities) took 30 s and p43 (43 cities) was not proven within 10 s.
 
 ### `lower_bound`
 
@@ -123,8 +136,8 @@ print(100 * (result.cost - bound) / bound)  # the gap in percent
 It needs no tour and gives the same result on every run. Use it to judge how good a tour or path of a large instance is.
 
 - **Time and memory** for coordinates, one core of a laptop (Intel i5-10300H): about 6 seconds per 100,000 cities. At 1 million cities, 76 to 93 seconds and 0.45 GB.
-- It can take longer if the cities lie in clusters far apart. <!-- TODO ticket 15: how much longer -->
-- With a matrix, the time grows with the square of the number of cities, and asymmetric instances take longer. <!-- TODO ticket 16: time and memory at 10,000 cities, symmetric and asymmetric -->
+- It can take longer if the cities lie in clusters far apart. At 100,000 cities, that took up to 14 seconds.
+- With a matrix, the time grows with the square of the number of cities, and asymmetric instances take longer. At 10,000 cities, a symmetric matrix took 3 to 5 seconds, an asymmetric one 12 to 17, and one with an added cost per city up to 36. It needs hardly any memory besides the matrix.
 - **A gap is normal.** Even an optimal tour is typically 0.5 to 0.9% above the bound, on some instances more. If the cities lie along a line or in a long, narrow strip, the bound can be as low as half the optimum, a gap of 100%.
 - **With a matrix, the bound can be far too low** if a few cities are much cheaper to reach than all others.
 
@@ -167,9 +180,7 @@ An empty cell was not measured. `initial_city="all"` builds once per city, so it
 
 For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says.
 
-<!-- TODO ticket 14: whether paths gain from several cores. If a path mode does not, paths use one core. -->
-
-More cores help modestly on round trips. On 100,000 uniform cities with 10 s, 4 cores gave tours about 0.1% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
+More cores help modestly, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.25% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
 
 ## Ctrl-C
 
@@ -196,8 +207,8 @@ The methods are the same as in Python. A matrix is one `Vec<f64>`, row by row. E
 
 - **[LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/)** finds shorter tours if it gets enough time.
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
-- **linkern**, from Concorde, was ahead of a prototype of `solve` on pla85900, a circuit board instance with 85,900 cities. <!-- TODO ticket 12: whether the release still trails, and by how much at 10 and 60 s -->
-- **[fast-tsp](https://pypi.org/project/fast-tsp/)** was ahead of the prototype on xmc10150, an integrated circuit instance with 10,150 cities. <!-- TODO ticket 12: whether the release still trails, and by how much at 1, 10 and 60 s -->
+- **linkern**, from Concorde, was ahead on pla85900 by 0.43 points at 10 s and 0.32 at 60 s, and on xmc10150 by 0.27 at 1 s and 0.12 at 10 s.
+- **[fast-tsp](https://pypi.org/project/fast-tsp/)** was ahead on xmc10150 by 0.32 points at 1 s, 0.31 at 10 s and 0.02 at 60 s, and on pcb3038 by 0.13 at 1 s.
 
 ## Known limits
 

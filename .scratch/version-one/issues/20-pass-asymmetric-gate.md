@@ -13,7 +13,7 @@
 - [ ] A complete run passes both rules on one core. The results are committed, with the version, the machine and the date.
 - [ ] If settings had to be tuned, that was done on generated instances only, never on the benchmark instances, and all tests still pass.
 - [ ] If a rule cannot be met after a serious attempt, the ticket stays open, with the numbers and the suspected cause under `## Comments`. The rules are not relaxed without the user.
-- [ ] No other benchmark or build ran at the same time.
+- [x] No other benchmark or build ran at the same time.
 
 ## Comments
 
@@ -32,3 +32,12 @@ bash .scratch/tsp-solver/bench/setup.sh && rm -rf dist && uvx --from 'maturin>=1
 **Duration,** from the budgets: 26 minutes of solver time, about 35 minutes with loading and the prototype's build. Each repeated miss adds up to 20 times its budget (20 s or 200 s). Setup's time was not measured.
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `gate-asymmetric`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). **The gate does not pass** ([report](../results/2026-12-25-gate-asymmetric.md)). Rule 1 passes. Rule 2 fails on stilt1000.20 at 10 s, on repeat too. Nothing was tuned, as agreed with the user.
+
+| Mode | New | Prototype | New, repeat | Prototype, repeat |
+|---|---|---|---|---|
+| Round trip | 0.400 | 0.207 | 0.438 | 0.144 |
+| Fixed start and end | 0.410 | 0.276 | 0.514 | 0.384 |
+
+**Cause not known.** At 1 s the round trip is also behind (0.809 against 0.457 on the first seeds) but within the rule. It was not checked whether ticket 27 changed which searches run on stilt1000.20: compare with `45719ec` there first.

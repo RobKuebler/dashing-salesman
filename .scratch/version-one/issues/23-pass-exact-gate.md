@@ -6,15 +6,15 @@
 
 **Blocked by:** 02, 11, 22
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The gate runner runs all 143 instances from ticket 02 with 10 s each, including the start, and compares with the reference costs.
-- [ ] No proof is wrong, and no bound is above a known optimum.
-- [ ] Each group in the table in section 11 reaches its minimum number of proofs.
-- [ ] The results are committed, with the version, the machine and the date.
-- [ ] If a group misses its minimum after a serious attempt, the ticket stays open, with the numbers and the suspected cause under `## Comments`. The minimum is not lowered without the user.
-- [ ] How far the exact solve's goals in section 11 are met is noted. They do not block this ticket.
-- [ ] No other benchmark or build ran at the same time.
+- [x] No proof is wrong, and no bound is above a known optimum.
+- [x] Each group in the table in section 11 reaches its minimum number of proofs.
+- [x] The results are committed, with the version, the machine and the date.
+- [x] If a group misses its minimum after a serious attempt, the ticket stays open, with the numbers and the suspected cause under `## Comments`. The minimum is not lowered without the user.
+- [x] How far the exact solve's goals in section 11 are met is noted. They do not block this ticket.
+- [x] No other benchmark or build ran at the same time.
 
 ## Comments
 
@@ -51,3 +51,5 @@ The report is the `.md` in `.scratch/tsp-solver/bench/gate-work/results/` (Git-i
 **Duration,** from the budgets: at most 24 minutes for the 143 runs (a proof ends a run early) plus at most 37 minutes for the goals, so about 30 to 60 minutes. Setup and the wheel were not timed.
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `gate-exact`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). **The gate passes** ([report](../results/2026-12-25-gate-exact.md)). No wrong proof. Proven: symmetric 54 of 55 and 18 of 19, asymmetric 11 of 13, 22 of 26 and 6 of 6. **Goals:** 30 of 37 proven within 60 s. Open: kroA200, stilt100.1, dc126, dc176, dc188, ftv160, ftv170.

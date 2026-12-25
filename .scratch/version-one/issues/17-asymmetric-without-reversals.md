@@ -6,7 +6,7 @@
 
 **Blocked by:** 16
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Prices come from the assignment problem and then up to 300 rounds with 1-trees, at most 20% of the budget. They count only if the tree is still better after adding the arcs that became cheap.
 - [x] Candidates are the 8 cheapest arcs out of and into each city, by cost plus prices, with ties broken at random.
@@ -16,7 +16,7 @@
 - [x] Fixed-kicks mode gives the same result twice.
 - [x] Tests check every move and undo against a full recalculation, and the search passes the quality limit from section 11 against dynamic programming.
 - [x] Asymmetric round trips no longer raise the temporary error. Asymmetric paths still do until ticket 19.
-- [ ] Symmetric instances do not get slower: time per kick in fixed-kicks mode stays within measuring noise.
+- [x] Symmetric instances do not get slower: time per kick in fixed-kicks mode stays within measuring noise.
 
 ## Comments
 
@@ -54,3 +54,5 @@
 It compares the commit before this ticket with the one after, as coordinates and as matrices, and prints the difference in percent. The script was tried in a debug build on 60 cities only. What could cost time is little: a move can hold five edges instead of four.
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `time-per-kick`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet. It compares with the version under test instead of `e89baec`, so it also covers the tickets after this one.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). Time per kick on symmetric instances against `86d40e7`: -0.4 to -3.9% on coordinates and matrices, with the same tours. So nothing got slower.

@@ -6,13 +6,13 @@
 
 **Blocked by:** 17
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The search with reversals is the symmetric matrix search on the average of both directions. The exact cost of a reversal comes from running sums in blocks of 128, tested against a full recalculation.
 - [x] If one price per city makes the matrix symmetric, only the search with reversals runs.
 - [x] If the assignment bound is at most 7% below the 1-tree value, only the search without reversals runs. If it is further below, both get a tenth of the remaining time, and the better one continues from its tour.
 - [x] One matrix is rewritten in place between the two searches, with the space for a dummy city reserved beforehand. After both rewrites, the matrix is as it was, within rounding.
-- [ ] 10,000 cities need about 0.8 GB besides the copy of the matrix that the `Instance` keeps. The measured value is noted under `## Comments`.
+- [x] 10,000 cities need about 0.8 GB besides the copy of the matrix that the `Instance` keeps. The measured value is noted under `## Comments`.
 - [x] In fixed-kicks mode the share of time for trying both searches is fixed too, so results stay repeatable.
 - [x] Tests cover all three outcomes of the choice, and the quality limit from section 11 holds with the choice switched on.
 
@@ -60,3 +60,5 @@ uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python .scra
 The rows "asymmetric" try both searches, the rows "service" are the symmetric case. The script was tried on tiny instances only.
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `matrix-solve`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). `solve` with 10 s on 10,000 cities: asymmetric peaks at 1616 MB with 820 MB in use before the call, so 0.8 GB besides the `Instance`'s copy, as required. It took up to 10.55 s. Symmetric peaks at 861 MB.

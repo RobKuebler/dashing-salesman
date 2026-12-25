@@ -118,3 +118,5 @@ uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python /home
 - **Matrices** with 2 to 5 clusters had bounds up to 25% too low for another reason, see ticket [16](16-lower-bound-matrices.md).
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `bound-of-clusters`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet. It compares `6249d8f`, the commit before the second pass, with the version under test.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). The second pass more than doubles the time where it runs: at 3,000 cities 0.13 → 0.30 s, at 10,000 cities 0.48 → 1.11 s, at 100,000 cities about 6 → 14 s (compared with `6249d8f`). It raises the bound there, by up to 50%. Where it does not run, time and bound are unchanged. The README says up to 14 s. The lower bound gate passes ([report](../results/2026-12-25-gate-lower-bound.md)).

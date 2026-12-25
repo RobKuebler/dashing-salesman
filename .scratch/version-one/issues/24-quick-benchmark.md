@@ -6,14 +6,14 @@
 
 **Blocked by:** 18, 21
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] It covers the six cases in section 11: uniform and clustered cities, a symmetric matrix, an asymmetric matrix that tries both searches, `lower_bound` at 100,000 cities, and one exact solve that finishes.
 - [x] It uses one core, fixed kicks and the fastest of three runs, alternating between the two versions.
 - [x] It can reach the fixed-kicks mode without making it part of the public API.
 - [x] It warns from 10% slower per kick, or per run where there are no kicks, and never reports failure because of speed.
 - [x] Peak memory is recorded for every case.
-- [ ] Comparing a build with itself gives no warning, and a build slowed down on purpose gives one.
+- [x] Comparing a build with itself gives no warning, and a build slowed down on purpose gives one.
 - [x] It refuses to start while another benchmark is running.
 
 ## Comments
@@ -54,3 +54,5 @@ systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 python3 .scratc
 ```
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `quick-with-itself` and `quick-with-slowed`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet. The script no longer built, because ticket 19 gave `Choice::new` one more argument. That is fixed.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). A build against itself: no warning, all cases within 0.5%. Against the slowed build: warnings for all four cases with kicks (+45 to +378%), none for the lower bound and the exact solve.

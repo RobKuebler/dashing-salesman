@@ -6,17 +6,17 @@
 
 **Blocked by:** 16
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The result has `order`, `cost`, `lower_bound`, `gap_percent` and `proven_optimal`, with the gap rules in section 3 for a bound of 0.
 - [x] The solve follows section 8: heuristic start, root with a check of all pairs, patient ascent on the short list, excluding and requiring edges, branching by trial, and restarts.
 - [x] Coordinates never become a matrix. The root uses the k-d tree check, a combination the prototypes never tried.
 - [x] Both meanings of proven optimal work, and the solver detects which one applies. The rounding margin is subtracted from every bound.
-- [ ] `time_budget=None` runs until the proof, or stops after the root if too many edges remain. Memory stays below 1.5 GB.
+- [x] `time_budget=None` runs until the proof, or stops after the root if too many edges remain. Memory stays below 1.5 GB.
 - [x] The root reserves time for one check of all pairs, so a short budget still gives a valid lower bound.
 - [x] Tests compare with dynamic programming, and half of the cases start from a deliberately bad tour. No proof is wrong and no bound is above the optimum.
 - [x] Asymmetric instances and paths raise a clear temporary error until ticket 22. Ctrl-C works.
-- [ ] A few symmetric instances of about 100 cities are proven within 10 s. Names and times are noted under `## Comments`.
+- [x] A few symmetric instances of about 100 cities are proven within 10 s. Names and times are noted under `## Comments`.
 
 ## Comments
 
@@ -67,3 +67,5 @@ uv run --no-project --with numpy --with dist/dashing_salesman-*.whl python .scra
 ```
 
 **2026-12-25, part of the night run.** [night.py](../../tsp-solver/bench/night.py) measures this with all other open tickets: `exact-without-budget` and `exact-many-parts`, and the instances of about 100 cities are part of `gate-exact`. The version under test is `97bdad5`, `main` with ticket 27. Not measured yet.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). Without a time budget, E10k.0 and C10k.0 stop after the root after 20.5 s and peak at 43 MB. With 60 s, pr76, kroA200 and C200.4 peak at 35 MB. kroA100, kroB100, rd100, E100.3, C100.3 and M100.3 are each proven within 0.7 s.

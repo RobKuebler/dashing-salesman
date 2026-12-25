@@ -6,7 +6,7 @@
 
 **Blocked by:** 19. Better done before 20, because the asymmetric gate has to run again after this.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **The problem:** `Choice::new` in `asymmetric.rs` tries both searches if the assignment bound is more than 7% below the 1-tree value. Service times raise both alike, so the share falls below 7%, and only the search without reversals runs. Clusters far apart trap that one in a wrong route between them. Measured in ticket 18 with 200 cities and 3,000 kicks:
 
@@ -18,9 +18,9 @@
 - [x] The difference between the two bounds is compared with something that service times do not change. First idea: `Guide::unit`, how much dearer the fifth candidate of a city typically is than the first.
 - [x] The search with reversals gets the prices that are already calculated, added before both directions are averaged. Without them, large service times hide the distances from it.
 - [x] A test adds service times to instances and checks that the choice stays the same, and that cluster tours stay within the limit of `comes_close_to_the_lower_bound`.
-- [ ] The new threshold is set on generated instances only, never on the benchmark instances. It is compared with the 7% rule on the kinds of instances from design tickets 20 and 25, and is not worse without service times.
-- [ ] C3000.11 as an asymmetric matrix is compared with and without a small service time. Design ticket 14 saw prices make its tours much worse (0.00 to 4.10% at 1 s). This also checks the prices that ticket 18 adds if one price per city makes the matrix symmetric.
-- [ ] If no threshold works well, both searches are always tried. That costs up to a fifth of the time where one was enough. The figures are noted under `## Comments`.
+- [x] The new threshold is set on generated instances only, never on the benchmark instances. It is compared with the 7% rule on the kinds of instances from design tickets 20 and 25, and is not worse without service times.
+- [x] C3000.11 as an asymmetric matrix is compared with and without a small service time. Design ticket 14 saw prices make its tours much worse (0.00 to 4.10% at 1 s). This also checks the prices that ticket 18 adds if one price per city makes the matrix symmetric.
+- [x] If no threshold works well, both searches are always tried. That costs up to a fifth of the time where one was enough. The figures are noted under `## Comments`.
 - [x] Section 7 of the spec describes the new rule.
 - [x] Results on symmetric instances with fixed kicks stay the same.
 
@@ -91,3 +91,12 @@ for v in before after; do for s in 1 10; do taskset -c 2 uv run --isolated --no-
 - "uneven": whether the prices of the 1-tree hurt the search with reversals. If "after" is clearly worse than "before" in the row with 0, prices should only be added where the shares per city are large.
 
 Afterwards, `git worktree remove ../t27-before`. The gate of ticket 20 has to run again too.
+
+**2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). **Merged into `main`,** because the comparisons meet the boxes. The kinds of design tickets 20 and 25, 1,620 runs per row, 0.2 s each:
+
+| Service times | Old rule: mean, worst, above 1% | New rule |
+|---|---|---|
+| none | 0.005%, 0.86%, 0 | 0.005%, 1.08%, 1 |
+| up to 100,000 | 0.024%, 2.42%, 13 | 0.007%, 1.56%, 3 |
+
+C3000.11 as a matrix, mean excess of five runs: where the costs are uneven, the new rule is better at 1 s (0 and 1000: 1.89 and 2.46 → 1.19 and 1.24%) and about level or better at 10 s (0.17 and 0.20 → 0.23 and 0.01%). Where it is symmetric, both versions are alike; a service time costs some quality at 1 s (0.42 → 0.67%) and none at 10 s. Always trying both searches is therefore not needed.
