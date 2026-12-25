@@ -42,3 +42,5 @@ bash .scratch/tsp-solver/bench/setup.sh && rm -rf dist && uvx --from 'maturin>=1
 | Fixed start and end, 10 s | 0.410 | 0.276 | 0.514 | 0.384 |
 
 **Cause not known.** With service times, ticket 27's comparison also got a little worse on small stilt instances. It was not checked whether ticket 27 changed which searches run on stilt1000.20: compare with `45719ec` there first.
+
+**2026-12-25, evening: the version before ticket 27 compared** ([comparison](../results/2026-12-25-stilt-comparison.md)). On stilt1000.20, `main` (`97bdad5`) is worse than `45719ec` by 0.34% (tour, 1 s), 0.27% (tour, 10 s) and 0.22% (fixed start and end, 10 s), in 8 to 10 of 10 seeds. So the loss against the prototype comes mostly or wholly from changes after `45719ec`, which are ticket 27's. Which part of ticket 27 causes it, such as which searches now run, was not checked. The gate was run again on the same wheel ([report](../results/2026-12-25-evening-gate-asymmetric.md)): rule 1 passes, rule 2 fails.
