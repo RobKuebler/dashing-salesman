@@ -14,6 +14,11 @@
 //! # Ok::<(), dashing_salesman::Error>(())
 //! ```
 
+// Runs the examples of the crate's README with `cargo test --doc`.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
+
 mod assignment;
 mod asymmetric;
 mod branch_and_bound;
