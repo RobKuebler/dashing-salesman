@@ -6,7 +6,7 @@
 
 **Blocked by:** 11, 19
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] The gate runner runs the eight asymmetric instances at 1 and 10 s, and the prototype with `--mode mix` from the commit in section 11.
 - [x] code253 and stilt1000.20 are included, as round trips and in the three path modes. The setup script generates stilt1000.20 with the command in section 11.
@@ -71,3 +71,5 @@ One known difference from the prototype was not tried: it picks 5 of the 8 candi
 **For the user.** Passing needs either more search quality on stilt1000.20 that generated instances do not show the need for, or a rule with more room for this scatter. Rules were not changed.
 
 **Stale elsewhere.** The README's asymmetric figures are from `97bdad5`: this run has rtilt1000.20 at 0.23% at 1 s (README: "at most 0.20%") and the stacker crane round trip at 0.70% at 1 s (README: 0.81%). The exact gate was not run again, although the search for its starting tour changed for asymmetric instances. Ticket 26 runs the whole gate on the final wheel.
+
+**2026-12-26, closed by the user's decision.** The one failing case (stilt1000.20, fixed start and end, 10 s) is ignored for now and moved to [ticket 28](28-stilt-fixed-ends.md). The third box stays unchecked: the gate has not passed. The rule itself is unchanged.
