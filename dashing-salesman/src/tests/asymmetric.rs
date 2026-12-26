@@ -262,7 +262,7 @@ fn chooses_the_search_by_the_costs() {
         let ends = Ends::new(matrix(case), case.endpoints);
         let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new()));
         let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-        match Choice::new(matrix(case), &changed, watch).unwrap() {
+        match Choice::new(matrix(case), &ends, &changed, watch).unwrap() {
             Choice::Symmetric { .. } => "symmetric",
             Choice::WithoutReversals(_) => "without reversals",
             Choice::Both(_) => "both",
@@ -288,6 +288,35 @@ fn chooses_the_search_by_the_costs() {
     }
 }
 
+/// Prices guide the search with reversals where each city has a large cost of its own, for round trips and
+/// every kind of path, and where most cities have few connections. Elsewhere they make its tours a little
+/// worse.
+#[test]
+fn prices_the_reversals_only_where_it_helps() {
+    let priced = |case: &Case| {
+        let ends = Ends::new(matrix(case), case.endpoints);
+        let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new()));
+        let watch = &mut Watch::new(Limit::Kicks(0), &GO);
+        match Choice::new(matrix(case), &ends, &changed, watch).unwrap() {
+            Choice::Both(guide) => guide.price_reversals,
+            _ => panic!("{} does not try both searches", case.name),
+        }
+    };
+    for (kind, plain_too) in [
+        ("nearly symmetric", false),
+        ("clusters", false),
+        ("few connections", true),
+    ] {
+        let round_trips = (0..3).map(|seed| case(kind, 100, seed));
+        let paths = PATHS.map(|endpoints| with_ends(case(kind, 100, 0), endpoints));
+        for plain in round_trips.chain(paths) {
+            assert_eq!(priced(&plain), plain_too, "{}", plain.name);
+            let serviced = with_service_times(&plain, 1e5);
+            assert!(priced(&serviced), "{}", serviced.name);
+        }
+    }
+}
+
 /// A dummy city that looks too dear hides good moves and makes the mean edge larger. In this instance, only
 /// leaving the start costs a lot, and entering it even more. No path pays the second, and all pay the first.
 #[test]
@@ -303,7 +332,7 @@ fn a_dear_start_does_not_make_the_dummy_city_dear() {
     let case = Case::from_matrix("dear".into(), costs, EndpointMode::FixedStart { start });
     let ends = Ends::new(matrix(&case), case.endpoints);
     let mut watch = Watch::new(Limit::Kicks(0), &GO);
-    let choice = Choice::new(matrix(&case), matrix(&case), &mut watch).unwrap();
+    let choice = Choice::new(matrix(&case), &ends, matrix(&case), &mut watch).unwrap();
     let Choice::Symmetric { prices, equalizing } = choice else {
         panic!("one price per city makes the matrix symmetric");
     };

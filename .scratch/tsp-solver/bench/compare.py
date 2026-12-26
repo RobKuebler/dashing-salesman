@@ -4,8 +4,10 @@
 
 Uses the wheels of the last night run and the gate's prototypes, so nothing is built. clusters generates its own
 instances (portcgen, seeds 1 to 20), none of the benchmark's. Results go to work/compare/PART.jsonl.
+NEW_PYTHON names the python of another build to use as "new". Runs resume from work/compare/PART.jsonl, which
+does not say which build made them: move it away first.
 """
-import json, math, statistics, subprocess, sys
+import json, math, os, statistics, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +35,7 @@ def main(part, trial):
     import bench, gate, night
     wheels = HERE / "night-work"
     python = {name: wheels / f"env/{name}/bin/python" for name in ("new", "before27")}
+    python["new"] = Path(os.environ.get("NEW_PYTHON", python["new"]))  # another build to compare
     proto = {kind: HERE / f"gate-work/proto-{commit}/target/release/proto"
              for kind, commit in [*gate.PROTOTYPE.items(), ("mix", gate.ASYM_PROTOTYPE)]}
     locks = [gate.lock(path) for path in night.BENCH_LOCKS]

@@ -194,7 +194,7 @@ All pieces share one cooling schedule. Each piece has its own random seed.
 Always a matrix, always one core, worked on without conversion. There are two searches. Both share the array, the kick-and-undo loop and the time budget with the symmetric search.
 
 - **Without reversals:** exchanges 3 or 5 edges, trying 5, 5, 3 and 3 candidates. Kicks swap two neighbouring stretches, together at most 50 cities. Starting temperature 0.1, in units of how much dearer the fifth candidate is than the first, leaving out the largest tenth. If that is more than 30 mean edges of the 1-tree, it comes from missing connections, and the mean edge is the unit.
-- **With reversals:** the symmetric matrix search from section 5 on the average of both directions, after adding prices to every arc. Without them, large service times hide the distances. The mean edge that the temperature goes by is the one with prices. The exact cost of a reversal comes from running sums, kept in blocks of 128.
+- **With reversals:** the symmetric matrix search from section 5 on the average of both directions. Where each city has a large cost of its own, such as a service time, prices are added to every arc first: without them, such costs hide the distances. That is where the cheapest way into or out of each city, in the given matrix, spreads (standard deviation) more than 10 units of the temperature above, and wherever the unit is the mean edge because most cities have few connections. Elsewhere the prices made the tours a little worse on the stilt crane instance (version-one ticket 20), so none are added. The mean edge that the temperature goes by is the one of the matrix searched. The exact cost of a reversal comes from running sums, kept in blocks of 128.
 
 **Which one runs**
 

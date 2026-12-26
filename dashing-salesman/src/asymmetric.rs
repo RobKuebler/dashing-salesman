@@ -41,6 +41,13 @@ const ABSURD_DETOUR: f64 = 30.0;
 /// 0.08 or more, and random costs at most 0.07.
 const FAR_BELOW: f64 = 0.05;
 
+/// A city has a large cost of its own, such as a service time, if the cheapest way into or out of each
+/// city spreads more than this many [units](Guide::unit). Then the prices guide the search with reversals.
+/// Elsewhere they made its tours a little worse on the stilt crane instance of the gate, so they do not.
+/// They also guide it if most cities have few connections: the unit is the mean edge then, which grows
+/// with what every tour has to pay, so this threshold says nothing.
+const LARGE_CITY_COSTS: f64 = 10.0;
+
 /// Finds a very good tour or path. Holds one copy of the matrix, which it rewrites for each search: more
 /// numbers per arc would slow the searches down.
 ///
@@ -72,7 +79,7 @@ fn find_order_of<const PATH: bool>(
     let random = &mut Random(seed);
     let ends = Ends::new(original, endpoints);
     let merged = ends.merged(working_copy(original, &ends, Vec::new()));
-    let (guide, both) = match Choice::new(original, &merged, watch)? {
+    let (guide, both) = match Choice::new(original, &ends, &merged, watch)? {
         Choice::Symmetric { prices, equalizing } if PATH => {
             let ends = ends.told_apart();
             let prices = prices_for_path(&prices, &equalizing, &ends);
@@ -93,7 +100,12 @@ fn find_order_of<const PATH: bool>(
         Choice::WithoutReversals(guide) => (guide, false),
         Choice::Both(guide) => (guide, true),
     };
-    let Guide { prices, unit, .. } = guide;
+    let Guide {
+        prices,
+        unit,
+        price_reversals,
+        ..
+    } = guide;
     let candidates = Candidates::from_arcs(&prices.cheapest);
     let costs = PricedArcs::new(merged, prices.prices.clone(), unit, stop)?;
     let mut arcs: Vec<_> = prices.cheapest.arcs().collect();
@@ -110,11 +122,10 @@ fn find_order_of<const PATH: bool>(
     let never_reversed = search_from(start, &costs, &candidates, trial, random)?;
     let mut matrix = working_copy(original, &ends, costs.into_memory());
     // What every tour has to pay would hide the distances from this search too.
-    add_prices(
-        &mut matrix,
-        &ends.prices_before_merging(&prices.prices),
-        stop,
-    )?;
+    if price_reversals {
+        let prices = ends.prices_before_merging(&prices.prices);
+        add_prices(&mut matrix, &prices, stop)?;
+    }
     let costs = AveragedArcs::<PATH>::new(matrix, ends, stop)?;
     // Without any time left, the first tour has to do.
     let Some(candidates_both_ways) = Candidates::new(&costs, watch)? else {
@@ -173,27 +184,30 @@ impl Ends {
             EndpointMode::FixedStart { start } => (Some([cities, start]), 1),
             EndpointMode::FreeEnds => (None, 1),
         };
-        let mut largest = original.largest;
-        if let Some([end, start]) = locked {
-            // If an arc that no path uses costs far more than all others, it must not make the search
-            // ignore small gains.
-            let rows = original.costs.chunks_exact(cities).enumerate();
-            let used = rows
-                .filter(|&(from, _)| from != end)
-                .flat_map(|(from, row)| {
-                    let arcs = row.iter().enumerate();
-                    arcs.filter(move |&(to, _)| {
-                        to != from && to != start && [from, to] != [start, end]
-                    })
-                });
-            largest = used.fold(0.0, |largest: f64, (_, &cost)| largest.max(cost));
-        }
-        Self {
+        let mut ends = Self {
             locked,
             cities: cities + dummies,
             real_cities: cities,
-            largest,
+            largest: original.largest,
+        };
+        if locked.is_some() {
+            // If an arc that no path uses costs far more than all others, it must not make the search
+            // ignore small gains.
+            let rows = original.costs.chunks_exact(cities).enumerate();
+            let used = rows.flat_map(|(from, row)| {
+                let arcs = row.iter().enumerate();
+                arcs.filter(move |&(to, _)| ends.can_use(from, to))
+            });
+            ends.largest = used.fold(0.0, |largest: f64, (_, &cost)| largest.max(cost));
         }
+        ends
+    }
+
+    /// Whether a tour or path can go from the one real city to the other.
+    fn can_use(&self, from: usize, to: usize) -> bool {
+        let never =
+            |[last, start]: [usize; 2]| from == last || to == start || [from, to] == [start, last];
+        from != to && !self.locked.is_some_and(never)
     }
 
     /// Only used if one price per city makes the matrix symmetric, see [`prices_for_path`]. Otherwise the
@@ -338,6 +352,8 @@ pub(crate) struct Guide {
     /// Whether most cities have few connections. The unit is the mean edge then, which grows with what
     /// every tour has to pay.
     pub(crate) few_connections: bool,
+    /// Whether the prices guide the search with reversals too, see [`LARGE_CITY_COSTS`].
+    pub(crate) price_reversals: bool,
 }
 
 impl Choice {
@@ -345,6 +361,7 @@ impl Choice {
     /// the original one for paths.
     pub(crate) fn new(
         original: &Matrix<false>,
+        ends: &Ends,
         costs: &Matrix<false>,
         watch: &mut Watch,
     ) -> Result<Self, Error> {
@@ -353,7 +370,10 @@ impl Choice {
             return Ok(Self::Symmetric { prices, equalizing });
         }
         let (prices, bound) = GuidingPrices::of_assignment(costs, watch.stop)?;
-        let (guide, value) = prices.improved(costs, watch)?;
+        let (mut guide, value) = prices.improved(costs, watch)?;
+        // Of the original: the cheap arcs of a path's dummy city would hide what a city costs.
+        guide.price_reversals = guide.few_connections
+            || city_cost_spread(original, ends) > LARGE_CITY_COSTS * guide.unit;
         let far_below = (value - bound) / costs.cities as f64 > FAR_BELOW * guide.unit;
         let try_both = far_below || guide.few_connections;
         // The search with reversals needs 4 cities.
@@ -464,13 +484,39 @@ impl GuidingPrices {
         let detour = graph.typical_detour(&prices.prices);
         let smaller = graph.first_step(&prices.prices, value / costs.cities as f64);
         let few_connections = detour > ABSURD_DETOUR * smaller;
+        let unit = if few_connections { smaller } else { detour };
         let guide = Guide {
             prices,
-            unit: if few_connections { smaller } else { detour },
+            unit,
             few_connections,
+            price_reversals: false,
         };
         Ok((guide, value))
     }
+}
+
+/// The standard deviation of the cheapest way into each city, or out of each if that is larger. Only arcs
+/// that `ends` can use count.
+fn city_cost_spread(matrix: &Matrix<false>, ends: &Ends) -> f64 {
+    let cities = matrix.cities;
+    let mut into = vec![f64::INFINITY; cities];
+    let mut out_of = vec![f64::INFINITY; cities];
+    for (from, row) in matrix.costs.chunks_exact(cities).enumerate() {
+        for (to, &cost) in row.iter().enumerate() {
+            if ends.can_use(from, to) {
+                into[to] = into[to].min(cost);
+                out_of[from] = out_of[from].min(cost);
+            }
+        }
+    }
+    // The start of a path has no way into it, and its end none out of it.
+    let deviation = |values: &[f64]| {
+        let known = || values.iter().copied().filter(|v| v.is_finite());
+        let count = known().count() as f64;
+        let mean = known().sum::<f64>() / count;
+        (known().map(|v| (v - mean) * (v - mean)).sum::<f64>() / count).sqrt()
+    };
+    deviation(&into).max(deviation(&out_of))
 }
 
 pub(crate) fn add_prices(
