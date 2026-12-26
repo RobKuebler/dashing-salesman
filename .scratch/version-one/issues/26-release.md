@@ -61,3 +61,5 @@
 **2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). The release is blocked: the coordinates gate (ticket 12) and the asymmetric gate (ticket 20) do not pass. Exact solve, several cores and lower bound pass. This was not the final wheel, so the release gate still has to run on that one. Nothing was published.
 
 **2026-12-26.** The user ignores one failing case of the asymmetric gate for now: stilt1000.20, fixed start and end, 10 s ([ticket 28](28-stilt-fixed-ends.md)).
+
+**2026-12-26.** The user also accepts the misses of the coordinates gate for now ([ticket 29](29-coordinates-gate-misses.md)).

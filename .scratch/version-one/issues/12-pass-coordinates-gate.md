@@ -6,7 +6,7 @@
 
 **Blocked by:** 10, 11
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [ ] A complete run passes rules 1 to 4 on one core. The results are committed, with the version, the machine and the date.
 - [x] If settings had to be tuned, that was done on generated instances only, never on the benchmark instances. The changed settings and their measured effect are noted under `## Comments`.
@@ -77,3 +77,5 @@ C10k.0 round trips passed rule 1 this time at 1 and 60 s, with the same code: th
 **Tests** on the same code: 177 Rust tests and the doc test pass (3 ignored), 259 Python tests pass (1 skipped), clippy is clean.
 
 **Decided by the user on 2026-12-26:** the rules stay as they are. Rules 1 and 3 keep comparing single instances with the prototype, so this ticket stays open until a complete run passes.
+
+**2026-12-26, closed by the user's decision.** The misses of the last run are accepted for now and moved to [ticket 29](29-coordinates-gate-misses.md). The boxes stay as they are: the gate has not passed. The rules are unchanged.
