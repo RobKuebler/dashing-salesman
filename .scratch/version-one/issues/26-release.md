@@ -60,13 +60,13 @@
 
 **2026-12-25, measured** on `97bdad5` (i5-10300H, night run, [summary](../results/2026-12-25-night-run.md)). The release is blocked: the coordinates gate (ticket 12) and the asymmetric gate (ticket 20) do not pass. Exact solve, several cores and lower bound pass. This was not the final wheel, so the release gate still has to run on that one. Nothing was published.
 
-**2026-12-26.** The user ignores one failing case of the asymmetric gate for now: stilt1000.20, fixed start and end, 10 s ([ticket 28](28-stilt-fixed-ends.md)).
+**2026-12-26.** The user ignores one failing case of the asymmetric gate for now: stilt1000.20, fixed start and end, 10 s ([ticket 28](../../closing-the-gaps/issues/07-stilt-fixed-ends.md)).
 
-**2026-12-26.** The user also accepts the misses of the coordinates gate for now ([ticket 29](29-coordinates-gate-misses.md)).
+**2026-12-26.** The user also accepts the misses of the coordinates gate for now ([ticket 29](../../closing-the-gaps/issues/01-coordinates-gate-misses.md)).
 
 **2026-12-26, exceptions for the release.** The user wants to release now:
 
-- The gate misses of tickets [28](28-stilt-fixed-ends.md) and [29](29-coordinates-gate-misses.md) do not block the release. Both tickets stay open.
+- The gate misses of tickets [28](../../closing-the-gaps/issues/07-stilt-fixed-ends.md) and [29](../../closing-the-gaps/issues/01-coordinates-gate-misses.md) do not block the release. Both tickets stay open.
 - No more test or gate runs by hand, including the long tests. The gate runs of 2026-12-26, [coordinates](../results/2026-12-26-gate-coordinates.md) and [asymmetric](../results/2026-12-26-gate-asymmetric-final.md), count although they measured an earlier wheel. No source file of either package has changed since.
 
 **2026-12-26, 1.0.0 is on PyPI.** Released from `6c70378` as GitHub release `v1.0.0` ([run](https://github.com/RobKuebler/dashing-salesman/actions/runs/51939696572)): wheels and source distribution built, tested and uploaded. A clean install of `dashing-salesman==1.0.0` on Linux x86-64 solved a four-city example. Open: publishing to crates.io, the install check from there, and keeping the released wheel for the quick benchmark.

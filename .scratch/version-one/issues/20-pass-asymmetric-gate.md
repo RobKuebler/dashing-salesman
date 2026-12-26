@@ -72,4 +72,4 @@ One known difference from the prototype was not tried: it picks 5 of the 8 candi
 
 **Stale elsewhere.** The README's asymmetric figures are from `97bdad5`: this run has rtilt1000.20 at 0.23% at 1 s (README: "at most 0.20%") and the stacker crane round trip at 0.70% at 1 s (README: 0.81%). The exact gate was not run again, although the search for its starting tour changed for asymmetric instances. Ticket 26 runs the whole gate on the final wheel.
 
-**2026-12-26, closed by the user's decision.** The one failing case (stilt1000.20, fixed start and end, 10 s) is ignored for now and moved to [ticket 28](28-stilt-fixed-ends.md). The third box stays unchecked: the gate has not passed. The rule itself is unchanged.
+**2026-12-26, closed by the user's decision.** The one failing case (stilt1000.20, fixed start and end, 10 s) is ignored for now and moved to [ticket 28](../../closing-the-gaps/issues/07-stilt-fixed-ends.md). The third box stays unchecked: the gate has not passed. The rule itself is unchanged.

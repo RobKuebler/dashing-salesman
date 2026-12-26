@@ -78,4 +78,4 @@ C10k.0 round trips passed rule 1 this time at 1 and 60 s, with the same code: th
 
 **Decided by the user on 2026-12-26:** the rules stay as they are. Rules 1 and 3 keep comparing single instances with the prototype, so this ticket stays open until a complete run passes.
 
-**2026-12-26, closed by the user's decision.** The misses of the last run are accepted for now and moved to [ticket 29](29-coordinates-gate-misses.md). The boxes stay as they are: the gate has not passed. The rules are unchanged.
+**2026-12-26, closed by the user's decision.** The misses of the last run are accepted for now and moved to [ticket 29](../../closing-the-gaps/issues/01-coordinates-gate-misses.md). The boxes stay as they are: the gate has not passed. The rules are unchanged.
