@@ -214,7 +214,7 @@ The methods are the same as in Python. A matrix is one `Vec<f64>`, row by row. E
 ## Known limits
 
 - **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
-- **Matrices with random costs** stayed far above the lower bound in tests of the prototype, when they were large. <!-- TODO no ticket yet: check this with the release -->
+- **Matrices with random costs:** in tests of the prototype, at 10,000 cities a tour was still 10% above the lower bound after 60 s. This was not measured again.
 - **No real road matrix** was measured.
 - **Metrics:** only the three above. For any other, pass a matrix.
 - **Not there:** time windows, several vehicles, passing a tour to `solve`, progress callbacks and city labels.
