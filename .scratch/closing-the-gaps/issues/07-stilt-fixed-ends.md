@@ -9,7 +9,7 @@
 **Status:** ready-for-agent
 
 - [x] The cause of the difference is found, or what was ruled out is written down.
-- [ ] Rule 2 passes for stilt1000.20 with fixed start and end at 10 s. Tuning is done on generated instances only, and rules are not relaxed without the user.
+- [ ] Rule 2 passes for stilt with fixed start and end at 10 s, on average over the twelve instances (the user's decision below). Tuning is done on generated instances only, and rules are not relaxed without the user.
 
 ## Comments
 
@@ -31,8 +31,8 @@
 
 **2026-12-26, the user decided: rule 2 judges stilt by the average over several instances.** Only this rule changes. Built in `gate.py`:
 
-- **Instances:** stilt1000.20 as before and the next eleven seeds, 21 to 31. They were picked before anything was measured on them. Seeds 101 to 112 are left out, because their result is known and 101 to 104 were used for tuning.
-- **Runs:** one seed on each instance, for all four modes and both budgets. That takes about 18 minutes instead of 7. More seeds hardly help: with seeds 101 to 112, the average is uncertain by 0.11 to 0.14 points with one seed and by 0.10 with three.
-- **Limit and repeat** stay the same: at most 0.10 points or 25% above the prototype, and after a miss ten new seeds on all twelve instances decide.
+- **Instances:** stilt1000.20 as before, and seeds 23 to 33. Nothing was ever measured on these eleven. Left out: 21 and 22, which ticket 14 of the design used, and 101 to 112, whose result is known and four of which were used for tuning.
+- **Runs:** one seed on each instance, for all four modes and both budgets. That takes about 18 minutes instead of 7. A miss costs more than before: the repeat takes 40 minutes for a case of 10 s instead of 3, so 160 if all four modes miss. More seeds hardly help: with seeds 101 to 112, the average is uncertain by 0.11 to 0.14 points with one seed and by 0.10 with three.
+- **Limit and repeat** stay the same: at most 0.10 points or 25% above the prototype, and after a miss ten new seeds on all twelve instances decide. For stilt, a miss also stays a miss if the repeat finds better paths, which change the excess of the first round.
 
 **What to expect:** the average of twelve is steadier than one instance, whose results spread by about 0.35 points, but its uncertainty is still about as large as the limit. So a case can still miss by chance. The first real run is still to come.

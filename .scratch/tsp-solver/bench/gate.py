@@ -24,7 +24,7 @@ ASYM_PROTOTYPE = "dc9f9aa"  # run with --mode mix
 ASYM_EXTRA = ["code253", "stilt1000"]  # round trips and paths, no limit
 # Judged by the average over these instances: one alone can be 0.5% off either way, whatever the seed. So the first
 # round takes one seed on each instead of five.
-AVERAGED = {"stilt1000": [f"stilt1000.{seed}" for seed in range(20, 32)]}
+AVERAGED = {"stilt1000": [f"stilt1000.{seed}" for seed in (20, *range(23, 34))]}
 ASYM_LIMIT = {1: 0.35, 10: 0.10}  # median excess in percent on bench.ASYM, by budget
 FAST = ["pcb3038", "fnl4461", "xmc10150", "d18512"]  # fast-tsp takes distances up to 65,535 only
 EXEMPT = {("linkern", "pla85900"), ("fast-tsp", "pla85900"), ("fast-tsp", "xmc10150")}
@@ -53,6 +53,10 @@ def within_rival(new, rival):
 def members(instance):
     """The instances behind the name in a cell."""
     return AVERAGED.get(instance, [instance])
+
+
+def first_seeds(instance):
+    return AVERAGED_FIRST if instance in AVERAGED else FIRST
 
 
 MATRICES = [name for i in bench.ASYM + ASYM_EXTRA for name in members(i)]
@@ -94,7 +98,7 @@ def evaluate(todo_cells, runs, unavailable=(), others=references):
         """(median excess or None, whether a run gave no valid tour); for a name in AVERAGED the average of the medians"""
         instance, mode, budget = cell
         found = {name: [index.get((solver, name, mode, budget, seed)) for seed in seeds] for name in members(instance)}
-        every = [r for side in found.values() for r in side]
+        every = [r for records in found.values() for r in records]
         failed = any(r is not None and "cost" not in r for r in every)
         if failed or None in every:
             return None, failed
@@ -117,7 +121,7 @@ def evaluate(todo_cells, runs, unavailable=(), others=references):
             if mode in unavailable:
                 c["status"] = "not available"
                 continue
-            seeds = AVERAGED_FIRST if instance in AVERAGED else FIRST
+            seeds = first_seeds(instance)
             (new, failed), (theirs, _) = side("new", cell, seeds), side(other, cell, seeds)
             (new2, failed2), (theirs2, _) = side("new", cell, REPEAT), side(other, cell, REPEAT)
             c.update(first=(new, theirs), repeat=(new2, theirs2))
@@ -127,7 +131,8 @@ def evaluate(todo_cells, runs, unavailable=(), others=references):
                 c["status"] = "FAILED"  # no tour or an invalid one is a failure, not a missing value
             elif new is None or theirs is None:
                 c["status"] = "not evaluated"
-            elif within(new, theirs):
+            elif within(new, theirs) and not (instance in AVERAGED and None not in (new2, theirs2)):
+                # A better path found by the repeat must not undo the miss that called for it.
                 c["status"] = "passed"
             elif new2 is None or theirs2 is None:
                 c["status"] = "missed, not repeated"
@@ -270,7 +275,7 @@ def report_asym(meta, comparisons, runs, repeated):
     lines = head(meta, "asymmetric instances")
     lines += [f"Prototype {ASYM_PROTOTYPE} with --mode mix.", ""]
     lines += [f"{name}: average over {len(group)} instances, one seed each; after a miss, ten new seeds each."
-              for name, group in AVERAGED.items()]
+              for name, group in AVERAGED.items()] + ["The others:"]
     lines += measurements(comparisons, runs, repeated)
     names = {1: "within the limit and no worse than the prototype",
              2: "code253, and stilt1000 on average, no worse than the prototype"}
@@ -285,8 +290,8 @@ def run_asym(meta, todo, measure, runs):
         done = {(r["instance"], r["mode"], r["budget"]) for r in runs[start:] if r["seed"] in REPEAT}
         return [c for c in todo if any((name, *c[1:]) in done for name in members(c[0]))]
 
-    measure(jobs([(c, ["proto", "new"]) for c in todo if c[0] not in AVERAGED], FIRST)
-            + jobs([(c, ["proto", "new"]) for c in todo if c[0] in AVERAGED], AVERAGED_FIRST))
+    measure([job for seed in FIRST
+             for job in jobs([(c, ["proto", "new"]) for c in todo if seed in first_seeds(c[0])], [seed])])
     repeat = misses(evaluate_asym(todo, runs[start:]))
     if meta["short"] and todo[0] not in dict(repeat):  # tries the step
         repeat.append((todo[0], ["new", "proto"]))

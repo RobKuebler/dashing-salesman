@@ -385,12 +385,12 @@ def test_the_additions_have_no_limit_and_their_own_rule():
 
 
 STILT = ("stilt1000", "fixed", 10)
+STILT_NAMES = [f"stilt1000.{seed}" for seed in (20, *range(23, 34))]  # 21 and 22 were used before
 
 
 def stilt_runs(excesses, seeds=(1,)):
     """The prototype finds the best path everywhere, the new version ends the given percentages above it."""
-    names = [f"stilt1000.{seed}" for seed in range(20, 32)]
-    return [r for name, x in zip(names, excesses, strict=True)
+    return [r for name, x in zip(STILT_NAMES, excesses, strict=True)
             for r in runs("new", x, seeds, (name, "fixed", 10), 1e6) + runs("proto", 0.0, seeds, (name, "fixed", 10), 1e6)]
 
 
@@ -442,10 +442,20 @@ def test_a_whole_asymmetric_part(new):
     assert f"repeated with ten new seeds: {0 if passed else 28}." in text
 
 
+def test_a_better_path_in_the_repeat_does_not_undo_a_miss():
+    first = stilt_runs([0.2] * 12)
+    assert asym(first, STILT) == {(2, "proto"): "missed, not repeated"}
+    # One path of the repeat is 1% better. Against it the first round is within 25%, but the repeat misses.
+    again = stilt_runs([0.6] * 12, gate.REPEAT)
+    better = [dict(record, cost=990_000) for record in again if record["solver"] == "proto" and record["seed"] == 6]
+    again = [record for record in again if record["solver"] == "new" or record["seed"] != 6] + better
+    assert asym(first + again, STILT) == {(2, "proto"): "FAILED"}
+
+
 def test_every_matrix_has_a_checksum():
     listed = {line.split()[1] for line in (gate.HERE / "INSTANCES.sha256").read_text().splitlines()}
     assert {gate.file_of(name) for name in gate.MATRICES} <= listed
-    assert gate.file_of("stilt1000.31") == "stilt1000.31.mat"
+    assert gate.file_of("stilt1000.33") == "stilt1000.33.mat"
 
 
 def test_the_report_says_that_stilt_is_an_average():
@@ -457,10 +467,9 @@ def test_the_report_says_that_stilt_is_an_average():
 
 def test_after_a_miss_all_twelve_stilt_instances_are_repeated():
     calls = run_asym_with([STILT, FTV], lambda solver, *_: 1_002_000 if solver == "new" else 1e6)
-    names = {f"stilt1000.{seed}" for seed in range(20, 32)}
-    stilt = [[job for job in c if job[1] in names] for c in calls]
+    stilt = [[job for job in c if job[1] in STILT_NAMES] for c in calls]
     assert [len(c) for c in stilt] == [2 * 12, 2 * 12 * 10]
-    assert {(job[0], job[1], job[4]) for job in stilt[1]} == {(s, n, k) for s in ("new", "proto") for n in names for k in gate.REPEAT}
+    assert {(job[0], job[1], job[4]) for job in stilt[1]} == {(s, n, k) for s in ("new", "proto") for n in STILT_NAMES for k in gate.REPEAT}
 
 
 def test_matrix_paths_and_the_prototype_command(monkeypatch, tmp_path):
