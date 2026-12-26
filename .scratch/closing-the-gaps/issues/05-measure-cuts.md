@@ -45,3 +45,5 @@ How it was measured:
 - **Run:** `.venv/bin/python cuts.py kroA200.tsp 29064.88` in `cuts/`, with a virtual environment holding `highspy` 1.16.1, `networkx` 3.7 and the Python package (`uv venv .venv`, `uv pip install -p .venv highspy==1.16.1 networkx==3.7`, `uv pip install -p .venv <repo root>`); the benchmark setup is unchanged. It reads the instances from the main checkout and saves its cuts in `.venv/`, so a run that is cut off goes on where it was.
 
 Not covered: how fast a real solver with cuts would be (this script takes minutes on kroA200, which says nothing about that), cuts without an LP solver beyond the blossom figure, and asymmetric instances.
+
+**2026-12-26, the user decided: no LP solver for now.** The library stays light, so no solver with cuts is built. The figures above stay here in case this comes up again.
