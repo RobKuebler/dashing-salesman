@@ -8,11 +8,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] **Route kicks:** the library is measured on xmc10150 at 10 s, five seeds, as it is, without route kicks, and with their share of the time scaled by the number of long edges. The number of long edges is logged, also on pcb3038 and d18512.
-- [ ] **Unlucky setup:** pcb3038 is measured at 10 s, five seeds, as it is and with x and y swapped, for us and for fast-tsp. If our median moves by about 0.1 points, the setup is a cause.
-- [ ] The cause of the misses is found, or what was ruled out is written down.
-- [ ] `circuit.py` can make instances with 2 to 10 long edges. Every number in the fix is set on generated instances, not on xmc10150.
-- [ ] What is confirmed is fixed in the library. Uniform and clustered instances lose at most 0.02 points.
+- [x] **Route kicks:** the library is measured on xmc10150 at 10 s, five seeds, as it is, without route kicks, and with their share of the time scaled by the number of long edges. The number of long edges is logged, also on pcb3038 and d18512.
+- [x] **Unlucky setup:** pcb3038 is measured at 10 s, five seeds, as it is and with x and y swapped, for us and for fast-tsp. If our median moves by about 0.1 points, the setup is a cause.
+- [x] The cause of the misses is found, or what was ruled out is written down.
+- [x] `circuit.py` can make instances with 2 to 10 long edges. Every number in the fix is set on generated instances, not on xmc10150.
+- [x] What is confirmed is fixed in the library. Uniform and clustered instances lose at most 0.02 points.
 - [ ] A complete run passes rules 1 to 4 on one core. Rules are not relaxed without the user.
 
 A release needs its own yes from the user.
@@ -30,3 +30,36 @@ A release needs its own yes from the user.
 Ticket 12's comments list what was tried. Its suspected cause, not proven: every seed of an instance starts from the same tour, so a single instance can sit a few tenths above or below the prototype.
 
 **2026-12-26, moved** from version one, where it was ticket 29, and extended after the [research](../research.md#fast-tsp). Main suspect for xmc10150: route kicks use up to 60% of the time although hardly any long edge is left. Ticket 12 ruled that out, but on circuits with far more long edges. A possible share is `min(0.6, 0.015 x number of long edges)`, which leaves C10k.0 with its roughly 40 long edges unchanged. The user allowed the fix in the library, because it repairs a regression.
+
+**2026-12-26, the share of route kicks and the setup are ruled out, the temperature of route kicks is changed.** All with [measure.py](../measure.py), one run at a time, percent against `main` (`3b02434`); negative is shorter. The complete gate run is still to come.
+
+**Ruled out:**
+
+- **Too much time for route kicks:** xmc10150 at 10 s, five seeds, has a median excess of 0.433% as it is (7 long edges at the end), 0.504% without route kicks and 0.444% with their share scaled down. On 8 generated circuits with 7 to 23 long edges, a share of 0.5, 1.5 or 3% per long edge gains 0.026, 0.016 and 0.029%, each ± 0.01. That is too little to explain a miss of 0.1 points, so the share stays.
+- **Long edges on the others:** pcb3038 has none and d18512 one, so route kicks hardly run there.
+- **An unlucky setup on pcb3038:** with x and y swapped, our mean moves by 0.035% (fast-tsp's by 0.01%). fast-tsp stays 0.09 and 0.07% ahead. So this miss is real, and its cause is still open.
+
+**Found:** a route kick was accepted at the same temperature as a local kick, at first 0.1 mean edges, although it changes edges of more than 5 mean edges. So only routes that got cheaper at once were kept. All seeds begin with the same tour, so they often got stuck in the same route. That fits single instances sitting a few tenths above the prototype.
+
+**Changed:** the temperature of route kicks starts at 4 mean edges per millisecond of budget per city, at most at 4. The rule was chosen on 48 generated instances with 3,000 and 16 with 10,000 cities. Then it was confirmed on others, clustered (`portcgen`) and circuits (`circuit.py`), one core:
+
+| Cities, budget | Instances | Change |
+|---|---|---|
+| 3,000, 1 s | 32 | +0.019 ± 0.026% |
+| 3,000, 3 s | 32 | -0.083 ± 0.029% |
+| 3,000, 18 s | 16 | -0.095 ± 0.093% |
+| 10,000, 1 s | 24 | -0.091 ± 0.048% |
+| 10,000, 10 s | 24 | -0.080 ± 0.041% |
+| 10,000, 60 s | 6 | -0.099 ± 0.056% |
+| 31,623, 10 s | 8 | -0.058 ± 0.046% |
+| All | 142 | **-0.061 ± 0.018%** |
+
+Most of it comes from a few large gains: the median is -0.03%, and 79 of 142 are better.
+
+- **Uniform,** 10,000 cities, 10 s, 4 instances: -0.013 ± 0.004%. They have no long edges, so nothing should change there.
+- **Clustered alone:** no size and budget is worse by more than 0.014% on average.
+- **Circuits with few long edges,** 4 instances: +0.001 ± 0.026%.
+- **Paths:** fixed ends -0.039 ± 0.031% (36), free ends -0.235 ± 0.125% (24).
+- **Four threads,** 10,000 cities: -0.096 ± 0.041% at 10 s (24), -0.025 ± 0.023% at 3 s (32).
+
+Also tried on 16 instances and not better: 1 or 16 ways to reconnect instead of 4, and 4 or 16 close edges instead of 8.
