@@ -76,4 +76,4 @@ C10k.0 round trips passed rule 1 this time at 1 and 60 s, with the same code: th
 
 **Tests** on the same code: 177 Rust tests and the doc test pass (3 ignored), 259 Python tests pass (1 skipped), clippy is clean.
 
-**Open for the user:** whether rule 1 (and rule 3) should compare single clustered instances with the prototype, or a mean over several instances. The rules are unchanged.
+**Decided by the user on 2026-12-26:** the rules stay as they are. Rules 1 and 3 keep comparing single instances with the prototype, so this ticket stays open until a complete run passes.
