@@ -68,3 +68,5 @@
 
 - The gate misses of tickets [28](28-stilt-fixed-ends.md) and [29](29-coordinates-gate-misses.md) do not block the release. Both tickets stay open.
 - No more test or gate runs by hand, including the long tests. The gate runs of 2026-12-26, [coordinates](../results/2026-12-26-gate-coordinates.md) and [asymmetric](../results/2026-12-26-gate-asymmetric-final.md), count although they measured an earlier wheel. No source file of either package has changed since.
+
+**2026-12-26, 1.0.0 is on PyPI.** Released from `6c70378` as GitHub release `v1.0.0` ([run](https://github.com/RobKuebler/dashing-salesman/actions/runs/51939696572)): wheels and source distribution built, tested and uploaded. A clean install of `dashing-salesman==1.0.0` on Linux x86-64 solved a four-city example. Open: publishing to crates.io, the install check from there, and keeping the released wheel for the quick benchmark.
