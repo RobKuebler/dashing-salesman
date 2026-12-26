@@ -5,7 +5,8 @@
 
 In a command, {file} {name} {folder} {budget} {seed} {temp} {out} are filled in. It writes the tour to {out} or
 {out}.{seed}, as city numbers or as JSON with "tour". Finished runs are skipped, so the same call goes on after a stop.
-Every single run takes the locks of builds and benchmarks, so that neither ever runs at the same time.
+They are known by the names of variant and instance: a changed command needs a new name or a new results file.
+Every single run takes the two locks in LOCKS, so nothing else that takes one of them runs at the same time.
 The report gives percent against the first variant: the mean over the seeds of each instance, then over instances.
 """
 import argparse, contextlib, fcntl, json, os, re, shlex, statistics, subprocess, sys, tempfile, time

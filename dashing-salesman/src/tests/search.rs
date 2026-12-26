@@ -429,8 +429,8 @@ fn rarely_misses_the_optimum_of_small_instances() {
     }
 }
 
-/// Runs `test` on the exact distances between 200 cities, with candidates. No tour has long edges
-/// without `clusters`.
+/// Runs `test` on the exact distances between 200 cities, with candidates. Without `clusters`,
+/// a tour has no long edges after the local search.
 fn with_clusters(clusters: usize, test: impl Fn(&Coordinates<Unrounded>, &Candidates)) {
     let xy = random_places(200, clusters);
     let instance = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip);
@@ -507,7 +507,7 @@ fn the_first_local_search_remembers_no_moves() {
         with_costs!(&case.instance.costs, costs => {
             let mut watch = Watch::new(Limit::Kicks(0), &GO);
             let candidates = Candidates::new(costs, &mut watch).unwrap().unwrap();
-            let mut search = Search::new(costs, &candidates, (0..200).collect());
+            let mut search = Search::new(costs, &candidates, (0..60).collect());
             search.improve_all(&mut watch, true).unwrap();
             let improved: Vec<_> = search.tour().collect();
             search.undo();

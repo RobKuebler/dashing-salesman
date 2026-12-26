@@ -47,11 +47,11 @@ const WAYS_TO_RECONNECT: usize = 4;
 const MATRIX_TEMPERATURE: f64 = 0.3;
 /// The same for coordinates, for each millisecond of time budget per city.
 const TEMPERATURE_PER_MILLISECOND: f64 = 0.1;
-/// The same for route kicks, up to one millisecond per city. Their edges are so long that the
-/// temperature of the other kicks would only let through routes that get cheaper at once, and the search
-/// would keep the first route that no single kick improves.
+/// The same for route kicks, up to one millisecond per city, and never less than for local kicks. Their
+/// edges are so long that the temperature of local kicks would only let through what makes the tour
+/// cheaper at once. Then the search would keep the first tour that no single route kick improves.
 const ROUTE_TEMPERATURE: f64 = 4.0;
-/// The same without reversals, but in the [unit](Costs::temperature_unit) of their costs.
+/// The temperature without reversals, but in the [unit](Costs::temperature_unit) of their costs.
 const ASYMMETRIC_TEMPERATURE: f64 = 0.1;
 /// Stands in for the clock if the number of kicks is fixed.
 const KICKS_PER_MILLISECOND: f64 = 20.0;
@@ -135,7 +135,7 @@ fn find_tour<C: Costs>(
 pub(crate) struct Cooling {
     /// When the first kick came, counted from the beginning of the call.
     pub(crate) began: Duration,
-    /// The temperature then, in mean edges or the [unit](Costs::temperature_unit) of the costs.
+    /// The temperature of local kicks then, in mean edges or the [unit](Costs::temperature_unit) of the costs.
     pub(crate) start: f64,
     /// The same for route kicks.
     pub(crate) route_start: f64,
@@ -374,7 +374,7 @@ impl<'a, C: Costs> Search<'a, C> {
         Ok(())
     }
 
-    /// For all other kicks, and for route kicks.
+    /// What local kicks and route kicks start with.
     fn start_temperatures(&self, limit: Limit) -> [f64; 2] {
         // Without coordinates there are no route kicks.
         if !C::SYMMETRIC {
