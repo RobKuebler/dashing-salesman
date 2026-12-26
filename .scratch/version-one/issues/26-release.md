@@ -6,16 +6,16 @@
 
 **Blocked by:** 24, 25
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [ ] The long version of the tests, with many more instances, passes.
-- [ ] The Python tests pass against the finished wheels on all four platforms, with both wheels each.
+- [x] The Python tests pass against the finished wheels on all four platforms, with both wheels each.
 - [ ] The full release gate passes with the final wheel, not an earlier build: coordinates, asymmetric, several cores, exact solve and lower bound.
-- [ ] The published benchmark numbers match that run.
-- [ ] Trusted publishing from GitHub Actions is set up on PyPI, and `dashing-salesman-python` cannot be published to crates.io.
-- [ ] The user has approved publishing. A published version cannot be replaced, only withdrawn.
-- [ ] After publishing, a clean install from PyPI and from crates.io solves a small example.
-- [ ] The released wheel is kept as the comparison version for the quick benchmark.
+- [x] The published benchmark numbers match that run.
+- [x] Trusted publishing from GitHub Actions is set up on PyPI, and `dashing-salesman-python` cannot be published to crates.io.
+- [x] The user has approved publishing. A published version cannot be replaced, only withdrawn.
+- [x] After publishing, a clean install from PyPI and from crates.io solves a small example.
+- [x] The released wheel is kept as the comparison version for the quick benchmark.
 
 ## Comments
 
@@ -72,3 +72,5 @@
 **2026-12-26, 1.0.0 is on PyPI.** Released from `6c70378` as GitHub release `v1.0.0` ([run](https://github.com/RobKuebler/dashing-salesman/actions/runs/51939696572)): wheels and source distribution built, tested and uploaded. A clean install of `dashing-salesman==1.0.0` on Linux x86-64 solved a four-city example. Open: publishing to crates.io, the install check from there, and keeping the released wheel for the quick benchmark.
 
 **2026-12-26, 1.0.0 is on crates.io.** `dashing-salesman` published from tag `v1.0.0` (`6c70378`). `cargo add dashing-salesman@=1.0.0` in a new project solved the same four-city example. Still open: keeping the released wheel for the quick benchmark.
+
+**2026-12-26, resolved.** The released Linux x86-64 `cp311-abi3` wheel (sha256 `86888b72ac1c85d8…`) is in `.scratch/tsp-solver/bench/work/released/`, which Git ignores. The quick benchmark compares commits, so for it version one is the tag `v1.0.0`. The two unchecked boxes, the long tests and a gate run on the final wheel, were skipped at the user's request.
