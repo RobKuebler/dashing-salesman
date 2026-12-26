@@ -96,7 +96,7 @@ def test_tiny_asymmetric_instances_and_paths(cities):
 
 
 def test_returns_a_bound_and_the_gap_if_the_time_runs_out():
-    xy = np.random.default_rng(0).random((200, 2))
+    xy = np.random.default_rng(0).random((1000, 2))  # 200 cities can be done in time on a fast machine
     instance = ds.Instance.from_coordinates(xy)
     start = time.monotonic()
     result = instance.solve_exact(time_budget=0.5)
