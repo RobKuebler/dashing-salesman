@@ -21,12 +21,15 @@ LOCK = Path("/tmp/dashing-salesman-bench.lock")  # one per machine, whatever --w
 PROTOTYPE = {"tour": "d1d3fbe", "path": "9486fc7"}
 PATHS = ("fixed", "start", "free")
 ASYM_PROTOTYPE = "dc9f9aa"  # run with --mode mix
-ASYM_EXTRA = ["code253", "stilt1000.20"]  # round trips and paths, no limit
-MATRICES = bench.ASYM + ASYM_EXTRA
+ASYM_EXTRA = ["code253", "stilt1000"]  # round trips and paths, no limit
+# Judged by the average over these instances: one alone can be 0.5% off either way, whatever the seed. So the first
+# round takes one seed on each instead of five.
+AVERAGED = {"stilt1000": [f"stilt1000.{seed}" for seed in range(20, 32)]}
 ASYM_LIMIT = {1: 0.35, 10: 0.10}  # median excess in percent on bench.ASYM, by budget
 FAST = ["pcb3038", "fnl4461", "xmc10150", "d18512"]  # fast-tsp takes distances up to 65,535 only
 EXEMPT = {("linkern", "pla85900"), ("fast-tsp", "pla85900"), ("fast-tsp", "xmc10150")}
 FIRST, REPEAT = range(1, 6), range(6, 16)
+AVERAGED_FIRST = range(1, 2)
 BOUND_REF = {**{i: bench.REF[i] for i in bench.SMALL + bench.MID + bench.LARGE},
              "pla33810": 66048945}  # the optimum on the DIMACS page that setup.sh saves as opts.html
 BOUND_RULE = "lower bound"
@@ -47,6 +50,14 @@ def within_rival(new, rival):
     return new <= rival + 0.10 + EPS
 
 
+def members(instance):
+    """The instances behind the name in a cell."""
+    return AVERAGED.get(instance, [instance])
+
+
+MATRICES = [name for i in bench.ASYM + ASYM_EXTRA for name in members(i)]
+
+
 def cells(short):
     """(instance, mode, budget) of everything the check measures."""
     if short:
@@ -65,7 +76,8 @@ def references(instance, mode):
 
 def jobs(todo, seeds):
     """todo is a list of (cell, solvers). Solvers alternate inside each seed, so slow drifts hit all of them."""
-    return [(s, *cell, seed) for seed in seeds for cell, solvers in todo for s in solvers]
+    return [(s, name, mode, budget, seed) for seed in seeds for (instance, mode, budget), solvers in todo
+            for name in members(instance) for s in solvers]
 
 
 def evaluate(todo_cells, runs, unavailable=(), others=references):
@@ -79,15 +91,20 @@ def evaluate(todo_cells, runs, unavailable=(), others=references):
             best[key] = min(best.get(key, r["cost"]), r["cost"])
 
     def side(solver, cell, seeds):
-        """(median excess or None, whether a run gave no valid tour)"""
-        instance, mode, _ = cell
-        found = [index.get((solver, *cell, seed)) for seed in seeds]
-        failed = any(r is not None and "cost" not in r for r in found)
-        if failed or None in found:
+        """(median excess or None, whether a run gave no valid tour); for a name in AVERAGED the average of the medians"""
+        instance, mode, budget = cell
+        found = {name: [index.get((solver, name, mode, budget, seed)) for seed in seeds] for name in members(instance)}
+        every = [r for side in found.values() for r in side]
+        failed = any(r is not None and "cost" not in r for r in every)
+        if failed or None in every:
             return None, failed
-        ref = bench.REF.get(instance) if mode == "tour" else None
-        ref = best[instance, mode] if ref is None else ref  # no optimum known: the best of all runs
-        return statistics.median(100 * (r["cost"] / ref - 1) for r in found), False
+
+        def excess(name):
+            ref = bench.REF.get(name) if mode == "tour" else None
+            ref = best[name, mode] if ref is None else ref  # no optimum known: the best of all runs
+            return statistics.median(100 * (r["cost"] / ref - 1) for r in found[name])
+
+        return statistics.mean(map(excess, found)), False
 
     out = []
     for cell in todo_cells:
@@ -100,7 +117,8 @@ def evaluate(todo_cells, runs, unavailable=(), others=references):
             if mode in unavailable:
                 c["status"] = "not available"
                 continue
-            (new, failed), (theirs, _) = side("new", cell, FIRST), side(other, cell, FIRST)
+            seeds = AVERAGED_FIRST if instance in AVERAGED else FIRST
+            (new, failed), (theirs, _) = side("new", cell, seeds), side(other, cell, seeds)
             (new2, failed2), (theirs2, _) = side("new", cell, REPEAT), side(other, cell, REPEAT)
             c.update(first=(new, theirs), repeat=(new2, theirs2))
             if (other, instance) in EXEMPT:
@@ -251,26 +269,34 @@ def evaluate_asym(todo_cells, runs):
 def report_asym(meta, comparisons, runs, repeated):
     lines = head(meta, "asymmetric instances")
     lines += [f"Prototype {ASYM_PROTOTYPE} with --mode mix.", ""]
+    lines += [f"{name}: average over {len(group)} instances, one seed each; after a miss, ten new seeds each."
+              for name, group in AVERAGED.items()]
     lines += measurements(comparisons, runs, repeated)
-    names = {1: "within the limit and no worse than the prototype", 2: "code253 and stilt1000.20, no worse than the prototype"}
+    names = {1: "within the limit and no worse than the prototype",
+             2: "code253, and stilt1000 on average, no worse than the prototype"}
     return conclude(meta, lines, comparisons, names, "asymmetric instances")
 
 
 def run_asym(meta, todo, measure, runs):
     """measure runs jobs and appends the records to runs."""
     start = len(runs)
-    measure(jobs([(c, ["proto", "new"]) for c in todo], FIRST))
+
+    def repeated():
+        done = {(r["instance"], r["mode"], r["budget"]) for r in runs[start:] if r["seed"] in REPEAT}
+        return [c for c in todo if any((name, *c[1:]) in done for name in members(c[0]))]
+
+    measure(jobs([(c, ["proto", "new"]) for c in todo if c[0] not in AVERAGED], FIRST)
+            + jobs([(c, ["proto", "new"]) for c in todo if c[0] in AVERAGED], AVERAGED_FIRST))
     repeat = misses(evaluate_asym(todo, runs[start:]))
     if meta["short"] and todo[0] not in dict(repeat):  # tries the step
         repeat.append((todo[0], ["new", "proto"]))
     while repeat:
         measure(jobs(repeat, REPEAT))
         # Another round only if a new best tour or path turned an earlier pass into a miss.
-        done = {(r["instance"], r["mode"], r["budget"]) for r in runs[start:] if r["seed"] in REPEAT}
+        done = repeated()
         repeat = [(c, s) for c, s in misses(evaluate_asym(todo, runs[start:])) if c not in done]
     mine = runs[start:]
-    repeated = len({(r["instance"], r["mode"], r["budget"]) for r in mine if r["seed"] in REPEAT})
-    return report_asym(meta, evaluate_asym(todo, mine), mine, repeated)
+    return report_asym(meta, evaluate_asym(todo, mine), mine, len(repeated()))
 
 
 # ---- The exact solve ----
@@ -804,7 +830,7 @@ def main():
         todo = [(i, mode, args.budget) for i, mode, _ in todo]
         todo_asym = [(i, mode, args.budget) for i, mode, _ in todo_asym]
         todo_cores = [(i, mode, args.budget) for i, mode, _ in todo_cores]
-    instances = sorted({c[0] for c in todo + todo_bounds + todo_asym + todo_cores})
+    instances = sorted({name for c in todo + todo_bounds + todo_asym + todo_cores for name in members(c[0])})
     linkern = data / "concorde/concorde/LINKERN/linkern"
     missing = [p for p in [wheel, *([linkern] if todo else []), *(data / "inst" / file_of(i) for i in instances),
                            *(data / "exact" / r["file"] for r in todo_exact)] if not p.is_file()]

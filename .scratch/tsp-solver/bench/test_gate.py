@@ -384,6 +384,26 @@ def test_the_additions_have_no_limit_and_their_own_rule():
     assert gate.evaluate_asym([cell], asym_runs(5.0, 5.0, cell, 1e6))[0]["first"] == pytest.approx((0, 0))
 
 
+STILT = ("stilt1000", "fixed", 10)
+
+
+def stilt_runs(excesses, seeds=(1,)):
+    """The prototype finds the best path everywhere, the new version ends the given percentages above it."""
+    names = [f"stilt1000.{seed}" for seed in range(20, 32)]
+    return [r for name, x in zip(names, excesses, strict=True)
+            for r in runs("new", x, seeds, (name, "fixed", 10), 1e6) + runs("proto", 0.0, seeds, (name, "fixed", 10), 1e6)]
+
+
+def test_the_twelve_stilt_instances_are_judged_by_their_average():
+    # One instance far beyond the 0.10 points is fine if the average of the twelve is not beyond them.
+    assert asym(stilt_runs([1.2] + [0.0] * 11), STILT) == {(2, "proto"): "passed"}
+    assert asym(stilt_runs([1.3] + [0.0] * 11), STILT) == {(2, "proto"): "missed, not repeated"}
+    # Ten new seeds decide after a miss, as everywhere.
+    first = stilt_runs([1.3] + [0.0] * 11)
+    assert asym(first + stilt_runs([1.2] + [0.0] * 11, gate.REPEAT), STILT) == {(2, "proto"): "passed on repeat"}
+    assert asym(first + stilt_runs([1.3] + [0.0] * 11, gate.REPEAT), STILT) == {(2, "proto"): "FAILED"}
+
+
 def test_a_path_the_new_version_cannot_solve_fails():
     cell = ("code253", "free", 1)
     broken = [dict(solver="new", instance="code253", mode="free", budget=1, seed=s, error="cannot handle paths")
@@ -398,9 +418,8 @@ def test_the_asymmetric_check_is_the_one_in_section_11():
     cells = gate.asym_cells(short=False)
     assert len(cells) == 6 * 2 + 2 * 4 * 2
     assert {c[0] for c in cells} == {"ftv170", "rbg443", "rtilt1000.20", "disk1000.20", "shop1000.20", "super1000.20",
-                                     "code253", "stilt1000.20"}
-    assert {(c[1], c[2]) for c in cells if c[0] == "stilt1000.20"} == {(m, b) for m in ("tour", *gate.PATHS) for b in (1, 10)}
-    assert sum(c[2] * 2 * len(gate.FIRST) for c in cells) == 1540
+                                     "code253", "stilt1000"}
+    assert {(c[1], c[2]) for c in cells if c[0] == "stilt1000"} == {(m, b) for m in ("tour", *gate.PATHS) for b in (1, 10)}
 
 
 @pytest.mark.parametrize("new", [0.0, 1.0])
@@ -417,7 +436,31 @@ def test_a_whole_asymmetric_part(new):
     text, passed = gate.run_asym(meta, gate.asym_cells(False), measure, done)
     assert passed == (new == 0.0)
     assert f"Gate for asymmetric instances: {'PASSED' if passed else 'NOT PASSED'}" in text
-    assert len(done) == (280 if passed else 280 * 3)
+    # 20 cells with 5 seeds, and 8 with one seed on each of 12 stilt instances. After a miss, ten seeds on all of them.
+    first, again = 2 * (20 * 5 + 8 * 12), 2 * 10 * (20 + 8 * 12)
+    assert len(done) == (first if passed else first + again)
+    assert f"repeated with ten new seeds: {0 if passed else 28}." in text
+
+
+def test_every_matrix_has_a_checksum():
+    listed = {line.split()[1] for line in (gate.HERE / "INSTANCES.sha256").read_text().splitlines()}
+    assert {gate.file_of(name) for name in gate.MATRICES} <= listed
+    assert gate.file_of("stilt1000.31") == "stilt1000.31.mat"
+
+
+def test_the_report_says_that_stilt_is_an_average():
+    meta = dict(short=False, date="d", version="v", wheel="w", sha256="s", machine="m", runner="r", busy=[])
+    text, _ = gate.report_asym(meta, gate.evaluate_asym([STILT], stilt_runs([0.6] + [0.0] * 11)), [], 0)
+    assert "| 2 | stilt1000 | fixed | 10 s | proto | 0.050 | 0.000 | - | - | passed |" in text
+    assert "stilt1000: average over 12 instances, one seed each; after a miss, ten new seeds each." in text
+
+
+def test_after_a_miss_all_twelve_stilt_instances_are_repeated():
+    calls = run_asym_with([STILT, FTV], lambda solver, *_: 1_002_000 if solver == "new" else 1e6)
+    names = {f"stilt1000.{seed}" for seed in range(20, 32)}
+    stilt = [[job for job in c if job[1] in names] for c in calls]
+    assert [len(c) for c in stilt] == [2 * 12, 2 * 12 * 10]
+    assert {(job[0], job[1], job[4]) for job in stilt[1]} == {(s, n, k) for s in ("new", "proto") for n in names for k in gate.REPEAT}
 
 
 def test_matrix_paths_and_the_prototype_command(monkeypatch, tmp_path):

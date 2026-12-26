@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 - [x] The cause of the difference is found, or what was ruled out is written down.
 - [ ] Rule 2 passes for stilt1000.20 with fixed start and end at 10 s. Tuning is done on generated instances only, and rules are not relaxed without the user.
@@ -28,3 +28,11 @@
 - **The two are level, but not on single instances.** One instance can be 0.5% longer or shorter in the mean of three seeds, and on 8 of 12 all three seeds agree on the sign. So stilt1000.20 (0.085% on average, 0.14 and 0.17 points in the medians) lies within what single instances do. Why an instance favours one of the two is not known. All seeds share the same prices, candidates and starting tour, which fits.
 
 **For the user:** rule 2 compares this one instance with the prototype, within 0.10 points. A tie on average cannot make it pass reliably. The options are: keep the known miss, or judge rule 2 over several stilt instances. The rule is unchanged, so the second box stays open.
+
+**2026-12-26, the user decided: rule 2 judges stilt by the average over several instances.** Only this rule changes. Built in `gate.py`:
+
+- **Instances:** stilt1000.20 as before and the next eleven seeds, 21 to 31. They were picked before anything was measured on them. Seeds 101 to 112 are left out, because their result is known and 101 to 104 were used for tuning.
+- **Runs:** one seed on each instance, for all four modes and both budgets. That takes about 18 minutes instead of 7. More seeds hardly help: with seeds 101 to 112, the average is uncertain by 0.11 to 0.14 points with one seed and by 0.10 with three.
+- **Limit and repeat** stay the same: at most 0.10 points or 25% above the prototype, and after a miss ten new seeds on all twelve instances decide.
+
+**What to expect:** the average of twelve is steadier than one instance, whose results spread by about 0.35 points, but its uncertainty is still about as large as the limit. So a case can still miss by chance. The first real run is still to come.

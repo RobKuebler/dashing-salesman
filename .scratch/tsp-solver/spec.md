@@ -327,7 +327,7 @@ Run by hand on one machine, on demand. Comparisons use `threads=1`. Excess is th
 **Heuristic solve, asymmetric** (tickets 14, 27), 1 and 10 s:
 
 1. ftv170, rbg443, rtilt1000.20, disk1000.20, shop1000.20 and super1000.20: at most 0.35% at 1 s and 0.10% at 10 s, and no worse than the prototype.
-2. code253 and stilt1000.20, as round trips and in the three path modes: no worse than the prototype.
+2. code253 and the stilt instances, as round trips and in the three path modes: no worse than the prototype. For stilt, the average excess over 12 instances counts, stilt1000.20 to stilt1000.31, first with one seed each and after a miss with ten new ones each (changed by the user on 2026-12-26, [ticket 07](../closing-the-gaps/issues/07-stilt-fixed-ends.md)).
 
 **Several cores** (ticket 22, paths added by the user): E100k.0 and pla85900, 10 s, three seeds. The median cost with 4 threads must be lower than with 1, for round trips and for each path mode.
 
@@ -373,7 +373,7 @@ Cases: uniform and clustered cities, a symmetric matrix, an asymmetric matrix th
 `bench/bench.py` cannot run the gate yet. It needs:
 
 - fresh runs instead of skipping those in `results.jsonl`, five seeds, the repeat with ten new seeds, and the comparison itself
-- paths, `--mode mix`, code253 and stilt1000.20 (`stiltgen 1000 20 2 1 4 1000000`), several threads, and the gates for exact solve and lower bound
+- paths, `--mode mix`, code253 and stilt1000 (`stiltgen 1000 SEED 2 1 4 1000000`, seeds 20 to 31), several threads, and the gates for exact solve and lower bound
 - the released wheel, installed in a clean environment, as the version under test
 
 **Move out of the Git-ignored `bench/work/` before it is lost:** the list and generator commands of the exact gate's 143 instances (`t16/final`, `t16/gen.sh`), and the reference costs of the 45 generated symmetric ones (`t16/refs.json`). For the others, use the published optima, or the proven costs in `t16/final.jsonl` and ticket 20's runs. The clustered ones come from the DIMACS generator `portcgen` with `CLUSTERFACTOR` set to 10. Patch it in `setup.sh` and don't commit its source. Instances and rivals are downloaded, never committed.
@@ -397,7 +397,7 @@ No ticket decides these points. Each is the simplest choice that fits the rest, 
 - **Threads in use:** at most one per 1,000 cities, the prototype's own limit. It only matters with more than 10 cores.
 - **Counting physical cores:** the `num_cpus` crate. Rust's standard library only counts logical ones.
 - **If paths fail the check for several cores,** they use one core in version one.
-- **The stilt instance** in the asymmetric gate is stilt1000.20, the same seed as the other generated ones.
+- **The stilt instances** in the asymmetric gate are stilt1000.20, the same seed as the other generated ones, and the next eleven seeds. One alone can be 0.5% off either way, whatever the solver's seed.
 - **Route kicks and aimed local kicks** run only for coordinates, as in the prototype settings behind the gate. Their effect on matrices was not measured.
 
 ## 14. Build order
