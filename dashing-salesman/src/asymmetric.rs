@@ -120,12 +120,15 @@ fn find_order_of<const PATH: bool>(
     let tenth = watch.tenth_for_two()?;
     let trial = &mut Watch::new(tenth.starting_now(), stop);
     let never_reversed = search_from(start, &costs, &candidates, trial, random)?;
-    let mut matrix = working_copy(original, &ends, costs.into_memory());
-    // What every tour has to pay would hide the distances from this search too.
-    if price_reversals {
-        let prices = ends.prices_before_merging(&prices.prices);
-        add_prices(&mut matrix, &prices, stop)?;
-    }
+    let memory = costs.into_memory();
+    let matrix = matrix_for_reversals(
+        original,
+        &ends,
+        memory,
+        &prices.prices,
+        price_reversals,
+        stop,
+    )?;
     let costs = AveragedArcs::<PATH>::new(matrix, ends, stop)?;
     // Without any time left, the first tour has to do.
     let Some(candidates_both_ways) = Candidates::new(&costs, watch)? else {
@@ -493,6 +496,24 @@ impl GuidingPrices {
         };
         Ok((guide, value))
     }
+}
+
+/// The matrix of the search with reversals, in `memory`. `prices` are those for the merged cities. They
+/// are only added if [the costs call for it](LARGE_CITY_COSTS): what every tour has to pay would hide the
+/// distances from this search too.
+pub(crate) fn matrix_for_reversals(
+    original: &Matrix<false>,
+    ends: &Ends,
+    memory: Vec<f64>,
+    prices: &[f64],
+    price_them: bool,
+    stop: &AtomicBool,
+) -> Result<Matrix<false>, Error> {
+    let mut matrix = working_copy(original, ends, memory);
+    if price_them {
+        add_prices(&mut matrix, &ends.prices_before_merging(prices), stop)?;
+    }
+    Ok(matrix)
 }
 
 /// The standard deviation of the cheapest way into each city, or out of each if that is larger. Only arcs

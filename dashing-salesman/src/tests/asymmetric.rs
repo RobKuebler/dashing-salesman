@@ -9,8 +9,8 @@ use super::cases::{Case, Random, for_each_case};
 use super::memory::most_held;
 use super::tour::random_exchange;
 use crate::asymmetric::{
-    AveragedArcs, Choice, Ends, GuidingPrices, PricedArcs, add_prices, prices_for_path,
-    working_copy,
+    AveragedArcs, Choice, Ends, GuidingPrices, PricedArcs, add_prices, matrix_for_reversals,
+    prices_for_path, working_copy,
 };
 use crate::candidates::Candidates;
 use crate::city_prices::SparseGraph;
@@ -313,8 +313,50 @@ fn prices_the_reversals_only_where_it_helps() {
             assert_eq!(priced(&plain), plain_too, "{}", plain.name);
             let serviced = with_service_times(&plain, 1e5);
             assert!(priced(&serviced), "{}", serviced.name);
+            // The same charged on leaving a city, not on entering it.
+            let mut costs = serviced.costs.clone();
+            for from in 0..costs.len() {
+                for to in 0..from {
+                    let there = costs[from][to];
+                    costs[from][to] = costs[to][from];
+                    costs[to][from] = there;
+                }
+            }
+            let turned =
+                Case::from_matrix(format!("{}, turned", serviced.name), costs, plain.endpoints);
+            assert!(priced(&turned), "{}", turned.name);
         }
     }
+    // What the arcs cost that no path uses says nothing about the cities.
+    let endpoints = EndpointMode::FixedStartAndEnd { start: 0, end: 5 };
+    let mut costs = case("nearly symmetric", 100, 0).costs;
+    for (from, row) in costs.iter_mut().enumerate() {
+        if from != 0 {
+            row[0] = 1e9;
+        }
+        if from == 5 {
+            row.fill(1e9);
+        }
+    }
+    assert!(!priced(&Case::from_matrix(
+        "dear unused arcs".into(),
+        costs,
+        endpoints
+    )));
+}
+
+#[test]
+fn leaves_the_reversals_unpriced_where_prices_do_not_help() {
+    let case = with_service_times(&case("nearly symmetric", 20, 0), 1e5);
+    let ends = Ends::new(matrix(&case), case.endpoints);
+    let prices = vec![7.0; 40];
+    let searched = |price_them| {
+        matrix_for_reversals(matrix(&case), &ends, Vec::new(), &prices, price_them, &GO)
+            .unwrap()
+            .costs
+    };
+    assert_eq!(searched(false)[1..20], matrix(&case).costs[1..20]);
+    assert_eq!(searched(true)[1], matrix(&case).costs[1] + 14.0);
 }
 
 /// A dummy city that looks too dear hides good moves and makes the mean edge larger. In this instance, only
