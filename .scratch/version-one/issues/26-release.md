@@ -74,3 +74,5 @@
 **2026-12-26, 1.0.0 is on crates.io.** `dashing-salesman` published from tag `v1.0.0` (`6c70378`). `cargo add dashing-salesman@=1.0.0` in a new project solved the same four-city example. Still open: keeping the released wheel for the quick benchmark.
 
 **2026-12-26, resolved.** The released Linux x86-64 `cp311-abi3` wheel (sha256 `86888b72ac1c85d8…`) is in `.scratch/tsp-solver/bench/work/released/`, which Git ignores. The quick benchmark compares commits, so for it version one is the tag `v1.0.0`. The two unchecked boxes, the long tests and a gate run on the final wheel, were skipped at the user's request.
+
+**2026-12-26, 1.0.1 of the crate is on crates.io,** so that its page shows the crate's own README. Published from `b8a904f`. Only the crate's version changed: PyPI stays at 1.0.0, and there is no tag or GitHub release. The next full release must remove the `version` line in `dashing-salesman/Cargo.toml`.
