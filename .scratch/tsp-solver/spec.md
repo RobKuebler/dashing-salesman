@@ -153,7 +153,7 @@ inst.two_opt(order, move="best")
 5. **Kicks** until the time is up. Change the tour, repair it with the local search, then keep or undo everything.
    - **Local kick:** a double bridge whose 4 cuts come from random walks of 10 steps on the candidate graph. With coordinates, half of the kicks start at the worst placed of 8 random cities.
    - **Route kick** (ticket 15), coordinates only: pick a long edge and 1 to 3 of the 8 long edges closest to it, and reconnect them in the cheapest of 4 random ways. An edge is long if it costs over 5 mean edges more than the cheapest candidate of either of its cities. Route kicks get at most 60% of the time, and a local kick always follows. Keep the list of long edges up to date instead of rescanning.
-   - **Acceptance:** a result that is worse by w is kept with probability exp(-w / (T x mean edge)). T falls linearly to 0. It starts at 0.1 per millisecond of budget per city, kept between 0.1 and 1, and at 0.3 for matrices.
+   - **Acceptance:** a result that is worse by w is kept with probability exp(-w / (T x mean edge)). T falls linearly to 0. It starts at 0.1 per millisecond of budget per city, kept between 0.1 and 1, and at 0.3 for matrices. For route kicks it starts at 4 per millisecond of budget per city, at most at 4 and never below that of the local kicks: long edges cost so much that otherwise only cheaper routes would be kept ([ticket 01](../closing-the-gaps/issues/01-coordinates-gate-misses.md)).
 
 The numbers are the prototype's settings and the starting point. They may be tuned, on generated instances only, never on the benchmark instances.
 

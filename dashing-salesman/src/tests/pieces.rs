@@ -97,6 +97,7 @@ fn cooling(start: f64) -> Cooling {
     Cooling {
         began: Duration::ZERO,
         start,
+        route_start: start,
     }
 }
 

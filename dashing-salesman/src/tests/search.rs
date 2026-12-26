@@ -2,9 +2,10 @@
 
 use std::cell::Cell;
 use std::sync::atomic::AtomicBool;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::cases::{Case, for_each_case};
+use super::lower_bound::random_places;
 use crate::asymmetric::{
     AveragedArcs, Ends, Guide, GuidingPrices, PricedArcs, add_prices, prices_for_path, working_copy,
 };
@@ -13,9 +14,9 @@ use crate::costs::{AnyCosts, Coordinates, Costs, Matrix, Priced, Unrounded, with
 use crate::greedy_edge_matching::greedy_edge_matching;
 use crate::path::{Path, with_round_trip};
 use crate::random::Random;
-use crate::search::Search;
+use crate::search::{Cooling, Search};
 use crate::watch::{Limit, Watch};
-use crate::{EndpointMode, Error, Trip};
+use crate::{EndpointMode, Error, Instance, Metric, Trip};
 
 static GO: AtomicBool = AtomicBool::new(false);
 
@@ -428,6 +429,74 @@ fn rarely_misses_the_optimum_of_small_instances() {
     }
 }
 
+/// Runs `test` on the exact distances between 200 cities, with candidates. No tour has long edges
+/// without `clusters`.
+fn with_clusters(clusters: usize, test: impl Fn(&Coordinates<Unrounded>, &Candidates)) {
+    let xy = random_places(200, clusters);
+    let instance = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip);
+    let AnyCosts::Euclidean(costs) = &instance.unwrap().costs else {
+        panic!("not the exact distances");
+    };
+    let candidates = Candidates::new(costs, &mut Watch::new(Limit::Kicks(0), &GO));
+    test(costs, &candidates.unwrap().unwrap());
+}
+
+/// Routes between clusters that cost more only help if there is time to improve them.
+#[test]
+fn route_kicks_start_hotter_the_more_time_there_is_per_city() {
+    with_clusters(40, |costs, candidates| {
+        for (milliseconds, start, route_start) in [
+            (0.0, 0.1, 0.1),
+            (0.1, 0.1, 0.4),
+            (0.5, 0.1, 2.0),
+            (1.0, 0.1, 4.0),
+            (5.0, 0.5, 4.0),
+            (100.0, 1.0, 4.0),
+        ] {
+            let limit = Limit::Time {
+                began: Instant::now(),
+                budget: Duration::from_secs_f64(200.0 * milliseconds / 1e3),
+            };
+            let watch = &mut Watch::new(limit, &GO);
+            let start_order = (0..200).collect();
+            let (_, cooling) = Search::improved(costs, candidates, start_order, watch).unwrap();
+            let found = [cooling.start, cooling.route_start];
+            for (found, expected) in found.into_iter().zip([start, route_start]) {
+                assert!((found - expected).abs() < 1e-9, "{milliseconds}: {found}");
+            }
+        }
+    });
+}
+
+#[test]
+fn only_route_kicks_follow_their_temperature() {
+    // How much dearer a tour gets at most while the temperature falls by a fifth.
+    let rise = |clusters, route_start| {
+        let highest = Cell::new(f64::NEG_INFINITY);
+        with_clusters(clusters, |costs, candidates| {
+            let watch = &mut Watch::new(Limit::Kicks(100), &GO);
+            let start = (0..200).collect();
+            let (mut search, cooling) = Search::improved(costs, candidates, start, watch).unwrap();
+            let cooling = Cooling {
+                start: 0.0,
+                route_start,
+                ..cooling
+            };
+            for seed in 0..5 {
+                let before = search.mean_edge();
+                let done = |left| left <= 0.8;
+                let random = &mut Random(seed);
+                search.run(cooling, 0, done, watch, random).unwrap();
+                highest.set(highest.get().max(search.mean_edge() / before - 1.0));
+            }
+        });
+        highest.get()
+    };
+    assert!(rise(40, 0.0) <= 1e-9);
+    assert!(rise(40, 1e9) > 0.01);
+    assert!(rise(0, 1e9) <= 1e-9);
+}
+
 /// With 1 million cities, remembering all of them took several GB.
 #[test]
 fn the_first_local_search_remembers_no_moves() {
@@ -438,7 +507,7 @@ fn the_first_local_search_remembers_no_moves() {
         with_costs!(&case.instance.costs, costs => {
             let mut watch = Watch::new(Limit::Kicks(0), &GO);
             let candidates = Candidates::new(costs, &mut watch).unwrap().unwrap();
-            let mut search = Search::new(costs, &candidates, (0..60).collect());
+            let mut search = Search::new(costs, &candidates, (0..200).collect());
             search.improve_all(&mut watch, true).unwrap();
             let improved: Vec<_> = search.tour().collect();
             search.undo();

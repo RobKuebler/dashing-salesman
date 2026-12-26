@@ -47,6 +47,10 @@ const WAYS_TO_RECONNECT: usize = 4;
 const MATRIX_TEMPERATURE: f64 = 0.3;
 /// The same for coordinates, for each millisecond of time budget per city.
 const TEMPERATURE_PER_MILLISECOND: f64 = 0.1;
+/// The same for route kicks, up to one millisecond per city. Their edges are so long that the
+/// temperature of the other kicks would only let through routes that get cheaper at once, and the search
+/// would keep the first route that no single kick improves.
+const ROUTE_TEMPERATURE: f64 = 4.0;
 /// The same without reversals, but in the [unit](Costs::temperature_unit) of their costs.
 const ASYMMETRIC_TEMPERATURE: f64 = 0.1;
 /// Stands in for the clock if the number of kicks is fixed.
@@ -133,6 +137,8 @@ pub(crate) struct Cooling {
     pub(crate) began: Duration,
     /// The temperature then, in mean edges or the [unit](Costs::temperature_unit) of the costs.
     pub(crate) start: f64,
+    /// The same for route kicks.
+    pub(crate) route_start: f64,
 }
 
 pub(crate) struct Search<'a, C> {
@@ -218,9 +224,11 @@ impl<'a, C: Costs> Search<'a, C> {
     ) -> Result<(Self, Cooling), Error> {
         let mut search = Self::new(costs, candidates, start);
         search.improve_all(watch, true)?;
+        let [start, route_start] = search.start_temperatures(watch.limit);
         let cooling = Cooling {
             began: watch.elapsed,
-            start: search.start_temperature(watch.limit),
+            start,
+            route_start,
         };
         Ok((search, cooling))
     }
@@ -338,7 +346,7 @@ impl<'a, C: Costs> Search<'a, C> {
             // route kick.
             let now = watch.now();
             if route_kicks <= (now - began).mul_f64(ROUTE_KICK_SHARE) && self.route_kick(random) {
-                self.finish_kick(temperature, watch, random)?;
+                self.finish_kick(cooling.route_start * left, watch, random)?;
                 route_kicks += watch.now() - now;
             }
             self.kick(random);
@@ -366,19 +374,22 @@ impl<'a, C: Costs> Search<'a, C> {
         Ok(())
     }
 
-    fn start_temperature(&self, limit: Limit) -> f64 {
+    /// For all other kicks, and for route kicks.
+    fn start_temperatures(&self, limit: Limit) -> [f64; 2] {
+        // Without coordinates there are no route kicks.
         if !C::SYMMETRIC {
-            return ASYMMETRIC_TEMPERATURE;
+            return [ASYMMETRIC_TEMPERATURE; 2];
         }
         if self.costs.coordinates().is_none() {
-            return MATRIX_TEMPERATURE;
+            return [MATRIX_TEMPERATURE; 2];
         }
         let milliseconds = match limit {
             Limit::Time { budget, .. } => budget.div_duration_f64(Duration::from_millis(1)),
             Limit::Kicks(kicks) => kicks as f64 / KICKS_PER_MILLISECOND,
         };
         let per_city = milliseconds / self.queued.len() as f64;
-        (TEMPERATURE_PER_MILLISECOND * per_city).clamp(0.1, 1.0)
+        let start = (TEMPERATURE_PER_MILLISECOND * per_city).clamp(0.1, 1.0);
+        [start, (ROUTE_TEMPERATURE * per_city.min(1.0)).max(start)]
     }
 
     /// Makes all moves since the last call final.
