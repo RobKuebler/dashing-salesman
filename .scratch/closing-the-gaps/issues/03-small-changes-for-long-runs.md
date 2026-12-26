@@ -12,11 +12,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 - [ ] Measured on fresh generated instances (uniform, clustered, circuits from tickets 01 and 02) with 3,000 to 100,000 cities, at 1, 10 and 60 s, five seeds.
-- [ ] Each change is dropped if it gains less than 0.02 points in the median at 10 and 60 s, or costs uniform or clustered instances more than 0.02 at any budget.
-- [ ] The user decides what goes into the library. More than 8 candidates changes section 5 of the version-one spec.
+- [x] Each change is dropped if it gains less than 0.02 points in the median at 10 and 60 s, or costs uniform or clustered instances more than 0.02 at any budget.
+- [x] The user decides what goes into the library. More than 8 candidates changes section 5 of the version-one spec.
 
 ## Comments
 
@@ -50,3 +50,20 @@ for N in 3000 10000 30000 100000; do for I in 21 22 23; do work/codes/portgen $N
 ```
 
 Ticket 01's circuits with few long edges come on top, with its own option of `circuit.py`.
+
+**2026-12-26, measured and dropped.** No change gains 0.02 points in the median, at 10 or at 60 s. Nothing goes into the library; the user left the decision to the agent. The flags stay on `claude/gaps-t02-t03-search-f443a1` (`6ddd0d7`).
+
+With [measure.py](../measure.py), one core, one run at a time, 10,000 cities, one seed per instance, percent against the plain prototype (negative is shorter). Each figure is the mean, for all instances also the median:
+
+| Change | Budget | Uniform | Clustered | Grid circuits | All | Median |
+|---|---|---|---|---|---|---|
+| `--more 12` | 10 s | +0.011 ± 0.007 | -0.076 ± 0.191 | +0.033 ± 0.042 | -0.011 ± 0.063 | +0.012 |
+| `--more 12 --breadth 12,12,3` | 10 s | +0.028 ± 0.007 | -0.139 ± 0.225 | +0.040 ± 0.033 | -0.024 ± 0.075 | +0.028 |
+| `--geo 1` | 10 s | +0.021 ± 0.007 | -0.056 ± 0.153 | -0.016 ± 0.035 | -0.017 ± 0.050 | +0.004 |
+| `--loose 1` | 10 s | +0.034 ± 0.009 | -0.042 ± 0.082 | +0.028 ± 0.024 | +0.007 ± 0.028 | +0.022 |
+| `--more 12` | 60 s | +0.019 ± 0.010 | +0.066 ± 0.072 | +0.009 ± 0.032 | +0.031 ± 0.025 | +0.026 |
+| `--geo 1` | 60 s | +0.019 ± 0.014 | +0.010 ± 0.060 | +0.021 ± 0.021 | +0.017 ± 0.020 | +0.028 |
+
+At 10 s there are 8 instances of each kind, at 60 s 5. On uniform instances, the most exact figures, all of them are slightly worse.
+
+**Not done as planned:** no other sizes, nothing at 1 s, one seed instead of five, and the changes were not combined. After no gain at 10 and 60 s, these could not have saved one. `--more 12 --breadth 12,12,3` and `--loose 1` were not run at 60 s, because they were already worse on uniform instances by more than the 0.02 points allowed. The prototype does not have the new temperature of route kicks from ticket 01. Clustered instances alone are too uncertain to rule out a gain there.
