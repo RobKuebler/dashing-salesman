@@ -6,9 +6,9 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
-- [ ] The cause of the difference is found, or what was ruled out is written down.
+- [x] The cause of the difference is found, or what was ruled out is written down.
 - [ ] Rule 2 passes for stilt1000.20 with fixed start and end at 10 s. Tuning is done on generated instances only, and rules are not relaxed without the user.
 
 ## Comments
@@ -16,3 +16,15 @@
 **2026-12-26, opened.** The user decided to ignore this case for now: it does not block ticket 20. In the [final gate run](../../version-one/results/2026-12-26-gate-asymmetric-final.md) on `0f337f6`, the median excess was 0.286 against 0.112%, and 0.233 against 0.093% on repeat. Over the 15 seeds our paths are 0.085% longer on average, and the medians swing by more than the rule allows, so the case can pass or fail from run to run. Ticket 20's comments list what was ruled out (the prices, the kind of instance, ten setting changes). Not tried: picking 5 of 8 candidates by alpha, as the prototype does.
 
 **2026-12-26, moved** from version one, where it was ticket 28.
+
+**2026-12-26, no general weakness found, nothing changed in the library.** Paths with fixed start and end, 10 s, one core, one run at a time, on 12 generated instances (`stiltgen 1000 SEED 2 1 4 1000000`, seeds 101 to 112) with three seeds each. The benchmark's stilt1000.20 was not used.
+
+| Compared with the prototype `dc9f9aa` | Mean of 12 instances | Better on |
+|---|---|---|
+| Prototype that takes the 8 cheapest candidates, as we do, instead of 5 by alpha | -0.013 ± 0.027% | 6 of 12 |
+| Library (`3b02434`) | -0.018 ± 0.101% | 7 of 12 |
+
+- **Alpha is ruled out.** It was the last known difference that had not been tried.
+- **The two are level, but not on single instances.** One instance can be 0.5% longer or shorter in the mean of three seeds, and on 8 of 12 all three seeds agree on the sign. So stilt1000.20 (0.085% on average, 0.14 and 0.17 points in the medians) lies within what single instances do. Why an instance favours one of the two is not known. All seeds share the same prices, candidates and starting tour, which fits.
+
+**For the user:** rule 2 compares this one instance with the prototype, within 0.10 points. A tie on average cannot make it pass reliably. The options are: keep the known miss, or judge rule 2 over several stilt instances. The rule is unchanged, so the second box stays open.
