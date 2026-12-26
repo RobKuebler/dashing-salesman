@@ -21,3 +21,32 @@
 ## Comments
 
 **2026-12-26, opened.** Waits for ticket 01, because a changed share of route kicks changes what these are compared with.
+
+**2026-12-26, code ready, nothing measured.** Four flags in the prototype, all off by default, usable alone and together, also with `--on` from ticket 02:
+
+- **`--more 12`:** 12 candidates instead of `--cand` if the budget is at least 1 ms per city. "At least" and not "above", so that 10,000 cities at 10 s count.
+- **`--geo 1`:** the temperature falls geometrically to 1% of its start. `--low 0.05` sets another share.
+- **`--loose 1`:** one step of a move may have no gain if the step before had one, at most once per move. The first step always needs a gain. The narrow chain of `--tail` keeps the strict rule.
+
+`--more 12` alone changes less than it seems: `--breadth 8,8,3` still looks at only the 8 cheapest of the 12, and only the kicks use all of them. `--breadth 12,12,3` searches all 12, and with 8 candidates it means the same as `8,8,3`. So measure both.
+
+`proto`, TEMP and how to read the output: see the comments of [ticket 02](02-search-on-after-four-edges.md). For every instance F, budget T (1, 10, 60) and seed S (1 to 5):
+
+```bash
+proto $F $T $S $TEMP
+proto $F $T $S $TEMP --more 12
+proto $F $T $S $TEMP --more 12 --breadth 12,12,3
+proto $F $T $S $TEMP --geo 1
+proto $F $T $S $TEMP --loose 1
+proto $F $T $S $TEMP --more 12 --breadth 12,12,3 --geo 1 --loose 1
+```
+
+Below 1 ms per city the `--more` runs do exactly the same as the plain run and can be skipped: 3,000 cities at 1 s, 30,000 at 10 s, 100,000 at any of the three budgets.
+
+Fresh instances, seeds 21 to 23, none used before in `work/tune` or `work/inst`, run from `.scratch/tsp-solver/bench`:
+
+```bash
+for N in 3000 10000 30000 100000; do for I in 21 22 23; do work/codes/portgen $N $I > $DIR/E$N.$I.tsp; work/codes/portcgen $N $I > $DIR/C$N.$I.tsp; python circuit.py $N $I grid > $DIR/G$N.$I.tsp; done; done
+```
+
+Ticket 01's circuits with few long edges come on top, with its own option of `circuit.py`.

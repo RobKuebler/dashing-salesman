@@ -1,5 +1,5 @@
 """uv run --no-project --with pytest pytest -q test_circuit.py"""
-import hashlib, subprocess, sys
+import collections, hashlib, math, subprocess, sys
 from pathlib import Path
 
 import pytest
@@ -40,3 +40,14 @@ def test_the_circuits_of_earlier_measurements_stay_the_same():
 def test_only_the_islands_lie_far_from_the_rest(n, islands):
     for seed in range(1, 6):
         assert groups_apart(circuit(n, seed, islands), 14) == (islands + 1, n)
+
+
+def test_on_a_grid_most_tour_edges_are_equally_long():
+    for seed in (1, 2, 3):
+        pins = [tuple(map(int, line.split()[1:])) for line in circuit(2000, seed, "grid").splitlines()[5:-1]]
+        assert len(set(pins)) == 2000
+        # A tour uses two edges per pin, so the second nearest neighbour counts.
+        second = collections.Counter(sorted(math.dist(p, q) for q in pins if q is not p)[1] for p in pins)
+        distance, times = second.most_common(1)[0]
+        assert distance == 10
+        assert 0.75 * len(pins) < times < 0.99 * len(pins)
