@@ -63,3 +63,8 @@
 **2026-12-26.** The user ignores one failing case of the asymmetric gate for now: stilt1000.20, fixed start and end, 10 s ([ticket 28](28-stilt-fixed-ends.md)).
 
 **2026-12-26.** The user also accepts the misses of the coordinates gate for now ([ticket 29](29-coordinates-gate-misses.md)).
+
+**2026-12-26, exceptions for the release.** The user wants to release now:
+
+- The gate misses of tickets [28](28-stilt-fixed-ends.md) and [29](29-coordinates-gate-misses.md) do not block the release. Both tickets stay open.
+- No more test or gate runs by hand, including the long tests. The gate runs of 2026-12-26, [coordinates](../results/2026-12-26-gate-coordinates.md) and [asymmetric](../results/2026-12-26-gate-asymmetric-final.md), count although they measured an earlier wheel. No source file of either package has changed since.
