@@ -1,6 +1,8 @@
-"""Each separation routine on a hand-made fractional solution. Run: python test_cuts.py"""
+"""Each separation routine on a hand-made solution, and the subtour bound. Run: python test_cuts.py"""
 
-from cuts import blossoms, combs, lhs, subtours
+import math
+
+from cuts import Relaxation, blossoms, combs, lhs, subtours
 
 
 def triangles(path):
@@ -44,6 +46,20 @@ def test_comb():
     assert all(len(t & handle) == 1 or len(t - handle) == 1 for t in teeth)
 
 
+def test_root_bound():
+    """Two far 3-4-5 triangles: the degrees alone give 24, subtours the tour of 206, as the library does."""
+    import dashing_salesman
+
+    xy = [(0, 0), (0, 3), (4, 0), (100, 0), (100, 3), (96, 0)]
+    order = [0, 1, 4, 3, 5, 2]
+    tour = {tuple(sorted(e)): 1.0 for e in zip(order, order[1:] + order[:1])}
+    relaxation = Relaxation(lambda i, j: int(math.dist(xy[i], xy[j]) + 0.5), 6, tour)
+    assert abs(relaxation.solve() - 24) < 1e-6
+    assert abs(relaxation.solve(subtours) - 206) < 1e-6
+    library = dashing_salesman.Instance.from_coordinates(xy, metric="rounded").lower_bound()
+    assert abs(library - 206) < 1e-3
+
+
 if __name__ == "__main__":
-    test_subtours(), test_blossom(), test_comb()
+    test_subtours(), test_blossom(), test_comb(), test_root_bound()
     print("ok")
