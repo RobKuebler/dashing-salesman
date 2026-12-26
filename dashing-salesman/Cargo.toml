@@ -2,7 +2,7 @@
 name = "dashing-salesman"
 description = "A fast traveling salesman solver"
 readme = "README.md"
-version.workspace = true
+version = "1.0.1" # README only; the Python package stays at the workspace version
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
