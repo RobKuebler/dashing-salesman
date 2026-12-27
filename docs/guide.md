@@ -82,7 +82,7 @@ It searches until it has proven that no cheaper tour or path exists, or until th
 
 It is for small instances, and it promises nothing about the time. Some small instances take far longer than others of their size. With very large instances it stops without a proof, even without a time budget.
 
-A proof usually takes at most 10 s for symmetric instances of up to about 150 cities and asymmetric ones of up to about 80, often up to 100. That is no promise: pr76 (76 cities) took 30 s and p43 (43 cities) was not proven within 10 s.
+A proof usually takes at most 10 s for symmetric instances of up to about 150 cities and asymmetric ones of up to about 80, often up to 100. That is no promise: of the public test instances in TSPLIB, pr76 (76 cities) took 30 s and p43 (43 cities) was not proven within 10 s.
 
 ### `lower_bound`
 
@@ -95,7 +95,7 @@ It needs no tour and gives the same result on every run. Use it to judge how goo
 
 - **Time and memory** for coordinates, one core of a laptop (Intel i5-10300H): about 6 seconds per 100,000 cities. At 1 million cities, 76 to 93 seconds and 0.45 GB.
 - It can take longer if the cities lie in clusters far apart. At 100,000 cities, that took up to 14 seconds.
-- With a matrix, the time grows with the square of the number of cities, and asymmetric instances take longer. At 10,000 cities, a symmetric matrix took 3 to 5 seconds, an asymmetric one 12 to 17, and one with an added cost per city up to 36. It needs hardly any memory besides the matrix.
+- With a matrix, the time grows with the square of the number of cities, and asymmetric instances take longer. At 10,000 cities, a symmetric matrix took 3 to 5 seconds, an asymmetric one 12 to 17, and an asymmetric one that consists of distances plus a fixed cost for entering each city, such as unloading time, up to 36. It needs hardly any memory besides the matrix.
 - **A gap is normal.** Even an optimal tour is typically 0.5 to 0.9% above the bound, on some instances more. If the cities lie along a line or in a long, narrow strip, the bound can be as low as half the optimum, a gap of 100%.
 - **With a matrix, the bound can be far too low** if a few cities are much cheaper to reach than all others.
 
@@ -117,6 +117,8 @@ first_trip = instance.nearest_city(initial_city="all")  # try every initial city
 better = instance.two_opt(first_trip.order, move="best")  # or move="first"
 print(first_trip.cost, better.cost)
 ```
+
+With `move="best"`, `swap` and `two_opt` check all possible changes in each step and carry out the one that gains the most. With `move="first"`, they carry out the first one they find that helps, which is much faster.
 
 Rough times on uniform coordinates, one core of a laptop (Intel i5-10300H):
 

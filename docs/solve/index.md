@@ -78,7 +78,7 @@ What can we learn from this?
 
 - **The simple loop does the heavy lifting.** Improving and kicking bring down the excess from more than 10% to a fraction of a percent. All other tricks fight over what is left.
 - **Clusters are the hard case**, and route kicks are the most important trick there.
-- **Not every trick pays off everywhere.** On these clustered instances, moves with 4 edges seem to do slightly more harm than good. They are more thorough, but there is only time for half as many kicks. Aiming the kicks made no measurable difference.
+- **Not every trick pays off everywhere.** On these clustered instances, tours were even slightly shorter *without* moves with 4 edges, but this difference is small enough to be luck. We can only say that they did not help there. Aiming the kicks made no measurable difference.
 
 **Note:** Do not take the small numbers too seriously. They are averages over 3 instances with 2 seeds each (11 instances for prices and moves with 4 edges on clustered cities). On clustered cities, single runs differ by up to 1%, so there anything below about 0.2% can be luck.
 

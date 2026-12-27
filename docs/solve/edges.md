@@ -59,23 +59,25 @@ By trial and error! Start with a price of 0 for each city, and then repeat:
 3. If a city has **only one edge**, it is not popular enough. **Lower** its price, even below zero. A negative price is a discount: "Come by a second time, and I will pay you!"
 4. If a city has two edges, all is well. Leave it alone.
 
-This is just supply and demand. Each city has two places to offer. If there are too many customers, the price goes up, and if there are too few, it goes down. In the beginning, the prices move a lot, and later only a tiny bit. Watch how the colored cities disappear:
+This is just supply and demand. Each city has two places to offer. If there are too many customers, the price goes up, and if there are too few, it goes down. Watch how the colored cities disappear, at least in the end:
 
 ```{raw} html
 <video controls loop muted playsinline preload="metadata" poster="../_static/prices.jpg" src="../_static/prices.mp4" aria-label="Animation: with each round the spanning tree gets fewer dead ends and junctions"></video>
 ```
 
-In this example, the share of cities with two edges goes from 61% to 90%:
+Do not be surprised that **it gets worse first**: the share of cities with two edges drops from 61% to 22% in the first three rounds. In the beginning, the prices move in large steps, and they overshoot. A city that was too popular is suddenly so expensive that nobody wants to go there, and its neighbours get overrun instead. But the steps get smaller in each round, so the prices settle, and the tree gets better and better.
+
+`solve` does not simply take the last prices, but those with the best **score** in any round. The score is the cost of the tree, minus the fees that every tour pays anyway. Why is a high score good? Because of a tug of war: a tour is one edge away from being a tree, and we always take the *cheapest* tree. So the score stays below the length of the best tour, whatever the prices are. (The box below says when exactly this holds.) The closer it gets to that length, the less the tree gains by not being a tour. The share of cities with two edges is easier to see in a picture, but it is only a rough sign of the same thing. In this example, round 99 has the best score, and 90% of the cities have two edges there, although it is 91% in round 100:
 
 ```{image} ../_static/trees.svg
 :alt: The spanning tree without prices has many dead ends and junctions. With prices, few of them are left
 ```
 
-Why not 100%? Then the tree would be a path through all cities, and we would nearly have solved the problem. For most instances, there are no prices that get us all the way there. But 90% is already a great hint.
+Can we get all of them? Not quite, because every tree has at least two dead ends. The best we can hope for is a path through all cities, where only the two ends have a single edge. Then we would nearly have solved the problem. For most instances, however, there are no prices that get us there. But 90% is already a great hint.
 
 ### What do the prices look like?
 
-Here are the final prices of the cities in the animation. The larger the dot, the further the price is from the average:
+Here are these best prices on the map. The larger the dot, the further the price is from the average:
 
 ```{image} ../_static/price-map.svg
 :alt: A map of 120 cities with their prices. Lonely cities tend to be cheap, and cities in crowded areas tend to be expensive
@@ -99,18 +101,18 @@ What they never decide is whether one tour is shorter than another, because ther
 :::{admonition} For the mathematicians
 :class: note
 
-We relax the constraint "every city has two edges" and put it into the objective function with Lagrange multipliers, the prices. The cost of the cheapest tree minus twice the sum of all prices is then a **lower bound** for every tour.
+We relax the constraint "every city has two edges" and put it into the objective function with Lagrange multipliers, the prices. The score, i.e., the cost of the cheapest tree minus twice the sum of all prices, is then a **lower bound** for every tour, as long as the prices do not add up to less than zero. (Proof: take a tour with prices and remove its most expensive edge. This edge does not cost less than zero, because the average edge does not. What is left is a tree, so it costs at least as much as the cheapest one.) We need the condition, because adding the same number to all prices leaves the tree as it is, but moves the score. For the same reason, it is harmless: shift the prices until they add up to zero, and you have the same tree and a valid bound.
 
-In the tiny example, the tree without prices costs 6.4, so no tour can be shorter than 6.4. With the price, the tree costs 2.9 + 2.6 + 3.2 = 8.7, and minus the 2 that every tour pays for H, we get 6.7. That is a better bound. The loop above maximizes it with subgradient ascent, and the subgradient is simply the number of edges of each city minus 2.
+In the tiny example, the tree without prices costs 6.4, so no tour can be shorter than 6.4. With the price, the tree costs 2.9 + 2.6 + 3.2 = 8.7, and minus the 2 that every tour pays for H, we get 6.7. That is a better bound. The loop above looks for the prices with the highest bound. This is subgradient ascent: the subgradient of the score is simply the number of edges of each city minus 2.
 
-`solve` cheats a little: its trees may only use edges to three neighbours in each of the four quadrants around a city. That is much faster, but the result is no valid bound anymore. Here, this is fine since the prices are only a guide. The method `lower_bound` does it properly.
+`solve` cheats a little: its trees may only use edges to three neighbours in each of the four quadrants around a city. It also does not care about the condition on the sum. That is much faster, but the score is no valid bound anymore. Here, this is fine since the prices are only a guide. The method `lower_bound` does it properly.
 
 And a detail against zigzagging: each step goes 70% by the last tree and 30% by the one before.
 :::
 
 ## Candidates
 
-Now each city gets a shortlist of 8 other cities, its **candidates**. From now on, the search only adds edges that lead from a city to one of its candidates. Instead of 9,999 options per city, we only have 8.
+Now each city gets a shortlist of 8 other cities, its **candidates**. From now on, whenever the search looks for a new edge from a city, it only considers those to its candidates. (There is one exception: the edge that [closes a move](local-search.md#more-edges-follow-the-chain) may lead anywhere.) Instead of 9,999 options per city, we only have 8.
 
 ### Why not just the nearest ones?
 
@@ -154,6 +156,6 @@ This is called **greedy edge matching**, and it looks like this:
 <video controls loop muted playsinline preload="metadata" poster="../_static/start.jpg" src="../_static/start.mp4" aria-label="Animation: short pieces appear all over the map and grow together, until a few long edges close the tour"></video>
 ```
 
-It starts well and ends badly, as greedy algorithms like to do. In the beginning, there are plenty of short edges. In the end, a few loose ends are left all over the map, and somebody has to connect them, whatever it costs.
+It starts well and ends badly, as greedy algorithms like to do. In the beginning, there are plenty of short edges. In the end, a few loose ends are left all over the map, and none of the candidate edges fits anymore. Then all other edges are allowed as well, again from short to long, until the tour is closed. Those are the long edges that you see at the end.
 
 And that is totally fine. The tour is now great in most places and horrible in a few, and fixing a few horrible places is exactly what the [local search](local-search.md) is good at.

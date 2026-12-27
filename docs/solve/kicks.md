@@ -137,7 +137,7 @@ The solution is a kick that ignores the islands and **only touches long edges**.
 :alt: 22 clusters. The kick replaces long edges between some of them, and after the repair the clusters are visited in a better order
 ```
 
-On the left, 60 local kicks were not enough to find a better order. Then a single route kick replaced the ferries in orange, and after the repair, the tour is 2% shorter.
+Blue edges are the ferries, i.e., the edges that count as long. On the left, 60 local kicks were not enough to find a better order. Then a single route kick removes the dashed ferries, and the orange ones in the middle replace them. After the repair, the tour is 2% shorter.
 
 A few details:
 

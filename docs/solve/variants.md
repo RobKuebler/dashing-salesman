@@ -17,7 +17,7 @@ The catch: nobody can improve anything **across the borders**. `solve` has two r
 - **Move the borders.** The tour is cut 5 times, each time at other places.
 - **Let one thread look at everything.** This happens in the last quarter of each of these 5 rounds. It is important for clusters, because a [route kick](kicks.md#route-kicks) can only exchange ferries that are in the same piece. Without it, four cores were *worse* than one there.
 
-This is only worth it for large instances, so `solve` does it for coordinates and from 10,000 cities on. Do not expect miracles: four times the kicks give tours that are [0.1 to 0.27% shorter](../performance.md#cores).
+This is only worth it for large instances, so `solve` does it for coordinates and from 10,000 cities on. Do not expect miracles: four cores give tours that are [0.1 to 0.27% shorter](../performance.md#cores).
 
 ## Paths
 
@@ -52,13 +52,20 @@ Why is this a problem? Because many moves, such as 2-opt, **turn a part of the t
 
 There are two ways out, and `solve` has a search for each of them.
 
-**Never turn around.** We only use moves that let parts of the tour change places, as on the right. They exchange 3 or 5 arcs, because without turning anything around, a chain with an even number of arcs always breaks the tour into circles. The kick swaps two neighbouring parts with at most 50 cities in total. And instead of one price, each city gets two: one for **leaving** it and one for **entering** it.
+**Never turn around.** We only use moves that let parts of the tour change places, as on the right. They exchange 3 or 5 arcs, but never 2 or 4. Why? Without turning anything around, a chain that exchanges 2 arcs always breaks the tour into two circles. Each further arc either splits one circle or merges two, so the number of circles changes by exactly one. Hence, it can only be a single tour again after 3 arcs, 5 arcs, and so on. (The double bridge exchanges 4 edges without turning anything around, but it consists of two separate chains.) The kick swaps two neighbouring parts with at most 50 cities in total.
 
-Where do these prices start? With the **assignment problem**: every city picks a successor, no two cities pick the same one, and the total should be as cheap as possible. This is much easier than finding a tour, because the result may consist of several circles. As with the tree, we get something that is almost a tour, and prices for free. Rounds as [above](edges.md#city-prices) then improve them.
+Wait, did we not say that a kick should be a blind spot of the local search? This one is not: it is one of the moves with 3 arcs, so the local search can take it back at once. It does not have to, though, since it takes the first improvement it finds, which is often another one. And this kick is so small and quick that there were 3 to 13 times as many per second as with the double bridge from [above](kicks.md#the-double-bridge). In our tests, that mattered more.
+
+The prices change as well. Instead of one price, each city gets two: one for **leaving** it and one for **entering** it.
+
+Where do these prices come from? This takes two steps:
+
+1. **Start with the assignment problem.** Every city picks a successor, no two cities pick the same one, and the total should be as cheap as possible. This is much easier than finding a tour, because the result may consist of several circles. The usual algorithms solve it like an auction: if two cities want the same successor, entering that one becomes more expensive, until one of them picks another one. When everybody is happy, we have the prices for entering. The price for leaving a city then follows: it is a discount, exactly as large as what the city pays for its own successor, including the price for entering that one. So with both prices, all chosen arcs cost 0, and no other arc costs less.
+2. **Improve them with trees.** With these prices, all cities have one arc in and one arc out, but the circles are not connected. A spanning tree has the opposite problem: it is connected, but some cities have too many arcs or too few. So we continue with the rounds that we [already know](edges.md#how-do-we-find-good-prices). In each round, we build the cheapest tree, ignoring the directions when we check if it is connected. If more than one arc of the tree leaves a city, leaving it becomes more expensive, and if none does, it becomes cheaper. The same goes for entering.
 
 **Turn around, and do the accounting.** This is the usual search on the *average* of both directions. To know what turning around really costs, it keeps running sums of the differences, so it does not have to add up all the arcs each time.
 
-Which one is better? If the directions differ a lot, the first one. If they are nearly the same, the second one, because it has more moves to choose from. If the costs look nearly symmetric, `solve` lets both **compete**: each gets a tenth of the time, and the better one continues.
+Which one is better? If the directions differ a lot, the first one. If they are nearly the same, it is often the second one, because it has more moves to choose from. But we cannot be sure in advance. So if the costs look nearly symmetric, `solve` lets both **compete**: each gets a tenth of the time, and the better one continues.
 
 **Note:** Some matrices only pretend to be asymmetric. Take a distance plus 10 minutes of unloading at the destination. If you subtract the unloading time, everything is symmetric again. Since you have to unload everywhere exactly once anyway, this changes nothing about which tour is best. `solve` checks for this first.
 

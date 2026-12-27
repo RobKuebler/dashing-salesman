@@ -2,7 +2,7 @@
 
 ## How close `solve` comes
 
-How close it comes on one core of a laptop (Intel i5-10300H). Each number is how many percent a tour is above the shortest known one, or above the shortest that any run found, as the median of five seeds. The three numbers are for `solve`, [linkern](https://www.math.uwaterloo.ca/tsp/concorde.html) and [fast-tsp](https://pypi.org/project/fast-tsp/); a dash means not run.
+The table shows how close it comes on one core of a laptop (Intel i5-10300H). Each number is how many percent a tour is above the shortest known one, or above the shortest that any run found, as the median of five seeds. The three numbers are for `solve`, [linkern](https://www.math.uwaterloo.ca/tsp/concorde.html) and [fast-tsp](https://pypi.org/project/fast-tsp/); a dash or an empty cell means not run. The instances are common public test instances.
 
 | Instance | Cities | 1 s | 10 s | 60 s |
 |---|---|---|---|---|
@@ -16,7 +16,7 @@ How close it comes on one core of a laptop (Intel i5-10300H). Each number is how
 | E100k.0 (uniform) | 100,000 | | 0.46 / 0.64 / - | 0.26 / 0.28 / - |
 | C100k.0 (clustered) | 100,000 | | 1.24 / 2.62 / - | 0.98 / 1.33 / - |
 
-On asymmetric matrices of 171 to 1,000 cities (ftv170, rbg443 and generated rtilt, disk, shop and super instances), the median was at most 0.23% above the best tour found at 1 s and 0.03% at 10 s. It was higher on a generated stacker crane instance with 1,000 cities: 0.70% at 1 s and 0.64% at 10 s (0.29% with ten other seeds).
+On asymmetric matrices of 171 to 1,000 cities (the public instances ftv170 and rbg443, and generated ones of the types rtilt, disk, shop and super, which imitate practical problems such as reading a disk or scheduling jobs), the median was at most 0.23% above the best tour found at 1 s and 0.03% at 10 s. It was higher on a generated instance with 1,000 cities that imitates the trips of a crane: 0.70% at 1 s and 0.64% at 10 s (0.29% with ten other seeds).
 
 ## Cores
 
@@ -25,6 +25,8 @@ For instances given as coordinates with at least 10,000 cities, round trips and 
 More cores help modestly, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
 
 ## Where other solvers are better
+
+The leads are differences between the medians in the table, in percentage points. They were computed before rounding, so some differ by 0.01 from what the table gives.
 
 - **[LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/)** finds shorter tours if it gets enough time.
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
@@ -37,5 +39,5 @@ More cores help modestly, on round trips and paths. On 100,000 uniform cities an
 - **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
 - **Matrices with random costs:** in tests of the prototype, at 10,000 cities a tour was still 10% above the lower bound after 60 s. This was not measured again.
 - **No real road matrix** was measured.
-- **Metrics:** only the three above. For any other, pass a matrix.
+- **Distances from coordinates:** only the three metrics in the [guide](guide.md#coordinates-or-a-matrix). For any other, pass a matrix.
 - **Not there:** time windows, several vehicles, passing a tour to `solve`, progress callbacks and city labels.

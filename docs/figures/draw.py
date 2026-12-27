@@ -153,7 +153,7 @@ def prices():
         map_axes(ax, xy)
         draw_tree(ax, xy, tree)
         good = (tree.degrees == 2).mean()
-        ax.set_title(f"Round {number}: {100 * good:.0f}% of the cities have two edges\nvalue of the tree {tree.value:.0f}, best {best:.0f}")
+        ax.set_title(f"Round {number}: {100 * good:.0f}% of the cities have two edges\nscore {tree.value:.0f}, best so far {best:.0f}")
         figure.legends.clear()
         tree_legend(figure)
         film.show(1.5 if number == 0 else 0.25 if number < 12 else 0.1)
@@ -296,6 +296,17 @@ def two_opt():
     save(figure, "two-opt")
 
 
+def adds_up(d, out, new):
+    """Whether readers who add up the rounded numbers in the picture get the totals shown there."""
+    exact = rounded = 0
+    for edge, back in zip(out, new):
+        for change in [d[edge], -d[back]]:
+            exact, rounded = exact + change, rounded + round(change, 1)
+            if round(exact, 1) != round(rounded, 1):
+                return False
+    return True
+
+
 def move():
     """A move of the first local search that exchanges four edges, step by step."""
     xy = uniform(60, 14)
@@ -304,7 +315,7 @@ def move():
         search, _, _ = model.prepared(xy)
         for _ in search.local_search():
             out, new = search.last
-            if len(out) == 4 and len({c for edge in out for c in edge}) == 8:
+            if len(out) == 4 and len({c for edge in out for c in edge}) == 8 and adds_up(search.d, out, new):
                 break
         else:
             continue
@@ -454,7 +465,7 @@ def slow_kicks():
             steps = [(old, search.last[0], ORANGE, "Cut four edges close together"), (search.edges(), search.last[1], ORANGE, "Kick: connect the parts in another order")]
             for _ in search.local_search():
                 steps.append((search.edges(), search.last[1], BLUE, f"Repair, move {len(steps) - 1}"))
-            change = search.length() - base[1]
+            change = round(search.length(), 1) - round(base[1], 1)
             kind = "same" if abs(change) < 1e-6 else "better" if change < 0 else "worse"
             if kind not in stories and (kind == "same" or abs(change) > 1) and 4 <= len(steps) <= 7:
                 stories[kind] = (steps, change)
@@ -486,23 +497,27 @@ def kick():
     xy = uniform()
     search, _, _ = model.prepared(xy)
     finish(search)
-    # The first kick from here on that leads to a shorter tour.
+    # The first kick that leads to a shorter tour, changes only a small area, and has four cuts that can
+    # be told apart.
+    same = lambda edges: set(map(frozenset, edges))
+    base, old = (list(search.order), search.length()), search.edges()
     while True:
-        before = (list(search.order), search.length())
-        old = search.edges()
-        places = search.kick()
+        search.set(base[0])
+        search.queue = []
+        search.kick()
         out, new = search.last
         kicked = (search.edges(), search.length())
         finish(search)
-        if search.length() < before[1] - 0.5:
+        changed = [edge for edge in search.edges() if frozenset(edge) not in same(old)]
+        cuts = np.array([xy[list(edge)].mean(0) for edge in out])
+        apart = model.distances(cuts)[np.triu_indices(4, 1)].min() > 4 and min(search.d[edge] for edge in out) > 2.5
+        area = np.ptp(xy[[c for edge in [*out, *changed] for c in edge]], axis=0).max()
+        if search.length() < base[1] - 0.3 and apart and area < 40:
             break
-        search.accept(before, 0)
-    same = lambda edges: set(map(frozenset, edges))
-    changed = [edge for edge in search.edges() if frozenset(edge) not in same(old)]
     near = xy[[c for edge in [*out, *new, *changed] for c in edge]]
     figure, axes = plt.subplots(1, 3, figsize=(12, 4.6))
     for ax, edges, special, color, title in [
-        (axes[0], old, out, ORANGE, f"Locally optimal, length {before[1]:.1f}\ncut at four places close together"),
+        (axes[0], old, out, ORANGE, f"Locally optimal, length {base[1]:.1f}\ncut at four places close together"),
         (axes[1], kicked[0], new, ORANGE, f"Kicked, length {kicked[1]:.1f}\nthe stretches change places"),
         (axes[2], search.edges(), changed, BLUE, f"Repaired, length {search.length():.1f}\nblue edges are new"),
     ]:
@@ -566,7 +581,7 @@ def route():
         before = (list(search.order), search.length())
         frames = [(search.edges(), search.length())]
         assert search.route_kick(limit)
-        _, new = search.last
+        out, new = search.last
         frames.append((search.edges(), search.length()))
         finish(search)
         frames.append((search.edges(), search.length()))
@@ -577,10 +592,10 @@ def route():
     for ax, (edges, length), title in zip(axes, frames, ["After 60 local kicks", "Kicked: long edges reconnected", "Repaired"]):
         map_axes(ax, xy)
         is_long = lambda edge: search.d[edge] > limit
-        special = set(map(frozenset, new)) if ax is axes[1] else set()
+        special = set(map(frozenset, new)) if ax is axes[1] else set(map(frozenset, out)) if ax is axes[0] else set()
         lines(ax, xy, [e for e in edges if not is_long(e)], MUTED, 1.1)
         lines(ax, xy, [e for e in edges if is_long(e) and frozenset(e) not in special], BLUE, 2)
-        lines(ax, xy, [e for e in edges if frozenset(e) in special], ORANGE, 2.4)
+        lines(ax, xy, [e for e in edges if frozenset(e) in special], ORANGE, 2.4, linestyles=(0, (2, 1.5)) if ax is axes[0] else "-")
         dots(ax, xy, 5)
         ax.set_title(f"{title}\nlength {length:.0f}")
     save(figure, "route-kick")
