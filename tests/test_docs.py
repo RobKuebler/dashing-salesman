@@ -1,5 +1,6 @@
 import doctest
 import re
+import shutil
 from pathlib import Path
 
 import dashing_salesman as ds
@@ -12,8 +13,12 @@ def blocks(text, language):
     return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
 
-@pytest.mark.parametrize("pages", [["README.md"], ["docs/index.md", "docs/guide.md"]])
-def test_page_examples_run(pages):
+@pytest.mark.parametrize("pages", [["README.md"], ["docs/index.md", "docs/guide.md"], ["docs/germany.md"]])
+def test_page_examples_run(pages, tmp_path, monkeypatch):
+    # The example of Germany reads a file and draws a map.
+    shutil.copy(ROOT / "docs/data/germany.csv", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MPLBACKEND", "agg")
     # One after the other, as a reader would, so later ones can use earlier names.
     namespace = {}
     for page in pages:

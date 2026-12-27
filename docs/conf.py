@@ -9,6 +9,10 @@ extensions = ["sphinx.ext.autodoc", "myst_parser"]
 exclude_patterns = ["_build", "agents", "adr"]
 # Lets links point at headings.
 myst_heading_anchors = 3
+myst_enable_extensions = ["colon_fence"]
 
 html_theme = "furo"
+html_static_path = ["_static"]
+html_css_files = ["docs.css"]
+html_show_copyright = False
 html_title = f"Dashing Salesman {release}"

@@ -17,7 +17,7 @@ Documentation = "https://dashing-salesman.readthedocs.io"
 Repository = "https://github.com/RobKuebler/dashing-salesman"
 
 [dependency-groups]
-test = ["pytest"]
+test = ["matplotlib", "pytest"]
 docs = ["furo", "myst-parser", "sphinx"]
 
 [tool.maturin]
