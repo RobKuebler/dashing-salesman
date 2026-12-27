@@ -46,6 +46,8 @@ Is this not too strict? Maybe we have to go into debt first in order to win big 
 
 **Example:** the changes +1, −3, +5 add up to +3, but after two of them we are at −2. If we start with the last one instead, we get +5, +1, −3, and the account shows 5, 6, 3. No debts. Since `solve` tries all cities as starting points, this rule alone never makes us miss a move. (The limits of 8, 8 and 3 candidates do, but that is the price for being fast.)
 
+**Note:** To keep it simple, we have used plain lengths here. For coordinates, `solve` counts with the [prices](edges.md#city-prices) on top. For a finished move, this makes no difference: each city loses as many edges as it gets, so all prices cancel out. But on the way, they influence which edge comes first and when the account is empty.
+
 ### Take the first one
 
 As soon as a move makes the tour shorter, `solve` does it, and does not check whether there is a better one. This sounds impatient, but looking for the best move takes much longer, and the second one can still be done afterwards.

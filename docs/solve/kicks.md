@@ -2,36 +2,94 @@
 
 The local search has given up: no small change makes the tour shorter. What now?
 
-We could start all over with another tour. But that would be a waste, because nearly everything in our tour is fine already. It is much better to **break it a little**, let the local search repair it, and hope that it ends up in a better place. This is a **kick**.
+Kicks are the answer, and [they are worth more](index.md#what-is-each-trick-worth) than all the other tricks that come after the local search. In one sentence: **break a small part of the tour on purpose, repair it, and keep the result if you like it.** Why on earth should breaking something help?
+
+## The idea
+
+### Stuck in a valley
+
+Imagine all possible tours as a landscape, where the height is the length of the tour. We are looking for the deepest valley, and the local search is a ball that rolls downhill:
+
+```{image} ../_static/landscape.svg
+:alt: A curve with several valleys. A ball is stuck in one of them. A kick pushes it over the next hill, and the local search lets it roll down into a deeper valley
+:width: 620px
+```
+
+The ball stops in the first valley it reaches. There may be a deeper one right behind the next hill, but the ball does not know that, and it cannot roll uphill. So we **kick** it. If it flies over the hill, it rolls down into a new valley. If the new one is deeper, great. If not, we put the ball back and kick again.
+
+**Note:** The picture is a simplification. There is no real order of tours from left to right, and a tour has many more than two neighbours. But "stuck in a valley" describes the situation pretty well.
+
+### A kick in slow motion
+
+Here are three kicks on the same tour. Orange is what the kick breaks, and blue is what the local search repairs:
+
+```{raw} html
+<video controls loop muted playsinline preload="metadata" poster="../_static/slow-kicks.jpg" src="../_static/slow-kicks.mp4" aria-label="Animation: three kicks on the same tour. After the repair, the first leads back to the old tour, the second to a longer one and the third to a shorter one"></video>
+```
+
+These are the three things that can happen:
+
+1. **We are back where we started.** The local search has repaired the tour exactly as it was before. Nothing gained, nothing lost.
+2. **The tour got longer.** We most likely undo the kick.
+3. **The tour got shorter.** We keep it!
+
+How often does each of them happen? We kicked one freshly repaired tour through 200 cities 1,500 times, always from the same starting point: 66% of the kicks led back to the old tour, 23% to a longer one, and 11% to a shorter one. And the better the tour already is, the rarer the third case gets.
+
+So **most kicks are useless**. That is fine, because they are incredibly cheap: with 10,000 uniform cities, `solve` made about 17,000 of them **per second** in our tests. It is a lottery with bad odds, but the tickets are nearly free, and we never have to keep a blank.
+
+### Why not just start again?
+
+We could also build a completely new tour, run the local search, and keep the best of many attempts. This is the obvious idea, but it has a big problem: it **throws away everything** that was good already.
+
+Imagine that your tour consists of 10 regions, and the local search gets each region right with a probability of 50%. If you start again each time, all 10 have to be right **at once**. This happens once in 1,024 attempts. With kicks, you can fix one region after the other and keep those that are right. Then about 20 attempts are enough. Of course, real regions are not independent like this, but you get the idea.
+
+We tried it with our small Python model, and gave both methods about the same amount of work. For 200 cities, they were about equal. For 1,000 cities, the tours from kicks were shorter by 0.4%, 0.7% and 1.3% on three instances. The larger the map, the worse it is to start from scratch.
 
 ## Local kicks
 
-### How to break a tour
+So how do we kick a tour? This is a matter of balance:
 
-The kick should not be too small, or the local search just undoes it. And it should not be too large, or we lose what we have achieved. The classic is the **double bridge**: cut the tour into four parts and visit them in the order 1, 4, 3, 2.
+- **Too weak**, and the local search undoes it right away. The ball rolls back into the same valley.
+- **Too strong**, and we destroy what we have achieved. This is not much better than starting again.
+
+### The double bridge
+
+The classic kick is called the **double bridge**. Cut the tour into four parts, and put them together in another order: first 1, then 4, then 3, then 2.
 
 ```{image} ../_static/double-bridge.svg
 :alt: A circle cut into four stretches. After the double bridge they are visited in the order 1, 4, 3, 2, and each keeps its direction
 :width: 480px
 ```
 
-Why this one? It changes only four edges, but the [chains](local-search.md#more-edges-follow-the-chain) of the local search **cannot build it**, and so they cannot simply undo it either. It consists of two separate exchanges. Each of them alone breaks the tour into two circles, and there is no chain that leads from the first to the second.
+**Example:** take the tour ABCDEFGH and cut it into AB, CD, EF and GH. After the kick, it is AB–GH–EF–CD. Within the parts, nothing has changed, and no part was turned around. Only four edges are new.
+
+But why this one, and not any other change of four edges? Because it is a **blind spot** of the local search. Look at how it is built:
+
+```{image} ../_static/half-bridge.svg
+:alt: A tour through eight cities. The first exchange of two edges leaves two separate circles. The second exchange of two edges connects them to a single tour again
+```
+
+It consists of two separate exchanges with two edges each. The first one breaks the tour into two circles, and the second one glues them together again. (Now you also see where the name comes from: the two circles are connected by two bridges.)
+
+The [local search](local-search.md#more-edges-follow-the-chain) works with chains, where each new edge starts at the loose end that the last one left behind. But there is no chain from the first exchange to the second one: they do not share a city. So the local search **cannot build a double bridge in a single move, and cannot take it back in a single move** either. The kick takes us to a place that the local search could not have reached on its own, and that is exactly what we want.
+
+It can still find its way back with several moves, as in the first kick of the animation. It just does not have to.
 
 ### Keep it local
 
-If we cut at four random places on the map, we get four horribly long edges. The local search then spends all its time on repairing the damage.
+If we cut at four random places on the map, we get four horribly long edges. The local search then spends all its time on repairing the damage, and mostly ends up where it was before.
 
-So the four cuts should be **close together**. `solve` picks a city and sends out three drunk walkers from there. Each one stumbles about 10 steps from candidate to candidate. Wherever they end up, we cut.
+So the four cuts should be **close together**. `solve` picks a city and sends out three drunk walkers from there. Each one stumbles about 10 steps from candidate to candidate. We cut at the first city and wherever the three end up.
 
 ```{image} ../_static/kick.svg
 :alt: A detail of a tour before the kick, after it with four long edges, and after the repair, which is slightly shorter than before
 ```
 
-Kick, repair, a tiny bit shorter. Now do this again and again. Since everything happens in one small area, a kick does not get much slower on a large map. With 10,000 uniform cities, `solve` made about 17,000 kicks **per second** in our tests.
+This has another big advantage. The kick only touches a small area, so only the cities there go on the [to-do list](local-search.md#only-look-where-something-happened) of the local search. The rest of the map is not even looked at. That is why a kick is so cheap, and why it does not get much more expensive on a larger map.
 
 ### Where to kick?
 
-For every second kick, the place is just random. For the others, `solve` looks at 8 random cities and picks the one with the largest **detour**, i.e., the one whose next city is much farther away than its best candidate. The intuition is that it is more promising to kick where things look bad. To be honest, we could [not measure](index.md#what-is-each-trick-worth) that this helps.
+For every second kick, the place is just random. For the others, `solve` looks at 8 random cities and picks the one with the largest **detour**, i.e., the one where going to the next city costs much more than going to its best candidate, prices included. The intuition is that it is more promising to kick where things look bad. To be honest, we could [not measure](index.md#what-is-each-trick-worth) that this helps.
 
 ## Keep or undo?
 

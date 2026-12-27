@@ -169,6 +169,54 @@ def prices():
     save(figure, "trees")
 
 
+def price_example():
+    """Four cities whose cheapest tree is a star. A price of 1 on the hub turns it into a part of the best tour."""
+    xy = np.array([(0, 0), (1.6, 2.4), (4.4, 0.2), (2.4, 1)])
+    names = "ABCH"
+    d = np.round(model.distances(xy), 1)
+    star = [(3, 0), (3, 1), (3, 2)]
+    path = [(0, 1), (1, 3), (3, 2)]
+    prices = np.array([0, 0, 0, 1.0])
+    assert {frozenset(e) for e in model.Tree(d, 0 * prices).edges} == {frozenset(e) for e in star}
+    assert {frozenset(e) for e in model.Tree(d, prices).edges} == {frozenset(e) for e in path}
+    figure, axes = plt.subplots(1, 3, figsize=(12.5, 3.6))
+    panels = [
+        ("No prices: the tree is a star", star, 0 * prices),
+        ("H costs 1 extra: no more junction", path, prices),
+        ("One more edge, and it is the best tour", [*path, (0, 2)], None),
+    ]
+    for ax, (title, edges, price) in zip(axes, panels):
+        map_axes(ax, xy, 0.12)
+        for a in range(4):
+            for b in range(a):
+                used = (a, b) in edges or (b, a) in edges
+                lines(ax, xy, [(a, b)], BLUE if used else FAINT, 2.6 if used else 1.2)
+                extra = 0 if price is None else price[a] + price[b]
+                if used or price is not None:
+                    ax.text(*xy[[a, b]].mean(0), f"{d[a, b] + extra:.1f}", ha="center", va="center", color=INK if used else MUTED, bbox=dict(color="white", pad=1.5), zorder=4)
+        dots(ax, xy, 40)
+        for city, (dx, dy) in enumerate([(-0.25, 0), (-0.25, 0.1), (0.25, 0), (0.12, 0.27)]):
+            ax.text(*(xy[city] + (dx, dy)), names[city], ha="center", va="center", fontweight="bold", zorder=5)
+        ax.set_title(title)
+    save(figure, "price-example")
+
+
+def price_map():
+    xy = uniform(120, 4)
+    prices, tree = max(model.price_rounds(model.distances(xy)), key=lambda one: one[1].value)
+    prices = prices - prices.mean()  # only the differences matter
+    figure, ax = plt.subplots(figsize=(7, 5.6))
+    map_axes(ax, xy)
+    lines(ax, xy, tree.edges, FAINT, 1.4)
+    for sign, color, label in [(1, ORANGE, "more expensive than average"), (-1, BLUE, "cheaper than average")]:
+        chosen = sign * prices > 0
+        ax.scatter(*xy[chosen].T, s=22 * np.abs(prices[chosen]) + 4, color=color, zorder=3, linewidths=0.8, edgecolors="white", label=label)
+    legend = ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=2)
+    for handle in legend.legend_handles:
+        handle.set_sizes([50])
+    save(figure, "price-map")
+
+
 def candidates():
     # A city at the edge of a dense cluster, with a few others around.
     random = np.random.default_rng(3)
@@ -338,6 +386,100 @@ def double_bridge():
         ax.set(aspect="equal", xlim=(-1.35, 1.35), ylim=(-1.35, 1.35), title=title)
         ax.axis("off")
     save(figure, "double-bridge")
+
+
+def half_bridge():
+    """The double bridge as two exchanges, of which the first leaves two circles."""
+    angles = np.radians(90 - 22.5 - 45 * np.arange(8))
+    xy = np.c_[np.cos(angles), np.sin(angles)]
+    figure, axes = plt.subplots(1, 3, figsize=(12, 4.1))
+    ring = [(i, (i + 1) % 8) for i in range(8)]
+    first, second = [(1, 2), (5, 6)], [(3, 4), (7, 0)]
+    panels = [
+        ("A tour: ABCDEFGH", ring, []),
+        ("First exchange: two circles", [e for e in ring if e not in first], [(1, 6), (5, 2)]),
+        ("Second exchange: a tour again, ABGHEFCD", [e for e in ring if e not in first + second], [(1, 6), (5, 2), (7, 4), (3, 0)]),
+    ]
+    for number, (ax, (title, old, new)) in enumerate(zip(axes, panels)):
+        map_axes(ax, xy, 0.14)
+        lines(ax, xy, old, MUTED, 2)
+        cut = [first, second, []][number]
+        lines(ax, xy, cut, "white", 2.6)
+        lines(ax, xy, cut, ORANGE, 2.4, linestyles=(0, (2, 2)))
+        lines(ax, xy, new, BLUE, 2.4)
+        dots(ax, xy, 40)
+        for city in range(8):
+            ax.text(*(1.16 * xy[city]), "ABCDEFGH"[city], ha="center", va="center", fontweight="bold")
+        ax.set_title(title)
+    save(figure, "half-bridge")
+
+
+def landscape():
+    x = np.linspace(0, 10, 500)
+    height = lambda x: 2.6 + 0.045 * (x - 7.2) ** 2 + 0.75 * np.cos(2.1 * x + 0.9)
+    y = height(x)
+    low = [i for i in range(1, 499) if y[i] < y[i - 1] and y[i] < y[i + 1]]
+    here, there = low[1], low[2]
+    top = here + int(y[here:there].argmax())
+    figure, ax = plt.subplots(figsize=(8.5, 3.4))
+    ax.fill_between(x, 0.9, y, color="#eeeeee", lw=0)
+    ax.plot(x, y, color=MUTED, lw=2)
+    for place, color in [(here, INK), (top + 14, ORANGE), (there, BLUE)]:
+        ax.plot(x[place], y[place] + 0.1, "o", ms=13, color=color)
+    arrow = dict(arrowstyle="-|>", lw=1.8, shrinkA=9, shrinkB=9, mutation_scale=14)
+    ax.annotate("", (x[top + 14], y[top + 14] + 0.1), (x[here], y[here] + 0.1), arrowprops=arrow | dict(color=ORANGE, connectionstyle="arc3,rad=-0.45"))
+    ax.annotate("", (x[there], y[there] + 0.1), (x[top + 14], y[top + 14] + 0.1), arrowprops=arrow | dict(color=BLUE, connectionstyle="arc3,rad=-0.15"))
+    ax.text(x[here], y[here] - 0.3, "stuck", ha="center", va="top")
+    ax.text(x[top] - 0.3, y[top] + 0.62, "kick", ha="center")
+    ax.text(x[there] - 0.35, y[there] + 1.45, "local search", ha="left")
+    ax.set(xlabel="all possible tours", ylabel="length of the tour", xticks=[], yticks=[], ylim=(0.9, y.max() + 0.2))
+    save(figure, "landscape")
+
+
+def slow_kicks():
+    """Single kicks in slow motion: one that leads back, one that is worse, and one that helps."""
+    same = lambda edges: set(map(frozenset, edges))
+    wanted = ["same", "worse", "better"]
+    for seed in range(1, 60):
+        xy = uniform(70, seed)
+        search, _, _ = model.prepared(xy, 3)
+        finish(search)
+        base = (list(search.order), search.length())
+        stories = {}
+        for _ in range(300):
+            search.set(base[0])
+            search.queue = []
+            old = search.edges()
+            search.kick()
+            steps = [(old, search.last[0], ORANGE, "Cut four edges close together"), (search.edges(), search.last[1], ORANGE, "Kick: connect the parts in another order")]
+            for _ in search.local_search():
+                steps.append((search.edges(), search.last[1], BLUE, f"Repair, move {len(steps) - 1}"))
+            change = search.length() - base[1]
+            kind = "same" if abs(change) < 1e-6 else "better" if change < 0 else "worse"
+            if kind not in stories and (kind == "same" or abs(change) > 1) and 4 <= len(steps) <= 7:
+                stories[kind] = (steps, change)
+        if len(stories) == 3:
+            break
+    figure, ax = plt.subplots(figsize=(6, 6.5))
+    figure.subplots_adjust(0.02, 0.02, 0.98, 0.9)
+    map_axes(ax, xy)
+    dots(ax, xy, 14)
+    film = Film(figure, "slow-kicks")
+    tour, special = lines(ax, xy, search.edges(), MUTED, 1.6), lines(ax, xy, [], ORANGE, 2.8)
+    for number, kind in enumerate(wanted, 1):
+        steps, change = stories[kind]
+        for edges, marked, color, text in steps:
+            length = sum(search.d[edge] for edge in edges)
+            tour.set_segments([xy[list(edge)] for edge in edges if frozenset(edge) not in same(marked)])
+            special.set(segments=[xy[list(edge)] for edge in marked], colors=color)
+            ax.set_title(f"Kick {number}. {text}\nlength {length:.1f}")
+            film.show(1.5)
+        special.set_segments([])
+        tour.set_segments([xy[list(edge)] for edge in steps[-1][0]])
+        verdict = {"same": "Back at the old tour. Next try!", "worse": f"{change:.1f} longer: most likely undone", "better": f"{-change:.1f} shorter: keep it!"}[kind]
+        ax.set_title(f"Kick {number}. {verdict}\nlength {base[1] + change:.1f}, before the kick {base[1]:.1f}")
+        film.show(2.2)
+    film.end()
 
 
 def kick():
@@ -514,7 +656,7 @@ def one_way():
     save(figure, "one-way")
 
 
-PICTURES = [pipeline, prices, candidates, alpha, start, two_opt, move, local_search, double_bridge, kick, cooling, route, pieces, hilbert, one_way]
+PICTURES = [pipeline, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, pieces, hilbert, one_way]
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)

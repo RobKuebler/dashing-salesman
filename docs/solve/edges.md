@@ -6,6 +6,8 @@ So before we search for a tour, let us throw away the silly edges. The question 
 
 ## City prices
 
+This is the most surprising trick of all, so let us take it slowly. In one sentence: **we add a made-up fee to each city, which misleads a simple algorithm in just the right way, but does not change which tour is the best.**
+
 ### A tree is almost a tour
 
 Finding the shortest tour is hard. Finding the cheapest **spanning tree** is easy: just take the cheapest edges, one after the other, and skip those that close a circle.
@@ -14,33 +16,92 @@ The two are close relatives. Remove one edge from a tour, and you get a spanning
 
 Kind of. The problem is that nobody told the tree to look like a tour. In a tour, every city has **exactly two edges**. A tree has dead ends with only one edge, and junctions with three or more.
 
-### Bribe the tree
+### A tiny example
 
-We cannot forbid junctions, because then the problem becomes hard again. But we can make them **expensive**. Let us give each city a price that you have to pay for every edge that touches it.
+Let us look at four cities. H is the hub in the middle:
 
-- If a city has **too many** edges, raise its price. The tree will look for a way around it.
-- If a city is a **dead end**, lower its price, even below zero. Now the tree gets a discount for coming by a second time.
+```{image} ../_static/price-example.svg
+:alt: Four cities A, B, C and a hub H. Without prices, the cheapest tree connects A, B and C to H. If each edge at H costs 1 more, the cheapest tree is the path A, B, H, C. Together with the edge from A to C, this is the best tour
+```
 
-Then build the cheapest tree again, adjust the prices again, and so on. In the beginning, the prices move a lot, and later only a tiny bit. Watch how the colored cities disappear:
+On the left, everybody wants to be connected to H, because H is close to everybody. The cheapest tree is a star, and H has three edges. That is one too many for a tour.
+
+Now H gets greedy and **charges a fee of 1 for each edge** that touches it. You can see the new costs in the middle: A–H used to cost 2.6, and now it costs 3.6. Suddenly, A finds it cheaper to connect to B for 2.9. The junction is gone, and the tree is a simple path. Close it with the edge from C to A on the right, and you have the best tour!
+
+This fee is the **price** of a city.
+
+### Why are we allowed to do this?
+
+Wait, are we not cheating? We have just changed what the edges cost, so maybe we have also changed which tour is the best. Let us check all three tours that exist here:
+
+| Tour | Real length | With a price of 1 for H |
+|---|---|---|
+| A–B–H–C–A | **11.1** | **13.1** |
+| A–B–C–H–A | 11.3 | 13.3 |
+| A–C–B–H–A | 12.2 | 14.2 |
+
+Every tour got more expensive by **exactly 2**. Why? Because every tour enters H once and leaves H once, so it uses two edges there and pays the fee twice. There is no way around it, and no way to pay more. The ranking stays the same, and the best tour is still the best.
+
+Think of a ski resort that charges each visitor 2 € for parking. This is annoying, but it does not help you to decide between two trips that both go there.
+
+A **tree**, on the other hand, does care. It may have one edge at H or three, and pays the fee once or three times. This is the whole trick:
+
+> **Prices change the tree, but not the ranking of the tours.**
+
+So we may choose the prices as we like. Let us choose them such that the cheapest tree looks as much like a tour as possible.
+
+### How do we find good prices?
+
+By trial and error! Start with a price of 0 for each city, and then repeat:
+
+1. Build the cheapest tree with the current prices.
+2. If a city has **three or more edges**, it is too popular. **Raise** its price.
+3. If a city has **only one edge**, it is not popular enough. **Lower** its price, even below zero. A negative price is a discount: "Come by a second time, and I will pay you!"
+4. If a city has two edges, all is well. Leave it alone.
+
+This is just supply and demand. Each city has two places to offer. If there are too many customers, the price goes up, and if there are too few, it goes down. In the beginning, the prices move a lot, and later only a tiny bit. Watch how the colored cities disappear:
 
 ```{raw} html
 <video controls loop muted playsinline preload="metadata" poster="../_static/prices.jpg" src="../_static/prices.mp4" aria-label="Animation: with each round the spanning tree gets fewer dead ends and junctions"></video>
 ```
 
-But wait, are we not changing the problem if we change what the edges cost? This is the beautiful part: **the tours do not care.** Every tour visits each city once, so it has two edges there and pays the price exactly twice. A price of 5 makes *all* tours more expensive by 10, and the shortest tour is still the shortest one.
-
-So the prices change the tree, but not the solution. In this example, the share of cities with two edges goes from 61% to 90%:
+In this example, the share of cities with two edges goes from 61% to 90%:
 
 ```{image} ../_static/trees.svg
 :alt: The spanning tree without prices has many dead ends and junctions. With prices, few of them are left
 ```
 
-There are up to 100 such rounds, and they should take at most a fifth of the time budget.
+Why not 100%? Then the tree would be a path through all cities, and we would nearly have solved the problem. For most instances, there are no prices that get us all the way there. But 90% is already a great hint.
+
+### What do the prices look like?
+
+Here are the final prices of the cities in the animation. The larger the dot, the further the price is from the average:
+
+```{image} ../_static/price-map.svg
+:alt: A map of 120 cities with their prices. Lonely cities tend to be cheap, and cities in crowded areas tend to be expensive
+:width: 560px
+```
+
+**Lonely cities tend to be cheap, and cities in a crowd tend to be expensive.** This makes sense intuitively: nobody wants to go to a lonely city twice, so it has to offer a discount. A city in the middle of a crowd is convenient for everybody, so it can charge more. It is only a tendency, though, and you will find exceptions in the picture.
+
+You can also phrase it like this: a price says how much of the cost of an edge is just due to *where the city is*. An edge of length 10 to a lonely city is not a bad edge, because all edges there are long. The discount corrects for this, and what is left tells us **how good the edge really is.**
+
+### What do we use them for?
+
+`solve` computes the prices once, at the beginning, and then uses them everywhere:
+
+- to choose the [candidates](#candidates), i.e., the edges that the search may use at all,
+- to build the [starting tour](#the-starting-tour), and
+- in the [search](local-search.md#never-go-into-debt) itself, to decide which edges to try first and when to give up on an idea.
+
+What they never decide is whether one tour is shorter than another, because there they cancel out. There are up to 100 rounds, and they should take at most a fifth of the time budget.
 
 :::{admonition} For the mathematicians
 :class: note
 
-We relax the constraint "every city has two edges" and put it into the objective function with Lagrange multipliers, the prices. The cost of the cheapest tree minus twice the sum of all prices is then a lower bound for every tour. The loop maximizes this bound with subgradient ascent, and the subgradient is simply the degree of each city minus 2.
+We relax the constraint "every city has two edges" and put it into the objective function with Lagrange multipliers, the prices. The cost of the cheapest tree minus twice the sum of all prices is then a **lower bound** for every tour.
+
+In the tiny example, the tree without prices costs 6.4, so no tour can be shorter than 6.4. With the price, the tree costs 2.9 + 2.6 + 3.2 = 8.7, and minus the 2 that every tour pays for H, we get 6.7. That is a better bound. The loop above maximizes it with subgradient ascent, and the subgradient is simply the number of edges of each city minus 2.
 
 `solve` cheats a little: its trees may only use edges to three neighbours in each of the four quadrants around a city. That is much faster, but the result is no valid bound anymore. Here, this is fine since the prices are only a guide. The method `lower_bound` does it properly.
 
