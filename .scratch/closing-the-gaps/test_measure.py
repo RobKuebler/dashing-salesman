@@ -56,3 +56,15 @@ def test_no_run_begins_while_something_else_holds_a_lock(tmp_path):
         time.sleep(2)
         assert p.poll() is None and not (tmp_path / "count").exists()
     assert p.wait(60) == 0 and (tmp_path / "count").exists()
+
+
+def test_a_path_is_scored_without_the_way_back(tmp_path):
+    p = start(tmp_path, "1 0 3 2", "--mode", "free")
+    assert p.wait(60) == 0, p.stdout.read()
+    records = [json.loads(line) for line in (tmp_path / "r.jsonl").read_text().splitlines()]
+    assert [r["cost"] for r in records] == [30, 30]  # three sides of the square
+
+
+def test_a_path_with_the_wrong_ends_stops_the_measurement(tmp_path):
+    p = start(tmp_path, "1 0 3 2", "--mode", "start")
+    assert p.wait(60) != 0 and "does not start at the first city" in p.stdout.read()

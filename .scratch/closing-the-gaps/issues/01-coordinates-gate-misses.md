@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** needs-info
 
 - [x] **Route kicks:** the library is measured on xmc10150 at 10 s, five seeds, as it is, without route kicks, and with their share of the time scaled by the number of long edges. The number of long edges is logged, also on pcb3038 and d18512.
 - [x] **Unlucky setup:** pcb3038 is measured at 10 s, five seeds, as it is and with x and y swapped, for us and for fast-tsp. If our median moves by about 0.1 points, the setup is a cause.
@@ -59,7 +59,7 @@ Most of it comes from a few large gains: the median is -0.03%, and 79 of 142 are
 - **Uniform,** 10,000 cities, 10 s, 4 instances: -0.013 ± 0.004%. They have no long edges, so nothing should change there.
 - **Clustered alone:** no size and budget is worse by more than 0.014% on average.
 - **Circuits with few long edges,** 4 instances: +0.001 ± 0.026%.
-- **Paths:** fixed ends -0.039 ± 0.031% (36), free ends -0.235 ± 0.125% (24).
+- **Paths:** fixed ends -0.039 ± 0.031% (36), free ends -0.086 ± 0.048% (24; corrected on 2026-12-27, the first figure of -0.235% wrongly included the way back to the start).
 - **Four threads,** 10,000 cities: -0.096 ± 0.041% at 10 s (24), -0.025 ± 0.023% at 3 s (32).
 
 Also tried on 16 instances and not better: 1 or 16 ways to reconnect instead of 4, and 4 or 16 close edges instead of 8.
@@ -81,3 +81,30 @@ Also tried on 16 instances and not better: 1 or 16 ways to reconnect instead of 
 | 3 | C10k.0, free ends, 10 s | 0.364 | 0.194 | passed |
 
 C100k.0 at 60 s and pcb3038 at 10 s against fast-tsp missed before and pass now.
+
+**2026-12-27, no general weakness: on new instances, the library is level with the prototype or better.** To find out whether the misses are a weakness or single instances, both were compared on instances that were never used before, one core, one seed (two for 10,000 cities at 1 s). Percent against the prototype, negative is shorter:
+
+| Kind | Cities, budget | Instances | Difference |
+|---|---|---|---|
+| Clustered | 10,000, 1 s | 12 | -0.003 ± 0.063% |
+| Clustered | 10,000, 10 s | 12 | +0.012 ± 0.078% |
+| Clustered | 31,623, 10 s | 12 | -0.019 ± 0.038% |
+| Circuits | 10,000, 1 s | 12 | -0.127 ± 0.046% |
+| Circuits | 10,000, 10 s | 12 | -0.088 ± 0.053% |
+| Circuits on a grid | 3,000, 10 s | 12 | -0.060 ± 0.032% |
+| Circuits on a grid | 10,000, 10 s | 12 | -0.088 ± 0.036% |
+
+Paths on the 12 clustered instances with 10,000 cities:
+
+| Mode | 1 s | 10 s |
+|---|---|---|
+| Fixed start and end | +0.084 ± 0.080% | -0.048 ± 0.101% |
+| Fixed start | -0.083 ± 0.105% | -0.052 ± 0.085% |
+| Free ends | -0.055 ± 0.081% | +0.054 ± 0.105% |
+
+- **Single clustered instances spread widely:** round trips from -0.51 to +0.46%, paths from -0.62 to +0.79%. More seeds don't help, because all seeds of an instance share start, prices and candidates. The gate's limit is 0.10 points or 25%, and it uses one instance per size.
+- **The gate's own instances are on the bad side of that spread:** C10k.0 is up to 0.67 points behind, C31k.0 0.14 to 0.24. pcb3038 (0.10) and xmc10150 (0.11 to 0.13) are behind in every run, but circuits like them are not. Why exactly these are, is not known.
+- **Not covered:** 60 s, and rule 2 against linkern and fast-tsp. Two misses belong to rule 2: pcb3038 and xmc10150 at 1 s.
+- **Ticket 01's change holds:** on the clustered instances and the circuits without a grid, the library is 0.051 ± 0.020% shorter than before it.
+
+**For the user:** rules 1 and 3 can't pass reliably with one instance per case, although library and prototype are level on average. The options are: keep the known misses, or judge these cases by the average over about 12 instances of their kind, as you decided for stilt in [ticket 07](07-stilt-fixed-ends.md). I recommend the average. The real instances pcb3038 and xmc10150 would then only be reported. The rules are unchanged, so the last box stays open.

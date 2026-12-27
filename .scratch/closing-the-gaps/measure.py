@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent / "tsp-solver/bench"))
-import bench
+import bench, gate
 
 LOCKS = [Path.home() / ".cache/dashing-salesman-build.lock", Path("/tmp/dashing-salesman-bench.lock")]
 
@@ -43,7 +43,7 @@ def alone(locks):
         yield
 
 
-def run(command, file, budget, seed, locks):
+def run(command, file, budget, seed, locks, mode):
     bench.INST = file.parent
     data, metric = bench.load(file.stem)
     with tempfile.TemporaryDirectory() as folder:
@@ -60,7 +60,7 @@ def run(command, file, budget, seed, locks):
         text = (out if out.exists() else Path(f"{out}.{seed}")).read_text()
     tour = json.loads(text)["tour"] if text.startswith("{") else [int(c) for c in text.split()]
     log = [line for line in done.stderr.splitlines() if line.startswith("diag ")]
-    return dict(cost=bench.score(data, metric, tour), wall=round(wall, 2), load=load, **({"log": log} if log else {}))
+    return dict(cost=gate.cost_of(data, metric, tour, mode), wall=round(wall, 2), load=load, **({"log": log} if log else {}))
 
 
 def main():
@@ -68,6 +68,7 @@ def main():
     p.add_argument("--results", type=Path, required=True)
     p.add_argument("--budget", type=float, required=True)
     p.add_argument("--seeds", default="1-5", help="first-last")
+    p.add_argument("--mode", choices=("tour", *gate.PATHS), default="tour", help="how the commands' results are scored; one results file per mode")
     p.add_argument("--locks", type=Path, nargs="+", default=LOCKS)
     p.add_argument("--variant", action="append", required=True)
     p.add_argument("files", type=Path, nargs="+")
@@ -83,7 +84,7 @@ def main():
                 if (variant, file.stem, a.budget, seed) in done:
                     continue
                 record = dict(variant=variant, instance=file.stem, budget=a.budget, seed=seed,
-                              **run(command, file.resolve(), a.budget, seed, a.locks))
+                              **run(command, file.resolve(), a.budget, seed, a.locks, a.mode))
                 runs.append(record)
                 with open(a.results, "a") as f:
                     f.write(json.dumps(record) + "\n")
