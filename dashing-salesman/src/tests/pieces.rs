@@ -23,6 +23,8 @@ const ENDPOINT_MODES: [EndpointMode; 4] = [
     EndpointMode::FixedStart { start: 7 },
     EndpointMode::FreeEnds,
 ];
+/// For long budgets: a round trip with that much time would combine tours on one thread instead.
+const PATH: EndpointMode = ENDPOINT_MODES[1];
 
 /// Cities all over the place, in 5 clusters, in 7 places, and on a line.
 fn instances(cities: usize) -> [Vec<[f64; 2]>; 4] {
@@ -446,7 +448,8 @@ fn the_time_budget_and_the_stop_flag_end_all_threads() {
         budget: HOUR,
     };
     let result = thread::scope(|scope| {
-        let search = scope.spawn(|| solve::<Unrounded>(&xy, 3, budget_of_an_hour, &stop));
+        let search =
+            scope.spawn(|| solve_with::<Unrounded>(&xy, PATH, 3, budget_of_an_hour, &stop));
         // By now, the threads search their pieces.
         thread::sleep(budget);
         stop.store(true, Ordering::Relaxed);
@@ -478,7 +481,9 @@ fn a_panic_on_one_thread_ends_the_call() {
         began,
         budget: HOUR,
     };
-    let result = catch_unwind(AssertUnwindSafe(|| solve::<Panics>(&xy, 3, limit, &GO)));
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        solve_with::<Panics>(&xy, PATH, 3, limit, &GO)
+    }));
     let message = result.unwrap_err();
     assert_eq!(
         message.downcast_ref(),
