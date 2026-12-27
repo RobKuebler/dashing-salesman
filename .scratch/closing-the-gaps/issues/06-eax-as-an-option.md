@@ -11,7 +11,7 @@
 **Status:** ready-for-agent
 
 - [ ] The original paper (Nagata and Kobayashi, 2013) is read first. Nobody has yet. Published papers only, no source code.
-- [ ] The first tours differ enough. All our runs start from the same greedy tour, which already hurt when we tried to merge tours, so they need different starts.
+- [x] The first tours differ enough. All our runs start from the same greedy tour, which already hurt when we tried to merge tours, so they need different starts.
 - [ ] Measured at 1, 5 and 10 minutes against our plain search with the same total time, one core, on fresh generated instances (uniform, clustered, circuit) with 3,000 and 10,000 cities. Then once against LKH on pcb3038, fnl4461 and xmc10150.
 - [ ] **Dropped** if it does not at least halve the excess of the plain search after 10 minutes at 3,000 to 5,000 cities. If it only fails at 10,000, the option gets a size limit.
 - [ ] The report names the shortest budget at which it pays off, by size.
@@ -20,3 +20,109 @@
 ## Comments
 
 **2026-12-26, opened.** The user wants the library to be fast and good by default, and always to have the option to go the extra mile. So EAX is **never on by default**, whatever the numbers say. It waits for tickets 02 and 03, because better tours from the plain search change both its start and what it has to beat.
+
+**2026-12-27, code ready, nothing measured.** `--eax 1` in `tsp-solver/prototype-core-search/` (`src/eax.rs`), off by default. The numbers below come from single trial runs of up to 30 s and only show that it works.
+
+### Sources
+
+The 2013 paper of Nagata and Kobayashi is behind a paywall, its supplement too, so **that box stays open**. No source code was read. Used instead:
+
+| Paper | What it gives |
+|---|---|
+| Honda, Nagata, Ono, [A parallel GA with EAX for 100,000-city scale TSPs](https://math.uwaterloo.ca/tsp/data/art/tours/GA_tsp_art.pdf), CEC 2013 | AB-cycles, single strategy, generations, who gets replaced, entropy rule, 300 tours and 30 children |
+| Zheng et al., [arXiv 2107.06870](https://arxiv.org/abs/2107.06870) | how subtours are merged, when a stage ends |
+| Heins, Whitley, Kerschke, [arXiv 2505.00803](https://arxiv.org/abs/2505.00803) | second stage: AB-cycles that share cities, tabu search with 20 steps for few subtours |
+| Zou, Hao, Wu, [arXiv 2403.14405](https://arxiv.org/abs/2403.14405) | block strategy: a centre and all AB-cycles that share a city with it |
+
+The arXiv papers were read as extracts. None of them gives all rules of the original block strategy ("Block2"), so the second stage is our own version of it.
+
+### Choices
+
+- **First tours:** the first starts from the greedy tour like the plain search, all others from a random order (`--first nearest`: nearest neighbour from a random city). Our local search improves each, without kicks. They get at most half of the time.
+- **Shared edges:** two of these tours have 75 to 76% of their edges in common, on uniform and clustered cities, pcb3038 and with 3,000 or 10,000 cities, and 79% on a circuit with 10,000. With `--first nearest` it is 80%, and the one trial run with it ended with a longer tour. That random starts differ enough shows on pcb3038, where the crossover reached the known optimum.
+- **Population (`--pop`):** 300 as in the papers, less if the time is short: budget / (50 microseconds x cities), at least 20. That is 300 for 3,000 cities from 45 s and for 10,000 from 150 s, and 120 for 10,000 cities at 60 s.
+- **Children (`--kids`):** 30 per pair, as in the papers. A child that gains nothing before its subtours are merged is given up at once. That is not in the papers.
+- **Stage 1, single strategy:** a child gets one random AB-cycle of its pair.
+- **Stage 2, block strategy** (`--stages 1` leaves it out): a random AB-cycle and all that share a city with it. A tabu search of up to 20 steps then adds or drops single ones until one tour or few subtours are left. Each step compares 10 random changes, and a change stays for 5 steps. Those two numbers are our own.
+- **Merging:** the smallest subtour first, by the cheapest exchange of two edges with a city among the search's 8 candidates (the papers use the 10 nearest). If there is none, the child is dropped. That never happened in the trial runs (`unmerged: 0`).
+- **Diversity:** the child with the largest gain per lost entropy of the edges replaces its first parent, and only if it is shorter. So no tour ever gets longer, and the best one is always kept.
+- **Stop:** a stage ends when the best tour has not improved for 50 generations (1500 / children) or a tenth of the stage's generations, if that is more. The run ends after stage 2, when all tours are the same, or when the time is up. **It does not start again, so it often ends long before the budget.**
+- **Memory:** 145 MB at 10,000 cities with 116 tours, nearly all of it for the local search from a random order. With `--first nearest`, 300 tours need 40 MB in total, so 300 random ones should stay below 200 MB.
+
+`--hoptemp 4` gives the plain search the library's temperature for route kicks from ticket 01. EAX makes no kicks and ignores it.
+
+### Commands
+
+```bash
+W=/home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work
+P=/home/robert/Projects/dashing-salesman/.claude/worktrees/gaps-t02-t03-search-f443a1/.scratch/tsp-solver/prototype-core-search/target/release/proto
+```
+
+```bash
+proto() {
+  local f=$1 t=$2 s=$3 temp=$4; shift 4
+  flock /home/robert/.cache/dashing-salesman-build.lock taskset -c 2 prlimit --as=1500000000 $P $f --budget $t --seed $s --out ${OUT:-/dev/null} \
+    --cand 8 --quad 2 --breadth 8,8,3 --kick walk --steps 10 --temp $temp --aim 8 --runs 1 --ascent 100 --step 1 --decay 0.01 --hop 0.6 --repair 0 "$@"
+}
+```
+
+Fresh instances, seeds 31 to 33, run from `.scratch/tsp-solver/bench`, with DIR as you like:
+
+```bash
+for N in 3000 10000; do for I in 31 32 33; do $W/codes/portgen $N $I > $DIR/E$N.$I.tsp; $W/codes/portcgen $N $I > $DIR/C$N.$I.tsp; python circuit.py $N $I grid > $DIR/G$N.$I.tsp; done; done
+```
+
+**Plain search**, once per budget, because it cools down over the whole budget. TEMP is 0.1 per millisecond per city, at most 1. That is 0.6 for 10,000 cities at 60 s, and 1 for all others:
+
+```bash
+for N in 3000 10000; do for K in E C G; do for I in 31 32 33; do for S in 1 2; do for T in 60 300 600; do
+  TEMP=1; [ $N$T = 1000060 ] && TEMP=0.6
+  echo "plain $K$N.$I $T $S"; proto $DIR/$K$N.$I.tsp $T $S $TEMP --hoptemp 4
+done; done; done; done; done 2>&1 | tee plain.log
+```
+
+**EAX**, one run for all three budgets:
+
+```bash
+for N in 3000 10000; do for K in E C G; do for I in 31 32 33; do for S in 1 2; do
+  echo "eax $K$N.$I 600 $S"; proto $DIR/$K$N.$I.tsp 600 $S 1 --eax 1
+done; done; done; done 2>&1 | tee eax.log
+```
+
+A mark shows what a run with this population has reached by then, and **a run with a smaller budget would take fewer tours** if that budget is below 45 s at 3,000 cities or 150 s at 10,000. So 10,000 cities need runs of their own at 60 s, and so does any budget below 45 s at 3,000 cities when looking for the shortest one that pays off:
+
+```bash
+for K in E C G; do for I in 31 32 33; do for S in 1 2; do
+  echo "eax ${K}10000.$I 60 $S"; proto $DIR/${K}10000.$I.tsp 60 $S 1 --eax 1
+done; done; done 2>&1 | tee eax60.log
+```
+
+At 3,000 cities EAX stops after about half a minute, so its result at 300 and 600 s is the one at 30 s. Whether a larger population makes use of more time (about two minutes for 1,000 tours):
+
+```bash
+for K in E C G; do for I in 31 32 33; do for S in 1 2; do
+  echo "eax1000 ${K}3000.$I 600 $S"; proto $DIR/${K}3000.$I.tsp 600 $S 1 --eax 1 --pop 1000
+done; done; done 2>&1 | tee eax1000.log
+```
+
+**Against LKH:** the same `proto` lines with `$W/inst/pcb3038.tsp`, `$W/inst/fnl4461.tsp` and `$W/inst/xmc10150.tsp`. LKH at 60 s is already in [results.md](../../tsp-solver/bench/results.md): 0.00, 0.00 and 0.05% excess in the median. For 600 s, from `.scratch/tsp-solver/bench` of the main checkout, where `work/` is:
+
+```bash
+for F in pcb3038 fnl4461 xmc10150; do flock /home/robert/.cache/dashing-salesman-build.lock work/venv/bin/python -c "import bench, json; print(json.dumps(bench.run('lkh-large', '$F', 600, 1)))"; done | tee lkh.log
+```
+
+### Reading the output
+
+On stderr, for example:
+
+```
+eax start pop=300 shared=0.7599 t=3.947 stage=0 gen=0 best=40287934 avg=40732526.6
+eax mark=10 t=10.000 stage=1 gen=78 best=39764415 avg=39889491.9
+eax switch t=21.288 stage=1 gen=328 best=39670168 avg=39685009.3
+eax end t=24.664 stage=2 gen=379 best=39670168 avg=39681021.1
+n=3000 cost=39670168 wall=24.664 stopped: no better tour, pop: 300, children: 1262514, unmerged: 0
+```
+
+- **`mark=`** lines come at 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200 and 3600 s, as far as they lie within the budget. The time counts everything from the start of the program. If the run ended before, the later marks repeat its result, with the time at which it ended.
+- **`stage=0`** means that the first tours are still being made.
+- **Final cost:** `cost=` in the last line, as for the plain search.
