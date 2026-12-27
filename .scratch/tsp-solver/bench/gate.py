@@ -22,12 +22,15 @@ PROTOTYPE = {"tour": "d1d3fbe", "path": "9486fc7"}
 PATHS = ("fixed", "start", "free")
 ASYM_PROTOTYPE = "dc9f9aa"  # run with --mode mix
 ASYM_EXTRA = ["code253", "stilt1000"]  # round trips and paths, no limit
-# Judged by the average over these instances: one alone can be 0.5% off either way, whatever the seed. So the first
+# Judged by the average over these instances: one alone can be 0.8% off either way, whatever the seed. So the first
 # round takes one seed on each instead of five.
-AVERAGED = {"stilt1000": [f"stilt1000.{seed}" for seed in (20, *range(23, 34))]}
+AVERAGED = {"stilt1000": [f"stilt1000.{seed}" for seed in (20, *range(23, 34))],
+            **{name: [f"{name}.{seed}" for seed in (0, *range(601, 612))] for name in ("C10k", "C31k", "C100k")},
+            **{name: [f"{name}.{seed}" for seed in range(601, 613)] for name in ("G3k", "G10k")}}  # circuits on a grid
 ASYM_LIMIT = {1: 0.35, 10: 0.10}  # median excess in percent on bench.ASYM, by budget
 FAST = ["pcb3038", "fnl4461", "xmc10150", "d18512"]  # fast-tsp takes distances up to 65,535 only
-EXEMPT = {("linkern", "pla85900"), ("fast-tsp", "pla85900"), ("fast-tsp", "xmc10150")}
+EXEMPT = {("linkern", "pla85900"), ("fast-tsp", "pla85900"), ("fast-tsp", "xmc10150"),
+          ("proto", "pcb3038"), ("proto", "xmc10150")}  # the circuits G3k and G10k count instead
 FIRST, REPEAT = range(1, 6), range(6, 16)
 AVERAGED_FIRST = range(1, 2)
 BOUND_REF = {**{i: bench.REF[i] for i in bench.SMALL + bench.MID + bench.LARGE},
@@ -66,22 +69,29 @@ def cells(short):
     """(instance, mode, budget) of everything the check measures."""
     if short:
         return [("pcb3038", mode, 1) for mode in ("tour", *PATHS)]
-    return ([(i, "tour", b) for b in (1, 10, 60) for i in bench.SMALL]
-            + [(i, "tour", b) for b in (10, 60) for i in bench.MID + bench.LARGE]
-            + [(i, mode, b) for b in (1, 10) for i in ("E10k.0", "C10k.0") for mode in PATHS])
+    return ([(i, "tour", b) for b in (1, 10, 60) for i in [*bench.SMALL, "C10k", "G3k", "G10k"]]
+            + [(i, "tour", b) for b in (10, 60) for i in [*bench.MID, *bench.LARGE, "C31k", "C100k"]]
+            + [(i, mode, b) for b in (1, 10) for i in ("E10k.0", "C10k") for mode in PATHS])
 
 
 def references(instance, mode):
     """What the version under test is compared with."""
-    if mode != "tour":
+    if mode != "tour" or instance in AVERAGED:
         return ["proto"]
+    if any(instance in group for group in AVERAGED.values()):
+        return ["linkern"]  # its group is compared with the prototype
     return ["proto", "linkern"] + (["fast-tsp"] if instance in FAST else [])
 
 
 def jobs(todo, seeds):
     """todo is a list of (cell, solvers). Solvers alternate inside each seed, so slow drifts hit all of them."""
-    return [(s, name, mode, budget, seed) for seed in seeds for (instance, mode, budget), solvers in todo
-            for name in members(instance) for s in solvers]
+    return list(dict.fromkeys((s, name, mode, budget, seed) for seed in seeds for (instance, mode, budget), solvers in todo
+                              for name in members(instance) for s in solvers))  # once, also for two cells
+
+
+def first_jobs(todo):
+    """The first round: five seeds, or one on each instance of a group."""
+    return [job for seed in FIRST for job in jobs([(c, s) for c, s in todo if seed in first_seeds(c[0])], [seed])]
 
 
 def evaluate(todo_cells, runs, unavailable=(), others=references):
@@ -160,6 +170,33 @@ def verdict(rule, comparisons):
     if "not available" in found:
         return "NOT AVAILABLE"
     return "PASSED"
+
+
+def measure_rules(todo, judge, measure, runs, short):
+    """The first round and the repeats of rule 4. todo is a list of (cell, solvers), judge makes comparisons of records,
+    measure runs jobs and appends the records to runs. Returns the new records and the number of repeated cells."""
+    start, done = len(runs), set()
+    measure(first_jobs(todo))
+    repeat = misses(judge(runs[start:]))
+    if short and todo[0][0] not in dict(repeat):  # tries the step; a passed cell's verdict does not change
+        repeat.append((todo[0][0], ["new", "proto"]))
+    while repeat:
+        measure(jobs(repeat, REPEAT))
+        done |= {cell for cell, _ in repeat}
+        # Another round only if a new best tour or path turned an earlier pass into a miss.
+        repeat = [(cell, s) for cell, s in misses(judge(runs[start:])) if cell not in done]
+    return runs[start:], len(done)
+
+
+def run_coordinates(meta, todo, measure, runs, unavailable):
+    """measure runs jobs and appends the records to runs."""
+    def judge(records):
+        return evaluate(todo, records, unavailable)
+
+    # A path mode the version lacks is still run for the prototype.
+    solvers = [(c, references(c[0], c[1]) + ([] if c[1] in unavailable else ["new"])) for c in todo]
+    mine, repeated = measure_rules(solvers, judge, measure, runs, meta["short"])
+    return report(meta, judge(mine), mine, repeated)
 
 
 def bound_cells(short):
@@ -274,8 +311,6 @@ def evaluate_asym(todo_cells, runs):
 def report_asym(meta, comparisons, runs, repeated):
     lines = head(meta, "asymmetric instances")
     lines += [f"Prototype {ASYM_PROTOTYPE} with --mode mix.", ""]
-    lines += [f"{name}: average over {len(group)} instances, one seed each; after a miss, ten new seeds each."
-              for name, group in AVERAGED.items()] + ["The others:"]
     lines += measurements(comparisons, runs, repeated)
     names = {1: "within the limit and no worse than the prototype",
              2: "code253, and stilt1000 on average, no worse than the prototype"}
@@ -284,24 +319,9 @@ def report_asym(meta, comparisons, runs, repeated):
 
 def run_asym(meta, todo, measure, runs):
     """measure runs jobs and appends the records to runs."""
-    start = len(runs)
-
-    def repeated():
-        done = {(r["instance"], r["mode"], r["budget"]) for r in runs[start:] if r["seed"] in REPEAT}
-        return [c for c in todo if any((name, *c[1:]) in done for name in members(c[0]))]
-
-    measure([job for seed in FIRST
-             for job in jobs([(c, ["proto", "new"]) for c in todo if seed in first_seeds(c[0])], [seed])])
-    repeat = misses(evaluate_asym(todo, runs[start:]))
-    if meta["short"] and todo[0] not in dict(repeat):  # tries the step
-        repeat.append((todo[0], ["new", "proto"]))
-    while repeat:
-        measure(jobs(repeat, REPEAT))
-        # Another round only if a new best tour or path turned an earlier pass into a miss.
-        done = repeated()
-        repeat = [(c, s) for c, s in misses(evaluate_asym(todo, runs[start:])) if c not in done]
-    mine = runs[start:]
-    return report_asym(meta, evaluate_asym(todo, mine), mine, len(repeated()))
+    mine, repeated = measure_rules([(c, ["proto", "new"]) for c in todo], lambda records: evaluate_asym(todo, records),
+                                   measure, runs, meta["short"])
+    return report_asym(meta, evaluate_asym(todo, mine), mine, repeated)
 
 
 # ---- The exact solve ----
@@ -764,7 +784,7 @@ def report(meta, comparisons, runs, repeated):
     lines = head(meta, "coordinates")
     lines += [f"Prototype {PROTOTYPE['tour']}, paths {PROTOTYPE['path']}.", ""]
     lines += measurements(comparisons, runs, repeated)
-    names = {1: "no worse than the prototype", 2: "level with linkern and fast-tsp", 3: "path modes"}
+    names = {1: "no worse than the prototype, clustered instances and circuits on average", 2: "level with linkern and fast-tsp", 3: "path modes"}
     return conclude(meta, lines, comparisons, names, "coordinates")
 
 
@@ -777,7 +797,11 @@ def overruns(runs):
 
 
 def measurements(comparisons, runs, repeated):
-    lines = ["Median excess in percent over five seeds; after a miss, over ten new ones.", "",
+    judged = {c["instance"] for c in comparisons}
+    lines = [f"{name}: average over {len(group)} instances, one seed each; after a miss, ten new seeds each."
+             for name, group in AVERAGED.items() if name in judged]
+    lines += ["The others:"] * bool(lines)
+    lines += ["Median excess in percent over five seeds; after a miss, over ten new ones.", "",
              "| Rule | Instance | Mode | Budget | Against | New | Theirs | New, repeat | Theirs, repeat | Result |",
              "|---|---|---|---|---|---|---|---|---|---|"]
     number = lambda x: "-" if x is None else f"{x:.3f}"
@@ -902,20 +926,7 @@ def main():
         log.write(json.dumps(meta) + "\n")
         print(f"Runs are saved in {stem}.jsonl", flush=True)
         if todo:
-            # A path mode the version lacks is still run for the prototype.
-            measure(jobs([(c, references(c[0], c[1]) + ([] if c[1] in unavailable else ["new"])) for c in todo], FIRST))
-            repeat = misses(evaluate(todo, runs, unavailable))
-            if args.short and todo[0] not in dict(repeat):  # tries the step; a passed cell's verdict does not change
-                repeat.append((todo[0], ["new", "proto"]))
-            while repeat:
-                measure(jobs(repeat, REPEAT))
-                # Another round only if a new best path turned an earlier pass into a miss.
-                repeat = [(cell, s) for cell, s in misses(evaluate(todo, runs, unavailable))
-                          if not any(r["solver"] == "new" and r["seed"] in REPEAT
-                                     and (r["instance"], r["mode"], r["budget"]) == cell for r in runs)]
-            comparisons = evaluate(todo, runs, unavailable)
-            repeated = len({(r["instance"], r["mode"], r["budget"]) for r in runs if r["seed"] in REPEAT})
-            parts.append(report(meta, comparisons, runs, repeated))
+            parts.append(run_coordinates(meta, todo, measure, runs, unavailable))
         if todo_bounds:
             print(f"{len(todo_bounds)} lower bounds, a few seconds each", flush=True)
             bounds = [save(run_bound(ctx, *cell)) for cell in todo_bounds]

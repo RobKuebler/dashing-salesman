@@ -315,19 +315,19 @@ Before a release, the Python tests run against the finished wheels on all four p
 
 ### Release gate
 
-Run by hand on one machine, on demand. Comparisons use `threads=1`. Excess is the median over five seeds.
+Run by hand on one machine, on demand. Comparisons use `threads=1`. Excess is the median over five seeds, except where the average over 12 instances counts: there it is one seed on each, and after a miss ten new ones on each.
 
-**Heuristic solve, coordinates** (ticket 11): 1, 10 and 60 s on pcb3038, fnl4461, xmc10150, E10k.0, C10k.0 and d18512; 10 and 60 s on E31k.0, C31k.0, pla85900, E100k.0 and C100k.0.
+**Heuristic solve, coordinates** (ticket 11): 1, 10 and 60 s on pcb3038, fnl4461, xmc10150, E10k.0, C10k.0 and d18512; 10 and 60 s on E31k.0, C31k.0, pla85900, E100k.0 and C100k.0. Clustered instances and circuits also as groups of 12, where the average counts (changed by the user on 2026-12-27, [ticket 01](../closing-the-gaps/issues/01-coordinates-gate-misses.md)): C10k, C31k and C100k are the instance ending in .0 and seeds 601 to 611, G3k and G10k are circuits on a grid with 3,000 and 10,000 cities (`circuit.py N SEED grid`), seeds 601 to 612.
 
-1. No worse than the prototype: at most 0.10 points or 25% above its excess, whichever is larger.
+1. No worse than the prototype: at most 0.10 points or 25% above its excess, whichever is larger. C10k, G3k and G10k (1, 10 and 60 s) and C31k and C100k (10 and 60 s) count as groups. pcb3038 and xmc10150 are only reported.
 2. Level with linkern, and with fast-tsp where it runs: at most 0.10 points above. Exempt are pla85900, and xmc10150 against fast-tsp.
-3. Path modes: rule 1 for all three on E10k.0 and C10k.0 at 1 and 10 s. The ends are the first and last city of the file. Excess is measured against the best path of all runs.
+3. Path modes: rule 1 for all three on E10k.0 and the group C10k at 1 and 10 s. The ends are the first and last city of the file. Excess is measured against the best path of all runs.
 4. A miss is repeated once with ten new seeds for both sides. Only a second miss counts.
 
 **Heuristic solve, asymmetric** (tickets 14, 27), 1 and 10 s:
 
 1. ftv170, rbg443, rtilt1000.20, disk1000.20, shop1000.20 and super1000.20: at most 0.35% at 1 s and 0.10% at 10 s, and no worse than the prototype.
-2. code253 and the stilt instances, as round trips and in the three path modes: no worse than the prototype. For stilt, the average excess over 12 instances counts, stilt1000.20 and stilt1000.23 to stilt1000.33, first with one seed each and after a miss with ten new ones each (changed by the user on 2026-12-26, [ticket 07](../closing-the-gaps/issues/07-stilt-fixed-ends.md)).
+2. code253 and the stilt instances, as round trips and in the three path modes: no worse than the prototype. For stilt, the average over 12 instances counts, stilt1000.20 and stilt1000.23 to stilt1000.33 (changed by the user on 2026-12-26, [ticket 07](../closing-the-gaps/issues/07-stilt-fixed-ends.md)).
 
 **Several cores** (ticket 22, paths added by the user): E100k.0 and pla85900, 10 s, three seeds. The median cost with 4 threads must be lower than with 1, for round trips and for each path mode.
 

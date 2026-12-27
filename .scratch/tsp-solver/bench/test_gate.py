@@ -11,8 +11,8 @@ import pytest
 import bench
 import gate
 
-CELL = ("pcb3038", "tour", 1)
-REF = bench.REF["pcb3038"]
+CELL = ("fnl4461", "tour", 1)
+REF = bench.REF["fnl4461"]
 
 
 def runs(solver, excess, seeds=gate.FIRST, cell=CELL, ref=REF):
@@ -71,7 +71,7 @@ def test_only_a_second_miss_counts_and_both_sides_are_repeated():
 
 
 @pytest.mark.parametrize(("instance", "exempt"), [
-    ("pla85900", {"linkern"}), ("xmc10150", {"fast-tsp"}), ("d18512", set()),
+    ("pla85900", {"linkern"}), ("xmc10150", {"fast-tsp", "proto"}), ("d18512", set()),
 ])
 def test_exemptions(instance, exempt):
     cell = (instance, "tour", 10)
@@ -80,7 +80,7 @@ def test_exemptions(instance, exempt):
                for r in runs(s, x, cell=cell, ref=ref)]
     found = statuses(records, cell)
     assert {o for o, s in found.items() if s == "exempt"} == exempt
-    assert found["proto"] == "passed"  # rule 1 has no exemptions
+    assert found["proto"] == ("exempt" if instance == "xmc10150" else "passed")
     assert all(found[o] == "missed, not repeated" for o in found if o != "proto" and o not in exempt)
 
 
@@ -120,9 +120,91 @@ def test_unavailable_path_modes_are_not_passed():
 
 def test_the_full_check_is_the_one_in_section_11():
     cells = gate.cells(short=False)
-    assert len(cells) == 6 * 3 + 5 * 2 + 2 * 3 * 2
-    seconds = sum(c[2] * len(gate.references(c[0], c[1]) + ["new"]) for c in cells) * len(gate.FIRST)
-    assert seconds / 3600 == pytest.approx(3.81, abs=0.01)
+    # The groups: C10k, G3k and G10k as round trips at 1, 10 and 60 s, C31k and C100k at 10 and 60 s, C10k as paths.
+    assert len(cells) == (6 + 3) * 3 + (5 + 2) * 2 + 2 * 3 * 2
+    seconds = sum(job[3] for job in gate.first_jobs([(c, gate.references(c[0], c[1]) + ["new"]) for c in cells]))
+    # Five seeds: 12,335 s on single instances. One seed: 9,264 s on the groups, 211 s of which the first ones include.
+    assert seconds == 12_335 + 9_264 - 211
+
+
+CLUSTERED = ["C10k.0"] + [f"C10k.{seed}" for seed in range(601, 612)]
+
+
+def group_runs(excesses, seeds=(1,), names=CLUSTERED, mode="tour", budget=10):
+    """The prototype finds the best tour everywhere, the new version ends the given percentages above it."""
+    return [r for name, x in zip(names, excesses, strict=True) for solver, y in (("new", x), ("proto", 0.0))
+            for r in runs(solver, y, seeds, (name, mode, budget), bench.REF.get(name, 1e6) if mode == "tour" else 1e6)]
+
+
+@pytest.mark.parametrize(("mode", "rule"), [("tour", 1), ("fixed", 3), ("start", 3), ("free", 3)])
+def test_clustered_instances_are_compared_with_the_prototype_by_their_average(mode, rule):
+    cell = ("C10k", mode, 10)
+    [found] = gate.evaluate([cell], group_runs([1.2] + [0.0] * 11, mode=mode))
+    assert (found["rule"], found["other"], found["status"]) == (rule, "proto", "passed")
+    first = group_runs([1.3] + [0.0] * 11, mode=mode)
+    assert statuses(first, cell) == {"proto": "missed, not repeated"}
+    assert statuses(first + group_runs([1.2] + [0.0] * 11, gate.REPEAT, mode=mode), cell) == {"proto": "passed on repeat"}
+    assert statuses(first + group_runs([1.3] + [0.0] * 11, gate.REPEAT, mode=mode), cell) == {"proto": "FAILED"}
+
+
+@pytest.mark.parametrize("instance", ["C10k.0", "C31k.0", "C100k.0"])
+def test_one_clustered_instance_alone_is_only_compared_with_linkern(instance):
+    assert gate.references(instance, "tour") == ["linkern"]
+    assert gate.references(instance[:-2], "tour") == ["proto"]  # its group
+
+
+def run_coordinates_with(cells, cost, short=False):
+    """run_coordinates with made-up costs. Returns the jobs of each call of measure, the report and the verdict."""
+    done, calls = [], []
+
+    def measure(todo):
+        calls.append(todo)
+        done.extend(dict(solver=s, instance=i, mode=m, budget=b, seed=seed, wall=b, cost=cost(s, i, b, seed))
+                    for s, i, m, b, seed in todo)
+
+    meta = dict(short=short, date="d", version="v", wheel="w", sha256="s", machine="m", runner="r", busy=[])
+    return calls, *gate.run_coordinates(meta, cells, measure, done, [])
+
+
+@pytest.mark.parametrize("new", [0.0, 5.0])
+def test_a_whole_coordinates_part(new):
+    calls, text, passed = run_coordinates_with(gate.cells(False), lambda solver, instance, *_:
+                                               bench.REF.get(instance, 1e6) * (1 + (new if solver == "new" else 0) / 100))
+    assert passed == (new == 0.0) and f"Gate for coordinates: {'PASSED' if passed else 'NOT PASSED'}" in text
+    assert "C31k: average over 12 instances, one seed each; after a miss, ten new seeds each." in text
+    assert "stilt" not in text
+    assert all(len(set(jobs)) == len(jobs) for jobs in calls)  # C10k.0 is measured once for both of its cells
+    assert len(calls) == (1 if passed else 2)
+    if not passed:  # everything missed: all cells again, with ten seeds each
+        assert "repeated with ten new seeds: 53." in text
+
+
+def test_a_repeat_of_one_instance_does_not_stand_for_its_group():
+    one, group = ("C10k.0", "tour", 10), ("C10k", "tour", 10)
+
+    def cost(solver, instance, budget, seed):
+        ref = bench.REF.get(instance, 1e6)
+        if instance == "C10k.0":  # misses against linkern
+            return ref * (1.01 if solver == "new" else 1)
+        return ref  # so the group is 1/12 behind on average and passes
+
+    calls, text, _ = run_coordinates_with([one, group], cost)
+    assert {job[1] for job in calls[0]} == set(CLUSTERED)
+    assert {job[1] for job in calls[1]} == {"C10k.0"}
+    assert "| 1 | C10k | tour | 10 s | proto | 0.083 | 0.000 | - | - | passed |" in text
+    assert "| 2 | C10k.0 | tour | 10 s | linkern | 1.000 | 0.000 | 1.000 | 0.000 | FAILED |" in text
+
+
+def test_every_instance_of_the_coordinates_gate_has_a_checksum():
+    listed = {line.split()[1] for line in (gate.HERE / "INSTANCES.sha256").read_text().splitlines()}
+    assert {gate.file_of(name) for cell in gate.cells(False) for name in gate.members(cell[0])} <= listed
+
+
+def test_the_groups_have_twelve_instances_each():
+    assert gate.members("C10k") == CLUSTERED
+    assert {name: len(gate.members(name)) for name in ("C10k", "C31k", "C100k", "G3k", "G10k")} == dict.fromkeys(
+        ("C10k", "C31k", "C100k", "G3k", "G10k"), 12)
+    assert gate.members("pcb3038") == ["pcb3038"]
 
 
 def bound_status(instance="E10k.0", mode="tour", cities=10_000, bound=None, wall=0.5, ref=None, **kw):

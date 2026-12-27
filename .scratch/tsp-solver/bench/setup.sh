@@ -68,6 +68,15 @@ gen inst/E31k.0.tsp codes/portgen 31623 31623
 gen inst/C31k.0.tsp codes/portcgen 31623 31623
 gen inst/E100k.0.tsp codes/portgen 100000 100000
 gen inst/C100k.0.tsp codes/portcgen 100000 100000
+for s in {601..611}; do
+  gen inst/C10k.$s.tsp codes/portcgen 10000 $s
+  gen inst/C31k.$s.tsp codes/portcgen 31623 $s
+  gen inst/C100k.$s.tsp codes/portcgen 100000 $s
+done
+for s in {601..612}; do
+  venv/bin/python ../circuit.py 3000 $s grid > inst/G3k.$s.tsp
+  venv/bin/python ../circuit.py 10000 $s grid > inst/G10k.$s.tsp
+done
 A=atsp/atspgens
 gen inst/rtilt1000.20.mat $A/rtiltgen 1000 20 1 0 2 1000000
 gen inst/disk1000.20.mat $A/diskgen 1000 20 10 10.0000 1000000

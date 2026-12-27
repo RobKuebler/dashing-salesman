@@ -6,7 +6,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 - [x] **Route kicks:** the library is measured on xmc10150 at 10 s, five seeds, as it is, without route kicks, and with their share of the time scaled by the number of long edges. The number of long edges is logged, also on pcb3038 and d18512.
 - [x] **Unlucky setup:** pcb3038 is measured at 10 s, five seeds, as it is and with x and y swapped, for us and for fast-tsp. If our median moves by about 0.1 points, the setup is a cause.
@@ -108,3 +108,13 @@ Paths on the 12 clustered instances with 10,000 cities:
 - **Ticket 01's change holds:** on the clustered instances and the circuits without a grid, the library is 0.051 ± 0.020% shorter than before it.
 
 **For the user:** rules 1 and 3 can't pass reliably with one instance per case, although library and prototype are level on average. The options are: keep the known misses, or judge these cases by the average over about 12 instances of their kind, as you decided for stilt in [ticket 07](07-stilt-fixed-ends.md). I recommend the average. The real instances pcb3038 and xmc10150 would then only be reported. The rules are unchanged, so the last box stays open.
+
+**2026-12-27, the user decided: rules 1 and 3 judge clustered instances and circuits by the average over twelve instances.** Built in `gate.py`; rule 2 is unchanged.
+
+- **Clustered:** C10k, C31k and C100k, each the instance used so far and the unused seeds 601 to 611. In rule 1, C10k.0, C31k.0 and C100k.0 no longer count alone. In rule 3, C10k replaces C10k.0.
+- **Circuits:** G3k and G10k, circuits on a grid with 3,000 and 10,000 cities, seeds 601 to 612, also unused. In rule 1 they replace pcb3038 and xmc10150, which are still measured and reported.
+- **As before:** uniform instances and the other real ones stay single. So do all comparisons with linkern and fast-tsp, so the two misses of rule 2 (pcb3038 and xmc10150 at 1 s) are likely to stay.
+- **Limit and repeat** are unchanged: at most 0.10 points or 25% above the prototype, and after a miss ten new seeds on all twelve instances decide.
+- **Time:** the first round takes 5.9 hours instead of 3.8. A repeat costs more: 40 minutes per group at 10 s, but 4 hours at 60 s.
+
+Still to do: one complete run, at night. Nothing was measured on the new instances yet.
