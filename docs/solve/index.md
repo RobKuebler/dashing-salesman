@@ -28,7 +28,7 @@ Here is the short answer, for a round trip given as coordinates:
 2. **A local search, like 2-opt, but bigger.** The well-known 2-opt exchanges 2 edges at a time. `solve` exchanges **2, 3 or 4 edges** in one move. It does not try all combinations, but follows a chain: remove an edge, add a new one at the loose end, remove the next one, and so on, until closing the tour makes it shorter. This is the idea of **Lin and Kernighan**, stopped at 4 edges.
 3. **Kicks, for nearly all of the time.** Break a small area, repair it with the local search, and keep the result or undo it. Slightly worse tours are sometimes kept as well, but less and less often towards the end. If the cities form clusters, there are also **route kicks**, which only change the long edges between the clusters.
 
-So kicks are not just the icing on the cake. This is how far the tours were above the best ones we found, with 10,000 cities, 10 seconds and one core:
+So kicks are not just the icing on the cake. This is how far the tours were above the best ones we found, with 10,000 cities, 10 seconds and one core ([how do we know that?](lower-bound.md#gap-or-excess)):
 
 | | Uniform cities | Clustered cities |
 |---|---|---|
@@ -59,7 +59,7 @@ Steps 4 to 6 are the ones that build and improve the tour. In principle, they wo
 - **Step 2 (prices) makes the shortlist good.** What is not on the list is hardly ever tried, so a bad list hurts. The simplest list would be the 8 nearest cities, but being near is not the same as being useful in a tour. The prices give us a better idea of which edges belong in a good tour.
 - **Step 1 (renumbering) makes everything faster.** It changes nothing about the result of a step, only where the cities are stored in memory. The processor then has to wait less for its data.
 
-In short: 1 is for speed, 2 is there for 3, and 3 is there for 4, 5 and 6. How much is it worth? Without prices, tours got [about 0.1% longer](#what-is-each-trick-worth), and in the prototype, renumbering gave about 40% more kicks. We have not measured the search without any shortlist.
+In short: 1 is for speed, 2 is mainly there for 3, and 3 is there for 4, 5 and 6. How much is it worth? Without prices, tours got [about 0.1% longer](#what-is-each-trick-worth), and in the prototype, renumbering gave about 40% more kicks. We have not measured the search without any shortlist.
 
 ### How long does it take?
 
@@ -132,4 +132,5 @@ edges
 local-search
 kicks
 variants
+lower-bound
 ```

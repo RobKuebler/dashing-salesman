@@ -91,7 +91,7 @@ bound = instance.lower_bound()
 print(100 * (result.cost - bound) / bound)  # the gap in percent
 ```
 
-It needs no tour and gives the same result on every run. Use it to judge how good a tour or path of a large instance is.
+It needs no tour and gives the same result on every run. ([How can we know that no tour is shorter?](solve/lower-bound.md)) Use it to judge how good a tour or path of a large instance is.
 
 - **Time and memory** for coordinates, one core of a laptop (Intel i5-10300H): about 6 seconds per 100,000 cities. At 1 million cities, 76 to 93 seconds and 0.45 GB.
 - It can take longer if the cities lie in clusters far apart. At 100,000 cities, that took up to 14 seconds.

@@ -13,7 +13,10 @@ def blocks(text, language):
     return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
 
-@pytest.mark.parametrize("pages", [["README.md"], ["docs/index.md", "docs/guide.md"], ["docs/germany.md"]])
+@pytest.mark.parametrize(
+    "pages",
+    [["README.md"], ["docs/index.md", "docs/guide.md"], ["docs/germany.md"], ["docs/solve/lower-bound.md"]],
+)
 def test_page_examples_run(pages, tmp_path, monkeypatch):
     # The example of Germany reads a file and draws a map.
     shutil.copy(ROOT / "docs/data/germany.csv", tmp_path)

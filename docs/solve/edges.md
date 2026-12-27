@@ -105,7 +105,7 @@ We relax the constraint "every city has two edges" and put it into the objective
 
 In the tiny example, the tree without prices costs 6.4, so no tour can be shorter than 6.4. With the price, the tree costs 2.9 + 2.6 + 3.2 = 8.7, and minus the 2 that every tour pays for H, we get 6.7. That is a better bound. The loop above looks for the prices with the highest bound. This is subgradient ascent: the subgradient of the score is simply the number of edges of each city minus 2.
 
-`solve` cheats a little: its trees may only use edges to three neighbours in each of the four quadrants around a city. It also does not care about the condition on the sum. That is much faster, but the score is no valid bound anymore. Here, this is fine since the prices are only a guide. The method `lower_bound` does it properly.
+`solve` cheats a little: its trees may only use edges to three neighbours in each of the four quadrants around a city. It also does not care about the condition on the sum. That is much faster, but the score is no valid bound anymore. Here, this is fine since the prices are only a guide. The method `lower_bound` [does it properly](lower-bound.md), and also counts one more edge, which gives a much better bound.
 
 And a detail against zigzagging: each step goes 70% by the last tree and 30% by the one before.
 :::
@@ -170,7 +170,7 @@ There are other ways to build a first tour. You could always go to the **nearest
 | Greedy edge matching | 15% | 19 to 20% | **0.03 s** |
 | Regret insertion | **8 to 9%** | **7%** | 2.5 s |
 
-The numbers say how much longer the tours are than those of `solve` after 10 seconds, for 10,000 cities and two instances of each kind. Regret is the clear winner, so why do we not use it?
+The numbers say how much longer the tours are than those of `solve` after 10 seconds, for 10,000 cities and two instances of each kind. All three use plain lengths here. (The first tour inside of `solve` is also a greedy one, but with prices, which makes it better: it is [about 12% and 17% too long](index.md#which-methods-are-used).) Regret is the clear winner, so why do we not use it?
 
 One reason is **time**. In 2.5 seconds, `solve` can do about 40,000 kicks. But the more surprising reason is what happens when the local search starts from these tours:
 
@@ -183,7 +183,7 @@ One reason is **time**. In 2.5 seconds, `solve` can do about 40,000 kicks. But t
 The best first tour becomes the worst one! How can that be? We have no proof, but the intuition is:
 
 - **Greedy** makes a few terrible mistakes, and the rest is great. Terrible mistakes are easy to find and to repair.
-- **Regret** makes many small mistakes, spread over the whole tour. Everything is a bit off, but there is hardly a single move that helps, so the local search gets stuck early.
+- **Regret** makes many small mistakes, spread over the whole tour. Everything is a bit off, but there are only few moves that help, so the local search gets stuck early.
 - **Nearest city** makes terrible mistakes as well, because it forgets cities and has to come back for them later. It just makes more of them than greedy does.
 
 **Note:** The second table is a small test with our Python model, on three instances with 1,000 uniform cities, again compared to the tours of `solve`. It is also a bit unfair, since greedy was allowed to use the prices and the others were not. And in the end, the kicks repair most of the differences: when we tried several first tours during development, none of them led to consistently better *final* tours. So greedy wins because it is fast and just as good.

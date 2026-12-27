@@ -240,6 +240,28 @@ def candidates():
     save(figure, "candidates")
 
 
+def bounds():
+    """The numbers are those of the example on the page: 100 cities, seed 0."""
+    bound, best, nearest = 7836, 7872, 10133
+    figure, ax = plt.subplots(figsize=(10, 2.7))
+    ax.set(xlim=(7050, 10500), ylim=(-1.25, 1.5))
+    ax.axis("off")
+    ax.fill_between([7050, bound], -0.16, 0.16, color=FAINT, lw=0)
+    ax.fill_between([bound, nearest], -0.16, 0.16, color=BLUE, alpha=0.25, lw=0)
+    ax.annotate("", (10500, 0), (7050, 0), arrowprops=dict(arrowstyle="-|>", color=MUTED, lw=1.4))
+    for x, color, text, to, y, align in [
+        (bound, INK, "lower bound 7,836", bound - 40, 0.75, "right"),
+        (best, ORANGE, "best tour 7,872", best + 40, 0.75, "left"),
+        (nearest, BLUE, "nearest city 10,133", nearest, 0.75, "center"),
+    ]:
+        ax.plot([x, x], [-0.3, 0.6], color=color, lw=2.4)
+        ax.text(to, y, text, ha=align)
+    ax.text((7050 + bound) / 2, -0.75, "no tour is this short", ha="center", color=MUTED)
+    ax.text((bound + nearest) / 2, -0.75, "the best tour must be in here", ha="center", color=MUTED)
+    ax.text(10500, -0.42, "length", ha="right", color=MUTED)
+    save(figure, "bounds")
+
+
 def alpha():
     xy = np.array([(0, 0), (1.1, 0.9), (2.3, 0.7), (4.2, 1.1), (5.2, 0.4), (6.2, 1.0), (2.6, 2.0), (4.7, 2.3)])
     d = model.distances(xy)
@@ -671,7 +693,7 @@ def one_way():
     save(figure, "one-way")
 
 
-PICTURES = [pipeline, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, pieces, hilbert, one_way]
+PICTURES = [pipeline, bounds, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, pieces, hilbert, one_way]
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
