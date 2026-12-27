@@ -6,10 +6,10 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The cause of the difference is found, or what was ruled out is written down.
-- [ ] Rule 2 passes for stilt with fixed start and end at 10 s, on average over the twelve instances (the user's decision below). Tuning is done on generated instances only, and rules are not relaxed without the user.
+- [x] Rule 2 passes for stilt with fixed start and end at 10 s, on average over the twelve instances (the user's decision below). Tuning is done on generated instances only, and rules are not relaxed without the user.
 
 ## Comments
 
@@ -36,3 +36,7 @@
 - **Limit and repeat** stay the same: at most 0.10 points or 25% above the prototype, and after a miss ten new seeds on all twelve instances decide. For stilt, a miss also stays a miss if the repeat finds better paths, which change the excess of the first round.
 
 **What to expect:** the average of twelve is steadier than one instance, whose results spread by about 0.35 points, but its uncertainty is still about as large as the limit. So a case can still miss by chance. The first real run is still to come.
+
+**2026-12-27, the asymmetric gate passes.** This was the [first real run](../results/2026-12-27-gate-asymmetric.md) with the new rule, with the wheel that has ticket 01's change. Paths with fixed start and end at 10 s missed in the first round (0.412 against 0.254%) and passed on repeat, with ten new seeds on each of the twelve instances: 0.357 against 0.298%, so 0.06 points behind with a limit of 0.10. The other seven stilt cases and rule 1 passed at once. The run took 77 minutes.
+
+**What stays open:** on the repeat, we are still slightly behind the prototype in this one case. The earlier comparison on seeds 101 to 112 showed a tie, so this can be chance, and a later run can miss again.

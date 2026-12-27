@@ -63,3 +63,21 @@ Most of it comes from a few large gains: the median is -0.03%, and 79 of 142 are
 - **Four threads,** 10,000 cities: -0.096 ± 0.041% at 10 s (24), -0.025 ± 0.023% at 3 s (32).
 
 Also tried on 16 instances and not better: 1 or 16 ways to reconnect instead of 4, and 4 or 16 close edges instead of 8.
+
+**2026-12-27, the complete gate still fails, with 11 cases instead of 10.** [Run](../results/2026-12-26-gate-coordinates.md) of 2026-12-26 with the change above. Median excess in percent on repeat, over ten seeds:
+
+| Rule | Case | Ours | Theirs | Before the change |
+|---|---|---|---|---|
+| 1 | C10k.0, 1 s | 1.123 | 0.566 | passed |
+| 1 | pcb3038, 10 s | 0.204 | 0.100 | missed |
+| 1 | xmc10150, 10 s | 0.403 | 0.292 | missed |
+| 1 | xmc10150, 60 s | 0.247 | 0.116 | passed on repeat |
+| 1 | C31k.0, 10 s | 0.770 | 0.533 | missed |
+| 1 | C31k.0, 60 s | 0.533 | 0.398 | missed |
+| 2 | pcb3038, 1 s, fast-tsp | 0.346 | 0.184 | missed |
+| 2 | xmc10150, 1 s, linkern | 0.895 | 0.747 | missed |
+| 3 | C10k.0, fixed start and end, 1 s | 1.045 | 0.375 | missed |
+| 3 | C10k.0, fixed start, 10 s | 0.551 | 0.052 | missed, 0.973 |
+| 3 | C10k.0, free ends, 10 s | 0.364 | 0.194 | passed |
+
+C100k.0 at 60 s and pcb3038 at 10 s against fast-tsp missed before and pass now.
