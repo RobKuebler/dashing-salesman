@@ -319,7 +319,7 @@ Run by hand on one machine, on demand. Comparisons use `threads=1`. Excess is th
 
 **Heuristic solve, coordinates** (ticket 11): 1, 10 and 60 s on pcb3038, fnl4461, xmc10150, E10k.0, C10k.0 and d18512; 10 and 60 s on E31k.0, C31k.0, pla85900, E100k.0 and C100k.0. Clustered instances and circuits also as groups of 12, where the average counts (changed by the user on 2026-12-27, [ticket 01](../closing-the-gaps/issues/01-coordinates-gate-misses.md)): C10k, C31k and C100k are the instance ending in .0 and seeds 601 to 611, G3k and G10k are circuits on a grid with 3,000 and 10,000 cities (`circuit.py N SEED grid`), seeds 601 to 612.
 
-1. No worse than the prototype: at most 0.10 points or 25% above its excess, whichever is larger. C10k, G3k and G10k (1, 10 and 60 s) and C31k and C100k (10 and 60 s) count as groups. pcb3038 and xmc10150 are only reported.
+1. No worse than the prototype: at most 0.10 points or 25% above its excess, whichever is larger. C10k, G3k and G10k (1, 10 and 60 s) and C31k and C100k (10 and 60 s) count as groups. pcb3038 and xmc10150 are only reported. Without a known best tour, as for all new instances of the groups, excess is measured against the best tour of all runs. It is then smaller, so mostly the 0.10 points apply.
 2. Level with linkern, and with fast-tsp where it runs: at most 0.10 points above. Exempt are pla85900, and xmc10150 against fast-tsp.
 3. Path modes: rule 1 for all three on E10k.0 and the group C10k at 1 and 10 s. The ends are the first and last city of the file. Excess is measured against the best path of all runs.
 4. A miss is repeated once with ten new seeds for both sides. Only a second miss counts.

@@ -195,6 +195,26 @@ def test_a_repeat_of_one_instance_does_not_stand_for_its_group():
     assert "| 2 | C10k.0 | tour | 10 s | linkern | 1.000 | 0.000 | 1.000 | 0.000 | FAILED |" in text
 
 
+def test_the_short_mode_measures_all_modes_and_fails_a_broken_path():
+    def cost(solver, *_):
+        return REF if solver != "new" else 1.001 * REF
+
+    calls, text, passed = run_coordinates_with(gate.cells(True), cost, short=True)
+    assert not passed and {job[2] for job in calls[0]} == {"tour", *gate.PATHS}
+    cell = ("pcb3038", "fixed", 1)
+    broken = [dict(solver="new", instance="pcb3038", mode="fixed", budget=1, seed=s, error="not a valid tour") for s in gate.FIRST]
+    assert statuses(broken + runs("proto", 0.0, cell=cell), cell) == {"proto": "FAILED"}
+
+
+def test_a_better_path_in_the_repeat_never_undoes_a_miss():
+    cell = ("E10k.0", "fixed", 1)
+    first = runs("new", 1.27, cell=cell, ref=1e6) + runs("proto", 1.0, cell=cell, ref=1e6)
+    assert statuses(first + runs("proto", 0.0, [99], cell, 1e6), cell) == {"proto": "missed, not repeated"}
+    again = runs("new", 1.8, gate.REPEAT, cell, 1e6) + runs("proto", 1.2, gate.REPEAT, cell, 1e6)
+    best = runs("proto", -0.3, [6], cell, 1e6)  # against it, the first round is within 25%
+    assert statuses(first + again + best, cell) == {"proto": "FAILED"}
+
+
 def test_every_instance_of_the_coordinates_gate_has_a_checksum():
     listed = {line.split()[1] for line in (gate.HERE / "INSTANCES.sha256").read_text().splitlines()}
     assert {gate.file_of(name) for cell in gate.cells(False) for name in gate.members(cell[0])} <= listed
@@ -202,8 +222,7 @@ def test_every_instance_of_the_coordinates_gate_has_a_checksum():
 
 def test_the_groups_have_twelve_instances_each():
     assert gate.members("C10k") == CLUSTERED
-    assert {name: len(gate.members(name)) for name in ("C10k", "C31k", "C100k", "G3k", "G10k")} == dict.fromkeys(
-        ("C10k", "C31k", "C100k", "G3k", "G10k"), 12)
+    assert all(len(gate.members(name)) == 12 for name in ("C31k", "C100k", "G3k", "G10k"))
     assert gate.members("pcb3038") == ["pcb3038"]
 
 

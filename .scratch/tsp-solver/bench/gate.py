@@ -135,14 +135,14 @@ def evaluate(todo_cells, runs, unavailable=(), others=references):
             (new, failed), (theirs, _) = side("new", cell, seeds), side(other, cell, seeds)
             (new2, failed2), (theirs2, _) = side("new", cell, REPEAT), side(other, cell, REPEAT)
             c.update(first=(new, theirs), repeat=(new2, theirs2))
-            if (other, instance) in EXEMPT:
+            if mode == "tour" and (other, instance) in EXEMPT:
                 c["status"] = "exempt"
             elif failed or failed2:
                 c["status"] = "FAILED"  # no tour or an invalid one is a failure, not a missing value
             elif new is None or theirs is None:
                 c["status"] = "not evaluated"
-            elif within(new, theirs) and not (instance in AVERAGED and None not in (new2, theirs2)):
-                # A better path found by the repeat must not undo the miss that called for it.
+            elif within(new, theirs) and None in (new2, theirs2):
+                # A better tour or path found by the repeat must not undo the miss that called for it.
                 c["status"] = "passed"
             elif new2 is None or theirs2 is None:
                 c["status"] = "missed, not repeated"
@@ -172,7 +172,7 @@ def verdict(rule, comparisons):
     return "PASSED"
 
 
-def measure_rules(todo, judge, measure, runs, short):
+def measure_with_repeats(todo, judge, measure, runs, short):
     """The first round and the repeats of rule 4. todo is a list of (cell, solvers), judge makes comparisons of records,
     measure runs jobs and appends the records to runs. Returns the new records and the number of repeated cells."""
     start, done = len(runs), set()
@@ -195,12 +195,12 @@ def run_coordinates(meta, todo, measure, runs, unavailable):
 
     # A path mode the version lacks is still run for the prototype.
     solvers = [(c, references(c[0], c[1]) + ([] if c[1] in unavailable else ["new"])) for c in todo]
-    mine, repeated = measure_rules(solvers, judge, measure, runs, meta["short"])
+    mine, repeated = measure_with_repeats(solvers, judge, measure, runs, meta["short"])
     return report(meta, judge(mine), mine, repeated)
 
 
 def bound_cells(short):
-    """(instance, mode) of every lower bound the gate calculates. Path modes on the instances of rule 3."""
+    """(instance, mode) of every lower bound the gate calculates. Path modes on E10k.0 and C10k.0."""
     if short:
         return [("pcb3038", mode) for mode in ("tour", *PATHS)]
     return [(i, "tour") for i in BOUND_REF] + [(i, mode) for i in ("E10k.0", "C10k.0") for mode in PATHS]
@@ -319,7 +319,7 @@ def report_asym(meta, comparisons, runs, repeated):
 
 def run_asym(meta, todo, measure, runs):
     """measure runs jobs and appends the records to runs."""
-    mine, repeated = measure_rules([(c, ["proto", "new"]) for c in todo], lambda records: evaluate_asym(todo, records),
+    mine, repeated = measure_with_repeats([(c, ["proto", "new"]) for c in todo], lambda records: evaluate_asym(todo, records),
                                    measure, runs, meta["short"])
     return report_asym(meta, evaluate_asym(todo, mine), mine, repeated)
 
@@ -784,7 +784,8 @@ def report(meta, comparisons, runs, repeated):
     lines = head(meta, "coordinates")
     lines += [f"Prototype {PROTOTYPE['tour']}, paths {PROTOTYPE['path']}.", ""]
     lines += measurements(comparisons, runs, repeated)
-    names = {1: "no worse than the prototype, clustered instances and circuits on average", 2: "level with linkern and fast-tsp", 3: "path modes"}
+    names = {1: "no worse than the prototype, clustered instances and circuits on average",
+             2: "level with linkern and fast-tsp", 3: "path modes"}
     return conclude(meta, lines, comparisons, names, "coordinates")
 
 

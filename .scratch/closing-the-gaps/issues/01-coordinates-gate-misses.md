@@ -115,6 +115,8 @@ Paths on the 12 clustered instances with 10,000 cities:
 - **Circuits:** G3k and G10k, circuits on a grid with 3,000 and 10,000 cities, seeds 601 to 612, also unused. In rule 1 they replace pcb3038 and xmc10150, which are still measured and reported.
 - **As before:** uniform instances and the other real ones stay single. So do all comparisons with linkern and fast-tsp, so the two misses of rule 2 (pcb3038 and xmc10150 at 1 s) are likely to stay.
 - **Limit and repeat** are unchanged: at most 0.10 points or 25% above the prototype, and after a miss ten new seeds on all twelve instances decide.
-- **Time:** the first round takes 5.9 hours instead of 3.8. A repeat costs more: 40 minutes per group at 10 s, but 4 hours at 60 s.
+- **Time:** the first round takes 5.9 hours instead of 3.8. A repeat costs more: 40 minutes per group at 10 s, but 4 hours at 60 s. If all five groups miss there, the repeats alone take 20 hours.
+- **Slightly stricter than for single instances:** the new instances have no known best tour, so their excess is measured against the best tour of all runs. That makes it smaller, and mostly the 0.10 points apply instead of the 25%. A miss at 60 s can come from this.
+- **Also fixed:** after a miss, the repeat now always decides. Before, a better path found by the repeat could raise the first round's excess so far that a confirmed miss ended as passed. None of the saved gate reports was affected.
 
 Still to do: one complete run, at night. Nothing was measured on the new instances yet.
