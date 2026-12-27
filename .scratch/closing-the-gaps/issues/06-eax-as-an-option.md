@@ -8,14 +8,14 @@
 
 **Blocked by:** 02, 03
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 - [ ] The original paper (Nagata and Kobayashi, 2013) is read first. Nobody has yet. Published papers only, no source code.
 - [x] The first tours differ enough. All our runs start from the same greedy tour, which already hurt when we tried to merge tours, so they need different starts.
 - [x] Measured at 1, 5 and 10 minutes against our plain search with the same total time, one core, on fresh generated instances (uniform, clustered, circuit) with 3,000 and 10,000 cities. Then once against LKH on pcb3038, fnl4461 and xmc10150.
 - [x] **Dropped** if it does not at least halve the excess of the plain search after 10 minutes at 3,000 to 5,000 cities. If it only fails at 10,000, the option gets a size limit.
 - [x] The report names the shortest budget at which it pays off, by size.
-- [ ] With these numbers the user decides how it is switched on, and what happens with asymmetric instances, paths and several cores.
+- [x] With these numbers the user decides how it is switched on, and what happens with asymmetric instances, paths and several cores.
 
 ## Comments
 
@@ -159,4 +159,17 @@ LKH stays slightly ahead on two of the three. EAX stops much earlier, but LKH's 
 
 **For the user:** EAX is never the default, so what is left to decide is whether it goes into the library and how it is switched on. I recommend yes, as a switch on `solve`, for symmetric round trips on one core. Everything else would raise an error at first, instead of silently using the plain search.
 
-**2026-12-27, the user asks why it should be off by default.** Counted over the same runs, EAX is shorter than the plain search in 5 of 9 cases at 5 s with 3,000 cities, 16 of 18 at 10 and 20 s, and 25 of 27 from 60 s on, where the other two are equal. With 10,000 cities it is shorter in 35 of 36, and 0.005% longer in one. So the new recommendation is no switch: `solve` picks EAX by itself for symmetric round trips given as coordinates, if there are at least about 3 ms per city. Before that, three things have to be measured: fewer than 3,000 cities, more than 10,000, and EAX on one core against the plain search on all cores, which `solve` uses by default from 10,000 cities on. The user has not decided yet.
+**2026-12-27, the user asks why it should be off by default.** Counted over the same runs, EAX is shorter than the plain search in 5 of 9 cases at 5 s with 3,000 cities, 16 of 18 at 10 and 20 s, and 25 of 27 from 60 s on, where the other two are equal. With 10,000 cities it is shorter in 35 of 36, and 0.005% longer in one. So the new recommendation is no switch: `solve` picks EAX by itself for symmetric round trips given as coordinates, if there are at least about 3 ms per city. Before that, three things have to be measured: fewer than 3,000 cities, more than 10,000, and EAX on one core against the plain search on all cores, which `solve` uses by default from 10,000 cities on.
+
+**2026-12-27, the user says "Build it".** Built on the branch `eax-in-solve`, not merged. `solve` combines tours (`dashing-salesman/src/crossover.rs`) for symmetric round trips given as coordinates, with 5 to 100,000 cities and at least 3 ms per city, on one core. Everything else is as before.
+
+Different from the prototype:
+
+- When the tours no longer get better, it starts again with the best one and new ones, because `solve` promises to use the whole budget. The number of tours then goes by the time that is left.
+- The first tours really end after half of the time. A single tour from a random order takes over a second at 20,000 cities, and one that is not finished is dropped.
+- It looks at the clock within a pair too. With 50,000 cities and very different tours, one pair took 10 s.
+
+**Left:**
+
+- [ ] The night of measurements, `~/.cache/dashing-gaps/eax-night.sh` on the user's laptop, about 3.5 hours: 20 to 100,000 cities, from 10,000 on also against the plain search on four cores. It may only be merged for the sizes and budgets where it is not worse. The limits of 3 ms per city and 100,000 cities get corrected with the numbers.
+- [ ] After merging, the README table for `solve` is out of date from pcb3038 to E10k.0 and C10k.0 at 60 s, for pcb3038 also at 10 s, and for d18512 at 60 s. Those need new runs, and the sentence that this "usually comes much closer" needs the night's numbers.

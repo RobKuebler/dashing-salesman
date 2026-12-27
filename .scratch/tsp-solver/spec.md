@@ -155,7 +155,7 @@ inst.two_opt(order, move="best")
    - **Route kick** (ticket 15), coordinates only: pick a long edge and 1 to 3 of the 8 long edges closest to it, and reconnect them in the cheapest of 4 random ways. An edge is long if it costs over 5 mean edges more than the cheapest candidate of either of its cities. Route kicks get at most 60% of the time, and a local kick always follows. Keep the list of long edges up to date instead of rescanning.
    - **Acceptance:** a result that is worse by w is kept with probability exp(-w / (T x mean edge)). T falls linearly to 0. It starts at 0.1 per millisecond of budget per city, kept between 0.1 and 1, and at 0.3 for matrices. For route kicks it starts at 4 per millisecond of budget per city, at most at 4 and never below that of the local kicks: long edges cost so much that otherwise only cheaper routes would be kept ([ticket 01](../closing-the-gaps/issues/01-coordinates-gate-misses.md)).
 
-**Combining tours** ([ticket 06](../closing-the-gaps/issues/06-eax-as-an-option.md)): round trips given as coordinates with at least 3 ms of budget per city replace step 5 by edge assembly crossover (EAX), on one core whatever `threads` says. Up to 300 tours from random starts, made by step 4 in at most half of the time, get combined until they no longer get better. Then it starts again with the best tour and new ones, until the time is up.
+**Combining tours** ([ticket 06](../closing-the-gaps/issues/06-eax-as-an-option.md)): round trips with up to 100,000 cities given as coordinates and at least 3 ms of budget per city replace step 5 by edge assembly crossover (EAX), on one core whatever `threads` says. Up to 300 tours from random starts, made by step 4 in at most half of the time, get combined until they no longer get better. Then it starts again with the best tour and new ones, until the time is up.
 
 The numbers are the prototype's settings and the starting point. They may be tuned, on generated instances only, never on the benchmark instances.
 
@@ -176,7 +176,7 @@ The numbers are the prototype's settings and the starting point. They may be tun
 
 (ticket 19, extended by the user on 2026-12-24)
 
-**Which instances:** coordinates with at least 10,000 cities, as round trips and as paths. Everything else uses one core, whatever `threads` says, and the docs state this.
+**Which instances:** coordinates with at least 10,000 cities, as round trips and as paths, unless `solve` combines tours (section 5). Everything else uses one core, whatever `threads` says, and the docs state this.
 
 **How it works**
 
@@ -384,7 +384,7 @@ Cases: uniform and clustered cities, a symmetric matrix, an asymmetric matrix th
 
 - **Quick start,** and when to use coordinates or a matrix. Latitude and longitude must be projected first, or passed as a matrix.
 - **Matrices:** memory by size, and up to about 10 s of setup at 10,000 cities. For a missing connection, enter a large finite cost. For noisy, nearly symmetric matrices, average the matrix with its transpose.
-- **Cores:** `solve` uses all physical cores by default, but only for coordinates with at least 10,000 cities. Everything else uses one core.
+- **Cores:** `solve` uses all physical cores by default, but only for coordinates with at least 10,000 cities. Everything else uses one core, and so do round trips where it combines tours.
 - **Exact solve:** "usually proven within 10 s: symmetric up to about 150 cities, asymmetric up to about 80, often up to 100. No promise." Name pr76 and p43 as exceptions. Explain both meanings of proven optimal, and that very large instances stop after the root even without a time budget.
 - **Lower bound:** "about 6 seconds per 100,000 cities given as coordinates. Even an optimal tour typically shows a gap of 0.5 to 0.9%, on some instances more. If the cities lie along a line or in a long, narrow strip, the bound can be as low as half the optimum, a gap of 100%." Also time and memory at 1 million cities (76 to 93 s, 0.45 GB, measured in ticket 15 of version one).
 - **Named heuristics:** rough times by size, a pointer to `solve` for good tours, and that cheapest insertion is what the user's articles call greedy insertion.

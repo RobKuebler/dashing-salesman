@@ -18,9 +18,11 @@ use crate::watch::{Limit, Watch};
 
 /// With at least this much time per city, combining tours beats kicking a single one.
 const TIME_PER_CITY: Duration = Duration::from_millis(3);
+/// With more cities, the local search takes too long for each tour from a random order.
+const MOST_CITIES: usize = 100_000;
 /// How long a population takes per tour and city until it stops getting better.
 const TIME_PER_TOUR_AND_CITY: Duration = Duration::from_micros(50);
-/// How many tours there are, fewer if the time is short.
+/// How many tours there should be, depending on the time. There are fewer if making them takes too long.
 const FEWEST_TOURS: usize = 20;
 const MOST_TOURS: usize = 300;
 
@@ -40,6 +42,7 @@ const STEPS_TO_REST: usize = 5;
 /// Stands for no city and no end.
 const NONE: u32 = u32::MAX;
 
+/// The cities at its ends.
 type Edge = [u32; 2];
 
 /// Whether [`combine_tours`] is the better choice than one long search.
@@ -50,12 +53,13 @@ pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit) -> bool {
     let round_trip = costs.locked_edge().is_none() && costs.dummy_city().is_none();
     costs.coordinates().is_some()
         && round_trip
-        && costs.cities() >= 5
+        && (5..=MOST_CITIES).contains(&costs.cities())
         && budget >= TIME_PER_CITY.saturating_mul(costs.cities() as u32)
 }
 
 /// Builds many different tours and combines them, again and again until the time is up. Returns the best
-/// one, which is never worse than the tour `first`. Needs symmetric costs and 5 cities.
+/// one, which is never worse than the tour `first`. Needs symmetric costs and at least 5
+/// cities.
 pub(crate) fn combine_tours<C: Costs>(
     costs: &C,
     candidates: &Candidates,
@@ -64,11 +68,7 @@ pub(crate) fn combine_tours<C: Costs>(
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
     let mut best = Member::new(costs, first);
-    loop {
-        watch.look()?;
-        if watch.time_is_up()? {
-            return Ok(best.order());
-        }
+    while !watch.time_is_up_now()? {
         let mut members = different_tours(costs, candidates, best, watch, random)?;
         let mut population = Population::new(costs, candidates, &mut members);
         for stage in [Stage::SingleLoops, Stage::Blocks] {
@@ -79,32 +79,41 @@ pub(crate) fn combine_tours<C: Costs>(
             .min_by(|a, b| a.cost.total_cmp(&b.cost))
             .expect("there is at least the best tour so far");
     }
+    Ok(best.order())
 }
 
 /// `first`, and tours that the local search makes from random orders in at most half of the time that is
-/// left. From one start alone, the tours would have too many edges in common.
-fn different_tours<C: Costs>(
+/// left. From one start alone, the tours would have too many edges in common. A tour that is not finished
+/// by then is dropped.
+pub(crate) fn different_tours<C: Costs>(
     costs: &C,
     candidates: &Candidates,
     first: Member,
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<Member>, Error> {
-    let left = match watch.limit {
-        Limit::Time { budget, .. } => budget.saturating_sub(watch.elapsed),
-        Limit::Kicks(_) => Duration::ZERO,
+    let mut members = vec![first];
+    let limit = watch.limit;
+    let Limit::Time { began, budget } = limit else {
+        return Ok(members);
     };
-    let until = watch.elapsed + left / 2;
+    let left = budget.saturating_sub(watch.elapsed);
+    watch.limit = Limit::Time {
+        began,
+        budget: watch.elapsed + left / 2,
+    };
     let time_per_tour = TIME_PER_TOUR_AND_CITY.saturating_mul(costs.cities() as u32);
     let count = left.div_duration_f64(time_per_tour) as usize;
-    let mut members = vec![first];
-    while members.len() < count.clamp(FEWEST_TOURS, MOST_TOURS) && watch.elapsed < until {
+    while members.len() < count.clamp(FEWEST_TOURS, MOST_TOURS) {
         let mut order: Vec<_> = (0..costs.cities()).collect();
         random.shuffle(&mut order);
         let (search, _) = Search::improved(costs, candidates, order, watch)?;
+        if watch.time_is_up_now()? {
+            break;
+        }
         members.push(Member::new(costs, search.order()));
-        watch.look()?;
     }
+    watch.limit = limit;
     Ok(members)
 }
 
@@ -157,13 +166,15 @@ fn cost_of<C: Costs>(costs: &C, tour: &Tour) -> f64 {
 pub(crate) enum Stage {
     /// One loop. Quick, and keeps the tours different for long.
     SingleLoops,
-    /// A loop with all that share a city with it, apart from those that would leave more subtours. Finds
-    /// tours that take several exchanges at once, when single loops no longer help.
+    /// A loop and all that share a city with it. If that leaves subtours, single loops around it come in or
+    /// drop out until there are fewer. Finds tours that take several exchanges at once, when single loops
+    /// no longer help.
     Blocks,
 }
 
 /// What a child changes in its first parent. No edge is in both lists.
 struct Child {
+    /// With prices, but they cancel out: every city keeps two edges.
     gain: f64,
     removed: Vec<Edge>,
     added: Vec<Edge>,
@@ -224,8 +235,7 @@ impl<'a, C: Costs> Population<'a, C> {
         random.shuffle(self.members);
         let mut differ = false;
         for i in 0..self.members.len() {
-            watch.look()?;
-            if watch.time_is_up()? {
+            if watch.time_is_up_now()? {
                 return Ok(false);
             }
             let parents = [i, (i + 1) % self.members.len()].map(|i| &self.members[i]);
@@ -233,7 +243,7 @@ impl<'a, C: Costs> Population<'a, C> {
             differ |= !loops.is_empty();
             let child = self
                 .crossover
-                .children(parents[0], &loops, stage, random)
+                .children(parents[0], &loops, stage, watch, random)?
                 .into_iter()
                 .map(|child| (self.counts.value(&child), child))
                 .max_by(|a, b| a.0.total_cmp(&b.0));
@@ -342,16 +352,16 @@ struct Crossover<'a, C> {
     /// A child has to gain more than this, so that rounding errors never look like a gain.
     tolerance: f64,
     /// The neighbours of each city in the first parent. They change while a child is built, and then change
-    /// back.
-    neighbours: Vec<Edge>,
+    /// back. Only [`born`](Self::born) leaves them changed, as the last step for a pair.
+    neighbours: Vec<[u32; 2]>,
     /// The other ends of each city's edges that only the first or only the second parent has, and that are
     /// not in a loop yet.
-    open: [Vec<Edge>; 2],
+    open: [Vec<[u32; 2]>; 2],
     /// Where each city is in the walk that looks for loops: at an even place, which the walk leaves over an
     /// edge of the first parent, and at an odd one.
-    places: Vec<Edge>,
+    places: Vec<[u32; 2]>,
     /// The ends at each city that wait for a new edge.
-    ends: Vec<Edge>,
+    ends: Vec<[u32; 2]>,
     /// Where the edges begin that the last exchange took out of the first parent, in ascending order.
     cuts: Vec<u32>,
     /// The subtour that the stretch behind each cut now belongs to.
@@ -427,7 +437,8 @@ impl<'a, C: Costs> Crossover<'a, C> {
                 walk.push(next);
                 continue;
             }
-            // Since it was here before, it took an even number of steps, so they are a loop.
+            // It came here before over an edge of the same parent. So the steps since then take turns all
+            // the way around, and are a loop.
             let mut found = walk.split_off(place as usize);
             for (steps, &city) in found.iter().enumerate() {
                 self.places[city as usize][(place as usize + steps) % 2] = NONE;
@@ -443,16 +454,18 @@ impl<'a, C: Costs> Crossover<'a, C> {
         }
     }
 
-    /// Some children of the parents that the loops come from. All of them are cheaper than the first parent.
+    /// Some children of the parents that the loops come from, fewer if the time is up. All of them are
+    /// cheaper than the first parent.
     fn children(
         &mut self,
         parent: &Member,
         loops: &[Loop],
         stage: Stage,
+        watch: &mut Watch,
         random: &mut Random,
-    ) -> Vec<Child> {
+    ) -> Result<Vec<Child>, Error> {
         if loops.is_empty() {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         for &city in parent.tour.order() {
             self.neighbours[city as usize] = [parent.tour.prev(city), parent.tour.next(city)];
@@ -465,13 +478,16 @@ impl<'a, C: Costs> Crossover<'a, C> {
         random.shuffle(&mut middles);
         let mut children = Vec::new();
         for &middle in middles.iter().take(CHILDREN) {
+            if watch.time_is_up()? {
+                break;
+            }
             let chosen = match stage {
                 Stage::SingleLoops => vec![middle],
-                Stage::Blocks => self.block(parent, loops, &touching, middle, random),
+                Stage::Blocks => self.block(parent, loops, &touching, middle, watch, random)?,
             };
             children.extend(self.child(parent, loops, &chosen));
         }
-        children
+        Ok(children)
     }
 
     /// The loop `middle` and all that touch it. Then a tabu search adds or drops single ones at the border,
@@ -482,8 +498,9 @@ impl<'a, C: Costs> Crossover<'a, C> {
         loops: &[Loop],
         touching: &[Vec<usize>],
         middle: usize,
+        watch: &mut Watch,
         random: &mut Random,
-    ) -> Vec<usize> {
+    ) -> Result<Vec<usize>, Error> {
         let mut block = touching[middle].clone();
         block.push(middle);
         let toggle = |block: &mut Vec<usize>, number| match block
@@ -499,7 +516,7 @@ impl<'a, C: Costs> Crossover<'a, C> {
         // The step from which on each loop may change again.
         let mut rests_until = vec![0; loops.len()];
         for step in 1..=STEPS {
-            if best.0 == 1 {
+            if best.0 == 1 || watch.time_is_up_now()? {
                 break;
             }
             let near = block
@@ -527,7 +544,7 @@ impl<'a, C: Costs> Crossover<'a, C> {
                 best = (subtours, block.clone());
             }
         }
-        best.1
+        Ok(best.1)
     }
 
     /// Exchanges the edges of the chosen loops in the first parent. Returns how many subtours that leaves,
@@ -774,7 +791,7 @@ fn touching(loops: &[Loop], cities: usize) -> Vec<Vec<usize>> {
 }
 
 /// The cities of the tour or subtour that `start` is in.
-fn walk_along(neighbours: &[Edge], start: u32) -> impl Iterator<Item = u32> {
+fn walk_along(neighbours: &[[u32; 2]], start: u32) -> impl Iterator<Item = u32> {
     let (mut before, mut city) = (neighbours[start as usize][0], start);
     let mut done = false;
     std::iter::from_fn(move || {
@@ -790,7 +807,7 @@ fn walk_along(neighbours: &[Edge], start: u32) -> impl Iterator<Item = u32> {
 }
 
 /// Takes edges out of a tour and puts others in, as far as the neighbours of each city go.
-fn rewire(neighbours: &mut [Edge], removed: &[Edge], added: &[Edge]) {
+fn rewire(neighbours: &mut [[u32; 2]], removed: &[Edge], added: &[Edge]) {
     for &[a, b] in removed {
         replace(neighbours, a, b, NONE);
         replace(neighbours, b, a, NONE);
@@ -802,7 +819,7 @@ fn rewire(neighbours: &mut [Edge], removed: &[Edge], added: &[Edge]) {
 }
 
 /// Puts `new` in the place of `old`, which has to be there.
-fn replace(pairs: &mut [Edge], city: u32, old: u32, new: u32) {
+fn replace(pairs: &mut [[u32; 2]], city: u32, old: u32, new: u32) {
     let pair = &mut pairs[city as usize];
     let place = usize::from(pair[0] != old);
     debug_assert_eq!(pair[place], old);

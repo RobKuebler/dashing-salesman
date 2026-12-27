@@ -13,7 +13,7 @@ A library that is fast and good by default, with an option to go the extra mile 
 
 - **Order:** first the misses of the coordinates gate, because one of them looks like our own mistake. Then circuit layouts, long runs (10 to 60 s) and exact solving.
 - **Prototypes first.** The library changes only in ticket 01, which repairs a regression. For everything else the user decides after the measurements. The public API stays as it is until then.
-- **EAX is never the default.** It is slow at first and only pays off in long runs, so users have to switch it on.
+- **EAX needs no switch** (changed on 2026-12-27, before that it was never to be the default): `solve` picks it by itself where there is enough time. It goes into `main` only if a night of measurements confirms it ([ticket 06](issues/06-eax-as-an-option.md)).
 - **What a gain may cost:** at most 0.02 points in the median on uniform and clustered instances. A change that costs more is dropped or used only where it helps.
 - **Linear programming:** acceptable in principle, only for `solve_exact`, with a permissive licence and all wheels still building. Decided after ticket 05.
 

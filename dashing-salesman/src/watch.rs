@@ -64,6 +64,12 @@ impl<'a> Watch<'a> {
         })
     }
 
+    /// The same after a look at the clock. Meant for loops with few long steps.
+    pub(crate) fn time_is_up_now(&mut self) -> Result<bool, Error> {
+        self.look()?;
+        self.time_is_up()
+    }
+
     /// Looks at the clock and the stop flag at once. Meant for loops with few long steps.
     pub(crate) fn look(&mut self) -> Result<(), Error> {
         check_stop(self.stop)?;

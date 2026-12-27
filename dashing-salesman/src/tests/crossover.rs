@@ -5,7 +5,7 @@ use super::cases::{assert_close, for_each_case};
 use super::lower_bound::random_places;
 use crate::candidates::Candidates;
 use crate::costs::{Coordinates, Costs, Rounding, ToNearest, Unrounded, with_costs};
-use crate::crossover::{Member, Population, Stage, combine_tours, pays_off};
+use crate::crossover::{Member, Population, Stage, combine_tours, different_tours, pays_off};
 use crate::path::with_round_trip;
 use crate::random::Random;
 use crate::search::Search;
@@ -17,7 +17,11 @@ static GO: AtomicBool = AtomicBool::new(false);
 const BOTH_STAGES: [Stage; 2] = [Stage::SingleLoops, Stage::Blocks];
 
 fn no_limit() -> Watch<'static> {
-    let (began, budget) = (Instant::now(), Duration::from_secs(3_600));
+    seconds_from_now(3_600.0)
+}
+
+fn seconds_from_now(seconds: f64) -> Watch<'static> {
+    let (began, budget) = (Instant::now(), Duration::from_secs_f64(seconds));
     Watch::new(Limit::Time { began, budget }, &GO)
 }
 
@@ -181,6 +185,49 @@ fn uses_all_the_time_and_never_returns_a_worse_tour() {
 }
 
 #[test]
+fn cities_in_one_place_end_in_time() {
+    let costs = &Coordinates::<Unrounded>::new(vec![[1.0, 2.0]; 500], 0.0);
+    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let watch = &mut seconds_from_now(0.3);
+    let order =
+        combine_tours(costs, candidates, (0..500).collect(), watch, &mut Random(1)).unwrap();
+    assert!(watch.now() < Duration::from_secs(2), "{:?}", watch.now());
+    assert_eq!(Member::new(costs, order).cost, 0.0);
+}
+
+#[test]
+fn the_first_tours_leave_time_to_combine_them() {
+    // So many cities that a single tour takes longer than the whole budget.
+    let costs = &Coordinates::<Unrounded>::new(random_places(20_000, 0), 2e6);
+    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let first = Member::new(costs, (0..20_000).collect());
+    let watch = &mut seconds_from_now(1.0);
+    let tours = different_tours(costs, candidates, first, watch, &mut Random(1)).unwrap();
+    assert!(
+        watch.now() < Duration::from_millis(800),
+        "{:?}",
+        watch.now()
+    );
+    assert_eq!(tours.len(), 1, "a tour is only half improved");
+    let Limit::Time { budget, .. } = watch.limit else {
+        unreachable!()
+    };
+    assert_eq!(budget, Duration::from_secs(1));
+}
+
+#[test]
+fn a_pair_of_very_different_tours_does_not_outlast_the_time() {
+    let costs = &Coordinates::<Unrounded>::new(random_places(50_000, 0), 2e6);
+    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let random = &mut Random(1);
+    let mut tours = random_tours(costs, candidates, 3, false, random);
+    let mut population = Population::new(costs, candidates, &mut tours);
+    let watch = &mut seconds_from_now(0.2);
+    population.evolve(Stage::Blocks, watch, random).unwrap();
+    assert!(watch.now() < Duration::from_secs(1), "{:?}", watch.now());
+}
+
+#[test]
 fn stops_at_once_if_the_stop_flag_is_set() {
     let costs = &Coordinates::<Unrounded>::new(random_places(50, 0), 2e6);
     let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
@@ -201,6 +248,8 @@ fn only_round_trips_with_coordinates_and_enough_time_are_worth_it() {
     assert!(pays_off(costs, limit(3_000)));
     assert!(!pays_off(costs, limit(2_999)));
     assert!(!pays_off(costs, Limit::Kicks(u64::MAX)));
+    let too_many = &Coordinates::<Unrounded>::new(vec![[0.0; 2]; 100_001], 0.0);
+    assert!(!pays_off(too_many, limit(1_000_000)));
     for endpoints in [
         EndpointMode::FixedStartAndEnd { start: 0, end: 1 },
         EndpointMode::FixedStart { start: 0 },
