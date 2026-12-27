@@ -15,6 +15,8 @@ pub struct Cfg {
     /// Route kicks (ticket 15): share of the time spent on them, repair kicks per route kick, how many nearby long edges to
     /// draw from, random reconnections to choose the cheapest from, and how long (in mean edges) a long edge is.
     pub hop: f64, pub repair: usize, pub hop_near: usize, pub hop_tries: usize, pub long: f64,
+    /// Closing the gaps, ticket 01: start temperature of route kicks, if they have their own. It cools like `temp`.
+    pub hop_temp: Option<f64>,
     /// Ticket 09. short: longest rewrite the two-level list does in place. fixed: nothing depends on the clock (cooling and
     /// route kicks go by `maxkicks`), so both tour structures follow the same path and only the time differs.
     pub short: usize, pub fixed: bool,
@@ -583,19 +585,20 @@ impl<'a, D: Cost, T: Tour> Search<'a, D, T> {
         self.st.descent_s = begin.elapsed().as_secs_f64();
         self.st.descent_cost = self.cost;
         if self.n < 8 { return; }
-        let (mut spot, mut temp) = (0, 0.0);
+        let (mut spot, mut temp, mut hop_temp) = (0, 0.0, 0.0);
         let (t0, t1) = self.cfg.cool.unwrap_or((self.st.descent_s, budget));
         let (mut tries, mut hop_s) = (0u64, 0.0);
         loop {
             if tries & 31 == 0 {
                 let t = begin.elapsed().as_secs_f64();
                 if t >= budget || self.st.kicks >= self.cfg.maxkicks || (self.cfg.fixed && tries / 20 > self.cfg.maxkicks) { break; }
-                temp = self.cfg.temp * (1.0 - if self.cfg.fixed { self.st.kicks as f64 / self.cfg.maxkicks as f64 } else { (t - t0) / (t1 - t0) }).max(0.0);
+                let left = (1.0 - if self.cfg.fixed { self.st.kicks as f64 / self.cfg.maxkicks as f64 } else { (t - t0) / (t1 - t0) }).max(0.0);
+                (temp, hop_temp) = (self.cfg.temp * left, self.cfg.hop_temp.unwrap_or(self.cfg.temp) * left);
             }
             tries += 1;
             if self.cfg.hop > 0.0 {
                 let t = begin.elapsed().as_secs_f64();
-                if self.cfg.fixed || hop_s <= self.cfg.hop * (t - self.st.descent_s) { self.hop(rng, temp); hop_s += begin.elapsed().as_secs_f64() - t; } // a local kick always follows
+                if self.cfg.fixed || hop_s <= self.cfg.hop * (t - self.st.descent_s) { self.hop(rng, hop_temp); hop_s += begin.elapsed().as_secs_f64() - t; } // a local kick always follows
             }
             let before = self.cost;
             if !self.kick(rng, &mut spot) { continue; }

@@ -1,6 +1,7 @@
 //! PROTOTYPE, throwaway: which core search should the spec commit to? (ticket 07)
 //! proto FILE --budget S --seed N --out TOUR [--breadth 5,5,3 (depth 4) --cand 10 --quad 0 ...]
 mod asym;
+mod eax;
 mod geo;
 mod search;
 mod tour;
@@ -145,12 +146,16 @@ static CAND_OUT: std::sync::OnceLock<(String, Vec<u32>)> = std::sync::OnceLock::
 struct Args(HashMap<String, String>);
 impl Args { fn get<T: std::str::FromStr>(&self, k: &str, d: T) -> T { self.0.get(k).map(|v| v.parse().ok().unwrap_or_else(|| panic!("bad --{k}"))).unwrap_or(d) } }
 
-fn cfg(a: &Args) -> Cfg {
+fn cfg(a: &Args, n: usize) -> Cfg {
     let b: Vec<usize> = a.get("breadth", "5,5".to_string()).split(',').map(|x| x.parse().unwrap()).collect();
     let depth = a.get("depth", b.len() + 1);
     assert!(depth <= KM && depth >= 2 && b.len() >= depth - 1);
+    let fixed = a.get("fixed", 0) == 1;
+    // `--hoptemp 4`: what the library does. Route kicks start at this many mean edges per millisecond per city, at most at this many.
+    let ms = if fixed { a.get("maxkicks", u64::MAX) as f64 / 20.0 } else { 1000.0 * a.get("budget", 1.0) };
+    let hop_temp = a.0.contains_key("hoptemp").then(|| (a.get("hoptemp", 0.0) * (ms / n as f64).min(1.0)).max(a.get("temp", 0.0)));
     Cfg { depth, tail: a.get("tail", 0), breadth: b, best: a.get("best", 0) == 1, lk: a.get("lk", 0) == 1, kick: a.get("kick", "seg4".into()), window: a.get("window", 50), steps: a.get("steps", 8),
-        sweep: a.get("sweep", 0) == 1, temp: a.get("temp", 0.0), local: a.get("local", 0) == 1, check: a.get("check", 0) == 1, prof: a.get("prof", 0) == 1, maxkicks: a.get("maxkicks", u64::MAX), cool: None, descend: true, aim: a.get("aim", 1), vary: a.get("vary", 0) == 1, hop: a.get("hop", 0.0), repair: a.get("repair", 100), hop_near: a.get("hopnear", 8), hop_tries: a.get("hoptries", 4), long: a.get("long", 5.0), short: a.get("short", 1000), fixed: a.get("fixed", 0) == 1, slack: a.get("slack", 0.0), zwalk: a.get("zwalk", 0) == 1, zkick: a.get("zkick", 0.0), zhop: a.get("zhop", 1) == 1, rawlong: a.get("rawlong", 0) == 1, far: a.get("far", 0.0), far_breadth: a.get("farb", "8,8,8,4".to_string()).split(',').map(|x| x.parse().unwrap()).collect() }
+        sweep: a.get("sweep", 0) == 1, temp: a.get("temp", 0.0), hop_temp, local: a.get("local", 0) == 1, check: a.get("check", 0) == 1, prof: a.get("prof", 0) == 1, maxkicks: a.get("maxkicks", u64::MAX), cool: None, descend: true, aim: a.get("aim", 1), vary: a.get("vary", 0) == 1, hop: a.get("hop", 0.0), repair: a.get("repair", 100), hop_near: a.get("hopnear", 8), hop_tries: a.get("hoptries", 4), long: a.get("long", 5.0), short: a.get("short", 1000), fixed, slack: a.get("slack", 0.0), zwalk: a.get("zwalk", 0) == 1, zkick: a.get("zkick", 0.0), zhop: a.get("zhop", 1) == 1, rawlong: a.get("rawlong", 0) == 1, far: a.get("far", 0.0), far_breadth: a.get("farb", "8,8,8,4".to_string()).split(',').map(|x| x.parse().unwrap()).collect() }
 }
 
 fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k: usize, a: &Args, begin: Instant) -> Vec<u32> {
@@ -174,7 +179,7 @@ fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k:
         std::fs::write(f, (0..d.n()).map(|c| (c, &cand[c * k..][..k])).map(|(c, r)| std::iter::once(ord[c]).chain(r.iter().filter(|e| e.0.is_finite()).map(|e| ord[e.1 as usize])).map(|x| x.to_string()).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n")).unwrap();
     }
     let mut rng = Rng(a.get("seed", 1u64).wrapping_mul(0x9E3779B97F4A7C15) | 1);
-    let mut c = cfg(a);
+    let mut c = cfg(a, d.n());
     for b in &mut c.breadth { *b = (*b).min(k); }
     let t_cand = begin.elapsed().as_secs_f64();
     let start: String = a.get("start", "greedy".into());
@@ -195,6 +200,10 @@ fn solve<D: Cost>(d: &D, pts: Option<&[[f64; 2]]>, mut cand: Vec<(f64, u32)>, k:
     let budget = a.get("budget", 1.0) + if a.get("fair", 0) == 1 { t_start } else { 0.0 };
     let runs = a.get("runs", 1usize);
     let plain = !D::DIRECTED && !D::SKEW; // ticket 14: those run on the array only
+    if a.get("eax", 0) == 1 {
+        assert!(plain && !D::LOCKS && !D::DUMMY, "--eax 1 is for symmetric round trips");
+        return eax::run(d, pts.expect("--eax 1 needs coordinates"), &cand, k, &c, a, budget, begin, &mut rng);
+    }
     if plain && runs > 1 { return merged(d, tour, &cand, k, c, a, budget, runs, begin, &mut rng); }
     let threads = a.get("threads", 0usize);
     if plain && threads > 0 && d.n() >= 1000 * threads { return parallel(d, tour, &cand, k, c, a, budget, threads, begin, &mut rng); }
@@ -419,7 +428,7 @@ fn merged<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg,
         for (_, b) in &tours[1..] { stats.push(cross(d, &mut t, b)); }
         let (m, tm) = (length(d, &t), begin.elapsed().as_secs_f64());
         assert!((c0 - stats.iter().map(|s| s.0).sum::<f64>() - m).abs() < 1e-6 * m.abs());
-        let mut f = Search::<D, Array>::new(d, t, cand, k, Cfg { temp: c.temp * a.get("retemp", 0.2), ..c });
+        let mut f = Search::<D, Array>::new(d, t, cand, k, Cfg { temp: c.temp * a.get("retemp", 0.2), hop_temp: c.hop_temp.map(|t| t * a.get("retemp", 0.2)), ..c });
         f.run(begin, budget, rng);
         eprintln!("n={n} cost={} wall={:.3} descent_s: 0 kicks: {} runs {:?} merge {m} at {tm:.2} {stats:?}", f.cost - d.shift(), begin.elapsed().as_secs_f64(), kicks + f.st.kicks, tours.iter().map(|t| t.0 - d.shift()).collect::<Vec<_>>(), m = m - d.shift());
         return f.tour.order();
@@ -434,7 +443,7 @@ fn merged<D: Cost>(d: &D, tour: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg,
     let mut s = Search::<D, Array>::new(d, tours[0].1.clone(), &u, ku, Cfg { depth, breadth: vec![ku; depth], maxkicks: 0, ..c.clone() });
     s.run(begin, budget, rng);
     let (m, tm) = (s.cost, begin.elapsed().as_secs_f64());
-    let mut f = Search::<D, Array>::new(d, s.tour.order(), cand, k, Cfg { temp: c.temp * a.get("retemp", 0.2), ..c });
+    let mut f = Search::<D, Array>::new(d, s.tour.order(), cand, k, Cfg { temp: c.temp * a.get("retemp", 0.2), hop_temp: c.hop_temp.map(|t| t * a.get("retemp", 0.2)), ..c });
     f.run(begin, budget, rng);
     kicks += f.st.kicks;
     eprintln!("n={n} cost={} wall={:.3} descent_s: 0 kicks: {kicks} runs {:?} union_edges {edges} merge {m} at {tm:.2}", f.cost - d.shift(), begin.elapsed().as_secs_f64(), tours.iter().map(|t| t.0).collect::<Vec<_>>());
@@ -795,9 +804,10 @@ fn main() {
     let mut m = HashMap::new();
     while let Some(k) = it.next() { m.insert(k.trim_start_matches("--").to_string(), it.next().expect("value")); }
     let a = Args(m);
-    if file == "selftest" { if a.get("part", 0) == 0 { asymtest(&a); } return selftest(&a); }
+    if file == "selftest" { if a.get("part", 0) == 0 { asymtest(&a); eaxtest(&a); } return selftest(&a); }
     if file == "asymtest" { return asymtest(&a); }
     if file == "pathtest" { return pathtest(&a); }
+    if file == "eaxtest" { return eaxtest(&a); }
     let (k, q) = (a.get("cand", 10usize), a.get("quad", 0usize));
     // ticket 20: `.bin` holds the size and the costs as u32, read in pieces, so that the matrix is the only large thing in memory
     let text = if file.ends_with(".bin") { String::new() } else { std::fs::read_to_string(&file).unwrap() };
@@ -994,6 +1004,77 @@ fn pathtest(a: &Args) {
     println!("pathtest ok");
 }
 
+/// Closing the gaps, ticket 06: route kicks with their own temperature, and edge assembly crossover.
+fn eaxtest(a: &Args) {
+    let with = |flags: &str| { let mut o = a.0.clone(); let f: Vec<&str> = flags.split(' ').collect(); for p in f.chunks(2) { o.insert(p[0].into(), p[1].into()); } Args(o) };
+    let mut rng = Rng(23);
+    // At temperature 0 no kick may make the tour longer, until route kicks get a temperature of their own.
+    let pts: Vec<[f64; 2]> = (0..200).map(|i| [(i % 8 * 500 + rng.below(60)) as f64, (i % 5 * 400 + rng.below(60)) as f64]).collect();
+    let d = Plane::<f64, 1>(pts.clone());
+    let cand = geo::candidates(&d, &pts, 8, 2);
+    let worse = |flags: &str| {
+        let mut s = Search::<_, Array>::new(&d, geo::greedy(&d, Some(&pts), &cand, 8, u32::MAX), &cand, 8, cfg(&with(&format!("budget 9 fixed 1 maxkicks 2000 check 1 breadth 8,8,3 kick walk hop 0.6 repair 0 long 0.5 {flags}")), 200));
+        s.run(Instant::now(), 9.0, &mut Rng(5));
+        assert!(s.st.hops > 0);
+        s.st.hops_worse
+    };
+    assert_eq!(worse("temp 0"), 0, "a dearer tour was kept");
+    assert!(worse("temp 0 hoptemp 4") > 0, "--hoptemp changes nothing");
+    // The library's rule: 4 mean edges per millisecond per city, at most 4, and never below the temperature of local kicks.
+    for (flags, n, want) in [("budget 10", 10000, 4.0), ("budget 60", 3000, 4.0), ("budget 1", 10000, 0.4), ("budget 1 temp 0.5", 10000, 0.5)] {
+        assert_eq!(cfg(&with(&format!("hoptemp 4 {flags}")), n).hop_temp, Some(want), "{flags}");
+    }
+    // Tours 0-1-2-3-4 and 0-2-1-3-4 have the edges 12, 34 and 40 in common.
+    let two = [vec![0, 1, 2, 3, 4], vec![0, 2, 1, 3, 4]].map(|t| eax::Member::new(0.0, t));
+    assert_eq!(eax::shared(&two), 0.6);
+    // The population fits the time, from 20 to the 300 of the papers.
+    for (budget, n, want) in [(600.0, 10000, 300), (60.0, 3000, 300), (60.0, 10000, 120), (1.0, 10000, 20)] { assert_eq!(eax::population(budget, n), want, "{budget} s, {n} cities"); }
+    // EAX on small instances: every child is checked against a full rescore, and the result is the optimum. The search that makes the
+    // first tours only knows the nearest neighbour here, or it would find the optimum alone.
+    let mut missed = vec![];
+    for round in 0..60 {
+        let n = 5 + round % 9;
+        let side = [3, 30, 1000][round % 3]; // side 3: many duplicate cities
+        let pts: Vec<[f64; 2]> = (0..n).map(|_| [rng.below(side) as f64, rng.below(side) as f64]).collect();
+        let d = Plane::<f64, 1>(pts.clone());
+        let k = 7.min(n - 1);
+        let t = solve(&d, Some(&pts), geo::candidates(&d, &pts, k, 1), k, &with(&format!("eax 1 check 1 budget 9 pop 60 first random breadth 1 seed {}", round + 1)), Instant::now());
+        let mut u = t.clone(); u.sort_unstable();
+        assert!(u.iter().copied().eq(0..n as u32), "not a tour");
+        let mut dp = vec![f64::INFINITY; (1 << n) * n]; // dp[set][last], from city 0
+        dp[n] = 0.0;
+        for set in 1..1 << n { for j in 0..n { let w = dp[set * n + j]; if w.is_finite() { for x in 0..n { if set >> x & 1 == 0 { let v = &mut dp[(set | 1 << x) * n + x]; *v = v.min(w + d.d(j as u32, x as u32)); } } } } }
+        let best = (0..n).map(|j| dp[((1 << n) - 1) * n + j] + d.d(j as u32, 0)).fold(f64::INFINITY, f64::min);
+        assert!(length(&d, &t) >= best, "below the optimum");
+        if length(&d, &t) > best { missed.push((round, n, length(&d, &t) / best)); }
+    }
+    assert!(missed.is_empty(), "optimum missed: {missed:?}");
+    // Larger ones, where parents differ in many places at once: the children are still checked, and the best first tour gets shorter.
+    for (n, clusters) in [(60, 0), (200, 0), (200, 6)] {
+        let at: Vec<[f64; 2]> = (0..clusters).map(|_| [rng.below(9000) as f64, rng.below(9000) as f64]).collect();
+        let pts: Vec<[f64; 2]> = (0..n).map(|i| if clusters == 0 { [rng.below(3000) as f64, rng.below(3000) as f64] } else { at[i % clusters].map(|x| x + rng.below(300) as f64) }).collect();
+        let d = Plane::<f64, 1>(pts.clone());
+        let cand = geo::candidates(&d, &pts, 8, 2);
+        let flags = "eax 1 check 1 budget 60 pop 30 first random breadth 5";
+        let cost = |more: &str| length(&d, &solve(&d, Some(&pts), cand.clone(), 8, &with(&format!("{flags} {more}")), Instant::now()));
+        let (first, last) = (cost("gens 0"), cost("gens 9999"));
+        assert!(last < first, "{n} cities: {first} before and {last} after the crossover");
+    }
+    // The second stage begins where the first one stops improving, so it can only make the tour shorter, and sometimes does.
+    let mut shorter = 0;
+    for seed in 1..=4 {
+        let pts: Vec<[f64; 2]> = (0..600).map(|_| [rng.below(3000) as f64, rng.below(3000) as f64]).collect();
+        let d = Plane::<f64, 1>(pts.clone());
+        let cand = geo::candidates(&d, &pts, 8, 2);
+        let cost = |stages: usize| length(&d, &solve(&d, Some(&pts), cand.clone(), 8, &with(&format!("eax 1 check 1 budget 60 pop 20 breadth 5,3 stages {stages} seed {seed}")), Instant::now()));
+        let (one, two) = (cost(1), cost(2));
+        assert!(two <= one, "seed {seed}: {one} after the first stage and {two} after the second");
+        shorter += (two < one) as usize;
+    }
+    assert!(shorter > 0, "the second stage never helped");
+    eprintln!("eaxtest ok");
+}
+
 /// Small instances with every move and undo checked against a full rescore. `--parts 4 --part 0..3` splits it. Needs BLOCK=2 or 3.
 fn selftest(a: &Args) {
     let mut rng = Rng(7);
@@ -1006,7 +1087,7 @@ fn selftest(a: &Args) {
         let c = geo::candidates(&d, &pts, n - 1, 0);
         let mut m = a.0.clone();
         for (k, v) in [("depth", "3"), ("breadth", "99,99"), ("check", "1")] { m.insert(k.into(), v.into()); }
-        let mut cf = cfg(&Args(m));
+        let mut cf = cfg(&Args(m), n);
         for b in &mut cf.breadth { *b = n - 1; }
         worst = worst.max(Search::<_, Array>::new(&d, (0..n as u32).collect(), &c, n - 1, cf.clone()).missed());
         worst = worst.max(Search::<_, List>::new(&d, (0..n as u32).collect(), &c, n - 1, cf).missed());
