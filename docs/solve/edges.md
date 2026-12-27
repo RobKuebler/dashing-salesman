@@ -159,3 +159,31 @@ This is called **greedy edge matching**, and it looks like this:
 It starts well and ends badly, as greedy algorithms like to do. In the beginning, there are plenty of short edges. In the end, a few loose ends are left all over the map, and none of the candidate edges fits anymore. Then all other edges are allowed as well, again from short to long, until the tour is closed. Those are the long edges that you see at the end.
 
 And that is totally fine. The tour is now great in most places and horrible in a few, and fixing a few horrible places is exactly what the [local search](local-search.md) is good at.
+
+### Why not nearest neighbor or regret?
+
+There are other ways to build a first tour. You could always go to the **nearest city** that you have not visited yet. Or you could use a [regret heuristic](https://robert-kuebler.de/writing/regret-heuristics/), which inserts the city first that would hurt the most if we waited. Let us compare them:
+
+| First tour | Uniform cities | Clustered cities | Time |
+|---|---|---|---|
+| Nearest city | 25% | 29 to 32% | 0.1 s |
+| Greedy edge matching | 15% | 19 to 20% | **0.03 s** |
+| Regret insertion | **8 to 9%** | **7%** | 2.5 s |
+
+The numbers say how much longer the tours are than those of `solve` after 10 seconds, for 10,000 cities and two instances of each kind. Regret is the clear winner, so why do we not use it?
+
+One reason is **time**. In 2.5 seconds, `solve` can do about 40,000 kicks. But the more surprising reason is what happens when the local search starts from these tours:
+
+| First tour | Before the local search | After the local search |
+|---|---|---|
+| Nearest city | 22 to 28% | 2.4 to 3.0% |
+| Greedy edge matching | 13 to 14% | **1.0 to 2.0%** |
+| Regret insertion | **7 to 9%** | 3.0 to 4.3% |
+
+The best first tour becomes the worst one! How can that be? We have no proof, but the intuition is:
+
+- **Greedy** makes a few terrible mistakes, and the rest is great. Terrible mistakes are easy to find and to repair.
+- **Regret** makes many small mistakes, spread over the whole tour. Everything is a bit off, but there is hardly a single move that helps, so the local search gets stuck early.
+- **Nearest city** makes terrible mistakes as well, because it forgets cities and has to come back for them later. It just makes more of them than greedy does.
+
+**Note:** The second table is a small test with our Python model, on three instances with 1,000 uniform cities, again compared to the tours of `solve`. It is also a bit unfair, since greedy was allowed to use the prices and the others were not. And in the end, the kicks repair most of the differences: when we tried several first tours during development, none of them led to consistently better *final* tours. So greedy wins because it is fast and just as good.
