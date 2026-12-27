@@ -8,13 +8,13 @@
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** needs-info
 
 - [ ] The original paper (Nagata and Kobayashi, 2013) is read first. Nobody has yet. Published papers only, no source code.
 - [x] The first tours differ enough. All our runs start from the same greedy tour, which already hurt when we tried to merge tours, so they need different starts.
-- [ ] Measured at 1, 5 and 10 minutes against our plain search with the same total time, one core, on fresh generated instances (uniform, clustered, circuit) with 3,000 and 10,000 cities. Then once against LKH on pcb3038, fnl4461 and xmc10150.
-- [ ] **Dropped** if it does not at least halve the excess of the plain search after 10 minutes at 3,000 to 5,000 cities. If it only fails at 10,000, the option gets a size limit.
-- [ ] The report names the shortest budget at which it pays off, by size.
+- [x] Measured at 1, 5 and 10 minutes against our plain search with the same total time, one core, on fresh generated instances (uniform, clustered, circuit) with 3,000 and 10,000 cities. Then once against LKH on pcb3038, fnl4461 and xmc10150.
+- [x] **Dropped** if it does not at least halve the excess of the plain search after 10 minutes at 3,000 to 5,000 cities. If it only fails at 10,000, the option gets a size limit.
+- [x] The report names the shortest budget at which it pays off, by size.
 - [ ] With these numbers the user decides how it is switched on, and what happens with asymmetric instances, paths and several cores.
 
 ## Comments
@@ -126,3 +126,35 @@ n=3000 cost=39670168 wall=24.664 stopped: no better tour, pop: 300, children: 12
 - **`mark=`** lines come at 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200 and 3600 s, as far as they lie within the budget. The time counts everything from the start of the program. If the run ended before, the later marks repeat its result, with the time at which it ended.
 - **`stage=0`** means that the first tours are still being made.
 - **Final cost:** `cost=` in the last line, as for the plain search.
+
+**2026-12-27, measured: EAX passes, at 3,000 and at 10,000 cities.** One core, one run at a time, nine new instances per size (three uniform, three clustered, three circuits on a grid; seeds 501 to 503), one seed each. The plain search ran with `--hoptemp 4`. Mean excess in percent over the best tour of all runs, which is not proven optimal:
+
+| Budget | 3,000: plain | 3,000: EAX | 10,000: plain | 10,000: EAX |
+|---|---|---|---|---|
+| 5 s | 0.077 | 0.068 | - | - |
+| 10 s | 0.050 | 0.027 | - | - |
+| 20 s | 0.053 | 0.009 | - | - |
+| 30 s | - | - | 0.185 | 0.061 |
+| 60 s | 0.050 | 0.002 | 0.082 | 0.007 |
+| 300 s | 0.023 | 0.002 | 0.043 | 0.001 |
+| 600 s | 0.034 | 0.002 | 0.090 | 0.001 |
+
+- **The test:** the excess after 10 minutes had to be halved at 3,000 to 5,000 cities. It is about a fifteenth. EAX needs no size limit up to 10,000 cities; larger instances were not measured.
+- **Shortest budget that pays off:** about 10 s for 3,000 cities (nearly halved, level at 5 s). For 10,000 cities 30 s, the shortest one measured, cuts the excess to a third.
+- **It stops by itself** after 10 to 25 s at 3,000 cities and 84 to 168 s at 10,000. More time then changes nothing.
+- **More tours:** with `--pop 1000`, 3,000 cities end within 0.001% of the best tour on all nine instances, after 33 to 128 s.
+- **Memory:** 148 MB at 10,000 cities with 245 tours.
+
+**Against LKH,** one run each with 600 s allowed, excess over the optimum or best known tour:
+
+| Instance | Plain, 600 s | EAX | LKH, 600 s |
+|---|---|---|---|
+| pcb3038 | 0.000 | 0.000 (17 s) | 0.000 |
+| fnl4461 | 0.013 | 0.008 (31 s) | 0.000 |
+| xmc10150 | 0.085 | 0.021 (70 s) | 0.007 |
+
+LKH stays slightly ahead on two of the three. EAX stops much earlier, but LKH's 60 s runs in [results.md](../../tsp-solver/bench/results.md) were already at 0.00, 0.00 and 0.05%. So on these three, the two are close at about one minute.
+
+**Not covered:** the original paper (its box stays open), several seeds per instance, more than 10,000 cities, matrices, paths and several cores.
+
+**For the user:** EAX is never the default, so what is left to decide is whether it goes into the library and how it is switched on. I recommend yes, as a switch on `solve`, for symmetric round trips on one core. Everything else would raise an error at first, instead of silently using the plain search.
