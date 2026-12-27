@@ -6,6 +6,7 @@ mod asymmetric;
 mod candidates;
 mod cases;
 mod city_prices;
+mod crossover;
 mod exact_solve;
 mod greedy_edge_matching;
 mod hilbert_curve;

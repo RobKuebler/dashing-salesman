@@ -8,6 +8,7 @@ use std::time::Duration;
 use crate::candidates::Candidates;
 use crate::city_prices::city_prices;
 use crate::costs::{Costs, Priced};
+use crate::crossover::{combine_tours, pays_off};
 use crate::error::Error;
 use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::instance::EndpointMode;
@@ -59,7 +60,8 @@ const KICKS_PER_MILLISECOND: f64 = 20.0;
 /// Finds a very good tour or path for a symmetric instance. Paths need at least 6 cities,
 /// because a kick would not find four places to cut in shorter ones.
 ///
-/// Several `threads` only work with coordinates and at least 10 cities per thread, or 20 for paths.
+/// Several `threads` only work with coordinates and at least 10 cities per thread, or 20 for paths. Where
+/// [combining tours](combine_tours) is the better choice, only one is used.
 pub(crate) fn find_order<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,
@@ -122,6 +124,9 @@ fn find_tour<C: Costs>(
     }
     let start = start(&edges, watch)?;
     let (search, cooling) = Search::improved(priced, &candidates, start, watch)?;
+    if pays_off(priced, watch.limit) {
+        return combine_tours(priced, &candidates, search.order(), watch, random);
+    }
     if threads == 1 {
         return search.finish(cooling, watch, random);
     }
@@ -844,9 +849,7 @@ fn reconnect(positions: &[u32], random: &mut Random) -> Exchange {
     let joined = &mut joined[..2 * positions.len()];
     // At least one in three tries succeeds, whatever the number of edges.
     loop {
-        for i in 1..ends.len() {
-            ends.swap(i, random.below(i + 1));
-        }
+        random.shuffle(ends);
         for pair in ends.chunks_exact(2) {
             joined[usize::from(pair[0])] = pair[1];
             joined[usize::from(pair[1])] = pair[0];

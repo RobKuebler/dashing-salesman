@@ -65,6 +65,10 @@ _Avoid_: Initializer, tour builder
 **Improvement heuristic**:
 A method that takes an existing tour and makes it cheaper through small changes.
 
+**Crossover**:
+Combining two tours into a new one that has nearly only edges that one of them has. With enough time, the heuristic solve does this with a whole population of tours.
+_Avoid_: Merge, recombination
+
 **Initial city**:
 The city a constructive heuristic begins building from. In a path it may end up anywhere, unlike a fixed start.
 _Avoid_: Starting city, start

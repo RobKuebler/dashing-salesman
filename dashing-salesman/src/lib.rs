@@ -26,6 +26,7 @@ mod candidates;
 mod cheapest_arcs;
 mod city_prices;
 mod costs;
+mod crossover;
 mod dynamic_programming;
 mod error;
 mod exact_solve;

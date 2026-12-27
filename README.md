@@ -30,6 +30,8 @@ print(trip.order)  # city numbers from 0; the first one is not repeated at the e
 
 With up to 14 cities, `solve` returns at once. Otherwise it uses the whole time budget. If the budget is too short to build any tour, it takes longer.
 
+For round trips given as coordinates, `solve` builds many different tours and combines them if there are at least 3 ms per city, for example 3 s for 1,000 cities. That usually comes much closer to the optimum than improving a single tour.
+
 ## Coordinates or a matrix
 
 Use **coordinates** if the cost is the straight-line distance in the plane. They need little memory and are the only input for which `solve` uses several cores. `metric` is `"euclidean"` (the default), `"rounded"` (to the nearest whole number, `EUC_2D` in TSPLIB) or `"rounded_up"` (`CEIL_2D`).
@@ -178,7 +180,7 @@ An empty cell was not measured. `initial_city="all"` builds once per city, so it
 
 ## Cores
 
-For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says.
+For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Round trips with a time budget of at least 3 ms per city are the exception: there it combines many tours, on one core. Matrices, smaller instances and all other methods run on one core, whatever `threads` says.
 
 More cores help modestly, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
 

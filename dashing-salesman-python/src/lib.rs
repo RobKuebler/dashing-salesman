@@ -300,7 +300,9 @@ mod python {
         ///
         /// threads is the number of threads to use, by default one per physical core. Only
         /// instances given as coordinates with at least 10,000 cities use more than one, and at
-        /// most one per 1,000 cities. Everything else runs on one, whatever threads says.
+        /// most one per 1,000 cities. Everything else runs on one, whatever threads says. So do round
+        /// trips given as coordinates with at least 3 ms of time per city, because there solve
+        /// combines many tours instead of improving a single one.
         ///
         /// The same seed need not give the same result twice, because the search depends on the
         /// clock. seed is a whole number from 0.
