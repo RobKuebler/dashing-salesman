@@ -67,13 +67,36 @@ This is just supply and demand. Each city has two places to offer. If there are 
 
 Do not be surprised that **it gets worse first**: the share of cities with two edges drops from 61% to 22% in the first three rounds. In the beginning, the prices move in large steps, and they overshoot. A city that was too popular is suddenly so expensive that nobody wants to go there, and its neighbours get overrun instead. But the steps get smaller in each round, so the prices settle, and the tree gets better and better.
 
-`solve` does not simply take the last prices, but those with the best **score** in any round. The score is the cost of the tree, minus the fees that every tour pays anyway. Why is a high score good? Because of a tug of war: a tour is one edge away from being a tree, and we always take the *cheapest* tree. So the score stays below the length of the best tour, whatever the prices are. (The box below says when exactly this holds.) The closer it gets to that length, the less the tree gains by not being a tour. The share of cities with two edges is easier to see in a picture, but it is only a rough sign of the same thing. In this example, round 99 has the best score, and 90% of the cities have two edges there, although it is 91% in round 100:
+### Which prices are the best?
+
+There are up to 100 rounds, and each one has its own prices. Which ones should we keep? We could count the cities with two edges, but there is a better measure. For each round, `solve` computes a **score**:
+
+> score = cost of the cheapest tree with prices − twice the sum of all prices.
+
+The second part is exactly what every tour pays in fees. So the score is comparable to the real length of a tour. Let us compare it with the best tour, step by step:
+
+1. Take the best tour, **with prices**. If you remove an edge from it, you get a spanning tree, and this tree costs less than the tour.
+2. Our tree is the *cheapest* one with these prices. So it costs at most as much as the tree from step 1, and hence less than the tour with prices.
+3. Now subtract twice the sum of all prices on both sides. Our tree becomes the score, and the tour gets its real length back. So the score is **below the length of the best tour**.
+
+Here is the score in each round of the animation, together with the length of the best tour through the same 120 cities:
+
+```{image} ../_static/score.svg
+:alt: The score starts at 731, drops to 468, and then rises to 803. The best tour has length 816, and the score always stays below it
+:width: 620px
+```
+
+The best tour is like a ceiling that the score cannot break through. If the score is far below it, the tree saves a lot by *not* being a tour, with all its junctions and dead ends. If the score comes close to the ceiling, there is not much left to save, so the tree must be nearly as good as a tour. This is why `solve` keeps the prices with the **highest score**.
+
+In this example, this is round 99, and 90% of the cities have two edges there:
 
 ```{image} ../_static/trees.svg
 :alt: The spanning tree without prices has many dead ends and junctions. With prices, few of them are left
 ```
 
-Can we get all of them? Not quite, because every tree has at least two dead ends. The best we can hope for is a path through all cities, where only the two ends have a single edge. Then we would nearly have solved the problem. For most instances, however, there are no prices that get us there. But 90% is already a great hint.
+**Note:** Step 1 is only true if the removed edge costs more than zero, and with discounts, some edges may not. But we can choose which edge to remove, so we take the most expensive one. It can only cost less than zero if *all* edges of the tour do. This cannot happen as long as the discounts do not outweigh the fees in total, because then the whole tour costs at least its real length. Also, `solve` only looks at a part of all edges to save time. So in rare cases, its score could end up a bit above the ceiling. This does no harm, because `solve` only needs good prices and no proof. If you want a proof, there is a [better way](lower-bound.md).
+
+Can we get all of the cities to have two edges? Not quite, because every tree has at least two dead ends. The best we can hope for is a path through all cities, where only the two ends have a single edge. Then we would nearly have solved the problem. For most instances, however, there are no prices that get us there. But 90% is already a great hint.
 
 ### What do the prices look like?
 
@@ -86,7 +109,7 @@ Here are these best prices on the map. The larger the dot, the further the price
 
 **Lonely cities tend to be cheap, and cities in a crowd tend to be expensive.** This makes sense intuitively: nobody wants to go to a lonely city twice, so it has to offer a discount. A city in the middle of a crowd is convenient for everybody, so it can charge more. It is only a tendency, though, and you will find exceptions in the picture.
 
-You can also phrase it like this: a price says how much of the cost of an edge is just due to *where the city is*. An edge of length 10 to a lonely city is not a bad edge, because all edges there are long. The discount corrects for this, and what is left tells us **how good the edge really is.**
+You can also phrase it like this: a price **makes up for the location** of a city. An edge of length 10 to a lonely city is not a bad edge, because all edges there are long. With a discount of 7, it costs 3. In a crowd, an edge of length 4 may be rather long, and with a fee of 1, it costs 5. So the prices turn the order around, and what is left tells us **how good the edge really is**, no matter where its cities are.
 
 ### What do we use them for?
 

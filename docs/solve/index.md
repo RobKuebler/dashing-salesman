@@ -38,6 +38,8 @@ So kicks are not just the icing on the cake. This is how far the tours were abov
 
 *Uniform* means that the cities are spread evenly at random, and *clustered* that they form groups.
 
+**Note:** Use this table to compare its rows, not to judge how good `solve` is. We made up these instances ourselves and compared with the best tour of our own runs of up to one minute. These are not perfect either, so the numbers look a bit too good. On two public instances of the same kinds, compared with the shortest known tours, [it is 0.22% and 0.53%](../performance.md). Those are the numbers to trust.
+
 ## The steps
 
 Now in more detail. This is everything that happens, including the preparation:
@@ -59,7 +61,7 @@ Steps 4 to 6 are the ones that build and improve the tour. In principle, they wo
 - **Step 2 (prices) makes the shortlist good.** What is not on the list is hardly ever tried, so a bad list hurts. The simplest list would be the 8 nearest cities, but being near is not the same as being useful in a tour. The prices give us a better idea of which edges belong in a good tour.
 - **Step 1 (renumbering) makes everything faster.** It changes nothing about the result of a step, only where the cities are stored in memory. The processor then has to wait less for its data.
 
-In short: 1 is for speed, 2 is mainly there for 3, and 3 is there for 4, 5 and 6. How much is it worth? Without prices, tours got [about 0.1% longer](#what-is-each-trick-worth), and in the prototype, renumbering gave about 40% more kicks. We have not measured the search without any shortlist.
+In short: 1 is for speed, 2 is mainly there for 3, and 3 is there for 4, 5 and 6. How much is it worth? Without prices, tours got [about 0.1% longer](#what-is-each-trick-worth), and in an early test version (the *prototype*), renumbering gave about 40% more kicks. We have not measured the search without any shortlist.
 
 ### How long does it take?
 
@@ -79,12 +81,12 @@ Here is the family tree:
 
 | Part | Where it comes from | What is different here |
 |---|---|---|
-| Prices from spanning trees | [Held and Karp, 1970](https://doi.org/10.1287/opre.18.6.1138), used in LKH | plain spanning trees on a graph with few edges |
+| Prices from spanning trees | [Held and Karp, 1970](https://doi.org/10.1287/opre.18.6.1138), used in LKH | ordinary spanning trees, built from only a few edges per city |
 | Candidates close to the tree | LKH, called *alpha* there | only 5 of them, and 3 chosen by direction |
 | Chained edge exchanges | [Lin and Kernighan, 1973](https://doi.org/10.1287/opre.21.2.498) | stops at 4 edges; LKH chains moves of 5 |
 | The double bridge kick | Martin, Otto and Felten, 1991 | |
 | Kicks that stay local | [Applegate, Cook and Rohe, 2003](https://doi.org/10.1287/ijoc.15.1.82.15157), in the solver linkern | |
-| Accepting worse tours | simulated annealing | the time budget sets the starting temperature |
+| [Accepting worse tours](kicks.md#keep-or-undo) | simulated annealing | the time budget decides how generous we are at the start |
 | Kicks on long edges only | found while building this solver | [route kicks](kicks.md#route-kicks) |
 
 ## What is each trick worth?

@@ -591,25 +591,33 @@ def cooling():
 
 
 def route():
-    """The first route kick that helps where 60 local kicks did not find a better route. Most seeds have
-    none, because so few cities are easy."""
-    xy = clustered(2)
-    search, _, _ = model.prepared(xy, 1)
-    finish(search)
-    for _ in annealed(search, 60, 0.0):
-        pass
-    limit = 5 * search.length() / len(xy)
-    while True:
-        before = (list(search.order), search.length())
-        frames = [(search.edges(), search.length())]
-        assert search.route_kick(limit)
-        out, new = search.last
-        frames.append((search.edges(), search.length()))
+    """The first route kick that helps where 60 local kicks did not find a better route, and that puts in
+    only new edges. Most seeds have none, because so few cities are easy."""
+    same = lambda edges: set(map(frozenset, edges))
+    for seed in range(2, 1000):
+        xy = clustered(seed)
+        search, _, _ = model.prepared(xy, 1)
         finish(search)
-        frames.append((search.edges(), search.length()))
-        if search.length() < before[1] - 1e-6:
+        for _ in annealed(search, 60, 0.0):
+            pass
+        limit = 5 * search.length() / len(xy)
+        base = (list(search.order), search.length())
+        for _ in range(30):
+            search.set(base[0])
+            search.queue = []
+            frames = [(search.edges(), search.length())]
+            if not search.route_kick(limit):
+                break
+            out, new = search.last
+            frames.append((search.edges(), search.length()))
+            finish(search)
+            frames.append((search.edges(), search.length()))
+            if search.length() < base[1] - 1e-6 and not same(out) & same(new):
+                break
+        else:
+            continue
+        if len(frames) == 3:
             break
-        search.accept(before, 0)
     figure, axes = plt.subplots(1, 3, figsize=(12.5, 4.7))
     for ax, (edges, length), title in zip(axes, frames, ["After 60 local kicks", "Kicked: long edges reconnected", "Repaired"]):
         map_axes(ax, xy)
@@ -620,6 +628,8 @@ def route():
         lines(ax, xy, [e for e in edges if frozenset(e) in special], ORANGE, 2.4, linestyles=(0, (2, 1.5)) if ax is axes[0] else "-")
         dots(ax, xy, 5)
         ax.set_title(f"{title}\nlength {length:.0f}")
+    marks = [plt.Line2D([], [], color=color, lw=2, ls=style) for color, style in [(BLUE, "-"), (MUTED, "-"), (ORANGE, (0, (2, 1.5))), (ORANGE, "-")]]
+    figure.legend(marks, ["counts as long", "too short to count", "removed by the kick", "put in by the kick"], loc="lower center", ncol=4, frameon=False)
     save(figure, "route-kick")
 
 
@@ -693,7 +703,354 @@ def one_way():
     save(figure, "one-way")
 
 
-PICTURES = [pipeline, bounds, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, pieces, hilbert, one_way]
+HUB = np.array([(0, 0), (1.6, 2.4), (4.4, 0.2), (2.4, 1)])  # the four cities of `price_example`: A, B, C and H
+
+
+def name_hub_cities(ax):
+    for city, (dx, dy) in enumerate([(-0.25, 0), (-0.25, 0.1), (0.25, 0), (0.12, 0.27)]):
+        ax.text(*(HUB[city] + (dx, dy)), "ABCH"[city], ha="center", va="center", fontweight="bold", zorder=5)
+
+
+def write_length(ax, xy, edge, text, at=0.5):
+    ax.text(*(xy[edge[0]] + at * (xy[edge[1]] - xy[edge[0]])), text, ha="center", va="center", bbox=dict(color="white", pad=1.5), zorder=4)
+
+
+def tour_apart():
+    d = np.round(model.distances(HUB), 1)
+    path, longest = [(0, 1), (1, 3), (3, 2)], (0, 2)
+    tree = sum(d[edge] for edge in path)
+    figure, axes = plt.subplots(1, 3, figsize=(12.5, 3.4))
+    panels = [(f"A tour, length {tree + d[longest]:.1f}", True, True), (f"= a spanning tree, {tree:.1f}", True, False), (f"+ its longest edge, {d[longest]:.1f}", False, True)]
+    for ax, (title, with_path, with_longest) in zip(axes, panels):
+        map_axes(ax, HUB, 0.12)
+        shown = [(edge, BLUE) for edge in path if with_path] + [(longest, ORANGE)] * with_longest
+        for edge, color in shown:
+            lines(ax, HUB, [edge], color, 2.8)
+            write_length(ax, HUB, edge, f"{d[edge]:.1f}")
+        dots(ax, HUB, 40)
+        name_hub_cities(ax)
+        ax.set_title(title)
+    save(figure, "tour-apart")
+
+
+def two_edges():
+    """All ways in which a tour can visit C."""
+    d = np.round(model.distances(HUB), 1)
+    figure, axes = plt.subplots(1, 3, figsize=(12.5, 3.4))
+    for ax, used in zip(axes, [(3, 1), (3, 0), (1, 0)]):
+        map_axes(ax, HUB, 0.12)
+        longer = max(used, key=lambda city: d[2, city])
+        for city in (0, 1, 3):
+            color = ORANGE if city == longer else BLUE if city in used else FAINT
+            lines(ax, HUB, [(2, city)], color, 2.8 if city in used else 1.2)
+            write_length(ax, HUB, (2, city), f"{d[2, city]:.1f}", 0.7 if city == 1 else 0.5)
+        dots(ax, HUB, 40)
+        name_hub_cities(ax)
+        ax.set_title(f"C–{'ABCH'[used[0]]} and C–{'ABCH'[used[1]]}: the longer one has {d[2, longer]:.1f}")
+    save(figure, "two-edges")
+
+
+def two_worlds():
+    """The three tours of the example without prices, and with a price of 1 for H."""
+    real, bound, prices = np.array([11.1, 11.3, 12.2]), 10.3, 2
+    figure, ax = plt.subplots(figsize=(10, 3.5))
+    ax.set(xlim=(8.0, 14.7), ylim=(-0.75, 2.1))
+    ax.axis("off")
+    for y, shift, name in [(1.3, prices, "priced world"), (0, 0, "real world")]:
+        ax.plot([9.7, 14.5], [y, y], color=FAINT, lw=1.5, zorder=1)
+        ax.text(9.55, y, name, ha="right", va="center", fontweight="bold")
+        ax.scatter(real + shift, 0 * real + y, s=70, color=BLUE, zorder=3)
+        ax.plot([bound + shift] * 2, [y - 0.2, y + 0.2], color=ORANGE, lw=3.4, zorder=3)
+        side = 1 if shift else -1
+        ax.text(bound + shift + 0.1, y + 0.4 * side, f"bound {bound + shift:.1f}", ha="right", va="center")
+        for x, dx, align in zip(real, (-0.05, 0.05, 0), ("right", "left", "center")):
+            ax.text(x + shift + dx, y + 0.4 * side, f"{x + shift:.1f}", ha=align, va="center")
+    for x in [bound, *real]:
+        ax.annotate("", (x, 0.12), (x + prices, 1.18), arrowprops=dict(arrowstyle="-|>", color=MUTED, lw=1, shrinkA=4, shrinkB=4))
+    ax.text(9.75, 0.68, "everything moves\nby exactly 2", ha="left", va="center", color=MUTED)
+    marks = [plt.Line2D([], [], color=BLUE, marker="o", ls="", ms=8), plt.Line2D([], [], color=ORANGE, lw=3.4)]
+    figure.legend(marks, ["the three tours", "lower bound"], loc="lower center", ncol=2, frameon=False)
+    save(figure, "two-worlds")
+
+
+def paths():
+    """The three kinds of paths, and the round trips that `solve` looks for instead."""
+    from itertools import permutations
+
+    xy = np.array([(0, 1.2), (1, 2.3), (1.4, 0.2), (2.3, 1.3), (3.2, 2.5), (3.7, 0.4), (4.6, 1.7)])
+    d, start, end = model.distances(xy), 0, 4
+    length = lambda order: sum(d[a, b] for a, b in zip(order, order[1:]))
+    orders = list(permutations(range(len(xy))))
+    fixed = min((o for o in orders if o[0] == start and o[-1] == end), key=length)
+    free = min(orders, key=length)
+    half = min((o for o in orders if o[0] == start), key=length)
+    dummy = np.array([3.6, 3.9])
+    figure, axes = plt.subplots(1, 3, figsize=(12.5, 4.2))
+    panels = [("Both ends fixed: a rope", fixed, None), ("Both ends free: a dummy city", free, False), ("Only the start fixed: both", half, True)]
+    for ax, (title, order, rope) in zip(axes, panels):
+        map_axes(ax, np.vstack([xy, dummy]), 0.08)
+        lines(ax, xy, zip(order, order[1:]), BLUE, 2.4)
+        dots(ax, xy, 40)
+        first, last = xy[order[0]], xy[order[-1]]
+        if rope is None:
+            ax.plot(*np.array([first, last]).T, color=ORANGE, lw=3)
+        else:
+            ax.plot(*np.array([dummy, first]).T, color=ORANGE if rope else MUTED, lw=3 if rope else 1.6, ls="-" if rope else (0, (2, 2)))
+            ax.plot(*np.array([dummy, last]).T, color=MUTED, lw=1.6, ls=(0, (2, 2)))
+            ax.scatter(*dummy, s=110, facecolor="white", edgecolor=INK, linewidths=1.6, zorder=4)
+        if rope is not False:
+            ax.text(first[0] + 0.12, first[1] - 0.25, "start")
+        if rope is None:
+            ax.text(last[0] + 0.1, last[1] + 0.12, "end")
+        ax.set_title(title)
+    marks = [
+        plt.Line2D([], [], color=BLUE, lw=2.4), plt.Line2D([], [], color=ORANGE, lw=3), plt.Line2D([], [], color=MUTED, lw=1.6, ls=(0, (2, 2))),
+        plt.Line2D([], [], marker="o", ls="", ms=9, mfc="white", mec=INK),
+    ]  # fmt: skip
+    figure.legend(marks, ["the path", "rope: never cut", "costs nothing", "dummy city"], loc="lower center", ncol=4, frameon=False)
+    save(figure, "paths")
+
+
+def spread_out():
+    """How a city chooses candidates without knowing directions. Shaded: closer to a chosen city than to this one."""
+    here = np.array([0.0, 0.0])
+    others = np.array([(0.8, 0.25), (1.15, 0.6), (1.3, 0.05), (1.6, 0.45), (1.75, -0.2), (-0.6, 1.3), (-0.95, 1.6), (-0.2, 1.75), (-1.1, -1.2), (-1.7, -0.9), (0.5, -1.75)])
+    low, high = np.array([-2.2, -2.2]), np.array([2.3, 2.2])
+    xs, ys = np.meshgrid(np.linspace(low[0], high[0], 400), np.linspace(low[1], high[1], 400))
+    left, chosen, stages = list(range(len(others))), [], []
+    while left:
+        chosen.append(min(left, key=lambda city: np.hypot(*others[city])))
+        left = [city for city in left if city != chosen[-1] and np.hypot(*(others[city] - others[chosen[-1]])) >= np.hypot(*others[city])]
+        stages.append((list(chosen), list(left)))
+    figure, axes = plt.subplots(1, 3, figsize=(12.5, 4.6))
+    for ax, (chosen, left), title in zip(axes, [stages[0], stages[1], stages[-1]], ["Take the nearest city", "Take the nearest of the rest", f"In the end: {len(stages)} cities all around"]):
+        map_axes(ax, np.array([low, high]), 0)
+        for city in chosen:
+            closer = np.hypot(xs - others[city][0], ys - others[city][1]) < np.hypot(xs, ys)
+            ax.contourf(xs, ys, closer, levels=[0.5, 1.5], colors=[BLUE], alpha=0.12)
+            ax.plot(*np.array([here, others[city]]).T, color=BLUE, lw=2.4)
+        gone = [city for city in range(len(others)) if city not in chosen and city not in left]
+        dots(ax, others[gone], 34, "#a8a8a8") if gone else None
+        dots(ax, others[left], 34) if left else None
+        dots(ax, others[chosen], 60, BLUE)
+        ax.scatter(*here, s=150, color=INK, zorder=4)
+        ax.set_title(title)
+    marks = [plt.Line2D([], [], marker="o", ls="", color=color, ms=size) for color, size in [(INK, 11), (BLUE, 8), ("#a8a8a8", 6), (INK, 6)]]
+    figure.legend(marks, ["our city", "chosen", "ignored: closer to a chosen city", "still to look at"], loc="lower center", ncol=4, frameon=False)
+    save(figure, "spread-out")
+
+
+def assignment():
+    """The cheapest assignment, and the cheapest tree without prices, for the same one-way costs."""
+    from itertools import permutations
+
+    xy = np.array([(0, 2), (0.9, 2.5), (0.7, 1.3), (3.2, 2.4), (4.2, 2.1), (1.9, 0.2), (3, 0.5), (3.9, 0.1)])
+    n = len(xy)
+    # The first costs for which not all circles go back and forth between two cities.
+    for seed in range(100):
+        d = model.distances(xy) * np.random.default_rng(seed).uniform(1, 2, (n, n))
+        best = min((o for o in permutations(range(n)) if all(a != b for a, b in enumerate(o))), key=lambda o: sum(d[a, b] for a, b in enumerate(o)))
+        back = sum(best[best[city]] == city for city in range(n))
+        if back == 2:
+            break
+    part, tree = list(range(n)), []
+    for _, a, b in sorted((d[a, b], a, b) for a in range(n) for b in range(n) if a != b):
+        if part[a] != part[b]:
+            tree.append((a, b))
+            part = [part[a] if p == part[b] else p for p in part]
+    figure, axes = plt.subplots(1, 2, figsize=(10, 3.9))
+    for ax, arcs, color, title in [(axes[0], list(enumerate(best)), BLUE, "Cheapest assignment: several circles"), (axes[1], tree, ORANGE, "Cheapest tree: connected, but no circle")]:
+        map_axes(ax, xy, 0.1)
+        for a, b in arcs:
+            bend = 0.25 if (b, a) in arcs else 0
+            ax.annotate("", xy[b], xy[a], arrowprops=dict(arrowstyle="-|>", color=color, lw=2.2, shrinkA=7, shrinkB=7, mutation_scale=15, connectionstyle=f"arc3,rad={bend}"))
+        dots(ax, xy, 60)
+        ax.set_title(title)
+    save(figure, "assignment")
+
+
+def running_sums():
+    """What turning a stretch around costs, as the difference of two running sums."""
+    there, back = [4, 3, 5, 2, 6], [5, 4, 4, 6, 3]
+    sums = np.cumsum([0, *np.subtract(back, there)])
+    figure, ax = plt.subplots(figsize=(10, 3.6))
+    ax.set(xlim=(-1.9, 5.4), ylim=(-2.0, 1.35))
+    ax.axis("off")
+    ax.fill_between([0.85, 4.15], -1.85, 1.2, color=BLUE, alpha=0.1, lw=0)
+    for arc, (one, two) in enumerate(zip(there, back)):
+        for a, b, cost, y, color in [(arc, arc + 1, one, 0.62, BLUE), (arc + 1, arc, two, -0.62, ORANGE)]:
+            ax.annotate("", (b, 0), (a, 0), arrowprops=dict(arrowstyle="-|>", color=color, lw=2, shrinkA=8, shrinkB=8, mutation_scale=13, connectionstyle="arc3,rad=-0.35"))
+            ax.text(arc + 0.5, y, cost, ha="center", va="center", fontweight="bold")
+        ax.text(arc + 0.5, -1.12, f"{two - one:+d}".replace("-", "−"), ha="center", va="center")
+    ax.scatter(np.arange(6), np.zeros(6), s=70, color=INK, zorder=3)
+    for city, total in enumerate(sums):
+        ends = city in (1, 4)
+        ax.text(city, -1.62, total, ha="center", va="center", fontweight="bold" if ends else None, bbox=dict(boxstyle="circle,pad=0.3", fc="white", ec=INK) if ends else None)
+    for y, text in [(0.62, "there"), (-0.62, "back"), (-1.12, "back − there"), (-1.62, "running sum")]:
+        ax.text(-0.45, y, text, ha="right", va="center", color=MUTED)
+    save(figure, "running-sums")
+
+
+def score():
+    """The score of each price round for the cities of `prices`, and the length of their best tour."""
+    import dashing_salesman as ds
+
+    xy = uniform(120, 4)
+    scores = [tree.value for _, tree in model.price_rounds(model.distances(xy))]
+    best = ds.Instance.from_coordinates(xy).solve_exact(time_budget=60)
+    assert best.proven_optimal
+    top = int(np.argmax(scores))
+    figure, ax = plt.subplots(figsize=(8.5, 3.8))
+    ax.axhline(best.cost, color=ORANGE, lw=2)
+    ax.plot(scores, color=BLUE, lw=2)
+    ax.plot(top, scores[top], "o", color=BLUE, ms=8)
+    ax.text(0, best.cost + 6, f"length of the best tour: {best.cost:.0f}")
+    ax.text(top, scores[top] - 22, f"best score: {scores[top]:.0f}, in round {top}", ha="right")
+    ax.text(0.8, scores[0] + 10, f"no prices: {scores[0]:.0f}")
+    ax.text(6, min(scores) + 2, "the first steps are too large", color=MUTED)
+    ax.set(xlabel="round", ylabel="score", xlim=(-1, 102), ylim=(min(scores) - 15, best.cost + 32))
+    save(figure, "score")
+
+
+def circles():
+    """Exchanging arcs without turning anything around: one circle, two circles, one circle."""
+    angles = np.radians(90 - 40 * np.arange(9))
+    xy = np.c_[np.cos(angles), np.sin(angles)]
+    first = [(i, (i + 1) % 9) for i in range(9)]
+    second = [arc for arc in first if arc not in [(2, 3), (5, 6)]] + [(2, 6), (5, 3)]
+    third = [arc for arc in second if arc not in [(5, 3), (7, 8)]] + [(5, 8), (7, 3)]
+    figure, axes = plt.subplots(1, 3, figsize=(12.5, 4.5))
+    panels = [("A tour: 1 circle", first, [], [(2, 3), (5, 6)]), ("After 2 arcs: 2 circles", second, [(2, 6), (5, 3)], [(5, 3), (7, 8)]), ("After 3 arcs: 1 circle again", third, [(2, 6), (5, 8), (7, 3)], [])]
+    for ax, (title, arcs, new, cut) in zip(axes, panels):
+        map_axes(ax, xy, 0.13)
+        for a, b in arcs:
+            color = ORANGE if (a, b) in cut else BLUE if (a, b) in new else MUTED
+            style = (0, (2, 1.5)) if (a, b) in cut else "-"
+            ax.annotate("", xy[b], xy[a], arrowprops=dict(arrowstyle="-", color=color, lw=2.4, ls=style, shrinkA=7, shrinkB=9))
+            ax.annotate("", xy[b], xy[a] + 0.75 * (xy[b] - xy[a]), arrowprops=dict(arrowstyle="-|>", color=color, lw=2.4, shrinkA=0, shrinkB=6, mutation_scale=15))
+        dots(ax, xy, 50)
+        for city in range(9):
+            ax.text(*(1.15 * xy[city]), "ABCDEFGHI"[city], ha="center", va="center", fontweight="bold")
+        ax.set_title(title)
+    marks = [plt.Line2D([], [], color=color, lw=2.4, ls=style) for color, style in [(ORANGE, (0, (2, 1.5))), (BLUE, "-"), (MUTED, "-")]]
+    figure.legend(marks, ["cut next", "new", "unchanged"], loc="lower center", ncol=3, frameon=False)
+    save(figure, "circles")
+
+
+def account():
+    """The bank account of a closed chain, two times around. From its lowest point on, it never goes into debt."""
+    changes = [1, -3, 5]
+    total = np.cumsum([0, *changes, *changes])
+    low = int(np.argmin(total))
+    minus = lambda text: text.replace("-", "−")
+    figure, axes = plt.subplots(1, 2, figsize=(12.5, 4.2))
+    for ax, begin, title in zip(axes, [0, low], ["Start anywhere: we go into debt", "Start at the lowest point: no debts"]):
+        balance = total - total[begin]
+        ax.axhline(0, color=ORANGE, lw=1.5, ls=(0, (2, 2)), zorder=1)
+        ax.plot(balance, color=FAINT, lw=2.5, zorder=2)
+        ax.plot(range(begin, begin + 4), balance[begin : begin + 4], color=BLUE, lw=3, zorder=2)
+        for step, change in enumerate(2 * changes):
+            ours = begin <= step < begin + 3
+            down = change < 0
+            ax.text(step + (0.55 if down else 0.38), balance[step : step + 2].mean() + (0.8 if down else 0.3), minus(f"{change:+d}"), ha="left" if down else "right", color=INK if ours else MUTED)
+        for step, height in enumerate(balance):
+            ours = begin <= step < begin + 4
+            ax.plot(step, height, "o", ms=21, mfc="white", mec=BLUE if ours else FAINT, mew=2.5, zorder=3)
+            ax.text(step, height, minus(str(height)), ha="center", va="center", color=INK if ours else MUTED, fontweight="bold" if ours else None, zorder=4)
+        ax.text(begin, -1.4, "start", ha="center")
+        ax.set(title=title, xlim=(-0.4, 6.4), ylim=(balance.min() - 1.6, balance.max() + 1))
+        ax.axis("off")
+    marks = [plt.Line2D([], [], color=color, lw=width, ls=style) for color, width, style in [(BLUE, 3, "-"), (FAINT, 2.5, "-"), (ORANGE, 1.5, (0, (2, 2)))]]
+    figure.legend(marks, ["our move", "the same chain, two times around", "an empty account"], loc="lower center", ncol=3, frameon=False)
+    figure.subplots_adjust(bottom=0.12, wspace=0.08)
+    save(figure, "account")
+
+
+def boxes():
+    """How one city rules out many edges at once: no city in a box can be closer than the box itself."""
+    random = np.random.default_rng(3)
+    here, limit = np.array([1.5, 2.0]), 1.3
+    corners = [(0, 0), (4, 0), (8, 0), (0, 2.9), (4, 2.9), (8, 2.9)]
+    figure, ax = plt.subplots(figsize=(10, 5.2))
+    ax.set(xlim=(-0.2, 12.2), ylim=(-0.2, 6), aspect="equal")
+    ax.axis("off")
+    for corner in np.array(corners):
+        xy = corner + (0.2, 0.2) + random.random((14, 2)) * (3.4, 2.3)
+        nearest = np.clip(here, corner, corner + (3.8, 2.7))
+        far = np.hypot(*(nearest - here)) > limit
+        ax.add_patch(plt.Rectangle(corner, 3.8, 2.7, fc="#f1f1f1" if far else "white", ec=MUTED if far else BLUE, lw=1.2 if far else 2.4))
+        dots(ax, xy, 18, "#a8a8a8" if far else INK)
+        if far:
+            ax.plot(*np.array([here, nearest]).T, color=ORANGE, lw=1.8, ls=(0, (2, 2)), zorder=3)
+    ax.add_patch(plt.Circle(here, limit, fc=BLUE, alpha=0.13, lw=0))
+    ax.scatter(*here, s=130, color=INK, zorder=4)
+    marks = [
+        plt.Line2D([], [], marker="o", ls="", ms=10, color=INK), plt.Line2D([], [], marker="o", ls="", ms=13, color=BLUE, alpha=0.2),
+        plt.Line2D([], [], color=ORANGE, lw=1.8, ls=(0, (2, 2))), plt.Line2D([], [], marker="s", ls="", ms=11, mfc="#f1f1f1", mec=MUTED),
+    ]  # fmt: skip
+    figure.legend(marks, ["our city", "short enough", "shortest way to a box", "dismissed box"], loc="lower center", ncol=4, frameon=False)
+    figure.subplots_adjust(bottom=0.1)
+    save(figure, "boxes")
+
+
+def auction():
+    """Prices for entering and leaving, for two cities A and B that both want C as their successor."""
+    costs = np.array([[2, 5], [3, 9]])
+    enter, leave = np.array([4, 0]), np.array([-5, -7])
+    where = {"A": (0, 1), "B": (0, 0), "C": (2, 1), "D": (2, 0)}
+    panels = [
+        ("1. Both want C", costs, [0, 0], {}),
+        ("2. Entering C costs 4 more: A takes D", costs + enter, [1, 0], {"C": "+4"}),
+        ("3. Discounts for leaving", costs + enter + leave[:, None], [1, 0], {"A": "−5", "B": "−7", "C": "+4"}),
+    ]
+    figure, axes = plt.subplots(1, 3, figsize=(12.5, 3.6))
+    for ax, (title, shown, picks, prices) in zip(axes, panels):
+        ax.set(xlim=(-0.65, 2.65), ylim=(-0.35, 1.45))
+        ax.axis("off")
+        for one in (0, 1):
+            for two in (0, 1):
+                a, b = np.array(where["AB"[one]], float), np.array(where["CD"[two]], float)
+                chosen = picks[one] == two
+                ax.annotate("", b, a, arrowprops=dict(arrowstyle="-|>", color=BLUE if chosen else FAINT, lw=3 if chosen else 1.6, shrinkA=13, shrinkB=13, mutation_scale=16), zorder=2 if chosen else 1)
+                ax.text(*(a + 0.3 * (b - a)), shown[one, two], ha="center", va="center", fontweight="bold" if chosen else None, bbox=dict(color="white", pad=1.5), zorder=3)
+        for name, (x, y) in where.items():
+            ax.plot(x, y, "o", ms=23, mfc="white", mec=INK, mew=1.6, zorder=4)
+            ax.text(x, y, name, ha="center", va="center", fontweight="bold", zorder=5)
+            if name in prices:
+                ax.text(x + (0.24 if x else -0.24), y, prices[name], ha="left" if x else "right", va="center", bbox=dict(boxstyle="round,pad=0.25", fc="#fde3d6", ec=ORANGE), zorder=5)
+        ax.set_title(title)
+    marks = [plt.Line2D([], [], color=BLUE, lw=3), plt.Line2D([], [], color=FAINT, lw=1.6), plt.Line2D([], [], marker="s", ls="", ms=11, mfc="#fde3d6", mec=ORANGE)]
+    figure.legend(marks, ["the cheapest choice of A and of B", "other arcs", "price"], loc="lower center", ncol=3, frameon=False)
+    figure.subplots_adjust(bottom=0.14)
+    save(figure, "auction")
+
+
+def stretches():
+    """Whether new edges give one tour: jump from stretch to stretch and count."""
+    figure, axes = plt.subplots(1, 2, figsize=(12.5, 3.5))
+    parts, colors = [(0, 3), (4, 7), (8, 11)], [BLUE, AQUA, VIOLET]
+    panels = [("One tour: we visit all 3 parts", [(3, 8), (11, 4), (7, 0)]), ("Circles: we are back after 1 part", [(3, 0), (7, 11), (8, 4)])]
+    for ax, (title, new) in zip(axes, panels):
+        ax.set(xlim=(-0.6, 11.6), ylim=(-1.5, 3.3))
+        ax.axis("off")
+        for (begin, end), color in zip(parts, colors):
+            ax.plot([begin, end], [0, 0], color=color, lw=5, zorder=1)
+            ax.plot(range(begin, end + 1), [0] * 4, "o", color=color, ms=7)
+            ax.plot([begin, end], [0, 0], "o", ms=13, mfc="white", mec=color, mew=2.5, zorder=3)
+        for city in range(12):
+            loose = city % 4 in (0, 3)
+            ax.text(city, -0.75, city, ha="center", va="center", fontweight="bold" if loose else None, color=INK if loose else "#a8a8a8")
+        for a, b in new:
+            x = np.linspace(0, np.pi, 60)
+            height = 0.32 * abs(a - b)
+            ax.plot((a + b) / 2 - (b - a) / 2 * np.cos(x), 0.3 + height * np.sin(x), color=ORANGE, lw=2.4)
+        ax.set_title(title)
+    marks = [plt.Line2D([], [], color=BLUE, lw=5), plt.Line2D([], [], marker="o", ls="", ms=11, mfc="white", mec=INK, mew=2), plt.Line2D([], [], color=ORANGE, lw=2.4)]
+    figure.legend(marks, ["part that stays together", "loose end", "new edge"], loc="lower center", ncol=3, frameon=False)
+    save(figure, "stretches")
+
+
+PICTURES = [pipeline, bounds, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, pieces, hilbert, one_way, tour_apart, two_edges, two_worlds, paths, spread_out, assignment, running_sums, score, circles, account, boxes, auction, stretches]
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)

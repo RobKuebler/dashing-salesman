@@ -33,6 +33,10 @@ Take any tour and remove its **longest edge**. What is left is a path through al
 
 > length of the tour = a spanning tree + the longest edge of the tour.
 
+```{image} ../_static/tour-apart.svg
+:alt: The best tour through A, B, H and C has length 11.1. It consists of a spanning tree of length 6.7 and its longest edge, 4.4
+```
+
 We do not know the best tour, so we know neither of the two parts. But we can say how small each of them can be **at least**.
 
 **The tree** is easy: it costs at least as much as the **cheapest** spanning tree, and we can compute that one.
@@ -43,7 +47,13 @@ We do not know the best tour, so we know neither of the two parts. But we can sa
 |---|---|---|---|
 | Length | 2.2 | 3.6 | 4.4 |
 
-A tour has to arrive at C and leave it again, so it uses **two different** edges from this list. It would love to use the short one with 2.2, but it can do that only once. The other edge has length 3.6 or 4.4. So whatever the tour looks like, it contains an edge of length **at least 3.6**, the *second shortest* edge of C. Then its longest edge has at least length 3.6, too.
+A tour has to arrive at C and leave it again, so it uses **two different** edges from this list. It would love to use the short one with 2.2, but it can do that only once. The other edge has length 3.6 or 4.4. There are only three ways to visit C, and the longer edge is orange:
+
+```{image} ../_static/two-edges.svg
+:alt: A tour can use C–H and C–B, where the longer edge has 3.6, or C–H and C–A, or C–B and C–A, where the longer edge has 4.4
+```
+
+So whatever the tour looks like, it contains an edge of length **at least 3.6**, the *second shortest* edge of C. Then its longest edge has at least length 3.6, too.
 
 We can do the same with each city:
 
@@ -76,6 +86,12 @@ In one line:
 > real length of any tour ≥ (cheapest tree + largest second edge, both with prices) − twice the sum of all prices.
 
 **Example:** let H have a price of 1. In the priced world, the cheapest tree costs 8.7, and the largest second edge costs 3.6. So each tour costs at least 12.3 there. But we know that each tour is more expensive by exactly 2 in the priced world. So in the real world, it costs at least 12.3 − 2 = 10.3. This is a better bound than 10.0!
+
+```{image} ../_static/two-worlds.svg
+:alt: Two number lines. In the priced world, the bound is 12.3 and the three tours cost 13.1, 13.3 and 14.2. In the real world, all of them are 2 lower
+```
+
+The picture shows why this is allowed: from the upper line to the lower one, the bound and all tours move by the same amount. If the bound is left of all tours at the top, it is left of all tours at the bottom, too.
 
 Why does this help at all, if we subtract the prices again in the end? Because we subtract what a **tour** pays, and the **tree** pays something else. A tree with three edges at H pays the price of H three times, but we only subtract it twice. So the tree cannot cheat with junctions anymore without paying for it.
 
@@ -111,7 +127,20 @@ The intuition is: good prices leave the pretender no way to be cheaper than a re
 3. Raise the prices of cities with too many edges, lower those of dead ends, and repeat this 100 times. This is the loop that we know from [here](edges.md#how-do-we-find-good-prices).
 4. Take the highest bound.
 
-One detail is important, since we want a proof. With 100,000 cities, there are 5 billion edges, so the trees may only use a small part of them, just like in `solve`. But maybe one of the ignored edges would have made the tree cheaper, and then our bound would be too high! That is why `lower_bound` checks this and corrects the result. `solve` skips this check, since it only needs good prices and no proof.
+One detail is important, since we want a proof. With 100,000 cities, there are 5 billion edges, so the trees may only use a small part of them, just like in `solve`. But maybe one of the ignored edges would have made the tree cheaper, and then our bound would be too high! That is why `lower_bound` **checks all the ignored edges**. If it finds some that make the tree cheaper, it adds them, builds the tree again, and checks again. In the end, no such edge is left. Then the tree is the cheapest one among *all* spanning trees.
+
+The other part of the bound, the second edge, has the same problem: the true second shortest edge of a city could be one of the ignored edges. This is easier to repair, because we only need it for a **single** city. Step 1 works with any city, and we just prefer the one with the largest value to get a high bound. So `lower_bound` picks this city with the few edges it has, and then looks up the true second shortest edge there, among all edges of this city. Now both parts are safe, and we have our proof.
+
+But how can we check 5 billion edges for the tree? By dismissing most of them in bulk! An edge can only make the tree cheaper if it costs less than the most expensive edge of the tree. So for each city, only quite short edges are interesting. Now put the cities into boxes:
+
+```{image} ../_static/boxes.svg
+:alt: A city with a small circle around it. Of six boxes with cities, four are further away than the circle reaches, so all of their cities are dismissed at once
+:width: 620px
+```
+
+If even the shortest way to a box is too long, then so are the ways to all cities in it, and we can forget the whole box without looking inside. (There are prices, too, so for each box we assume the lowest price of any city in it.) Large boxes contain smaller ones, so a few looks per city are often enough. For a matrix there is no map and there are no boxes, so there we really go through all edges, which takes longer.
+
+`solve` skips this check, since it only needs good prices and no proof.
 
 **Note:** For matrices with different costs in both directions, it also uses the [assignment problem](variants.md#asymmetric-matrices). Each tour is an assignment as well, so the cheapest assignment is a lower bound, too.
 

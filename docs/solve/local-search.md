@@ -42,9 +42,19 @@ There is one more trick that makes this fast. Think of a **bank account**: remov
 
 The rule is: **the account must never drop to zero or below.** If the next edge is too expensive, do not take it, and do not go any further in this direction. Since the candidates are sorted by cost, we do not even have to look at the ones after it.
 
-Is this not too strict? Maybe we have to go into debt first in order to win big later? Surprisingly, no! A move is a closed chain, so we may start it at any of its cities. And if the total is positive, there is always a starting point from which the account never goes into debt.
+Is this not too strict? Maybe we have to go into debt first in order to win big later? Surprisingly, no! A move is a closed chain, so we may start it at any of its cities. And if the total is positive, there is always a starting point from which the account never goes into debt: **start right after the lowest point.**
 
-**Example:** let us always combine a removed edge and the new edge after it into one number. The changes +1, −3, +5 add up to +3, but after two of them we are at −2. If we start with the last one instead, we get +5, +1, −3, and the account shows 5, 6, 3. No debts. Since `solve` tries all cities as starting points, this rule alone never makes us miss a move. (The limits of 8, 8 and 3 candidates do, but that is the price for being fast.)
+**Example:** let us always combine a removed edge and the new edge after it into one number. The changes +1, −3, +5 add up to +3, but after two of them we are at −2. This is the lowest point, so let us start there instead. We get +5, +1, −3, and the account shows 5, 6, 3. No debts!
+
+```{image} ../_static/account.svg
+:alt: The account for the changes +1, −3, +5, two times around. Started at the first change, the account shows 1, −2 and 3. Started at the lowest point, it shows 5, 6 and 3
+```
+
+The numbers in the circles show the account after each step.
+
+Why does this always work? Go around the chain two times, as in the picture. With a positive total, each round ends higher than it began. So if we start at the lowest point of a round, everything after it in this round is above our start, because that was the lowest point. And everything in the next round is higher anyway. (If there are several lowest points, take the last one.)
+
+Since `solve` tries all cities as starting points, this rule alone never makes us miss a move. (The limits of 8, 8 and 3 candidates do, but that is the price for being fast.)
 
 **Note:** To keep it simple, we have used plain lengths here. For coordinates, `solve` counts with the [prices](edges.md#city-prices) on top. For a finished move, this makes no difference: each city loses as many edges as it gets, so all prices cancel out. But on the way, they influence which edge comes first and when the account is empty.
 

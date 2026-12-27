@@ -37,7 +37,7 @@ The leads are differences between the medians in the table, in percentage points
 ## Known limits
 
 - **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
-- **Matrices with random costs:** in tests of the prototype, at 10,000 cities a tour was still 10% above the lower bound after 60 s. This was not measured again.
+- **Matrices with random costs:** in tests of an early version, at 10,000 cities a tour was still 10% above the lower bound after 60 s. This was not measured again.
 - **No real road matrix** was measured.
 - **Distances from coordinates:** only the three metrics in the [guide](guide.md#coordinates-or-a-matrix). For any other, pass a matrix.
 - **Not there:** time windows, several vehicles, passing a tour to `solve`, progress callbacks and city labels.
