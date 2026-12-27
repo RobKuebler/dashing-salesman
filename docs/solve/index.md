@@ -33,6 +33,18 @@ This is what happens for a round trip given as coordinates:
 | 5 | Run the [local search](local-search.md) | exchange up to 4 edges as long as that helps |
 | 6 | [Kick](kicks.md), repair, keep or undo, until the time is up | a little chaos gets you out of a dead end |
 
+### Why do we need steps 1 to 3?
+
+Steps 4 to 6 are the ones that build and improve the tour. In principle, they would work on their own. Steps 1 to 3 are **preparation**: they do not touch any tour, but they make the later steps much faster and a bit smarter. It is easiest to see this backwards:
+
+- **Step 3 (candidates) makes the search fast.** The local search asks the same question all the time: "Where could I go from this city instead?" With 10,000 cities, there are 9,999 answers, and nearly all of them are silly. With a shortlist, there are only 8. And if a kick takes less time, we can do more of them.
+- **Step 2 (prices) makes the shortlist good.** What is not on the list is hardly ever tried, so a bad list hurts. The simplest list would be the 8 nearest cities, but being near is not the same as being useful in a tour. The prices give us a better idea of which edges belong in a good tour.
+- **Step 1 (renumbering) makes everything faster.** It changes nothing about the result of a step, only where the cities are stored in memory. The processor then has to wait less for its data.
+
+In short: 1 is for speed, 2 is there for 3, and 3 is there for 4, 5 and 6. How much is it worth? Without prices, tours got [about 0.1% longer](#what-is-each-trick-worth), and in the prototype, renumbering gave about 40% more kicks. We have not measured the search without any shortlist.
+
+### How long does it take?
+
 For 10,000 cities, steps 1 to 5 take about half a second. All the rest of the time goes into step 6.
 
 Matrices, one-way costs, paths and several cores [change some of the steps](variants.md).
