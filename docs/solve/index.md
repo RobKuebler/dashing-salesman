@@ -20,9 +20,27 @@ Then you repeat step 3 until you run out of time. That is it! This is what `solv
 
 So far, so easy. The devil is in the details: which mistakes do you look for, where do you mess things up, and when do you go back?
 
+## Which methods are used?
+
+Here is the short answer, for a round trip given as coordinates:
+
+1. **A greedy start.** Take the cheapest edges first, as long as they fit into a tour.
+2. **A local search, like 2-opt, but bigger.** The well-known 2-opt exchanges 2 edges at a time. `solve` exchanges **2, 3 or 4 edges** in one move. It does not try all combinations, but follows a chain: remove an edge, add a new one at the loose end, remove the next one, and so on, until closing the tour makes it shorter. This is the idea of **Lin and Kernighan**, stopped at 4 edges.
+3. **Kicks, for nearly all of the time.** Break a small area, repair it with the local search, and keep the result or undo it. Slightly worse tours are sometimes kept as well, but less and less often towards the end. If the cities form clusters, there are also **route kicks**, which only change the long edges between the clusters.
+
+So kicks are not just the icing on the cake. This is how far the tours were above the best ones we found, with 10,000 cities, 10 seconds and one core:
+
+| | Uniform cities | Clustered cities |
+|---|---|---|
+| Greedy start only | 11.7% | 16.8% |
+| Greedy start and local search | 1.3% | 3.9% |
+| Greedy start, local search and kicks, so the full `solve` | 0.13% | 0.38% |
+
+*Uniform* means that the cities are spread evenly at random, and *clustered* that they form groups.
+
 ## The steps
 
-This is what happens for a round trip given as coordinates:
+Now in more detail. This is everything that happens, including the preparation:
 
 | Step | What it does | The intuition |
 |---|---|---|
