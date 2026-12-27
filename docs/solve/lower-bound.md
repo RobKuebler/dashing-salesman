@@ -33,18 +33,55 @@ Take any tour and remove its **longest edge**. What is left is a path through al
 
 > length of the tour = a spanning tree + the longest edge of the tour.
 
-Now we make both parts as small as they can possibly be:
+We do not know the best tour, so we know neither of the two parts. But we can say how small each of them can be **at least**.
 
-- **The tree** costs at least as much as the **cheapest** spanning tree. And that one is easy to compute.
-- **The longest edge** cannot be arbitrarily short. The tour needs *two* edges at each city, so the longer of these two is at least as long as the **second shortest edge** of that city. This is true for each city, so also for the one where the second shortest edge is the longest. Think of the loneliest city on the map: the tour has to get there *and* away again.
+**The tree** is easy: it costs at least as much as the **cheapest** spanning tree, and we can compute that one.
 
-Add up both numbers, and you have a lower bound. We have never looked at a single tour, but we know something about all of them.
+**The longest edge** needs a bit more thought. Let us look at the four cities from [before](edges.md#a-tiny-example) again, and at city C only. Three edges lead to C:
 
-**Example:** let us take the four cities from [before](edges.md#a-tiny-example) again. The cheapest tree is the star, and it costs 1.6 + 2.2 + 2.6 = 6.4. The second shortest edges are 2.9 for A, 2.9 for B, 3.6 for C and 2.2 for H. The largest of them is 3.6. So no tour is shorter than 6.4 + 3.6 = **10.0**. The best tour has length 11.1, so this is not bad, but we can do better.
+| Edge | C–H | C–B | C–A |
+|---|---|---|---|
+| Length | 2.2 | 3.6 | 4.4 |
+
+A tour has to arrive at C and leave it again, so it uses **two different** edges from this list. It would love to use the short one with 2.2, but it can do that only once. The other edge has length 3.6 or 4.4. So whatever the tour looks like, it contains an edge of length **at least 3.6**, the *second shortest* edge of C. Then its longest edge has at least length 3.6, too.
+
+We can do the same with each city:
+
+| City | Its edges | Every tour contains an edge of at least |
+|---|---|---|
+| A | 2.6, **2.9**, 4.4 | 2.9 |
+| B | 1.6, **2.9**, 3.6 | 2.9 |
+| C | 2.2, **3.6**, 4.4 | 3.6 |
+| H | 1.6, **2.2**, 2.6 | 2.2 |
+
+All four statements are true at the same time, so we may pick the strongest one: the longest edge of any tour has at least length 3.6. In general, we take the second shortest edge of each city, and then the **largest** of these numbers. It usually comes from a lonely city, where even the second shortest edge is long.
+
+Now add up both parts. The cheapest tree is the star, and it costs 1.6 + 2.2 + 2.6 = 6.4. So no tour is shorter than 6.4 + 3.6 = **10.0**. We have never looked at a single tour, but we know something about all of them! The best tour has length 11.1, so this is not bad, but we can do better.
 
 ### Step 2: use prices
 
-Here come the [prices](edges.md#city-prices) again! Remember that they make all tours more expensive by the same amount, namely twice the sum of all prices. So we may do step 1 **with prices** and subtract this amount in the end. Whatever prices we choose, the result is a valid lower bound. We can just try many of them and keep the highest result.
+Here come the [prices](edges.md#city-prices) again! With them, the cheapest tree changes, and we can get a higher bound. But wait: why is a tree **with prices** a lower bound for a tour **without** prices? These are two different things!
+
+The trick is to think of two worlds. In the **real world**, edges cost what they cost. In the **priced world**, each edge also costs the prices of its two cities. Both worlds have the same cities and the same tours.
+
+1. **Step 1 works in the priced world, too.** Look at it again: we have never used that the numbers are distances. We have only removed an edge, compared trees, and counted edges at a city. This works for any numbers, even for negative ones. (The "longest" edge is then the one that costs the most *with prices*.) So in the priced world, each tour costs at least as much as the cheapest tree plus the largest second edge, *both with prices*.
+2. **We know exactly how the two worlds are related.** A tour has two edges at each city, so it pays each price exactly twice. Hence, for each tour,
+
+   > cost in the priced world = cost in the real world + twice the sum of all prices.
+
+3. **So we can go back.** Take the bound from the priced world and subtract twice the sum of all prices. What is left is a bound for the real world.
+
+In one line:
+
+> real length of any tour ≥ (cheapest tree + largest second edge, both with prices) − twice the sum of all prices.
+
+**Example:** let H have a price of 1. In the priced world, the cheapest tree costs 8.7, and the largest second edge costs 3.6. So each tour costs at least 12.3 there. But we know that each tour is more expensive by exactly 2 in the priced world. So in the real world, it costs at least 12.3 − 2 = 10.3. This is a better bound than 10.0!
+
+Why does this help at all, if we subtract the prices again in the end? Because we subtract what a **tour** pays, and the **tree** pays something else. A tree with three edges at H pays the price of H three times, but we only subtract it twice. So the tree cannot cheat with junctions anymore without paying for it.
+
+**Note:** Maybe you know the shorter proof: remove *any* edge from a tour, and a spanning tree is left, so the tour costs at least as much as the cheapest one. This proof says that removing an edge never makes a tour more expensive. Without prices, this is true. But with negative prices, an edge can cost less than zero, and then removing it does make the rest more expensive! This is why we do not just drop the edge, but keep it in the calculation.
+
+We have not assumed anything about the prices, so **every** choice gives a valid lower bound. Some are bad and some are good, but none is wrong. So we can just try many of them and keep the highest result.
 
 For the tiny example, this looks like this:
 
@@ -58,10 +95,10 @@ Look at the last row. There is a tour of length 11.1, and **no tour can be short
 
 If you want to check it: with these prices, A–B costs 2.9, A–C 3.6, A–H 3.6, B–C 2.8, B–H 2.6 and C–H 2.4.
 
-What do the prices do here? Call the cheapest tree plus the largest second edge the **pretender**: it has as many edges as a tour, but it is only a sum of costs, and does not have to be a real tour. The bound is perfect if the pretender costs exactly as much as the best tour.
+What do the prices do here? Call the cheapest tree plus the largest second edge the **pretender**: it has as many edges as a tour, but it is only a sum of costs, and does not have to be a real tour. Let us compare the two in the priced world. The bound is perfect if the pretender costs exactly as much as the best tour there.
 
-- The price of **H** breaks up the star. Now the cheapest tree is the path A–B–H–C, i.e., the best tour without its edge from A to C. But this missing edge costs 4.4, and the pretender only has an edge for 3.6 instead. This is why the bound is still too low.
-- The discount for **C** makes the edge from A to C cheaper, until it also costs 3.6. Now the pretender and the best tour cost the same.
+- The price of **H** breaks up the star. Now the cheapest tree is the path A–B–H–C, i.e., the best tour without its edge from A to C. But this missing edge costs 4.4, and the pretender only has an edge for 3.6 instead. So the pretender costs 12.3 and the best tour 13.1, and the bound is still too low by 0.8.
+- The discount of 0.8 for **C** makes the edge from A to C cheaper, until it also costs 3.6. The largest second edge stays at 3.6, because it now belongs to A, whose edge to H still costs that much. So the pretender and the best tour both cost 11.5 in the priced world, and both get back to 11.1 in the real one.
 
 The intuition is: good prices leave the pretender no way to be cheaper than a real tour.
 
@@ -80,7 +117,7 @@ One detail is important, since we want a proof. With 100,000 cities, there are 5
 
 ## Why is there still a gap?
 
-For most instances, there are no prices for which the pretender is as expensive as the best tour. It always finds a way to be cheaper by not being a tour, for example with a junction here and a dead end there. Then the bound stays a bit below the best tour, whatever we do. For cities spread evenly, the **best tour is typically 0.5 to 0.9% above the bound**.
+For most instances, there are no prices for which the pretender is as expensive as the best tour in the priced world. It always finds a way to be cheaper by not being a tour, for example with a junction here and a dead end there. Then the bound stays a bit below the best tour, whatever we do. For cities spread evenly, the **best tour is typically 0.5 to 0.9% above the bound**.
 
 So a gap has two parts that we cannot tell apart: the part where *our tour is too long*, and the part where *the bound is too low*. If `solve` ends with a gap of 0.8%, the tour may well be optimal.
 
