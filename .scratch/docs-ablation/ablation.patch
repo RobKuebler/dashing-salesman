@@ -1,0 +1,126 @@
+
+--- a/dashing-salesman/src/search.rs	2026-12-27 19:59:20.064108885 +0000
++++ b/dashing-salesman/src/search.rs	2026-12-27 20:10:56.848716334 +0000
+@@ -56,6 +56,17 @@
+ /// Stands in for the clock if the number of kicks is fixed.
+ const KICKS_PER_MILLISECOND: f64 = 20.0;
+ 
++/// The parts to switch off, from the environment.
++pub(crate) fn off(part: &str) -> bool {
++    static OFF: std::sync::OnceLock<String> = std::sync::OnceLock::new();
++    let off = OFF.get_or_init(|| std::env::var("OFF").unwrap_or_default());
++    !off.is_empty() && off.split(',').any(|other| other == part)
++}
++fn most_edges() -> usize {
++    static MOST: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
++    *MOST.get_or_init(|| if off("4-opt") { if off("3-opt") { 2 } else { 3 } } else { 4 })
++}
++
+ /// Finds a very good tour or path for a symmetric instance. Paths need at least 6 cities,
+ /// because a kick would not find four places to cut in shorter ones.
+ ///
+@@ -106,11 +117,16 @@
+             None => Ok(first),
+         };
+     };
+-    let Some((prices, closest)) = city_prices(costs, xy, watch)? else {
+-        return Ok(first);
++    let (prices, closest) = if off("prices") {
++        (vec![0.0; costs.cities()], None)
++    } else {
++        let Some((prices, closest)) = city_prices(costs, xy, watch)? else {
++            return Ok(first);
++        };
++        (prices, Some(closest))
+     };
+     let priced = &Priced::new(costs, prices);
+-    let closest = move |city| closest.of(city).collect();
++    let closest = move |city| closest.as_ref().map_or(Vec::new(), |c| c.of(city).collect());
+     let Some(candidates) = Candidates::starting_with(priced, closest, watch)? else {
+         return Ok(first);
+     };
+@@ -121,7 +137,11 @@
+         edges.retain(|edge| !edge.contains(&(dummy as u32)));
+     }
+     let start = start(&edges, watch)?;
++    if off("search") { eprintln!("setup={:.3}", watch.now().as_secs_f64()); return Ok(start); }
++    let ready = watch.now();
+     let (search, cooling) = Search::improved(priced, &candidates, start, watch)?;
++    eprintln!("setup={:.3} first_search={:.3}", ready.as_secs_f64(), (watch.now() - ready).as_secs_f64());
++    if off("kicks") { return Ok(search.order()); }
+     if threads == 1 {
+         return search.finish(cooling, watch, random);
+     }
+@@ -335,19 +355,22 @@
+         // The time that route kicks took so far.
+         let mut route_kicks = Duration::ZERO;
+         let mut kicks = kicks;
++        let mut routes = 0u64;
+         loop {
+             watch.time_is_up()?;
+             let left = watch.share_left(cooling.began, kicks);
+             if done(left) {
++                eprintln!("local={kicks} route={routes}");
+                 return Ok(kicks);
+             }
+             let temperature = cooling.start * left;
+             // With a fixed number of kicks this clock stands still, so every local kick follows a
+             // route kick.
+             let now = watch.now();
+-            if route_kicks <= (now - began).mul_f64(ROUTE_KICK_SHARE) && self.route_kick(random) {
++            if !off("route") && route_kicks <= (now - began).mul_f64(ROUTE_KICK_SHARE) && self.route_kick(random) {
+                 self.finish_kick(cooling.route_start * left, watch, random)?;
+                 route_kicks += watch.now() - now;
++                routes += 1;
+             }
+             self.kick(random);
+             self.finish_kick(temperature, watch, random)?;
+@@ -366,7 +389,7 @@
+         // Worse tours are accepted too, less and less often.
+         let unit = self.costs.temperature_unit();
+         let limit = temperature * unit.unwrap_or_else(|| self.mean_edge());
+-        if self.change <= 0.0 || random.unit() < (-self.change / limit).exp() {
++        if self.change <= 0.0 || !off("temperature") && random.unit() < (-self.change / limit).exp() {
+             self.keep();
+         } else {
+             self.undo();
+@@ -491,7 +514,7 @@
+                         }
+                     }
+                 }
+-                if count + 1 < EDGES_WITH_REVERSALS && self.extend(count + 1, gain) {
++                if count + 1 < most_edges() && self.extend(count + 1, gain) {
+                     return true;
+                 }
+             }
+@@ -787,7 +810,7 @@
+     fn place_to_kick(&self, random: &mut Random) -> u32 {
+         let cities = self.costs.real_cities();
+         let mut place = random.below(cities) as u32;
+-        if self.costs.coordinates().is_some() && random.below(2) == 0 {
++        if !off("aim") && self.costs.coordinates().is_some() && random.below(2) == 0 {
+             let mut worst = self.detour(place);
+             for _ in 1..CITIES_TO_COMPARE {
+                 let city = random.below(cities) as u32;
+--- a/dashing-salesman/examples/ablation.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/dashing-salesman/examples/ablation.rs	2026-12-27 20:10:56.851244970 +0000
+@@ -0,0 +1,19 @@
++//! ablation FILE SECONDS SEED: solves the cities in FILE (one "x y" per line) on one core.
++use std::{env, fs, sync::atomic::AtomicBool, time::Duration};
++
++use dashing_salesman::{EndpointMode, Instance, Metric};
++
++fn main() {
++    let args: Vec<String> = env::args().collect();
++    let text = fs::read_to_string(&args[1]).unwrap();
++    let cities = text.lines().map(|line| {
++        let mut numbers = line.split_whitespace().map(|x| x.parse().unwrap());
++        [numbers.next().unwrap(), numbers.next().unwrap()]
++    });
++    let instance =
++        Instance::from_coordinates(cities.collect(), Metric::Euclidean, EndpointMode::RoundTrip);
++    let budget = Duration::from_secs_f64(args[2].parse().unwrap());
++    let seed = args[3].parse().unwrap();
++    let trip = instance.unwrap().solve(budget, seed, Some(1), &AtomicBool::new(false));
++    println!("{}", trip.unwrap().cost);
++}

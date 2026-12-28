@@ -1,0 +1,168 @@
+{"instance": "uniform0", "off": "", "seconds": 10, "seed": 1, "cost": 72192221.96745753, "log": ["setup=0.574", "first_search=0.010", "local=160930", "route=0"]}
+{"instance": "uniform0", "off": "prices", "seconds": 10, "seed": 1, "cost": 72246716.34885535, "log": ["setup=0.048", "first_search=0.014", "local=161407", "route=0"]}
+{"instance": "uniform0", "off": "route", "seconds": 10, "seed": 1, "cost": 72194794.77482009, "log": ["setup=0.766", "first_search=0.013", "local=129041", "route=0"]}
+{"instance": "uniform0", "off": "temperature", "seconds": 10, "seed": 1, "cost": 72219587.88127701, "log": ["setup=0.757", "first_search=0.010", "local=140397", "route=0"]}
+{"instance": "uniform0", "off": "aim", "seconds": 10, "seed": 1, "cost": 72206877.02796611, "log": ["setup=0.825", "first_search=0.014", "local=127849", "route=0"]}
+{"instance": "uniform0", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 72220498.2126693, "log": ["setup=0.540", "first_search=0.004", "local=326900", "route=0"]}
+{"instance": "uniform0", "off": "4-opt,3-opt", "seconds": 10, "seed": 1, "cost": 72470658.21158667, "log": ["setup=0.610", "first_search=0.002", "local=379558", "route=304"]}
+{"instance": "uniform0", "off": "kicks", "seconds": 10, "seed": 1, "cost": 73063691.40138583, "log": ["setup=0.548", "first_search=0.009"]}
+{"instance": "uniform0", "off": "search", "seconds": 10, "seed": 1, "cost": 81025678.91993771, "log": ["setup=0.584"]}
+{"instance": "uniform1", "off": "", "seconds": 10, "seed": 1, "cost": 71603171.07994303, "log": ["setup=0.822", "first_search=0.013", "local=121393", "route=0"]}
+{"instance": "uniform1", "off": "prices", "seconds": 10, "seed": 1, "cost": 71699872.14850867, "log": ["setup=0.072", "first_search=0.020", "local=136703", "route=0"]}
+{"instance": "uniform1", "off": "route", "seconds": 10, "seed": 1, "cost": 71605805.72431208, "log": ["setup=0.561", "first_search=0.009", "local=180109", "route=0"]}
+{"instance": "uniform1", "off": "temperature", "seconds": 10, "seed": 1, "cost": 71590106.61021854, "log": ["setup=0.830", "first_search=0.013", "local=122174", "route=0"]}
+{"instance": "uniform1", "off": "aim", "seconds": 10, "seed": 1, "cost": 71570559.8238992, "log": ["setup=0.568", "first_search=0.013", "local=186419", "route=0"]}
+{"instance": "uniform1", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 71592825.69657917, "log": ["setup=0.575", "first_search=0.004", "local=303864", "route=0"]}
+{"instance": "uniform1", "off": "4-opt,3-opt", "seconds": 10, "seed": 1, "cost": 71836260.73534139, "log": ["setup=0.822", "first_search=0.003", "local=350873", "route=233"]}
+{"instance": "uniform1", "off": "kicks", "seconds": 10, "seed": 1, "cost": 72465584.58036725, "log": ["setup=0.731", "first_search=0.013"]}
+{"instance": "uniform1", "off": "search", "seconds": 10, "seed": 1, "cost": 79980031.23116224, "log": ["setup=0.563"]}
+{"instance": "uniform2", "off": "", "seconds": 10, "seed": 1, "cost": 71931839.50114675, "log": ["setup=0.750", "first_search=0.013", "local=175055", "route=0"]}
+{"instance": "uniform2", "off": "prices", "seconds": 10, "seed": 1, "cost": 71960024.57629281, "log": ["setup=0.048", "first_search=0.015", "local=140807", "route=0"]}
+{"instance": "uniform2", "off": "route", "seconds": 10, "seed": 1, "cost": 71917958.24618803, "log": ["setup=0.541", "first_search=0.009", "local=141586", "route=0"]}
+{"instance": "uniform2", "off": "temperature", "seconds": 10, "seed": 1, "cost": 71962872.60870218, "log": ["setup=0.543", "first_search=0.009", "local=148165", "route=0"]}
+{"instance": "uniform2", "off": "aim", "seconds": 10, "seed": 1, "cost": 71921867.58506978, "log": ["setup=0.545", "first_search=0.009", "local=187621", "route=0"]}
+{"instance": "uniform2", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 71932040.43164021, "log": ["setup=0.610", "first_search=0.004", "local=281191", "route=0"]}
+{"instance": "uniform2", "off": "4-opt,3-opt", "seconds": 10, "seed": 1, "cost": 72124942.56312403, "log": ["setup=0.535", "first_search=0.002", "local=601432", "route=36"]}
+{"instance": "uniform2", "off": "kicks", "seconds": 10, "seed": 1, "cost": 72710122.17121555, "log": ["setup=0.541", "first_search=0.009"]}
+{"instance": "uniform2", "off": "search", "seconds": 10, "seed": 1, "cost": 79603351.43905619, "log": ["setup=0.673"]}
+{"instance": "clustered0", "off": "", "seconds": 10, "seed": 1, "cost": 33677719.704192184, "log": ["setup=0.774", "first_search=0.016", "local=42235", "route=19892"]}
+{"instance": "clustered0", "off": "prices", "seconds": 10, "seed": 1, "cost": 33708804.18640976, "log": ["setup=0.070", "first_search=0.028", "local=36127", "route=22602"]}
+{"instance": "clustered0", "off": "route", "seconds": 10, "seed": 1, "cost": 34008799.76954277, "log": ["setup=0.559", "first_search=0.011", "local=123179", "route=0"]}
+{"instance": "clustered0", "off": "temperature", "seconds": 10, "seed": 1, "cost": 33831584.44368355, "log": ["setup=0.756", "first_search=0.016", "local=54462", "route=25228"]}
+{"instance": "clustered0", "off": "aim", "seconds": 10, "seed": 1, "cost": 33854543.879075296, "log": ["setup=0.579", "first_search=0.011", "local=56822", "route=27736"]}
+{"instance": "clustered0", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 33679910.30251679, "log": ["setup=0.574", "first_search=0.007", "local=105229", "route=81205"]}
+{"instance": "clustered0", "off": "4-opt,3-opt", "seconds": 10, "seed": 1, "cost": 33970238.157159194, "log": ["setup=0.777", "first_search=0.002", "local=161626", "route=161600"]}
+{"instance": "clustered0", "off": "kicks", "seconds": 10, "seed": 1, "cost": 34906651.904285006, "log": ["setup=0.641", "first_search=0.011"]}
+{"instance": "clustered0", "off": "search", "seconds": 10, "seed": 1, "cost": 39656468.162460916, "log": ["setup=0.826"]}
+{"instance": "clustered1", "off": "", "seconds": 10, "seed": 1, "cost": 34701763.94286512, "log": ["setup=0.796", "first_search=0.016", "local=40911", "route=19447"]}
+{"instance": "clustered1", "off": "prices", "seconds": 10, "seed": 1, "cost": 34802520.49698253, "log": ["setup=0.075", "first_search=0.023", "local=32700", "route=19634"]}
+{"instance": "clustered1", "off": "route", "seconds": 10, "seed": 1, "cost": 34745286.16485948, "log": ["setup=0.532", "first_search=0.011", "local=160895", "route=0"]}
+{"instance": "clustered1", "off": "temperature", "seconds": 10, "seed": 1, "cost": 34789145.067596234, "log": ["setup=0.758", "first_search=0.017", "local=42506", "route=20492"]}
+{"instance": "clustered1", "off": "aim", "seconds": 10, "seed": 1, "cost": 34691291.85886257, "log": ["setup=0.535", "first_search=0.012", "local=67135", "route=28490"]}
+{"instance": "clustered1", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 34658932.044724084, "log": ["setup=0.537", "first_search=0.005", "local=119076", "route=83114"]}
+{"instance": "clustered1", "off": "4-opt,3-opt", "seconds": 10, "seed": 1, "cost": 34781893.966992944, "log": ["setup=0.542", "first_search=0.002", "local=257601", "route=254826"]}
+{"instance": "clustered1", "off": "kicks", "seconds": 10, "seed": 1, "cost": 36004752.30338354, "log": ["setup=0.534", "first_search=0.012"]}
+{"instance": "clustered1", "off": "search", "seconds": 10, "seed": 1, "cost": 39951767.89115492, "log": ["setup=0.535"]}
+{"instance": "clustered2", "off": "", "seconds": 10, "seed": 1, "cost": 33472871.22025726, "log": ["setup=0.551", "first_search=0.011", "local=48748", "route=23111"]}
+{"instance": "clustered2", "off": "prices", "seconds": 10, "seed": 1, "cost": 33327168.858796164, "log": ["setup=0.070", "first_search=0.026", "local=32740", "route=19848"]}
+{"instance": "clustered2", "off": "route", "seconds": 10, "seed": 1, "cost": 33710565.05389742, "log": ["setup=0.554", "first_search=0.015", "local=152449", "route=0"]}
+{"instance": "clustered2", "off": "temperature", "seconds": 10, "seed": 1, "cost": 33576672.58089253, "log": ["setup=0.528", "first_search=0.012", "local=59089", "route=29267"]}
+{"instance": "clustered2", "off": "aim", "seconds": 10, "seed": 1, "cost": 33463218.74974995, "log": ["setup=0.533", "first_search=0.011", "local=60920", "route=26834"]}
+{"instance": "clustered2", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 33468805.12460227, "log": ["setup=0.528", "first_search=0.005", "local=117114", "route=82936"]}
+{"instance": "clustered2", "off": "4-opt,3-opt", "seconds": 10, "seed": 1, "cost": 33462245.178288165, "log": ["setup=0.550", "first_search=0.002", "local=247418", "route=246936"]}
+{"instance": "clustered2", "off": "kicks", "seconds": 10, "seed": 1, "cost": 34658599.212263435, "log": ["setup=0.538", "first_search=0.011"]}
+{"instance": "clustered2", "off": "search", "seconds": 10, "seed": 1, "cost": 39023677.6901478, "log": ["setup=0.529"]}
+{"instance": "uniform0", "off": "", "seconds": 10, "seed": 2, "cost": 72172880.55969462, "log": ["setup=0.532", "first_search=0.009", "local=194260", "route=0"]}
+{"instance": "uniform0", "off": "prices", "seconds": 10, "seed": 2, "cost": 72248516.10554187, "log": ["setup=0.057", "first_search=0.013", "local=158203", "route=0"]}
+{"instance": "uniform0", "off": "route", "seconds": 10, "seed": 2, "cost": 72161339.95368132, "log": ["setup=0.550", "first_search=0.010", "local=193726", "route=0"]}
+{"instance": "uniform0", "off": "temperature", "seconds": 10, "seed": 2, "cost": 72199658.40329635, "log": ["setup=0.535", "first_search=0.009", "local=191544", "route=0"]}
+{"instance": "uniform0", "off": "aim", "seconds": 10, "seed": 2, "cost": 72209123.32160662, "log": ["setup=0.574", "first_search=0.009", "local=201250", "route=0"]}
+{"instance": "uniform0", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 72217617.79019885, "log": ["setup=0.528", "first_search=0.004", "local=333604", "route=0"]}
+{"instance": "uniform0", "off": "4-opt,3-opt", "seconds": 10, "seed": 2, "cost": 72410353.96337901, "log": ["setup=0.525", "first_search=0.002", "local=620078", "route=106"]}
+{"instance": "uniform0", "off": "kicks", "seconds": 10, "seed": 2, "cost": 73063691.40138583, "log": ["setup=0.534", "first_search=0.009"]}
+{"instance": "uniform0", "off": "search", "seconds": 10, "seed": 2, "cost": 81025678.91993771, "log": ["setup=0.525"]}
+{"instance": "uniform1", "off": "", "seconds": 10, "seed": 2, "cost": 71586706.27883245, "log": ["setup=0.530", "first_search=0.009", "local=193066", "route=0"]}
+{"instance": "uniform1", "off": "prices", "seconds": 10, "seed": 2, "cost": 71677435.35389765, "log": ["setup=0.049", "first_search=0.014", "local=147366", "route=0"]}
+{"instance": "uniform1", "off": "route", "seconds": 10, "seed": 2, "cost": 71584235.39207475, "log": ["setup=0.534", "first_search=0.009", "local=191186", "route=0"]}
+{"instance": "uniform1", "off": "temperature", "seconds": 10, "seed": 2, "cost": 71600549.28342053, "log": ["setup=0.534", "first_search=0.009", "local=190517", "route=0"]}
+{"instance": "uniform1", "off": "aim", "seconds": 10, "seed": 2, "cost": 71549809.20848556, "log": ["setup=0.535", "first_search=0.009", "local=199523", "route=0"]}
+{"instance": "uniform1", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 71628198.6503771, "log": ["setup=0.529", "first_search=0.004", "local=250858", "route=0"]}
+{"instance": "uniform1", "off": "4-opt,3-opt", "seconds": 10, "seed": 2, "cost": 71799624.74827884, "log": ["setup=0.532", "first_search=0.002", "local=557592", "route=223"]}
+{"instance": "uniform1", "off": "kicks", "seconds": 10, "seed": 2, "cost": 72465584.58036725, "log": ["setup=0.713", "first_search=0.013"]}
+{"instance": "uniform1", "off": "search", "seconds": 10, "seed": 2, "cost": 79980031.23116224, "log": ["setup=0.551"]}
+{"instance": "uniform2", "off": "", "seconds": 10, "seed": 2, "cost": 71917193.62135144, "log": ["setup=0.822", "first_search=0.014", "local=145488", "route=0"]}
+{"instance": "uniform2", "off": "prices", "seconds": 10, "seed": 2, "cost": 72038962.8244411, "log": ["setup=0.054", "first_search=0.017", "local=141590", "route=0"]}
+{"instance": "uniform2", "off": "route", "seconds": 10, "seed": 2, "cost": 71931217.49142006, "log": ["setup=0.546", "first_search=0.010", "local=182271", "route=0"]}
+{"instance": "uniform2", "off": "temperature", "seconds": 10, "seed": 2, "cost": 71942053.58686577, "log": ["setup=0.580", "first_search=0.010", "local=175833", "route=0"]}
+{"instance": "uniform2", "off": "aim", "seconds": 10, "seed": 2, "cost": 71941345.35156506, "log": ["setup=0.558", "first_search=0.009", "local=196376", "route=0"]}
+{"instance": "uniform2", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 71922087.62209846, "log": ["setup=0.539", "first_search=0.004", "local=307105", "route=0"]}
+{"instance": "uniform2", "off": "4-opt,3-opt", "seconds": 10, "seed": 2, "cost": 72142223.89531441, "log": ["setup=0.536", "first_search=0.002", "local=568566", "route=3"]}
+{"instance": "uniform2", "off": "kicks", "seconds": 10, "seed": 2, "cost": 72710122.17121555, "log": ["setup=0.550", "first_search=0.009"]}
+{"instance": "uniform2", "off": "search", "seconds": 10, "seed": 2, "cost": 79603351.43905619, "log": ["setup=0.541"]}
+{"instance": "clustered0", "off": "", "seconds": 10, "seed": 2, "cost": 33963328.92308478, "log": ["setup=0.545", "first_search=0.011", "local=56875", "route=29936"]}
+{"instance": "clustered0", "off": "prices", "seconds": 10, "seed": 2, "cost": 33708947.8884686, "log": ["setup=0.048", "first_search=0.020", "local=37335", "route=23394"]}
+{"instance": "clustered0", "off": "route", "seconds": 10, "seed": 2, "cost": 34098294.9237278, "log": ["setup=0.553", "first_search=0.011", "local=141806", "route=0"]}
+{"instance": "clustered0", "off": "temperature", "seconds": 10, "seed": 2, "cost": 33837355.28376856, "log": ["setup=0.824", "first_search=0.017", "local=59994", "route=27584"]}
+{"instance": "clustered0", "off": "aim", "seconds": 10, "seed": 2, "cost": 33693800.57460182, "log": ["setup=0.542", "first_search=0.011", "local=60868", "route=27800"]}
+{"instance": "clustered0", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 33672579.17053634, "log": ["setup=0.674", "first_search=0.004", "local=113774", "route=88274"]}
+{"instance": "clustered0", "off": "4-opt,3-opt", "seconds": 10, "seed": 2, "cost": 33956441.263640106, "log": ["setup=0.539", "first_search=0.002", "local=230258", "route=229157"]}
+{"instance": "clustered0", "off": "kicks", "seconds": 10, "seed": 2, "cost": 34906651.904285006, "log": ["setup=0.819", "first_search=0.017"]}
+{"instance": "clustered0", "off": "search", "seconds": 10, "seed": 2, "cost": 39656468.162460916, "log": ["setup=0.556"]}
+{"instance": "clustered1", "off": "", "seconds": 10, "seed": 2, "cost": 34672545.534834705, "log": ["setup=0.561", "first_search=0.012", "local=56159", "route=25659"]}
+{"instance": "clustered1", "off": "prices", "seconds": 10, "seed": 2, "cost": 34726425.51271355, "log": ["setup=0.050", "first_search=0.022", "local=39500", "route=23608"]}
+{"instance": "clustered1", "off": "route", "seconds": 10, "seed": 2, "cost": 34819506.55353434, "log": ["setup=0.578", "first_search=0.011", "local=120526", "route=0"]}
+{"instance": "clustered1", "off": "temperature", "seconds": 10, "seed": 2, "cost": 34688565.78438422, "log": ["setup=0.571", "first_search=0.011", "local=56690", "route=26050"]}
+{"instance": "clustered1", "off": "aim", "seconds": 10, "seed": 2, "cost": 34659623.799727574, "log": ["setup=0.539", "first_search=0.011", "local=67353", "route=28678"]}
+{"instance": "clustered1", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 34663754.83614061, "log": ["setup=0.549", "first_search=0.005", "local=108976", "route=78441"]}
+{"instance": "clustered1", "off": "4-opt,3-opt", "seconds": 10, "seed": 2, "cost": 34823870.187150724, "log": ["setup=0.667", "first_search=0.002", "local=247841", "route=247832"]}
+{"instance": "clustered1", "off": "kicks", "seconds": 10, "seed": 2, "cost": 36004752.30338354, "log": ["setup=0.546", "first_search=0.012"]}
+{"instance": "clustered1", "off": "search", "seconds": 10, "seed": 2, "cost": 39951767.89115492, "log": ["setup=0.539"]}
+{"instance": "clustered2", "off": "", "seconds": 10, "seed": 2, "cost": 33492827.537888, "log": ["setup=0.542", "first_search=0.011", "local=55368", "route=27246"]}
+{"instance": "clustered2", "off": "prices", "seconds": 10, "seed": 2, "cost": 33324139.7173645, "log": ["setup=0.049", "first_search=0.019", "local=35452", "route=21608"]}
+{"instance": "clustered2", "off": "route", "seconds": 10, "seed": 2, "cost": 33694257.667260095, "log": ["setup=0.535", "first_search=0.011", "local=152410", "route=0"]}
+{"instance": "clustered2", "off": "temperature", "seconds": 10, "seed": 2, "cost": 33649754.81960609, "log": ["setup=0.812", "first_search=0.016", "local=50985", "route=23677"]}
+{"instance": "clustered2", "off": "aim", "seconds": 10, "seed": 2, "cost": 33486839.743516836, "log": ["setup=0.537", "first_search=0.011", "local=57618", "route=25444"]}
+{"instance": "clustered2", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 33469953.88122792, "log": ["setup=0.556", "first_search=0.005", "local=115196", "route=80561"]}
+{"instance": "clustered2", "off": "4-opt,3-opt", "seconds": 10, "seed": 2, "cost": 33476227.294979434, "log": ["setup=0.528", "first_search=0.001", "local=184590", "route=173222"]}
+{"instance": "clustered2", "off": "kicks", "seconds": 10, "seed": 2, "cost": 34658599.212263435, "log": ["setup=0.815", "first_search=0.016"]}
+{"instance": "clustered2", "off": "search", "seconds": 10, "seed": 2, "cost": 39023677.6901478, "log": ["setup=0.531"]}
+{"instance": "uniform0", "off": "", "seconds": 60, "seed": 3, "cost": 72129723.24934927, "log": ["setup=0.611", "first_search=0.009", "local=880175", "route=0"]}
+{"instance": "uniform1", "off": "", "seconds": 60, "seed": 3, "cost": 71501070.53273317, "log": ["setup=0.815", "first_search=0.010", "local=856989", "route=0"]}
+{"instance": "uniform2", "off": "", "seconds": 60, "seed": 3, "cost": 71824365.9667661, "log": ["setup=0.703", "first_search=0.017", "local=855586", "route=0"]}
+{"instance": "clustered0", "off": "", "seconds": 60, "seed": 3, "cost": 33625344.98615325, "log": ["setup=0.674", "first_search=0.019", "local=354807", "route=171171"]}
+{"instance": "clustered1", "off": "", "seconds": 60, "seed": 3, "cost": 34715035.76750305, "log": ["setup=0.799", "first_search=0.028", "local=325764", "route=160951"]}
+{"instance": "clustered2", "off": "", "seconds": 60, "seed": 3, "cost": 33453628.12770029, "log": ["setup=0.592", "first_search=0.014", "local=336923", "route=159130"]}
+{"instance": "uniform0", "off": "", "seconds": 60, "seed": 4, "cost": 72112086.88169917, "log": ["setup=0.527", "first_search=0.010", "local=1215674", "route=0"]}
+{"instance": "uniform1", "off": "", "seconds": 60, "seed": 4, "cost": 71493281.45126504, "log": ["setup=0.823", "first_search=0.014", "local=1116718", "route=0"]}
+{"instance": "uniform2", "off": "", "seconds": 60, "seed": 4, "cost": 71838213.13337426, "log": ["setup=0.548", "first_search=0.011", "local=1173539", "route=0"]}
+{"instance": "clustered0", "off": "", "seconds": 60, "seed": 4, "cost": 33651796.074694276, "log": ["setup=0.527", "first_search=0.011", "local=371095", "route=182370"]}
+{"instance": "clustered1", "off": "", "seconds": 60, "seed": 4, "cost": 34697457.61338103, "log": ["setup=0.523", "first_search=0.011", "local=383541", "route=179245"]}
+{"instance": "clustered2", "off": "", "seconds": 60, "seed": 4, "cost": 33340207.66862632, "log": ["setup=0.523", "first_search=0.011", "local=363967", "route=178356"]}
+{"instance": "clustered3", "off": "", "seconds": 10, "seed": 1, "cost": 33958870.57609776, "log": ["setup=0.811", "first_search=0.016", "local=50494", "route=23875"]}
+{"instance": "clustered3", "off": "prices", "seconds": 10, "seed": 1, "cost": 34035669.8895493, "log": ["setup=0.073", "first_search=0.028", "local=32036", "route=20003"]}
+{"instance": "clustered3", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 33957130.614926234, "log": ["setup=0.845", "first_search=0.007", "local=97800", "route=72925"]}
+{"instance": "clustered4", "off": "", "seconds": 10, "seed": 1, "cost": 33966918.267178275, "log": ["setup=0.573", "first_search=0.012", "local=56644", "route=27956"]}
+{"instance": "clustered4", "off": "prices", "seconds": 10, "seed": 1, "cost": 34214879.63224401, "log": ["setup=0.051", "first_search=0.019", "local=27729", "route=18350"]}
+{"instance": "clustered4", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 34039563.07225827, "log": ["setup=0.562", "first_search=0.005", "local=111797", "route=88108"]}
+{"instance": "clustered5", "off": "", "seconds": 10, "seed": 1, "cost": 34103349.96821799, "log": ["setup=0.571", "first_search=0.013", "local=54838", "route=25460"]}
+{"instance": "clustered5", "off": "prices", "seconds": 10, "seed": 1, "cost": 34110784.91342842, "log": ["setup=0.049", "first_search=0.019", "local=37693", "route=22166"]}
+{"instance": "clustered5", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 34075221.83484736, "log": ["setup=0.546", "first_search=0.005", "local=109111", "route=77735"]}
+{"instance": "clustered6", "off": "", "seconds": 10, "seed": 1, "cost": 33268264.78665637, "log": ["setup=0.810", "first_search=0.016", "local=38789", "route=19065"]}
+{"instance": "clustered6", "off": "prices", "seconds": 10, "seed": 1, "cost": 33451244.870808996, "log": ["setup=0.074", "first_search=0.028", "local=25179", "route=15931"]}
+{"instance": "clustered6", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 33120584.736120574, "log": ["setup=0.527", "first_search=0.005", "local=113081", "route=83200"]}
+{"instance": "clustered7", "off": "", "seconds": 10, "seed": 1, "cost": 33960202.11097198, "log": ["setup=0.804", "first_search=0.018", "local=38385", "route=18440"]}
+{"instance": "clustered7", "off": "prices", "seconds": 10, "seed": 1, "cost": 33970151.99058494, "log": ["setup=0.051", "first_search=0.019", "local=36075", "route=22851"]}
+{"instance": "clustered7", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 34025323.96494742, "log": ["setup=0.559", "first_search=0.005", "local=117816", "route=87683"]}
+{"instance": "clustered8", "off": "", "seconds": 10, "seed": 1, "cost": 33331363.073604908, "log": ["setup=0.736", "first_search=0.014", "local=58872", "route=26407"]}
+{"instance": "clustered8", "off": "prices", "seconds": 10, "seed": 1, "cost": 33353841.455102075, "log": ["setup=0.049", "first_search=0.020", "local=37889", "route=22659"]}
+{"instance": "clustered8", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 33339389.08711427, "log": ["setup=0.536", "first_search=0.005", "local=115806", "route=83794"]}
+{"instance": "clustered9", "off": "", "seconds": 10, "seed": 1, "cost": 34192185.27638352, "log": ["setup=0.538", "first_search=0.013", "local=60222", "route=28894"]}
+{"instance": "clustered9", "off": "prices", "seconds": 10, "seed": 1, "cost": 34268115.33158078, "log": ["setup=0.050", "first_search=0.019", "local=35637", "route=22325"]}
+{"instance": "clustered9", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 34187954.91958442, "log": ["setup=0.543", "first_search=0.005", "local=116622", "route=80427"]}
+{"instance": "clustered10", "off": "", "seconds": 10, "seed": 1, "cost": 33887088.31157156, "log": ["setup=0.800", "first_search=0.017", "local=49731", "route=24249"]}
+{"instance": "clustered10", "off": "prices", "seconds": 10, "seed": 1, "cost": 33975141.01632212, "log": ["setup=0.049", "first_search=0.019", "local=32362", "route=19861"]}
+{"instance": "clustered10", "off": "4-opt", "seconds": 10, "seed": 1, "cost": 33827158.62050384, "log": ["setup=0.535", "first_search=0.005", "local=118099", "route=81844"]}
+{"instance": "clustered3", "off": "", "seconds": 10, "seed": 2, "cost": 33938557.561201215, "log": ["setup=0.534", "first_search=0.012", "local=56369", "route=26406"]}
+{"instance": "clustered3", "off": "prices", "seconds": 10, "seed": 2, "cost": 33986282.86846667, "log": ["setup=0.050", "first_search=0.019", "local=37829", "route=24363"]}
+{"instance": "clustered3", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 33961855.37999319, "log": ["setup=0.532", "first_search=0.005", "local=112360", "route=85620"]}
+{"instance": "clustered4", "off": "", "seconds": 10, "seed": 2, "cost": 33998632.04061895, "log": ["setup=0.555", "first_search=0.012", "local=59421", "route=27997"]}
+{"instance": "clustered4", "off": "prices", "seconds": 10, "seed": 2, "cost": 34008637.78654911, "log": ["setup=0.071", "first_search=0.028", "local=32062", "route=20876"]}
+{"instance": "clustered4", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 34037408.74411005, "log": ["setup=0.553", "first_search=0.006", "local=115162", "route=83722"]}
+{"instance": "clustered5", "off": "", "seconds": 10, "seed": 2, "cost": 34138655.128608234, "log": ["setup=0.536", "first_search=0.012", "local=60512", "route=27606"]}
+{"instance": "clustered5", "off": "prices", "seconds": 10, "seed": 2, "cost": 34277448.372310124, "log": ["setup=0.074", "first_search=0.028", "local=31109", "route=18150"]}
+{"instance": "clustered5", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 34078822.51972337, "log": ["setup=0.523", "first_search=0.005", "local=117009", "route=84891"]}
+{"instance": "clustered6", "off": "", "seconds": 10, "seed": 2, "cost": 33260795.20842952, "log": ["setup=0.533", "first_search=0.011", "local=59827", "route=28967"]}
+{"instance": "clustered6", "off": "prices", "seconds": 10, "seed": 2, "cost": 33440104.295596898, "log": ["setup=0.050", "first_search=0.019", "local=37390", "route=24333"]}
+{"instance": "clustered6", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 33121044.22875425, "log": ["setup=0.528", "first_search=0.005", "local=122247", "route=90481"]}
+{"instance": "clustered7", "off": "", "seconds": 10, "seed": 2, "cost": 34026330.32640613, "log": ["setup=0.539", "first_search=0.012", "local=56960", "route=27057"]}
+{"instance": "clustered7", "off": "prices", "seconds": 10, "seed": 2, "cost": 33959708.9299388, "log": ["setup=0.049", "first_search=0.020", "local=35462", "route=22472"]}
+{"instance": "clustered7", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 34029133.2855565, "log": ["setup=0.535", "first_search=0.005", "local=111393", "route=83083"]}
+{"instance": "clustered8", "off": "", "seconds": 10, "seed": 2, "cost": 33338182.27373552, "log": ["setup=0.826", "first_search=0.024", "local=45721", "route=19876"]}
+{"instance": "clustered8", "off": "prices", "seconds": 10, "seed": 2, "cost": 33348533.092024177, "log": ["setup=0.101", "first_search=0.040", "local=26589", "route=14735"]}
+{"instance": "clustered8", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 33313536.481578324, "log": ["setup=0.714", "first_search=0.005", "local=87478", "route=60200"]}
+{"instance": "clustered9", "off": "", "seconds": 10, "seed": 2, "cost": 34182923.746282905, "log": ["setup=0.771", "first_search=0.011", "local=44495", "route=20058"]}
+{"instance": "clustered9", "off": "prices", "seconds": 10, "seed": 2, "cost": 34211353.99677606, "log": ["setup=0.092", "first_search=0.023", "local=29522", "route=17834"]}
+{"instance": "clustered9", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 34107456.654620476, "log": ["setup=0.764", "first_search=0.006", "local=87215", "route=57944"]}
+{"instance": "clustered10", "off": "", "seconds": 10, "seed": 2, "cost": 33886486.114691414, "log": ["setup=0.607", "first_search=0.012", "local=51998", "route=25656"]}
+{"instance": "clustered10", "off": "prices", "seconds": 10, "seed": 2, "cost": 33835343.41383679, "log": ["setup=0.050", "first_search=0.027", "local=32614", "route=18822"]}
+{"instance": "clustered10", "off": "4-opt", "seconds": 10, "seed": 2, "cost": 33808733.5696777, "log": ["setup=0.621", "first_search=0.005", "local=101004", "route=71195"]}

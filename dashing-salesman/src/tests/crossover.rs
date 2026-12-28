@@ -248,8 +248,10 @@ fn only_round_trips_with_coordinates_and_enough_time_are_worth_it() {
     assert!(pays_off(costs, limit(3_000)));
     assert!(!pays_off(costs, limit(2_999)));
     assert!(!pays_off(costs, Limit::Kicks(u64::MAX)));
-    let too_many = &Coordinates::<Unrounded>::new(vec![[0.0; 2]; 100_001], 0.0);
+    let too_many = &Coordinates::<Unrounded>::new(vec![[0.0; 2]; 10_001], 0.0);
     assert!(!pays_off(too_many, limit(1_000_000)));
+    let largest = &Coordinates::<Unrounded>::new(vec![[0.0; 2]; 10_000], 0.0);
+    assert!(pays_off(largest, limit(30_000)));
     for endpoints in [
         EndpointMode::FixedStartAndEnd { start: 0, end: 1 },
         EndpointMode::FixedStart { start: 0 },

@@ -1,0 +1,146 @@
+# How `solve` works
+
+You give `solve` 10,000 cities and ten seconds, and it gives you a tour that is usually well below 1% longer than the best one anybody could find. How does it do that? There are more possible tours than atoms in the universe, so trying them all is out of the question.
+
+On these pages, we open the box and look at each trick. You should know what a graph and a spanning tree are. You do not need to know anything about the traveling salesman problem. For each part, we start with the **intuition**, even where it is not 100% correct. Where it is not, the text says so.
+
+## The idea in one minute
+
+Imagine that you plan a long trip on a paper map. You would probably do it like this:
+
+1. **Draw some tour** that looks reasonable.
+2. **Fix the obvious mistakes**, such as places where the tour crosses itself.
+3. When you cannot find any more mistakes, **mess up a small area on purpose**, fix it again, and see if you like the result better. If not, go back.
+
+Then you repeat step 3 until you run out of time. That is it! This is what `solve` does, only about 17,000 times per second. The technical name is **iterated local search**.
+
+```{image} ../_static/pipeline.svg
+:alt: Four pictures of the same 200 cities: no tour, the greedy start with some long detours, the tour after the local search, and the shorter one after 600 kicks
+```
+
+So far, so easy. The devil is in the details: which mistakes do you look for, where do you mess things up, and when do you go back?
+
+## Which methods are used?
+
+Here is the short answer, for a round trip given as coordinates:
+
+1. **A greedy start.** Take the cheapest edges first, as long as they fit into a tour.
+2. **A local search, like 2-opt, but bigger.** The well-known 2-opt exchanges 2 edges at a time. `solve` exchanges **2, 3 or 4 edges** in one move. It does not try all combinations, but follows a chain: remove an edge, add a new one at the loose end, remove the next one, and so on, until closing the tour makes it shorter. This is the idea of **Lin and Kernighan**, stopped at 4 edges.
+3. **Kicks, for nearly all of the time.** Break a small area, repair it with the local search, and keep the result or undo it. Slightly worse tours are sometimes kept as well, but less and less often towards the end. If the cities form clusters, there are also **route kicks**, which only change the long edges between the clusters.
+
+So kicks are not just the icing on the cake. This is how far the tours were above the best ones we found, with 10,000 cities, 10 seconds and one core ([how do we know that?](lower-bound.md#gap-or-excess)):
+
+| | Uniform cities | Clustered cities |
+|---|---|---|
+| Greedy start only | 11.7% | 16.8% |
+| Greedy start and local search | 1.3% | 3.9% |
+| Greedy start, local search and kicks, so the full `solve` | 0.13% | 0.38% |
+
+*Uniform* means that the cities are spread evenly at random, and *clustered* that they form groups.
+
+**Note:** Use this table to compare its rows, not to judge how good `solve` is. We made up these instances ourselves and compared with the best tour of our own runs of up to one minute. These are not perfect either, so the numbers look a bit too good. On two public instances of the same kinds, compared with the shortest known tours, [it is 0.22% and 0.53%](../performance.md). Those are the numbers to trust.
+
+## The steps
+
+Now in more detail. This is everything that happens, including the preparation:
+
+| Step | What it does | The intuition |
+|---|---|---|
+| 1 | [Renumber the cities](variants.md#close-cities-get-close-numbers) | neighbours on the map should be neighbours in memory |
+| 2 | Give each city a [price](edges.md#city-prices) | bribe a spanning tree until it looks like a tour |
+| 3 | Pick 8 [candidates](edges.md#candidates) per city | nobody drives from Hamburg directly to Munich if there are cities in between |
+| 4 | Build a [first tour](edges.md#the-starting-tour) | take the cheapest edges first |
+| 5 | Run the [local search](local-search.md) | exchange up to 4 edges as long as that helps |
+| 6 | [Kick](kicks.md), repair, keep or undo, until the time is up | a little chaos gets you out of a dead end |
+
+### Why do we need steps 1 to 3?
+
+Steps 4 to 6 are the ones that build and improve the tour. In principle, they would work on their own. Steps 1 to 3 are **preparation**: they do not touch any tour, but they make the later steps much faster and a bit smarter. It is easiest to see this backwards:
+
+- **Step 3 (candidates) makes the search fast.** The local search asks the same question all the time: "Where could I go from this city instead?" With 10,000 cities, there are 9,999 answers, and nearly all of them are silly. With a shortlist, there are only 8. And if a kick takes less time, we can do more of them.
+- **Step 2 (prices) makes the shortlist good.** What is not on the list is hardly ever tried, so a bad list hurts. The simplest list would be the 8 nearest cities, but being near is not the same as being useful in a tour. The prices give us a better idea of which edges belong in a good tour.
+- **Step 1 (renumbering) makes everything faster.** It changes nothing about the result of a step, only where the cities are stored in memory. The processor then has to wait less for its data.
+
+In short: 1 is for speed, 2 is mainly there for 3, and 3 is there for 4, 5 and 6. How much is it worth? Without prices, tours got [about 0.1% longer](#what-is-each-trick-worth), and in an early test version (the *prototype*), renumbering gave about 40% more kicks. We have not measured the search without any shortlist.
+
+### How long does it take?
+
+For 10,000 cities, steps 1 to 5 take about half a second. All the rest of the time goes into step 6.
+
+Matrices, one-way costs, paths and several cores [change some of the steps](variants.md). With enough time, step 6 is replaced by [combining many tours](#many-tours-instead-of-one).
+
+## Is this LKH? Is it EAX?
+
+If you know the field, you will ask this first.
+
+**It is not LKH, but it borrows LKH's best idea.** [LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/) by Keld Helsgaun is one of the strongest solvers there are. The prices and the choice of candidates in steps 2 and 3 come from [his paper](https://doi.org/10.1016/S0377-2217(99)00284-2). The search in steps 5 and 6 is simpler than his, and none of his code is used.
+
+**It uses EAX only when there is time.** Edge assembly crossover ([Nagata and Kobayashi, 2013](https://doi.org/10.1287/ijoc.1120.0506)) is a genetic algorithm: it keeps a population of tours and lets two of them have children. Most of the time, `solve` is a loner that works on a single tour. More on the exception [below](#many-tours-instead-of-one).
+
+Here is the family tree:
+
+| Part | Where it comes from | What is different here |
+|---|---|---|
+| Prices from spanning trees | [Held and Karp, 1970](https://doi.org/10.1287/opre.18.6.1138), used in LKH | ordinary spanning trees, built from only a few edges per city |
+| Candidates close to the tree | LKH, called *alpha* there | only 5 of them, and 3 chosen by direction |
+| Chained edge exchanges | [Lin and Kernighan, 1973](https://doi.org/10.1287/opre.21.2.498) | stops at 4 edges; LKH chains moves of 5 |
+| The double bridge kick | Martin, Otto and Felten, 1991 | |
+| Kicks that stay local | [Applegate, Cook and Rohe, 2003](https://doi.org/10.1287/ijoc.15.1.82.15157), in the solver linkern | |
+| [Accepting worse tours](kicks.md#keep-or-undo) | simulated annealing | the time budget decides how generous we are at the start |
+| Kicks on long edges only | found while building this solver | [route kicks](kicks.md#route-kicks) |
+
+## What is each trick worth?
+
+The best way to find out what a part does is to **switch it off** and see how much worse the tours get. So that is what we did, with 10,000 cities, 10 seconds and one core:
+
+| Without ... | Uniform cities | Clustered cities |
+|---|---|---|
+| local search and kicks, so only the first tour | +11.6% | +16.4% |
+| kicks | +1.2% | +3.5% |
+| moves with 3 and 4 edges, so only 2 | +0.32% | +0.24% |
+| moves with 4 edges, so at most 3 | +0.03% | −0.10% |
+| prices | +0.11% | +0.08% |
+| route kicks | 0.00% | +0.54% |
+| accepting worse tours | +0.03% | +0.19% |
+| aiming kicks at bad places | 0.00% | −0.06% |
+
+Read it like this: without kicks, tours through uniform cities were 1.2% longer than those of the complete `solve`.
+
+What can we learn from this?
+
+- **The simple loop does the heavy lifting.** Improving and kicking bring down the excess from more than 10% to a fraction of a percent. All other tricks fight over what is left.
+- **Clusters are the hard case**, and route kicks are the most important trick there.
+- **Not every trick pays off everywhere.** On these clustered instances, tours were even slightly shorter *without* moves with 4 edges, but this difference is small enough to be luck. We can only say that they did not help there. Aiming the kicks made no measurable difference.
+
+**Note:** Do not take the small numbers too seriously. They are averages over 3 instances with 2 seeds each (11 instances for prices and moves with 4 edges on clustered cities). On clustered cities, single runs differ by up to 1%, so there anything below about 0.2% can be luck.
+
+## What did not make it
+
+A few ideas sounded great, but did not survive a test with a prototype:
+
+- **Moves with 5 edges and more.** They find more improvements, but each kick takes longer. More but dumber kicks won.
+- **Cutting several finished tours into parts and combining the best ones.** This was not better than one long run.
+
+## Many tours instead of one
+
+Many different good tours know more than a single one. So for a round trip given as coordinates with up to 10,000 cities and at least 3 ms per city, step 6 is replaced by **edge assembly crossover** (EAX):
+
+1. **Raise a population:** up to 300 tours, each from a random order and improved by step 5.
+2. **Have children:** take two tours, exchange some of the edges in which they differ, and join the loose parts.
+3. **Keep the good ones:** a child replaces a parent if it is shorter.
+
+When the tours stop getting better, it starts again with the best one and new ones, until the time is up. It needs time to raise a whole population, which is why short budgets and larger instances stay with the single tour.
+
+## About the pictures
+
+All pictures and animations come from a [small Python model](https://github.com/RobKuebler/dashing-salesman/blob/main/docs/figures/model.py), not from the Rust code. It plays by the same rules, but it is made for a few hundred cities and much easier to read. If you want to see the whole algorithm in a single file, start there!
+
+```{toctree}
+:hidden:
+
+edges
+local-search
+kicks
+variants
+lower-bound
+```

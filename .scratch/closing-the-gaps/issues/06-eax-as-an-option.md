@@ -171,5 +171,9 @@ Different from the prototype:
 
 **Left:**
 
-- [ ] The night of measurements, `~/.cache/dashing-gaps/eax-night.sh` on the user's laptop, about 3.5 hours: 20 to 100,000 cities, from 10,000 on also against the plain search on four cores. It may only be merged for the sizes and budgets where it is not worse. The limits of 3 ms per city and 100,000 cities get corrected with the numbers.
-- [ ] After merging, the README table for `solve` is out of date from pcb3038 to E10k.0 and C10k.0 at 60 s, for pcb3038 also at 10 s, and for d18512 at 60 s. Those need new runs, and the sentence that this "usually comes much closer" needs the night's numbers.
+- [x] The night of measurements, `~/.cache/dashing-gaps/eax-night.sh` on the user's laptop: done, see below.
+- [ ] The table in `docs/performance.md` was measured before combining. Its rows from pcb3038 to E10k.0 and C10k.0 need new runs at night, at 60 s, and pcb3038 also at 10 s.
+
+**2026-12-28, measured at night.** [Results](../results/2026-12-28-eax.md), of the prototype and of the version built into `solve` on `eax-in-solve`. That branch is **not ready to merge**: at 31,623 cities it is 0.33 to 0.52% longer than the search on four cores, and at 100,000 cities it needs more than 9 GB. Up to 10,000 cities it is on average never longer. Nothing between 10,000 and 31,623 cities was measured. Left for the user: the size limit, or leaving the branch unmerged.
+
+**2026-12-28, size limit set to 10,000 cities.** By the rule above (merged only where it is not worse), `solve` combines tours with 5 to 10,000 cities and at least 3 ms per city. That gives up what was not measured between 10,000 and 31,623 cities. The limit of 3 ms per city stays: the built version was on average never longer at that time per city. Raising the size limit needs runs between 10,000 and 31,623 cities.

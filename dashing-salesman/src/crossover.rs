@@ -18,8 +18,9 @@ use crate::watch::{Limit, Watch};
 
 /// With at least this much time per city, combining tours beats kicking a single one.
 const TIME_PER_CITY: Duration = Duration::from_millis(3);
-/// With more cities, the local search takes too long for each tour from a random order.
-const MOST_CITIES: usize = 100_000;
+/// Above this, combining has not paid off: at 31,623 cities the tours were longer than those of several
+/// threads, and nothing in between was measured (ticket 06).
+const MOST_CITIES: usize = 10_000;
 /// How long a population takes per tour and city until it stops getting better.
 const TIME_PER_TOUR_AND_CITY: Duration = Duration::from_micros(50);
 /// How many tours there should be, depending on the time. There are fewer if making them takes too long.

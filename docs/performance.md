@@ -1,0 +1,47 @@
+# Performance and limits
+
+## How close `solve` comes
+
+The table shows how close it comes on one core of a laptop (Intel i5-10300H). Each number is how many percent a tour is above the shortest known one, or above the shortest that any run found, as the median of five seeds. The three numbers are for `solve`, [linkern](https://www.math.uwaterloo.ca/tsp/concorde.html) and [fast-tsp](https://pypi.org/project/fast-tsp/); a dash or an empty cell means not run. The instances are common public test instances.
+
+| Instance | Cities | 1 s | 10 s | 60 s |
+|---|---|---|---|---|
+| pcb3038 (circuit board) | 3,038 | 0.31 / 0.29 / 0.18 | 0.23 / 0.12 / 0.05 | 0.04 / 0.06 / 0.01 |
+| fnl4461 (map) | 4,461 | 0.24 / 0.23 / 0.42 | 0.09 / 0.11 / 0.11 | 0.04 / 0.08 / 0.05 |
+| xmc10150 (integrated circuit) | 10,150 | 0.97 / 0.69 / 0.64 | 0.49 / 0.38 / 0.20 | 0.27 / 0.31 / 0.13 |
+| E10k.0 (uniform) | 10,000 | 0.41 / 0.56 / - | 0.22 / 0.26 / - | 0.10 / 0.14 / - |
+| C10k.0 (clustered) | 10,000 | 0.73 / 2.28 / - | 0.53 / 1.38 / - | 0.26 / 1.16 / - |
+| d18512 (map) | 18,512 | 0.49 / 0.57 / 1.63 | 0.18 / 0.19 / 0.45 | 0.08 / 0.12 / 0.09 |
+| pla85900 (circuit board) | 85,900 | | 0.84 / 0.36 / - | 0.55 / 0.22 / - |
+| E100k.0 (uniform) | 100,000 | | 0.46 / 0.64 / - | 0.26 / 0.28 / - |
+| C100k.0 (clustered) | 100,000 | | 1.24 / 2.62 / - | 0.98 / 1.33 / - |
+
+On asymmetric matrices of 171 to 1,000 cities (the public instances ftv170 and rbg443, and generated ones of the types rtilt, disk, shop and super, which imitate practical problems such as reading a disk or scheduling jobs), the median was at most 0.23% above the best tour found at 1 s and 0.03% at 10 s. It was higher on a generated instance with 1,000 cities that imitates the trips of a crane: 0.70% at 1 s and 0.64% at 10 s (0.29% with ten other seeds).
+
+## Combining tours
+
+For round trips with up to 10,000 cities given as coordinates, `solve` builds many different tours and combines them if there are at least 3 ms per city, for example 3 s for 1,000 cities. On generated instances with 1,000 to 10,000 cities, the tours were on average 0.03 to 0.12% shorter than without it, and with up to 100 cities there was no difference. The table above was measured before this.
+
+## Cores
+
+For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says. A round trip with exactly 10,000 cities and at least 30 s is the exception: there it combines many tours, on one core.
+
+More cores help modestly, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
+
+## Where other solvers are better
+
+The leads are differences between the medians in the table, in percentage points. They were computed before rounding, so some differ by 0.01 from what the table gives.
+
+- **[LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/)** finds shorter tours if it gets enough time.
+- **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
+- **linkern**, from Concorde, was ahead on pla85900 by 0.48 points at 10 s and 0.33 at 60 s, on xmc10150 by 0.28 at 1 s and 0.11 at 10 s, and on pcb3038 by 0.10 at 10 s.
+- **[fast-tsp](https://pypi.org/project/fast-tsp/)** was ahead on xmc10150 by 0.33 points at 1 s, 0.29 at 10 s and 0.14 at 60 s, and on pcb3038 by 0.13 at 1 s, 0.17 at 10 s and 0.04 at 60 s.
+- linkern also had smaller leads, of up to 0.03 points, on pcb3038 and fnl4461 at 1 s.
+
+## Known limits
+
+- **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
+- **Matrices with random costs:** in tests of an early version, at 10,000 cities a tour was still 10% above the lower bound after 60 s. This was not measured again.
+- **No real road matrix** was measured.
+- **Distances from coordinates:** only the three metrics in the [guide](guide.md#coordinates-or-a-matrix). For any other, pass a matrix.
+- **Not there:** time windows, several vehicles, passing a tour to `solve`, progress callbacks and city labels.
