@@ -18,17 +18,25 @@ declare -A WAYS=(
   [mix]="$FOUR $RUN 2 2 5 none" [mixbest]="$FOUR $RUN 2 2 5 best" [mixnow]="$FOUR $RUN 2 2 5 current"
   [solve]="$RUN solve" [fast1]="$FAST 1" [fast4]="$FOUR $FAST 4")
 
+# One call per run, so that a crash loses only that run. Every file begins with another way, so that none always runs
+# on a laptop that is still hot from the same one.
 run() {  # cities budget "ways" file...
-  local n=$1 budget=$2 way args=(); shift 2
-  for way in $1; do args+=(--variant "$way=${WAYS[$way]}"); done; shift
+  local n=$1 budget=$2 ways=($3) file way i first=0; shift 3
   [ -n "${SMOKE:-}" ] && { budget=$SMOKE; set -- "$1"; }
-  uv run --offline --no-project --python 3.14 --with numpy measure.py --results $N/cores-$n-$budget.jsonl --budget $budget --seeds 1-1 "$@" "${args[@]}" \
-    || echo "FAILED: $n $budget"
+  for file; do
+    for i in "${!ways[@]}"; do
+      way=${ways[(i + first) % ${#ways[@]}]}
+      uv run --offline --no-project --python 3.14 --with numpy measure.py --results $N/cores-$n-$budget.jsonl --budget $budget --seeds 1-1 \
+        --variant "$way=${WAYS[$way]}" $file > /dev/null || echo "FAILED: $way $file $budget"
+    done
+    first=$((first + 5))
+  done
+  uv run --offline --no-project --python 3.14 --with numpy cores_report.py $N/cores-$n-$budget.jsonl
 }
 for n in 1000 3000 10000; do bash night.sh make $n 821 822 823; done
 bash night.sh make 31623 821 822; bash night.sh make 100000 821
 
-# The first one is the base of the report. "solve" combines tours from 3 ms per city on, and is the same as "one" below.
+# "solve" combines tours from 3 ms per city on, and is the same as "one" below.
 LARGE="pieces one independent best100 now100 mix mixbest mixnow"
 SMALL="$LARGE best10 best1000 now10 now1000 fast1 fast4"
 I=$N/inst

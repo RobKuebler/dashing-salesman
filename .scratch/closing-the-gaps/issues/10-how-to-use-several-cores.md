@@ -35,7 +35,7 @@
 |---|---|
 | `pieces`, `one` | what the library does today, on four cores and on one, without combining tours |
 | `independent` | four searches, the best tour wins |
-| `best10`, `best100`, `best1000` | the same, but that many times per run, all with a longer tour take over the best one any search ever had |
+| `best10`, `best100`, `best1000` | the same, but that many times per run, all with a longer tour take over the best one any search had at the end of a round |
 | `now10`, `now100`, `now1000` | the same with the best of the tours they have at that moment |
 | `mix`, `mixbest`, `mixnow` | two searches of two piece-threads, sharing nothing or after each of the 5 rounds |
 | `solve` | the library on one core, which combines tours (EAX) from 3 ms per city on. Up to 10,000 cities, and only at the longer budget |
@@ -43,11 +43,12 @@
 
 - **Different from fast-tsp:** it takes over a better tour before every kick, we up to 1,000 times per run. Our search accepts worse tours at first, and always going back to the best one could switch that off. That is why there are both `best` and `now`. In a single trial with 3,000 cities and 3 s, 1,000 times cost about 10% of the kicks, and 100 times nearly none.
 - **All searches share one start** (prices, candidates, first local search), because it does not depend on the seed.
-- **fast-tsp** only takes whole distances up to 65,535, so it gets larger instances scaled down. It runs up to 10,000 cities, because its matrix would need 2 GB at 31,623.
+- **fast-tsp** only takes whole distances up to 65,535, so it gets larger instances scaled down. It runs up to 10,000 cities, because its matrix would need 2 GB at 31,623. Rounding may cost it a little on short edges, most in clustered instances. How much is not measured.
 - **Not covered:** paths, matrices, and EAX on several cores. The last one should wait for ticket 06, because its night run may change EAX.
+- **What counts as "today":** `pieces` only from 10,000 cities on. Below that it is `one`, and `solve` from 3 ms per city on, up to 10,000 cities.
 
 **Night run,** about 7 hours, not in the same night as ticket 06:
 
 - [ ] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/cores-night.sh`
 
-One seed each. Up to 10,000 cities there are nine instances per size, at 31,623 six, and at 100,000 only three.
+One seed each. Up to 10,000 cities there are nine instances per size, at 31,623 six, and at 100,000 only three. So only clear differences count. `cores_report.py` prints every way against `pieces` and against `one`, over all kinds of instances and for each, with the peak memory.
