@@ -131,3 +131,13 @@ Still to do: one complete run, at night. Nothing was measured on the new instanc
 | 3 | C10k average, fixed start, 1 s | 0.622 | 0.480 (prototype) |
 
 Every other case passed or is exempt. Left: only the repeat of these four, about 45 minutes.
+
+**2026-12-28, the repeats are done: the gate still fails, with 3 cases instead of 11.** [Report](../results/2026-12-28-gate-coordinates.md), replaces the first-round table above. Median excess in percent on repeat:
+
+| Rule | Case | Ours | Theirs | Short of the limit by |
+|---|---|---|---|---|
+| 1 | C31k average, 10 s | 0.472 | 0.290 (prototype) | 0.08 |
+| 2 | pcb3038, 1 s | 0.352 | 0.194 (fast-tsp) | 0.06 |
+| 2 | xmc10150, 1 s | 0.904 | 0.747 (linkern) | 0.06 |
+
+Rule 3 passes (fixed start on the C10k average at 1 s passed on repeat). The two rule 2 misses were expected. New is that C31k misses also as an average over 12 instances, so this one is not the bad luck of a single instance.
