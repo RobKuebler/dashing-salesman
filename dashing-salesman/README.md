@@ -2,6 +2,8 @@
 
 A traveling salesman solver. It finds very good tours within a time budget, and can prove a tour optimal on small instances.
 
+**[Documentation](https://dashing-salesman.readthedocs.io)**: the guide, performance and limits. The Rust API reference is on [docs.rs](https://docs.rs/dashing-salesman).
+
 A tour is a round trip that visits every city once. A path visits every city once and does not return.
 
 ```bash

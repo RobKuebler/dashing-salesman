@@ -2,6 +2,8 @@
 
 A traveling salesman solver written in Rust and used from Python. It finds very good tours within a time budget, and can prove a tour optimal on small instances.
 
+[GitHub](https://github.com/RobKuebler/dashing-salesman) · [PyPI](https://pypi.org/project/dashing-salesman/) · [crates.io](https://crates.io/crates/dashing-salesman)
+
 A tour is a round trip that visits every city once. A path visits every city once and does not return.
 
 ## What it does for you
