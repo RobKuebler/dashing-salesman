@@ -10,7 +10,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] The original paper (Nagata and Kobayashi, 2013) is read first. Nobody has yet. Published papers only, no source code.
+- [x] The original paper (Nagata and Kobayashi, 2013) is read. That happened only after the build, on 2026-12-28. Published papers only, no source code.
 - [x] The first tours differ enough. All our runs start from the same greedy tour, which already hurt when we tried to merge tours, so they need different starts.
 - [x] Measured at 1, 5 and 10 minutes against our plain search with the same total time, one core, on fresh generated instances (uniform, clustered, circuit) with 3,000 and 10,000 cities. Then once against LKH on pcb3038, fnl4461 and xmc10150.
 - [x] **Dropped** if it does not at least halve the excess of the plain search after 10 minutes at 3,000 to 5,000 cities. If it only fails at 10,000, the option gets a size limit.
@@ -181,3 +181,29 @@ Different from the prototype:
 - [ ] Paths and asymmetric instances do not combine tours yet; the user wants new features to cover them where possible.
 
 **2026-12-28, merged into `main`** with that limit. The tests passed on GitHub.
+
+**2026-12-28, both original papers read:** Nagata and Kobayashi 2013 ([doi](https://doi.org/10.1287/ijoc.1120.0506)), and Nagata 2007 on the fast single strategy (Japanese, Trans. JSAI 22(5), 542-552). The user has the PDFs; they stay out of the repo. The supplement of the 2013 paper was not read. It also holds the authors' program code, so **do not open it** without separating the two.
+
+**Same as ours:** 300 tours and 30 children, one random AB-cycle per child in stage 1, only the first parent gets replaced and only by a shorter child, gain per lost entropy, smallest subtour merged first, and practically the same rule for ending a stage. The 2007 paper finds the subtours from the stretches between the cuts, as we do.
+
+**Different:**
+
+| | Paper | Ours |
+|---|---|---|
+| First tours | plain 2-opt; about 32% of the edges differ between two parents (usa13509) | local search with up to 4 edges; 21 to 25% differ |
+| Stage 2 aims for | few cities where an edge of one parent meets an edge of the other (`#C`), so few long stretches of each parent | few subtours, counted exactly |
+| Stage 2 centre | the largest AB-cycles, in descending order | random ones |
+| Stage 2 start | the centre and a random choice of the smaller cycles that touch it | the centre and all that touch it |
+| Stage 2 step | the best of all cycles, constant time each, from precomputed contact counts | the best of 10 random ones nearby, each a full exchange |
+| Stage 2 end | 20 steps in a row without a better `#C` | 20 steps in total, or one tour |
+| A changed cycle rests for | 0 to 10 steps, random | 5 steps |
+| Merging looks at | the 10 nearest cities | the 8 candidates |
+| Child without a gain before merging | not mentioned | given up |
+
+**What this suggests, nothing measured:**
+
+1. **Stage 2 should follow the paper.** The paper is at 0.0000% on fnl4461 and 0.0007% on xmc10150 (averages of 10 runs), we at 0.008 and 0.021% (one run each). Its table 2 shows stage 2 with this strategy bringing fnl4461 from 0.0014 to 0. Its tabu search matters little below 25,000 cities, so the goal `#C` should be what counts.
+2. **Stage 2 cannot be the whole gap:** on fnl4461, the paper's stage 1 alone is already better than our final result. Less different first tours are one suspect, so 2-opt starts are worth a run.
+3. **The number of tours is probably wrong for large instances.** We assume 50 microseconds per tour and city at every size. In the 2007 paper, the time of a whole run grows with about the square of the number of cities (exponent 2.0 to 2.2), so the time per tour and city grows with the size. If that holds for us, 31,623 cities got about three times too many tours for their time, and stopped long before they were done. So the loss there may come from this rule and not from EAX. The same goes for the fixed 3 ms per city.
+4. **Fewer children for short budgets:** with 10 instead of 30, the paper's tours get shorter faster at first, but end slightly longer.
+5. **Lattices are a weak spot in the paper too** (pla7397, pla33810, pla85900): too many equally good tours for the population to agree on.
