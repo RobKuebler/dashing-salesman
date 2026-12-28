@@ -1,5 +1,5 @@
 //! Closing the gaps, ticket 06: edge assembly crossover (EAX), a genetic algorithm that combines tours of our own search.
-//! Written from papers only; the ticket names them and says where this differs. Needs symmetric costs and at least 5 cities.
+//! Written from papers; the ticket names them and says where this differs. `copies` is an idea from the authors' program. Needs symmetric costs and at least 5 cities.
 use crate::{Args, Cost, Rng, geo, length, search::{Cfg, Search}, tour::{Array, List, Tour}};
 use std::time::Instant;
 
@@ -9,7 +9,7 @@ const NONE: u32 = u32::MAX;
 const STEPS: usize = 20;
 const OPTIONS: usize = 10;
 const TENURE: usize = 5;
-/// `--block2 1`, all from Nagata and Kobayashi 2013: steps in a row without a better block, and the most steps a change stays.
+/// `--block2 1`, all from Nagata and Kobayashi 2013: steps in a row without a better block, and the most steps a change stays (at least 1, as in the authors' program; the paper says 0).
 const PATIENCE: usize = 20;
 const LONGEST_TENURE: usize = 10;
 type Edge = (u32, u32);
@@ -402,7 +402,7 @@ pub fn run<D: Cost>(d: &D, pts: &[[f64; 2]], cand: &[(f64, u32)], k: usize, c: &
             let mut top: Option<(f64, Child)> = None;
             let contacts = (stage == 2 && block2).then(|| Contacts::new(x, y, &cycles));
             let meet = if stage == 2 && !block2 { cross.meeting(&cycles) } else { vec![] };
-            if block2 && stage == 2 { picks.sort_by_key(|&p| std::cmp::Reverse(cycles[p].len())); }
+            if contacts.is_some() { picks.sort_by_key(|&p| std::cmp::Reverse(cycles[p].len())); }
             for &p in picks.iter().take(kids) {
                 let set = match &contacts {
                     Some(m) => {
@@ -415,7 +415,7 @@ pub fn run<D: Cost>(d: &D, pts: &[[f64; 2]], cand: &[(f64, u32)], k: usize, c: &
                     None => vec![p],
                 };
                 if let Some(c) = cross.child(x, &cycles, &set) {
-                    if block2 && stage == 2 && copies(x.cost - c.gain, y.cost, set.iter().map(|&s| cycles[s].len()).sum(), cycles.iter().map(Vec::len).sum(), cross.eps) { cross.copies += 1; continue; }
+                    if contacts.is_some() && copies(x.cost - c.gain, y.cost, set.iter().map(|&s| cycles[s].len()).sum(), cycles.iter().map(Vec::len).sum(), cross.eps) { cross.copies += 1; continue; }
                     let v = counts.value(&c);
                     if top.as_ref().is_none_or(|t| v > t.0) { top = Some((v, c)); }
                 }

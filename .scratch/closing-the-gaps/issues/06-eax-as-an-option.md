@@ -223,3 +223,24 @@ What it does that the paper does not say, or says less clearly ("Normal" version
 9. **Memory:** 5.3 GB at 25,000 cities, or 730 MB with a version that is 1.3 to 1.5 times slower.
 
 **Next, for the prototype,** each as its own option: stage 2 as in the paper with points 1 to 3, 2-opt starts, a number of tours that fits large instances, and merging children without a gain (point 4).
+
+**2026-12-28, the four changes are built into the prototype, not measured.** All are off by default, in `tsp-solver/prototype-core-search/`. The library is unchanged.
+
+| Option | What it does |
+|---|---|
+| `--block2 1` | stage 2 as in the paper: few cities where edges of different parents meet, largest cycles first, shared stretches count, no copies of the second parent |
+| `--breadth 8` | plain 2-opt for the first tours; this option existed already |
+| `--grow 1` | above 10,000 cities, the time per tour and city grows with the size, so there are fewer tours: 67 instead of 200 for 30,000 cities and 300 s |
+| `--keepall 1` | also merges children that gain nothing before that |
+| `--list 1` | uses the two-level list for the first tours, which should make them faster on large instances |
+
+- **Different from the paper:** a block may not end with 0 cities where edges of different parents meet, because that is always a full copy of the second parent. In small instances nearly every block ended there.
+- **A changed cycle rests** for 1 to 10 steps, as in the authors' program. The paper says 0 to 10.
+- **First impression only:** on nine uniform instances with 1,500 cities and 30 tours, `--block2 1` ended shorter than the old stage 2 on 6 and level on 3.
+- **Correction to the comparison above:** at 31,623 cities the first tours may also have been too slow to reach the planned number in half of the time. The logs did not say. `measure.py` now keeps those lines (`eax start pop=`), and also whether stage 2 was reached (`eax switch`), `late` (children that only gained by merging) and `copies`.
+
+**Night run,** 6 to 7.5 hours, when the user says so:
+
+- [ ] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/night.sh eax2`
+
+It compares each change alone and all together with the old EAX: 1,000 to 10,000 cities, pcb3038, fnl4461 and xmc10150, and 30,000 cities also with the library on all cores. At 5,000 cities and 3 ms per city it includes the library too, which nobody has measured yet. If a block2 run has no `eax switch` line, it never reached stage 2 and says nothing about it. At 30,000 cities there are only two instances per kind.

@@ -57,17 +57,19 @@ run n30000 "lib plain eax" "30 60 300" 1-1 $N/inst/[ECG]30000.80?.tsp
 run n100000 "lib plain eax" "300" 1-1 $N/inst/[ECG]100000.801.tsp
 echo "ticket 06 done $(date)"
 }
-# "old" is the EAX of the night before in the new program, and the base wherever the library is not in it. About 6.5 hours.
+# "old" is the EAX of the night before in the new program, and the base. 6 to 7.5 hours. "--grow" changes nothing up to 10,000 cities. A new proto-eax2 needs new names for
+# the results, because finished runs are skipped.
 eax2() {
-for n in 1000 3000 5000 10000 30000; do make $n 811 812 813; done
+[ -x $N/proto-eax2 ] || { echo "FAILED: $N/proto-eax2 is missing"; return; }
+for n in 1000 3000 5000 10000; do make $n 811 812 813; done; make 30000 811 812
 local all="old block2 twoopt keepall four"
 run v2-n1000 "$all" 3 1-3 $N/inst/[ECG]1000.81?.tsp
 run v2-n3000 "$all" "10 30" 1-2 $N/inst/[ECG]3000.81?.tsp
-run v2-n5000 "lib $all" 15 1-1 $N/inst/[ECG]5000.81?.tsp
+run v2-n5000 "$all lib" 15 1-1 $N/inst/[ECG]5000.81?.tsp
 run v2-n10000 "$all" "30 100" 1-1 $N/inst/[ECG]10000.81?.tsp
 run v2-real "$all" 60 1-3 $W/inst/{pcb3038,fnl4461}.tsp
 run v2-real-large "$all" 150 1-3 $W/inst/xmc10150.tsp
-run v2-n30000 "lib old grow growlist large" "100 300" 1-1 $N/inst/[ECG]30000.81[12].tsp
+run v2-n30000 "old grow growlist large lib" "100 300" 1-1 $N/inst/[ECG]30000.81[12].tsp
 echo "ticket 06, changes from the papers, done $(date)"
 }
 gate() {

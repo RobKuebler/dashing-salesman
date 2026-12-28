@@ -1052,15 +1052,15 @@ fn eaxtest(a: &Args) {
         for set in 1..1 << n { for j in 0..n { let w = dp[set * n + j]; if w.is_finite() { for x in 0..n { if set >> x & 1 == 0 { let v = &mut dp[(set | 1 << x) * n + x]; *v = v.min(w + d.d(j as u32, x as u32)); } } } } }
         let best = (0..n).map(|j| dp[((1 << n) - 1) * n + j] + d.d(j as u32, 0)).fold(f64::INFINITY, f64::min);
         for options in ["", " block2 1", " keepall 1", " block2 1 keepall 1 grow 1"] {
-        let t = solve(&d, Some(&pts), geo::candidates(&d, &pts, k, 1), k, &with(&format!("eax 1 check 1 budget 9 pop 60 first random breadth 1 seed {}{options}", round + 1)), Instant::now());
-        let mut u = t.clone(); u.sort_unstable();
-        assert!(u.iter().copied().eq(0..n as u32), "not a tour");
-        assert!(length(&d, &t) >= best, "below the optimum");
-        if length(&d, &t) > best { missed.push((round, n, options, length(&d, &t) / best)); }
+            let t = solve(&d, Some(&pts), geo::candidates(&d, &pts, k, 1), k, &with(&format!("eax 1 check 1 budget 9 pop 60 first random breadth 1 seed {}{options}", round + 1)), Instant::now());
+            let mut u = t.clone(); u.sort_unstable();
+            assert!(u.iter().copied().eq(0..n as u32), "not a tour");
+            assert!(length(&d, &t) >= best, "below the optimum");
+            if length(&d, &t) > best { missed.push((round, n, options, length(&d, &t) / best)); }
         }
     }
-    // One in about 90 is missed with any of the options, if no first tour has the edges that it takes.
-    for m in &missed { assert!(missed.iter().filter(|x| x.2 == m.2).count() < 2, "optimum missed: {missed:?}"); }
+    // Other seeds miss one in about 90 with any of the options, if no first tour has the edges that it takes. So the options may miss one.
+    for m in &missed { assert!(!m.2.is_empty() && missed.iter().filter(|x| x.2 == m.2).count() == 1, "optimum missed: {missed:?}"); }
     // Larger ones, where parents differ in many places at once: the children are still checked, and the best first tour gets shorter.
     for (n, clusters) in [(60, 0), (200, 0), (200, 6)] {
         let at: Vec<[f64; 2]> = (0..clusters).map(|_| [rng.below(9000) as f64, rng.below(9000) as f64]).collect();
