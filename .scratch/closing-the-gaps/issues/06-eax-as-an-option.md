@@ -179,3 +179,5 @@ Different from the prototype:
 **2026-12-28, size limit set to 10,000 cities.** By the rule above (merged only where it is not worse), `solve` combines tours with 5 to 10,000 cities and at least 3 ms per city. That gives up what was not measured between 10,000 and 31,623 cities. The limit of 3 ms per city stays: the built version was on average never longer at that time per city. Raising the size limit needs runs between 10,000 and 31,623 cities. The built version was not measured between 3,000 and 10,000 cities either; the prototype at 5,000 was longer on clustered cities and circuits at 10 s (2 ms per city) and shorter at 20 s.
 
 - [ ] Paths and asymmetric instances do not combine tours yet; the user wants new features to cover them where possible.
+
+**2026-12-28, merged into `main`** with that limit. The tests passed on GitHub.
