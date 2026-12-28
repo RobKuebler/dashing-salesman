@@ -141,3 +141,21 @@ Every other case passed or is exempt. Left: only the repeat of these four, about
 | 2 | xmc10150, 1 s | 0.904 | 0.747 (linkern) | 0.06 |
 
 Rule 3 passes (fixed start on the C10k average at 1 s passed on repeat). The two rule 2 misses were expected. New is that C31k misses also as an average over 12 instances, so this one is not the bad luck of a single instance.
+
+**2026-12-28, looked into C31k at 10 s: cause not found.** Instances C31k 0, 604, 605, 607, 610 and 611, two seeds, one core, library (`main`) against the gate's prototype (`d1d3fbe`). Positive means the library is longer.
+
+- **Reproduced:** +0.31 ± 0.05%. In the saved gate runs the loss is only at 10 s (+0.17 on all twelve instances, +0.01 at 60 s).
+- **Time barely helps:** on C31k.610, one seed, the library ends at 60.56 million at 10 s and 60.46 at 30 s. The prototype has 60.31 at 10 s.
+
+**Ruled out:**
+
+| Suspect | What was seen |
+|---|---|
+| Slower setup | both first tours are done after about 2 s |
+| First local search | 1.0% worse than the prototype's on 607, but 0.1% better on 604 and 611 |
+| Neighbour lists | 99% the same, and about as many tour edges outside them |
+| Route kicks | without them in both, the gap stays (+0.24 ± 0.10%) |
+| Route-kick temperature 0.1 or 2.5, share 0.3 or 0.8 | none clearly better |
+| Local-kick temperature 0.115 to 0.3 instead of 0.1 | -0.02 to -0.05 ± 0.05% |
+
+**Left to check:** city prices, which also decide where the local search stops looking; how the first tour is joined at the end (the library's is 0.45% longer on 610, without prices there); and the tour array and local search themselves. The next step would be to run one solver's search from the other's first tour and prices.
