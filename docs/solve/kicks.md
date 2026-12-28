@@ -114,7 +114,7 @@ How warm should we start? That depends on how much time there is. The temperatur
 This has two consequences that you should know about:
 
 - **The time budget is not just a deadline, it sets the plan.** If you stop a run of 60 seconds after 10 seconds, it is still warm and exploring. A run of 10 seconds is done with that and has polished its tour.
-- **You get the tour at the end, not the best one ever seen.** On one core, `solve` does not even remember the best one. That sounds strange, but in the end the temperature is so low that the two are usually the same, or very close.
+- **You get the tour at the end, not the best one ever seen.** On one core, `solve` does not even remember the best one (unless it [combines many tours](index.md#many-tours-instead-of-one), which keeps it). That sounds strange, but in the end the temperature is so low that the two are usually the same, or very close.
 
 ## Route kicks
 

@@ -670,13 +670,14 @@ impl<'a, C: Costs> Crossover<'a, C> {
     /// itself around.
     fn merge(&mut self, parent: &Member, child: &mut Child) -> bool {
         // The subtour that each one is part of by now, and those that are left.
-        let mut now: Vec<_> = (0..self.subtours.len()).collect();
-        let mut left = now.clone();
+        let mut merged_into: Vec<_> = (0..self.subtours.len()).collect();
+        let mut left = merged_into.clone();
         while left.len() > 1 {
             let size = |&place: &usize| self.subtours[left[place]].cities;
             let smallest = (0..left.len()).min_by_key(size).expect("there are some");
             let smallest = left.swap_remove(smallest);
-            let Some((loss, [a, b, c, d])) = self.cheapest_merge(parent, smallest, &now) else {
+            let Some((loss, [a, b, c, d])) = self.cheapest_merge(parent, smallest, &merged_into)
+            else {
                 return false;
             };
             child.gain -= loss;
@@ -687,8 +688,11 @@ impl<'a, C: Costs> Crossover<'a, C> {
             rewire(&mut self.neighbours, &removed, &added);
             child.removed.extend(removed);
             child.added.extend(added);
-            let into = now[self.subtour_of(parent, c)];
-            for subtour in now.iter_mut().filter(|subtour| **subtour == smallest) {
+            let into = merged_into[self.subtour_of(parent, c)];
+            for subtour in merged_into
+                .iter_mut()
+                .filter(|subtour| **subtour == smallest)
+            {
                 *subtour = into;
             }
             self.subtours[into].cities += self.subtours[smallest].cities;
@@ -702,13 +706,13 @@ impl<'a, C: Costs> Crossover<'a, C> {
         &self,
         parent: &Member,
         subtour: usize,
-        now: &[usize],
+        merged_into: &[usize],
     ) -> Option<(f64, [u32; 4])> {
         let mut cheapest: Option<(f64, [u32; 4])> = None;
         let start = self.subtours[subtour].city;
         for a in walk_along(&self.neighbours, start) {
             for &(joins, c) in self.candidates.of(a) {
-                if now[self.subtour_of(parent, c)] == subtour {
+                if merged_into[self.subtour_of(parent, c)] == subtour {
                     continue;
                 }
                 for b in self.neighbours[a as usize] {
