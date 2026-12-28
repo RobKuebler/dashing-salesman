@@ -182,7 +182,7 @@ Different from the prototype:
 
 **2026-12-28, merged into `main`** with that limit. The tests passed on GitHub.
 
-**2026-12-28, both original papers read:** Nagata and Kobayashi 2013 ([doi](https://doi.org/10.1287/ijoc.1120.0506)), and Nagata 2007 on the fast single strategy (Japanese, Trans. JSAI 22(5), 542-552). The user has the PDFs; they stay out of the repo. The supplement of the 2013 paper was not read. It also holds the authors' program code, so **do not open it** without separating the two.
+**2026-12-28, both original papers read:** Nagata and Kobayashi 2013 ([doi](https://doi.org/10.1287/ijoc.1120.0506)), and Nagata 2007 on the fast single strategy (Japanese, Trans. JSAI 22(5), 542-552). The user has the PDFs; they stay out of the repo. The supplement of the 2013 paper was not read. For the authors' program code, see the next comment.
 
 **Same as ours:** 300 tours and 30 children, one random AB-cycle per child in stage 1, only the first parent gets replaced and only by a shorter child, gain per lost entropy, smallest subtour merged first, and practically the same rule for ending a stage. The 2007 paper finds the subtours from the stretches between the cuts, as we do.
 
@@ -207,3 +207,19 @@ Different from the prototype:
 3. **The number of tours is probably wrong for large instances.** We assume 50 microseconds per tour and city at every size. In the 2007 paper, the time of a whole run grows with about the square of the number of cities (exponent 2.0 to 2.2), so the time per tour and city grows with the size. If that holds for us, 31,623 cities got about three times too many tours for their time, and stopped long before they were done. So the loss there may come from this rule and not from EAX. The same goes for the fixed 3 ms per city.
 4. **Fewer children for short budgets:** with 10 instead of 30, the paper's tours get shorter faster at first, but end slightly longer.
 5. **Lattices are a weak spot in the paper too** (pla7397, pla33810, pla85900): too many equally good tours for the population to agree on.
+
+**2026-12-28, the authors' code read.** Nagata published it as [GA-EAX](https://github.com/nagata-yuichi/GA-EAX), with an MIT licence for the whole repository (2021). The README of 2012 inside it still says "for research use" and "reserves all rights". The user allowed taking ideas from it if the licence is permissive. Because of that old README we **copy no code** without asking the author, and write everything ourselves.
+
+What it does that the paper does not say, or says less clearly ("Normal" version):
+
+1. **No copies of the second parent.** A child counts only if its cost differs from the second parent's, or if it exchanges fewer than half of the edges in which the parents differ. **We have no such rule.** In stage 2, our blocks can turn the first parent into a copy of the second one, which wastes a tour of the population.
+2. **Stage 2 only adds cycles that touch the block,** and compares all of them, plus dropping any but the centre. It keeps going after it finds a single tour, because it minimizes `#C`.
+3. **Shared edges belong to cycles.** Stretches that both parents share next to a cycle count as part of it when contacts are counted. So two cycles joined by a shared stretch do touch. For us they do not.
+4. **Children without a gain before merging are not given up.** All get merged and rated. How often that finds something is easy to count.
+5. **Stage 1 stops looking for cycles once it has as many as children.** We always look for all.
+6. **Merging** falls back to the 50 nearest cities, then to any city. We drop the child, which never happened in the trial runs.
+7. **First tours** are plain 2-opt from random orders, as in the paper.
+8. **It ends** when all tours cost nearly the same, even if they differ.
+9. **Memory:** 5.3 GB at 25,000 cities, or 730 MB with a version that is 1.3 to 1.5 times slower.
+
+**Next, for the prototype,** each as its own option: stage 2 as in the paper with points 1 to 3, 2-opt starts, a number of tours that fits large instances, and merging children without a gain (point 4).

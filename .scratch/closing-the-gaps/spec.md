@@ -21,7 +21,7 @@ A library that is fast and good by default, with an option to go the extra mile 
 
 - **Tuning on generated instances only.** Benchmark instances may show a cause, but never set a number. `V*` from `circuit.py` hid two problems: it has too many long edges and no regular grid. Ticket 01 adds circuits with 2 to 10 long edges, ticket 02 circuits on a grid.
 - **pla33810** only checks results. The heuristic gate does not use it.
-- **Sources:** papers for LKH, linkern and Concorde. Never read or copy their code, their licences forbid it. fast-tsp is MIT and may be read.
+- **Sources:** papers for LKH, linkern and Concorde. Never read or copy their code, their licences forbid it. fast-tsp is MIT and may be read, and so may [GA-EAX](https://github.com/nagata-yuichi/GA-EAX) (user, 2026-12-28), but its code is not copied ([ticket 06](issues/06-eax-as-an-option.md)).
 - **Measurements run at night,** one at a time, and only when the user says so. Each ticket is prepared by day, with its exact command in its comments.
 - "Points" are percentage points of excess.
 
