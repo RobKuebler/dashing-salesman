@@ -120,3 +120,14 @@ Paths on the 12 clustered instances with 10,000 cities:
 - **Also fixed:** after a miss, the repeat now always decides. Before, a better path found by the repeat could raise the first round's excess so far that a confirmed miss ended as passed. None of the saved gate reports was affected.
 
 Still to do: one complete run, at night. Nothing was measured on the new instances yet.
+
+**2026-12-28, first round of the gate with the averaged rules: 4 misses, not yet repeated.** [Report](../results/2026-12-28-gate-coordinates.md) on `b0df93b`. The user stopped the run after the first round (954 runs, 80 of 520 repeat runs done), so the rules have no verdict and the last box stays open.
+
+| Rule | Case | Ours | Theirs |
+|---|---|---|---|
+| 1 | C31k average, 10 s | 0.386 | 0.264 (prototype) |
+| 2 | pcb3038, 1 s | 0.312 | 0.163 (fast-tsp) |
+| 2 | xmc10150, 1 s | 0.824 | 0.690 (linkern) |
+| 3 | C10k average, fixed start, 1 s | 0.622 | 0.480 (prototype) |
+
+Every other case passed or is exempt. Left: only the repeat of these four, about 45 minutes.
