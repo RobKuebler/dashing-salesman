@@ -1,6 +1,6 @@
 //! Closing the gaps, ticket 06: edge assembly crossover (EAX), a genetic algorithm that combines tours of our own search.
 //! Written from papers only; the ticket names them and says where this differs. Needs symmetric costs and at least 5 cities.
-use crate::{Args, Cost, Rng, geo, length, search::{Cfg, Search}, tour::{Array, Tour}};
+use crate::{Args, Cost, Rng, geo, length, search::{Cfg, Search}, tour::{Array, List, Tour}};
 use std::time::Instant;
 
 const NONE: u32 = u32::MAX;
@@ -9,6 +9,9 @@ const NONE: u32 = u32::MAX;
 const STEPS: usize = 20;
 const OPTIONS: usize = 10;
 const TENURE: usize = 5;
+/// `--block2 1`, all from Nagata and Kobayashi 2013: steps in a row without a better block, and the most steps a change stays.
+const PATIENCE: usize = 20;
+const LONGEST_TENURE: usize = 10;
 type Edge = (u32, u32);
 
 pub struct Member { cost: f64, order: Vec<u32>, pos: Vec<u32> }
@@ -48,9 +51,84 @@ impl Counts {
     }
 }
 
+/// `--block2 1`: where AB-cycles meet. A block puts some of them into the first parent. Then the edges at some cities come from
+/// different parents (C-vertices in the paper), and few of these mean few subtours. An edge that both parents have counts for a cycle
+/// at one end of the shared stretch it is in, or its cities would count although it does not matter which parent it is from.
+pub struct Contacts {
+    /// For each cycle, how many such cities it leaves alone.
+    pub alone: Vec<i32>,
+    /// For each cycle, the others that it meets and at how many cities. Together, two cycles leave twice that many fewer.
+    pub meet: Vec<Vec<(usize, i32)>>,
+}
+impl Contacts {
+    pub fn new(a: &Member, b: &Member, cycles: &[Vec<u32>]) -> Self {
+        // The cycles that a city's two edges in `a` belong to.
+        let mut of = vec![[NONE; 2]; a.order.len()];
+        for (i, c) in cycles.iter().enumerate() { for &x in c { relink(&mut of, x, NONE, i as u32); } }
+        for x in 0..of.len() as u32 {
+            let [cycle, NONE] = of[x as usize] else { continue };
+            if cycle == NONE { continue; }
+            // One edge of `x` is shared. The whole stretch of shared edges from here on goes to this cycle.
+            let shared = |&y: &u32| b.has((x, y));
+            let (mut from, mut at) = (x, *a.around(x).iter().find(|y| shared(y)).unwrap());
+            of[x as usize][1] = cycle;
+            while of[at as usize][0] == NONE {
+                of[at as usize] = [cycle; 2];
+                let [l, r] = a.around(at);
+                (from, at) = (at, if l == from { r } else { l });
+            }
+            of[at as usize][1] = cycle;
+        }
+        let mut s = Contacts { alone: vec![0; cycles.len()], meet: vec![vec![]; cycles.len()] };
+        for [i, j] in of {
+            if i == j { continue; }
+            for (i, j) in [(i as usize, j as usize), (j as usize, i as usize)] {
+                s.alone[i] += 1;
+                match s.meet[i].iter_mut().find(|m| m.0 == j) { Some(m) => m.1 += 1, None => s.meet[i].push((j, 1)) }
+            }
+        }
+        s
+    }
+    /// The AB-cycles for a child: `centre` and a random half of the smaller ones that it meets. Then a tabu search adds or drops single
+    /// ones, to leave as few cities as it can between edges of different parents, but not 0: that is a copy of the second parent.
+    /// Not in the paper, where small instances end up there nearly every time. Returns how many are left, too.
+    fn block(&self, cycles: &[Vec<u32>], centre: usize, rng: &mut Rng) -> (i32, Vec<usize>) {
+        let (mut used, mut near, mut left) = (vec![false; cycles.len()], vec![0; cycles.len()], 0);
+        let change = |used: &[bool], near: &[i32], s: usize| (self.alone[s] - 2 * near[s]) * if used[s] { -1 } else { 1 };
+        let turn = |used: &mut Vec<bool>, near: &mut Vec<i32>, left: &mut i32, s: usize| {
+            *left += change(used, near, s);
+            used[s] = !used[s];
+            for &(m, times) in &self.meet[s] { near[m] += if used[s] { times } else { -times }; }
+        };
+        turn(&mut used, &mut near, &mut left, centre);
+        for &(m, _) in &self.meet[centre] { if cycles[m].len() < cycles[centre].len() && rng.below(2) == 0 { turn(&mut used, &mut near, &mut left, m); } }
+        let mut best = (if left == 0 { i32::MAX } else { left }, used.clone());
+        let (mut free, mut step, mut last) = (vec![0; cycles.len()], 0, 0);
+        while step - last < PATIENCE {
+            step += 1;
+            // A change that has to rest may still lead to the best block so far.
+            let options = (0..cycles.len()).filter(|&s| s != centre && (used[s] || near[s] > 0)).map(|s| (change(&used, &near, s), s)).filter(|o| left + o.0 != 0);
+            let Some((_, s)) = options.filter(|&(by, s)| free[s] < step || left + by < best.0).min() else { continue };
+            turn(&mut used, &mut near, &mut left, s);
+            free[s] = step + 1 + rng.below(LONGEST_TENURE);
+            if left < best.0 { (best, last) = ((left, used.clone()), step); }
+        }
+        let set: Vec<usize> = (0..cycles.len()).filter(|&s| best.1[s]).collect();
+        // Each city between the parents' edges is counted by its only cycle in the block.
+        let counted = set.iter().map(|&i| self.alone[i] - self.meet[i].iter().filter(|m| best.1[m.0]).map(|m| m.1).sum::<i32>()).sum::<i32>();
+        debug_assert!(best.0 == counted || best.0 == i32::MAX && counted == 0, "{} cities, but there are {counted}", best.0);
+        (counted, set)
+    }
+}
+/// Whether a child of this cost is only a copy of the second parent, judged like the authors' program (GA-EAX, MIT) does: by the
+/// cost, and by how many of the edges in which the parents differ it exchanges.
+pub fn copies(cost: f64, second: f64, exchanged: usize, differ: usize, eps: f64) -> bool { 2 * exchanged >= differ && (cost - second).abs() <= eps }
+
 /// Scratch space for one pair of parents.
 struct Cross<'a, D> {
     d: &'a D, cand: &'a [(f64, u32)], k: usize, eps: f64, check: bool,
+    /// `--keepall 1`: merge the subtours of a child even if it gains nothing before that.
+    keepall: bool,
     /// Neighbours in the first parent, changed while a child is built and then changed back.
     link: Vec<[u32; 2]>,
     /// Edges of only the first and only the second parent that no AB-cycle has yet.
@@ -59,11 +137,13 @@ struct Cross<'a, D> {
     /// The first parent's removed edges by position, and for each stretch behind one the subtour it is in; then per subtour its size and a city.
     cuts: Vec<u32>, sub: Vec<u32>, subtours: Vec<(usize, u32)>,
     children: u64, unmerged: u64,
+    /// Children that only gained something through merging, and copies of a second parent.
+    late: u64, copies: u64,
 }
 impl<'a, D: Cost> Cross<'a, D> {
-    fn new(d: &'a D, cand: &'a [(f64, u32)], k: usize, eps: f64, check: bool) -> Self {
+    fn new(d: &'a D, cand: &'a [(f64, u32)], k: usize, eps: f64, check: bool, keepall: bool) -> Self {
         let none = || vec![[NONE; 2]; d.n()];
-        Cross { d, cand, k, eps, check, link: none(), rest: [none(), none()], at: none(), slot: none(), cuts: vec![], sub: vec![], subtours: vec![], children: 0, unmerged: 0 }
+        Cross { d, cand, k, eps, check, keepall, link: none(), rest: [none(), none()], at: none(), slot: none(), cuts: vec![], sub: vec![], subtours: vec![], children: 0, unmerged: 0, late: 0, copies: 0 }
     }
     /// Splits the edges that only one parent has into AB-cycles: closed walks that take turns between edges of `a` and of `b`.
     /// Each is a list of cities that starts with an edge of `a`.
@@ -196,7 +276,8 @@ impl<'a, D: Cost> Cross<'a, D> {
             }
         }
         // Merging almost never makes a tour shorter. Not in the papers: what gains nothing before a merge is given up.
-        if gain <= self.eps { return None; }
+        let early = gain > self.eps;
+        if !early && !self.keepall { return None; }
         self.children += 1;
         let mut left = self.exchange(a, cycles, set);
         if left > 1 {
@@ -204,7 +285,7 @@ impl<'a, D: Cost> Cross<'a, D> {
             let before = out.len();
             let mut root: Vec<u32> = (0..left as u32).collect();
             let mut open = root.clone();
-            while left > 1 && gain > self.eps {
+            while left > 1 && (self.keepall || gain > self.eps) {
                 let i = (0..left).min_by_key(|&i| self.subtours[open[i] as usize].0).unwrap();
                 let u = open.swap_remove(i);
                 let Some((loss, [x, y, v, w])) = self.closest(a, u, &mut root) else { self.unmerged += 1; break };
@@ -230,6 +311,8 @@ impl<'a, D: Cost> Cross<'a, D> {
                 match g.iter().map(|e| e.2).sum() { -1 => out.push((g[0].0, g[0].1)), 1 => new.push((g[0].0, g[0].1)), x => assert!(x == 0) }
             }
         }
+        if gain <= self.eps { return None; }
+        self.late += !early as u64;
         let c = Child { gain, out, new };
         if self.check { let mut m = Member::new(a.cost, a.order.clone()); self.apply(&mut m, &c); rewire(&mut self.link, &c.new, &c.out); }
         Some(c)
@@ -259,6 +342,7 @@ impl<'a, D: Cost> Cross<'a, D> {
 
     /// Turns a member into the child. `link` must hold its neighbours, and then holds those of the child.
     fn apply(&mut self, m: &mut Member, c: &Child) {
+        debug_assert!(c.gain > self.eps, "a child is no shorter than its parent");
         rewire(&mut self.link, &c.out, &c.new);
         let n = m.order.len();
         let (mut from, mut x) = (self.link[0][0], 0);
@@ -278,7 +362,8 @@ impl<'a, D: Cost> Cross<'a, D> {
 pub fn run<D: Cost>(d: &D, pts: &[[f64; 2]], cand: &[(f64, u32)], k: usize, c: &Cfg, a: &Args, budget: f64, begin: Instant, rng: &mut Rng) -> Vec<u32> {
     let (n, now) = (d.n(), || begin.elapsed().as_secs_f64());
     let (first, most): (String, _) = (a.get("first", "random".into()), a.get("gens", usize::MAX));
-    let (size, kids) = (a.get("pop", population(budget, n)), a.get("kids", 30usize));
+    let (size, kids) = (a.get("pop", population(budget, n, a.get("grow", 0) == 1)), a.get("kids", 30usize));
+    let (block2, list) = (a.get("block2", 0) == 1, a.get("list", 0) == 1);
     let mut log = Log { begin, shift: d.shift(), marks: MARKS.into_iter().filter(|&m| m <= budget).collect() };
     // Every tour starts somewhere else, so that the tours differ. The first one starts like the plain search.
     let mut all: Vec<Member> = vec![];
@@ -289,13 +374,12 @@ pub fn run<D: Cost>(d: &D, pts: &[[f64; 2]], cand: &[(f64, u32)], k: usize, c: &
             "nearest" => geo::nearest_city(pts, rng),
             _ => panic!("unknown --first"),
         };
-        let mut s = Search::<D, Array>::new(d, start, cand, k, Cfg { maxkicks: 0, ..c.clone() });
-        s.run(begin, budget, rng);
-        all.push(Member::new(s.cost, s.tour.order()));
+        let c = Cfg { maxkicks: 0, ..c.clone() };
+        all.push(if list { improved::<D, List>(d, start, cand, k, c, begin, budget, rng) } else { improved::<D, Array>(d, start, cand, k, c, begin, budget, rng) });
         log.marks_until(now(), &all, 0, 0);
     }
     log.line(&all, &format!("start pop={} shared={:.4}", all.len(), shared(&all)), 0, 0);
-    let mut cross = Cross::new(d, cand, k, 1e-7 * all[0].cost.abs() / n as f64, c.check);
+    let mut cross = Cross::new(d, cand, k, 1e-7 * all[0].cost.abs() / n as f64, c.check, a.get("keepall", 0) == 1);
     let mut counts = Counts::new(&all);
     let (mut stage, mut began) = (1, 0);
     let (mut generation, mut last, mut best) = (0, 0, f64::INFINITY);
@@ -316,10 +400,22 @@ pub fn run<D: Cost>(d: &D, pts: &[[f64; 2]], cand: &[(f64, u32)], k: usize, c: &
             let mut picks: Vec<usize> = (0..cycles.len()).collect();
             shuffle(&mut picks, rng);
             let mut top: Option<(f64, Child)> = None;
-            let meet = if stage == 2 { cross.meeting(&cycles) } else { vec![] };
+            let contacts = (stage == 2 && block2).then(|| Contacts::new(x, y, &cycles));
+            let meet = if stage == 2 && !block2 { cross.meeting(&cycles) } else { vec![] };
+            if block2 && stage == 2 { picks.sort_by_key(|&p| std::cmp::Reverse(cycles[p].len())); }
             for &p in picks.iter().take(kids) {
-                let set = if stage == 2 { cross.block(x, &cycles, &meet, p, rng) } else { vec![p] };
+                let set = match &contacts {
+                    Some(m) => {
+                        let (left, set) = m.block(&cycles, p, rng);
+                        // Every subtour has edges of both parents, so it has at least two cities where they meet.
+                        if c.check { assert!(cross.exchange(x, &cycles, &set) <= (left as usize / 2).max(1), "{left} cities between the parents' edges are too few"); }
+                        set
+                    }
+                    None if stage == 2 => cross.block(x, &cycles, &meet, p, rng),
+                    None => vec![p],
+                };
                 if let Some(c) = cross.child(x, &cycles, &set) {
+                    if block2 && stage == 2 && copies(x.cost - c.gain, y.cost, set.iter().map(|&s| cycles[s].len()).sum(), cycles.iter().map(Vec::len).sum(), cross.eps) { cross.copies += 1; continue; }
                     let v = counts.value(&c);
                     if top.as_ref().is_none_or(|t| v > t.0) { top = Some((v, c)); }
                 }
@@ -348,8 +444,13 @@ pub fn run<D: Cost>(d: &D, pts: &[[f64; 2]], cand: &[(f64, u32)], k: usize, c: &
     let m = all.iter().min_by(|x, y| x.cost.total_cmp(&y.cost)).unwrap();
     let cost = length(d, &m.order);
     assert!((cost - m.cost).abs() <= 1e-9 * cost.abs().max(1.0), "cost {} but tour is {cost}", m.cost);
-    eprintln!("n={n} cost={} wall={:.3} stopped: {why}, pop: {}, children: {}, unmerged: {}", cost - d.shift(), now(), all.len(), cross.children, cross.unmerged);
+    eprintln!("n={n} cost={} wall={:.3} stopped: {why}, pop: {}, children: {}, unmerged: {}, late: {}, copies: {}", cost - d.shift(), now(), all.len(), cross.children, cross.unmerged, cross.late, cross.copies);
     m.order.clone()
+}
+fn improved<D: Cost, T: Tour>(d: &D, start: Vec<u32>, cand: &[(f64, u32)], k: usize, c: Cfg, begin: Instant, budget: f64, rng: &mut Rng) -> Member {
+    let mut s = Search::<D, T>::new(d, start, cand, k, c);
+    s.run(begin, budget, rng);
+    Member::new(s.cost, s.tour.order())
 }
 fn best_and_mean(all: &[Member]) -> (f64, f64) { (all.iter().map(|m| m.cost).fold(f64::INFINITY, f64::min), all.iter().map(|m| m.cost).sum::<f64>() / all.len() as f64) }
 struct Log { begin: Instant, shift: f64, marks: std::collections::VecDeque<f64> }
@@ -366,7 +467,11 @@ impl Log {
 const MARKS: [f64; 12] = [1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1200.0, 3600.0];
 
 /// How many tours can converge in time: in trial runs with 3,000 and 10,000 cities that took 30 to 40 microseconds per tour and city (generated, uniform).
-pub fn population(budget: f64, n: usize) -> usize { (budget * 1e6 / (50.0 * n as f64)).round().clamp(20.0, 300.0) as usize }
+/// `--grow 1`: above 10,000 cities, that time grows with the size, as in the papers.
+pub fn population(budget: f64, n: usize, grow: bool) -> usize {
+    let each = if grow { 50.0 * (n as f64 / 10000.0).max(1.0) } else { 50.0 };
+    (budget * 1e6 / (each * n as f64)).round().clamp(20.0, 300.0) as usize
+}
 
 /// Share of its edges that a tour has in common with the next one, on average.
 pub fn shared(all: &[Member]) -> f64 {

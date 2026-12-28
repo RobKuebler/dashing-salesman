@@ -59,7 +59,7 @@ def run(command, file, budget, seed, locks, mode):
             sys.exit(f"{args}\n{done.stdout}{done.stderr}")
         text = (out if out.exists() else Path(f"{out}.{seed}")).read_text()
     tour = json.loads(text)["tour"] if text.startswith("{") else [int(c) for c in text.split()]
-    log = [line for line in done.stderr.splitlines() if line.startswith("diag ")]
+    log = [line for line in done.stderr.splitlines() if line.startswith(("diag ", "eax start", "eax switch", "n="))]
     return dict(cost=gate.cost_of(data, metric, tour, mode), wall=round(wall, 2), load=load, **({"log": log} if log else {}))
 
 
