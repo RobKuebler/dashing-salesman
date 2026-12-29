@@ -1,4 +1,4 @@
-"""Tickets 10 and 11: every way to use the cores against others: cores_report.py [--against pieces,one] RESULTS.jsonl ..."""
+"""Tickets 9 to 11: every way to solve against others: cores_report.py [--against pieces,one] RESULTS.jsonl ..."""
 import argparse, json, re
 from pathlib import Path
 
@@ -6,8 +6,8 @@ from measure import compare
 
 
 def report(runs, bases=("pieces", "one")):
-    """Mean difference in percent, negative is shorter, and on how many instances it is."""
-    kinds = sorted({r["instance"][0] for r in runs})
+    """Mean difference in percent with its standard error, negative is shorter, and on how many instances it is."""
+    kinds = sorted({re.match("[A-Za-z]*", r["instance"])[0] for r in runs})
     lines = [f"| Way | {' | '.join([f'against {b}' for b in bases] + [f'{k} against {bases[0]}' for k in kinds])} | peak MB |", "|---" * (len(kinds) + len(bases) + 2) + "|"]
     pooled = [{**r, "instance": f"all-{r['instance']}"} for r in runs]
 
@@ -15,8 +15,9 @@ def report(runs, bases=("pieces", "one")):
         found = [group for key, group in table.items() if (key[0], key[2]) == (kind, way)]
         if not found:
             return "-"
-        differences = found[0]["differences"]
-        return f"{found[0]['mean']:+.3f}" + f" ({sum(d < 0 for d in differences)} of {len(differences)})" * count
+        differences, error = found[0]["differences"], found[0]["error"]
+        text = f"{found[0]['mean']:+.3f}" + (f" ± {error:.3f}" if len(differences) > 1 else "")
+        return text + f" ({sum(d < 0 for d in differences)} of {len(differences)})" * count
 
     against = {base: compare(pooled, base) for base in bases}
     by_kind = compare(runs, bases[0])
