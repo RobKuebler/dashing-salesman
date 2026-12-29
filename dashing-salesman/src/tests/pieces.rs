@@ -23,8 +23,6 @@ const ENDPOINT_MODES: [EndpointMode; 4] = [
     EndpointMode::FixedStart { start: 7 },
     EndpointMode::FreeEnds,
 ];
-/// For long budgets: a round trip with that much time would combine tours on one thread instead.
-const PATH: EndpointMode = ENDPOINT_MODES[1];
 
 /// Cities all over the place, in 5 clusters, in 7 places, and on a line.
 fn instances(cities: usize) -> [Vec<[f64; 2]>; 4] {
@@ -64,6 +62,21 @@ fn solve_with<R: Rounding>(
 ) -> Result<Vec<usize>, Error> {
     let watch = &mut Watch::new(limit, stop);
     find_order(&costs_of::<R>(xy), endpoints, threads, watch, 1)
+}
+
+/// For long budgets, with which [`find_order`] would combine tours on one thread instead.
+fn in_pieces<R: Rounding>(
+    xy: &[[f64; 2]],
+    limit: Limit,
+    stop: &AtomicBool,
+) -> Result<Vec<usize>, Error> {
+    let costs = &costs_of::<R>(xy);
+    let priced = &priced(costs);
+    let watch = &mut Watch::new(limit, stop);
+    let candidates = Candidates::new(priced, watch)?.expect("there is enough time");
+    let start = (0..xy.len()).collect();
+    let random = &mut Random(1);
+    search_in_pieces(priced, &candidates, start, 3, cooling(1.0), watch, random)
 }
 
 fn check_order(order: &[usize], endpoints: EndpointMode, cities: usize) {
@@ -448,8 +461,7 @@ fn the_time_budget_and_the_stop_flag_end_all_threads() {
         budget: HOUR,
     };
     let result = thread::scope(|scope| {
-        let search =
-            scope.spawn(|| solve_with::<Unrounded>(&xy, PATH, 3, budget_of_an_hour, &stop));
+        let search = scope.spawn(|| in_pieces::<Unrounded>(&xy, budget_of_an_hour, &stop));
         // By now, the threads search their pieces.
         thread::sleep(budget);
         stop.store(true, Ordering::Relaxed);
@@ -481,9 +493,7 @@ fn a_panic_on_one_thread_ends_the_call() {
         began,
         budget: HOUR,
     };
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        solve_with::<Panics>(&xy, PATH, 3, limit, &GO)
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| in_pieces::<Panics>(&xy, limit, &GO)));
     let message = result.unwrap_err();
     assert_eq!(
         message.downcast_ref(),

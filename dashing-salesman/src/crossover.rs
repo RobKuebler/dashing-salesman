@@ -1,4 +1,4 @@
-//! Combines many different tours into better ones, for round trips with enough time (edge assembly
+//! Combines many different tours into better ones, if there is enough time (edge assembly
 //! crossover, EAX, after Nagata and Kobayashi).
 //!
 //! Two tours of the same cities differ in some edges. Those split into loops that take turns between an
@@ -50,11 +50,10 @@ pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit) -> bool {
     let Limit::Time { budget, .. } = limit else {
         return false;
     };
-    let round_trip = costs.locked_edge().is_none() && costs.dummy_city().is_none();
+    let cities = costs.real_cities();
     costs.coordinates().is_some()
-        && round_trip
-        && (5..=MOST_CITIES).contains(&costs.cities())
-        && budget >= TIME_PER_CITY.saturating_mul(costs.cities() as u32)
+        && (5..=MOST_CITIES).contains(&cities)
+        && budget >= TIME_PER_CITY.saturating_mul(cities as u32)
 }
 
 /// Builds many different tours and combines them, again and again until the time is up. Returns the best
@@ -105,8 +104,7 @@ pub(crate) fn different_tours<C: Costs>(
     let time_per_tour = TIME_PER_TOUR_AND_CITY.saturating_mul(costs.cities() as u32);
     let count = left.div_duration_f64(time_per_tour) as usize;
     while members.len() < count.clamp(FEWEST_TOURS, MOST_TOURS) {
-        let mut order: Vec<_> = (0..costs.cities()).collect();
-        random.shuffle(&mut order);
+        let order = random_order(costs, random);
         let (search, _) = Search::improved(costs, candidates, order, watch)?;
         if watch.time_is_up_now()? {
             break;
@@ -117,10 +115,22 @@ pub(crate) fn different_tours<C: Costs>(
     Ok(members)
 }
 
+/// All cities in a random order, but with the locked edge.
+pub(crate) fn random_order<C: Costs>(costs: &C, random: &mut Random) -> Vec<usize> {
+    let mut order: Vec<_> = (0..costs.cities()).collect();
+    random.shuffle(&mut order);
+    if let Some([from, to]) = costs.locked_edge() {
+        order.retain(|&city| city != to);
+        let place = order.iter().position(|&city| city == from);
+        order.insert(place.expect("an order visits every city") + 1, to);
+    }
+    order
+}
+
 /// One tour of the population.
 pub(crate) struct Member {
     pub(crate) tour: Tour,
-    /// Without prices, and apart from rounding errors.
+    /// Without prices and the locked edge, and apart from rounding errors.
     pub(crate) cost: f64,
 }
 
@@ -131,7 +141,7 @@ impl Member {
         Self { tour, cost }
     }
 
-    fn order(&self) -> Vec<usize> {
+    pub(crate) fn order(&self) -> Vec<usize> {
         self.tour
             .order()
             .iter()
@@ -157,7 +167,13 @@ impl Member {
 }
 
 fn cost_of<C: Costs>(costs: &C, tour: &Tour) -> f64 {
-    let cost = |&city: &u32| costs.cost_without_prices(city as usize, tour.next(city) as usize);
+    let cost = |&city: &u32| {
+        let [from, to] = [city, tour.next(city)].map(|city| city as usize);
+        if costs.is_locked(from, to) {
+            return 0.0;
+        }
+        costs.cost_without_prices(from, to)
+    };
     tour.order().iter().map(cost).sum()
 }
 
@@ -390,6 +406,10 @@ impl<'a, C: Costs> Crossover<'a, C> {
 
     fn cost(&self, a: u32, b: u32) -> f64 {
         self.costs.cost(a as usize, b as usize)
+    }
+
+    fn is_locked(&self, a: u32, b: u32) -> bool {
+        self.costs.is_locked(a as usize, b as usize)
     }
 
     /// Splits the edges that only one parent has into loops, at random.
@@ -668,8 +688,15 @@ impl<'a, C: Costs> Crossover<'a, C> {
                 if merged_into[self.subtour_of(parent, c)] == subtour {
                     continue;
                 }
+                // Both parents have the locked edge, so only a merge could take it out.
                 for b in self.neighbours[a as usize] {
+                    if self.is_locked(a, b) {
+                        continue;
+                    }
                     for d in self.neighbours[c as usize] {
+                        if self.is_locked(c, d) {
+                            continue;
+                        }
                         let loss = joins + self.cost(b, d) - self.cost(a, b) - self.cost(c, d);
                         if cheapest.is_none_or(|cheapest| loss < cheapest.0) {
                             cheapest = Some((loss, [a, b, c, d]));

@@ -20,11 +20,11 @@ On asymmetric matrices of 171 to 1,000 cities (the public instances ftv170 and r
 
 ## Combining tours
 
-For round trips with up to 10,000 cities given as coordinates, `solve` builds many different tours and combines them if there are at least 3 ms per city, for example 3 s for 1,000 cities. On generated instances with 1,000 to 10,000 cities, the tours were on average 0.03 to 0.12% shorter than without it, and with up to 100 cities there was no difference. The table above was measured before this.
+For round trips and paths with up to 10,000 cities given as coordinates, `solve` builds many different tours and combines them if there are at least 3 ms per city, for example 3 s for 1,000 cities. On generated instances with 1,000 to 10,000 cities, the tours were on average 0.03 to 0.12% shorter than without it, and the paths 0.04 to 0.12%. For round trips with up to 100 cities there was no difference. The table above was measured before this.
 
 ## Cores
 
-For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says. A round trip with exactly 10,000 cities and at least 30 s is the exception: there it combines many tours, on one core.
+For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says. An instance with exactly 10,000 cities and at least 30 s is the exception: there it combines many tours, on one core.
 
 More cores help modestly, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
 
