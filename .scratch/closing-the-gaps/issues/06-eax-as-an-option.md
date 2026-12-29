@@ -241,6 +241,14 @@ What it does that the paper does not say, or says less clearly ("Normal" version
 
 **Night run,** 6 to 7.5 hours, when the user says so:
 
-- [ ] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/night.sh eax2`
+- [x] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/night.sh eax2`
 
 It compares each change alone and all together with the old EAX: 1,000 to 10,000 cities, pcb3038, fnl4461 and xmc10150, and 30,000 cities also with the library on all cores. At 5,000 cities and 3 ms per city it includes the library too, which nobody has measured yet. If a block2 run has no `eax switch` line, it never reached stage 2 and says nothing about it. At 30,000 cities there are only two instances per kind.
+
+**2026-12-29, the four changes are measured.** [Results](../results/2026-12-28-eax-changes.md). No run failed.
+
+- **Take `--block2`:** never longer in 57 comparisons, shorter in 32. The gain is small on average (0.01% at 10,000 cities), but fnl4461 goes from 0.012 to 0.000% and xmc10150 from 0.021 to 0.007%.
+- **Drop `--breadth 8` (2-opt starts) and `--keepall`:** the first is clearly longer from 3,000 cities on, the second gains nothing reliable and costs time.
+- **`--grow --list` is promising for larger instances:** at 30,000 cities and 10 ms per city, EAX on one core is 0.05% shorter than the library on four cores (5 of 6 instances). At 3 ms per city it is 0.24% longer. So the size limit of 10,000 cities stays until sizes between 10,000 and 30,000 are measured.
+
+**Left for the user:** whether `block2` goes into the library.

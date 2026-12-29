@@ -4,16 +4,16 @@
 
 **Blocked by:** none (ticket 06 decides what EAX does in `solve`)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [x] A prototype, outside the library, with these ways on four cores:
   - **Pieces** (now): one tour, one piece per thread.
   - **Independent:** four whole searches with their own seeds, the best tour wins.
   - **Shared best**, as fast-tsp does it: whole searches that publish every better tour and take it over before a kick.
   - **Mix:** two searches of two piece-threads each, with and without sharing.
-- [ ] Measured against pieces and against one core on fresh uniform, clustered and circuit instances: 1,000, 3,000, 10,000, 31,623 and 100,000 cities, at several budgets. Peak memory too.
-- [ ] fast-tsp with `max_threads=4` against us on the same four cores. So far it was only run with one.
-- [ ] The report names the best way by size and budget. The user decides what goes into the library.
+- [x] Measured against pieces and against one core on fresh uniform, clustered and circuit instances: 1,000, 3,000, 10,000, 31,623 and 100,000 cities, at several budgets. Peak memory too.
+- [x] fast-tsp with `max_threads=4` against us on the same four cores. So far it was only run with one.
+- [x] The report names the best way by size and budget. The user decides what goes into the library.
 
 ## What both do today
 
@@ -49,6 +49,15 @@
 
 **Night run,** about 7 hours, not in the same night as ticket 06:
 
-- [ ] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/cores-night.sh`
+- [x] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/cores-night.sh`
 
 One seed each. Up to 10,000 cities there are nine instances per size, at 31,623 six, and at 100,000 only three. So only clear differences count. `cores_report.py` prints every way against `pieces` and against `one`, over all kinds of instances and for each, with the peak memory.
+
+**2026-12-29, measured.** [Results](../results/2026-12-28-cores.md), with the best way by size and budget. No run failed.
+
+- **From 3 ms per city up to 10,000 cities,** EAX on one core, which `solve` does today, is at least level with every way to use four cores.
+- **With less time,** four independent searches gain 0.12% at 1,000 cities and 0.04% at 3,000. At 10,000 nothing is clear.
+- **Above 10,000 cities** nothing is clearly better than pieces. Independent searches are 0.03 to 0.04% shorter at 31,623 cities, within the noise, and longer at 100,000.
+- **fast-tsp with four threads** is ahead at 1,000 cities and 1 s (0.03% ahead of our best way), level at 5 s, and behind `solve` at 10,000 cities.
+
+**Recommendation:** leave the library as it is, no sharing and no mix. Put the cores into EAX instead (ticket 11). **Left for the user:** whether to follow that.
