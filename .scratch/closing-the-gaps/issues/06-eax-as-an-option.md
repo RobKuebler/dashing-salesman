@@ -8,7 +8,7 @@
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The original paper (Nagata and Kobayashi, 2013) is read. That happened only after the build, on 2026-12-28. Published papers only, no source code.
 - [x] The first tours differ enough. All our runs start from the same greedy tour, which already hurt when we tried to merge tours, so they need different starts.
@@ -172,13 +172,13 @@ Different from the prototype:
 **Left:**
 
 - [x] The night of measurements, `~/.cache/dashing-gaps/eax-night.sh` on the user's laptop: done, see below.
-- [ ] The table in `docs/performance.md` was measured before combining. Its rows from pcb3038 to E10k.0 and C10k.0 need new runs at night, at 60 s, and pcb3038 also at 10 s.
+- Moved to [ticket 12](12-update-the-performance-table.md): the table in `docs/performance.md` was measured before combining. Its rows from pcb3038 to E10k.0 and C10k.0 need new runs at night, at 60 s, and pcb3038 also at 10 s.
 
 **2026-12-28, measured at night.** [Results](../results/2026-12-28-eax.md), of the prototype and of the version built into `solve` on `eax-in-solve`. That branch is **not ready to merge**: at 31,623 cities it is 0.33 to 0.52% longer than the search on four cores, and at 100,000 cities it needs more than 9 GB. Up to 10,000 cities it is on average never longer. Nothing between 10,000 and 31,623 cities was measured. Left for the user: the size limit, or leaving the branch unmerged.
 
 **2026-12-28, size limit set to 10,000 cities.** By the rule above (merged only where it is not worse), `solve` combines tours with 5 to 10,000 cities and at least 3 ms per city. That gives up what was not measured between 10,000 and 31,623 cities. The limit of 3 ms per city stays: the built version was on average never longer at that time per city. Raising the size limit needs runs between 10,000 and 31,623 cities. The built version was not measured between 3,000 and 10,000 cities either; the prototype at 5,000 was longer on clustered cities and circuits at 10 s (2 ms per city) and shorter at 20 s.
 
-- [ ] Paths and asymmetric instances do not combine tours yet; the user wants new features to cover them where possible.
+- Moved to ticket 09: paths and asymmetric instances do not combine tours yet; the user wants new features to cover them where possible.
 
 **2026-12-28, merged into `main`** with that limit. The tests passed on GitHub.
 
@@ -260,3 +260,5 @@ It compares each change alone and all together with the old EAX: 1,000 to 10,000
 - `the_first_tours_leave_time_to_combine_them` fails on the user's laptop, before this change too (3.6 to 4.9 s instead of 0.8 s, in a debug build). The likely reason is the undo log of the first tours, see ticket 11. Not looked into.
 
 **2026-12-29, the user decides:** no night run of the new `solve` against the one before.
+
+**2026-12-29, closed by the user.** EAX is in `solve`, with the second stage from the paper. What was left is in tickets 09 and 12.
