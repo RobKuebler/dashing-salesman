@@ -259,4 +259,4 @@ It compares each change alone and all together with the old EAX: 1,000 to 10,000
 - **Not measured:** the whole `solve` with a time budget against the version before.
 - `the_first_tours_leave_time_to_combine_them` fails on the user's laptop, before this change too (3.6 to 4.9 s instead of 0.8 s, in a debug build). The likely reason is the undo log of the first tours, see ticket 11. Not looked into.
 
-- [ ] The new `solve` against the one before, at night, with 3 ms per city and more.
+**2026-12-29, the user decides:** no night run of the new `solve` against the one before.
