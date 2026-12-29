@@ -6,6 +6,7 @@
 //! loop keeps two edges at every city, but may leave several subtours, which are then merged. So a child
 //! has nearly only edges that one of its parents has, and those are mostly good ones.
 
+use std::cmp::Reverse;
 use std::time::Duration;
 
 use crate::candidates::Candidates;
@@ -33,12 +34,10 @@ const CHILDREN: usize = 30;
 /// generations if that is more.
 const PATIENCE: usize = 50;
 
-/// How often the search for a good [block](Stage::Blocks) adds or drops a loop.
+/// The search for a good [block](Stage::Blocks) ends after this many steps in a row without a better one.
 const STEPS: usize = 20;
-/// How many random loops each step compares.
-const LOOPS_TO_COMPARE: usize = 10;
-/// For how many steps a loop then stays as it is.
-const STEPS_TO_REST: usize = 5;
+/// For how many steps at most a loop stays as it is after a change.
+const LONGEST_REST: usize = 10;
 
 /// Stands for no city and no end.
 const NONE: u32 = u32::MAX;
@@ -167,9 +166,9 @@ fn cost_of<C: Costs>(costs: &C, tour: &Tour) -> f64 {
 pub(crate) enum Stage {
     /// One loop. Quick, and keeps the tours different for long.
     SingleLoops,
-    /// A loop and all that share a city with it. If that leaves subtours, single loops around it come in or
-    /// drop out until there are fewer. Finds tours that take several exchanges at once, when single loops
-    /// no longer help.
+    /// A loop and some of those that it [meets](Contacts), chosen so that few cities have edges of different
+    /// parents. That leaves few subtours. Finds tours that take several exchanges at once, when single
+    /// loops no longer help.
     Blocks,
 }
 
@@ -244,7 +243,7 @@ impl<'a, C: Costs> Population<'a, C> {
             differ |= !loops.is_empty();
             let child = self
                 .crossover
-                .children(parents[0], &loops, stage, watch, random)?
+                .children(parents, &loops, stage, watch, random)?
                 .into_iter()
                 .map(|child| (self.counts.value(&child), child))
                 .max_by(|a, b| a.0.total_cmp(&b.0));
@@ -459,7 +458,7 @@ impl<'a, C: Costs> Crossover<'a, C> {
     /// cheaper than the first parent.
     fn children(
         &mut self,
-        parent: &Member,
+        [parent, second]: [&Member; 2],
         loops: &[Loop],
         stage: Stage,
         watch: &mut Watch,
@@ -471,81 +470,34 @@ impl<'a, C: Costs> Crossover<'a, C> {
         for &city in parent.tour.order() {
             self.neighbours[city as usize] = [parent.tour.prev(city), parent.tour.next(city)];
         }
-        let touching = match stage {
-            Stage::SingleLoops => Vec::new(),
-            Stage::Blocks => touching(loops, self.costs.cities()),
-        };
         let mut middles: Vec<_> = (0..loops.len()).collect();
         random.shuffle(&mut middles);
+        let contacts = match stage {
+            Stage::SingleLoops => None,
+            Stage::Blocks => {
+                middles.sort_by_key(|&number| Reverse(loops[number].len()));
+                Some(Contacts::new([parent, second], loops))
+            }
+        };
+        let differ = loops.iter().map(Vec::len).sum();
         let mut children = Vec::new();
         for &middle in middles.iter().take(CHILDREN) {
             if watch.time_is_up()? {
                 break;
             }
-            let chosen = match stage {
-                Stage::SingleLoops => vec![middle],
-                Stage::Blocks => self.block(parent, loops, &touching, middle, watch, random)?,
+            let Some(contacts) = &contacts else {
+                children.extend(self.child(parent, loops, &[middle]));
+                continue;
             };
-            children.extend(self.child(parent, loops, &chosen));
+            let block = contacts.block(loops, middle, watch, random)?;
+            let exchanged = block.iter().map(|&number| loops[number].len()).sum();
+            let child = self.child(parent, loops, &block).filter(|child| {
+                let dearer = parent.cost - child.gain - second.cost;
+                !is_copy(dearer, [exchanged, differ], self.tolerance)
+            });
+            children.extend(child);
         }
         Ok(children)
-    }
-
-    /// The loop `middle` and all that touch it. Then a tabu search adds or drops single ones at the border,
-    /// to leave as few subtours as it can.
-    fn block(
-        &mut self,
-        parent: &Member,
-        loops: &[Loop],
-        touching: &[Vec<usize>],
-        middle: usize,
-        watch: &mut Watch,
-        random: &mut Random,
-    ) -> Result<Vec<usize>, Error> {
-        let mut block = touching[middle].clone();
-        block.push(middle);
-        let toggle = |block: &mut Vec<usize>, number| match block
-            .iter()
-            .position(|&other| other == number)
-        {
-            Some(place) => {
-                block.swap_remove(place);
-            }
-            None => block.push(number),
-        };
-        let mut best = (self.exchange(parent, loops, &block), block.clone());
-        // The step from which on each loop may change again.
-        let mut rests_until = vec![0; loops.len()];
-        for step in 1..=STEPS {
-            if best.0 == 1 || watch.time_is_up_now()? {
-                break;
-            }
-            let near = block
-                .iter()
-                .flat_map(|&number| touching[number].iter().copied().chain([number]));
-            let mut options: Vec<_> = near
-                .filter(|&number| number != middle && rests_until[number] <= step)
-                .collect();
-            options.sort_unstable();
-            options.dedup();
-            random.shuffle(&mut options);
-            options.truncate(LOOPS_TO_COMPARE);
-            let subtours = |&number: &usize| {
-                toggle(&mut block, number);
-                let subtours = self.exchange(parent, loops, &block);
-                toggle(&mut block, number);
-                (subtours, number)
-            };
-            let Some((subtours, number)) = options.iter().map(subtours).min_by_key(|a| a.0) else {
-                break;
-            };
-            toggle(&mut block, number);
-            rests_until[number] = step + STEPS_TO_REST;
-            if subtours < best.0 {
-                best = (subtours, block.clone());
-            }
-        }
-        Ok(best.1)
     }
 
     /// Exchanges the edges of the chosen loops in the first parent. Returns how many subtours that leaves,
@@ -774,25 +726,158 @@ impl Child {
     }
 }
 
-/// For each loop, those that share a city with it.
-fn touching(loops: &[Loop], cities: usize) -> Vec<Vec<usize>> {
-    let mut touching = vec![Vec::new(); loops.len()];
-    // No city is in more than two loops.
-    let mut last = vec![usize::MAX; cities];
-    for (number, found) in loops.iter().enumerate() {
-        for &city in found {
-            let other = std::mem::replace(&mut last[city as usize], number);
-            if other != usize::MAX && other != number {
-                touching[number].push(other);
-                touching[other].push(number);
+/// Whether a child is only a copy of its second parent: it costs the same, and has at least half of the edges
+/// `[exchanged, differ]` in which the parents differ.
+pub(crate) fn is_copy(dearer: f64, [exchanged, differ]: [usize; 2], tolerance: f64) -> bool {
+    2 * exchanged >= differ && dearer.abs() <= tolerance
+}
+
+/// Where loops meet: at the cities where an edge of one loop is next to an edge of another one. An edge that
+/// both parents have counts as part of a loop at one end of its stretch of such edges, because it does not
+/// matter which parent it comes from.
+///
+/// If a child takes only one of two loops that meet, it has edges of different parents there. Every subtour
+/// has at least two such cities, so few of them mean few subtours.
+pub(crate) struct Contacts {
+    /// At how many cities each loop meets others.
+    pub(crate) alone: Vec<i32>,
+    /// The loops that each one meets, and at how many cities.
+    pub(crate) with: Vec<Vec<(usize, i32)>>,
+}
+
+impl Contacts {
+    pub(crate) fn new([first, second]: [&Member; 2], loops: &[Loop]) -> Self {
+        // The loops that the two edges of each city in the first parent belong to.
+        let mut loops_at = vec![[NONE; 2]; first.tour.order().len()];
+        for (number, found) in loops.iter().enumerate() {
+            for &city in found {
+                replace(&mut loops_at, city, NONE, number as u32);
             }
         }
+        for start in 0..loops_at.len() as u32 {
+            let [number, NONE] = loops_at[start as usize] else {
+                continue;
+            };
+            if number == NONE {
+                continue;
+            }
+            // Both parents have the other edge. It goes to this loop, with all that follow up to the next one.
+            let next = first.tour.next(start);
+            let forward = second.has([start, next]);
+            let step = |city| {
+                if forward {
+                    first.tour.next(city)
+                } else {
+                    first.tour.prev(city)
+                }
+            };
+            loops_at[start as usize][1] = number;
+            let mut city = step(start);
+            while loops_at[city as usize][0] == NONE {
+                loops_at[city as usize] = [number; 2];
+                city = step(city);
+            }
+            loops_at[city as usize][1] = number;
+        }
+        let mut contacts = Self {
+            alone: vec![0; loops.len()],
+            with: vec![Vec::new(); loops.len()],
+        };
+        for [a, b] in loops_at.into_iter().filter(|[a, b]| a != b) {
+            for [a, b] in [[a, b], [b, a]].map(|pair| pair.map(|number| number as usize)) {
+                contacts.alone[a] += 1;
+                match contacts.with[a].iter_mut().find(|other| other.0 == b) {
+                    Some(other) => other.1 += 1,
+                    None => contacts.with[a].push((b, 1)),
+                }
+            }
+        }
+        contacts
     }
-    for others in &mut touching {
-        others.sort_unstable();
-        others.dedup();
+
+    /// The loop `middle` and a random half of the shorter ones that it meets. Then a tabu search adds or drops
+    /// single ones, to leave as few cities with edges of different parents as it can, but not 0: that would
+    /// be the whole second parent.
+    pub(crate) fn block(
+        &self,
+        loops: &[Loop],
+        middle: usize,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<Vec<usize>, Error> {
+        let mut block = Block::new(self);
+        block.toggle(middle);
+        for &(number, _) in &self.with[middle] {
+            if loops[number].len() < loops[middle].len() && random.below(2) == 0 {
+                block.toggle(number);
+            }
+        }
+        let mut best = (block.mixed, block.chosen.clone());
+        if best.0 == 0 {
+            best.0 = i32::MAX;
+        }
+        // The step after which each loop may change again.
+        let mut rests_until = vec![0; loops.len()];
+        let (mut step, mut last_gain) = (0, 0);
+        while step - last_gain < STEPS && !watch.time_is_up_now()? {
+            step += 1;
+            let options = (0..loops.len())
+                .filter(|&number| {
+                    number != middle && (block.chosen[number] || block.near[number] > 0)
+                })
+                .map(|number| (block.mixed + block.change(number), number))
+                // A loop does not have to rest if the change leads to the best block so far.
+                .filter(|&(mixed, number)| {
+                    mixed != 0 && (rests_until[number] < step || mixed < best.0)
+                });
+            let Some((_, number)) = options.min() else {
+                continue;
+            };
+            block.toggle(number);
+            rests_until[number] = step + 1 + random.below(LONGEST_REST);
+            if block.mixed < best.0 {
+                best = (block.mixed, block.chosen.clone());
+                last_gain = step;
+            }
+        }
+        Ok((0..loops.len()).filter(|&number| best.1[number]).collect())
     }
-    touching
+}
+
+/// Loops chosen for a child.
+struct Block<'a> {
+    contacts: &'a Contacts,
+    chosen: Vec<bool>,
+    /// At how many cities each loop meets chosen ones.
+    near: Vec<i32>,
+    /// How many cities have edges of different parents.
+    mixed: i32,
+}
+
+impl<'a> Block<'a> {
+    fn new(contacts: &'a Contacts) -> Self {
+        let loops = contacts.alone.len();
+        Self {
+            contacts,
+            chosen: vec![false; loops],
+            near: vec![0; loops],
+            mixed: 0,
+        }
+    }
+
+    /// How many more cities have edges of different parents once the loop is added or dropped.
+    fn change(&self, number: usize) -> i32 {
+        let more = self.contacts.alone[number] - 2 * self.near[number];
+        if self.chosen[number] { -more } else { more }
+    }
+
+    fn toggle(&mut self, number: usize) {
+        self.mixed += self.change(number);
+        self.chosen[number] = !self.chosen[number];
+        for &(other, cities) in &self.contacts.with[number] {
+            self.near[other] += if self.chosen[number] { cities } else { -cities };
+        }
+    }
 }
 
 /// The cities of the tour or subtour that `start` is in.

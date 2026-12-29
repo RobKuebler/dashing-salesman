@@ -5,7 +5,9 @@ use super::cases::{assert_close, for_each_case};
 use super::lower_bound::random_places;
 use crate::candidates::Candidates;
 use crate::costs::{Coordinates, Costs, Rounding, ToNearest, Unrounded, with_costs};
-use crate::crossover::{Member, Population, Stage, combine_tours, different_tours, pays_off};
+use crate::crossover::{
+    Contacts, Member, Population, Stage, combine_tours, different_tours, is_copy, pays_off,
+};
 use crate::path::with_round_trip;
 use crate::random::Random;
 use crate::search::Search;
@@ -169,6 +171,42 @@ fn blocks_of_loops_still_help_when_single_loops_no_longer_do() {
         after < before
     });
     assert!(helped);
+}
+
+/// Two parents that differ in the direction of cities 1 and 2 and in that of 5 and 6, and the loops of both.
+fn two_turned_pairs() -> ([Member; 2], [Vec<u32>; 2]) {
+    let costs = &Coordinates::<Unrounded>::new(random_places(8, 0), 2e6);
+    let orders = [vec![0, 1, 2, 3, 4, 5, 6, 7], vec![0, 2, 1, 3, 4, 6, 5, 7]];
+    let loops = [vec![0, 1, 3, 2], vec![4, 5, 7, 6]];
+    (orders.map(|order| Member::new(costs, order)), loops)
+}
+
+#[test]
+fn loops_meet_across_edges_that_both_parents_have() {
+    let ([first, second], loops) = two_turned_pairs();
+    let contacts = Contacts::new([&first, &second], &loops);
+    // The loops share no city. They meet over the edges 34 and 70, which count as part of one of them.
+    assert_eq!(contacts.alone, [2, 2]);
+    assert_eq!(contacts.with, [[(1, 2)], [(0, 2)]]);
+}
+
+#[test]
+fn a_block_is_not_the_whole_second_parent() {
+    let ([first, second], loops) = two_turned_pairs();
+    let contacts = Contacts::new([&first, &second], &loops);
+    // Both loops together would leave no city between edges of different parents.
+    for middle in [0, 1] {
+        let block = contacts.block(&loops, middle, &mut no_limit(), &mut Random(1));
+        assert_eq!(block.unwrap(), [middle]);
+    }
+}
+
+#[test]
+fn a_copy_costs_the_same_and_exchanges_at_least_half_of_the_difference() {
+    assert!(is_copy(0.0, [4, 4], 1e-6));
+    assert!(is_copy(-1e-7, [2, 4], 1e-6));
+    assert!(!is_copy(0.0, [1, 4], 1e-6));
+    assert!(!is_copy(-1.0, [4, 4], 1e-6));
 }
 
 #[test]
