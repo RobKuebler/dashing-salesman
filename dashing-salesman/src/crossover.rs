@@ -454,11 +454,11 @@ impl<'a, C: Costs> Crossover<'a, C> {
         }
     }
 
-    /// Some children of the parents that the loops come from, fewer if the time is up. All of them are
-    /// cheaper than the first parent.
+    /// Some children of the parents that the loops come from. All of them are cheaper than the first parent.
+    /// Blocks that only copy the second one are left out.
     fn children(
         &mut self,
-        [parent, second]: [&Member; 2],
+        [first, second]: [&Member; 2],
         loops: &[Loop],
         stage: Stage,
         watch: &mut Watch,
@@ -467,16 +467,17 @@ impl<'a, C: Costs> Crossover<'a, C> {
         if loops.is_empty() {
             return Ok(Vec::new());
         }
-        for &city in parent.tour.order() {
-            self.neighbours[city as usize] = [parent.tour.prev(city), parent.tour.next(city)];
+        for &city in first.tour.order() {
+            self.neighbours[city as usize] = [first.tour.prev(city), first.tour.next(city)];
         }
         let mut middles: Vec<_> = (0..loops.len()).collect();
         random.shuffle(&mut middles);
         let contacts = match stage {
             Stage::SingleLoops => None,
             Stage::Blocks => {
+                // The largest ones first, as in the paper. The random order only decides between equal ones.
                 middles.sort_by_key(|&number| Reverse(loops[number].len()));
-                Some(Contacts::new([parent, second], loops))
+                Some(Contacts::new([first, second], loops))
             }
         };
         let differ = loops.iter().map(Vec::len).sum();
@@ -486,14 +487,14 @@ impl<'a, C: Costs> Crossover<'a, C> {
                 break;
             }
             let Some(contacts) = &contacts else {
-                children.extend(self.child(parent, loops, &[middle]));
+                children.extend(self.child(first, loops, &[middle]));
                 continue;
             };
             let block = contacts.block(loops, middle, watch, random)?;
             let exchanged = block.iter().map(|&number| loops[number].len()).sum();
-            let child = self.child(parent, loops, &block).filter(|child| {
-                let dearer = parent.cost - child.gain - second.cost;
-                !is_copy(dearer, [exchanged, differ], self.tolerance)
+            let child = self.child(first, loops, &block).filter(|child| {
+                let dearer = first.cost - child.gain - second.cost;
+                !is_copy(dearer, exchanged, differ, self.tolerance)
             });
             children.extend(child);
         }
@@ -726,9 +727,10 @@ impl Child {
     }
 }
 
-/// Whether a child is only a copy of its second parent: it costs the same, and has at least half of the edges
-/// `[exchanged, differ]` in which the parents differ.
-pub(crate) fn is_copy(dearer: f64, [exchanged, differ]: [usize; 2], tolerance: f64) -> bool {
+/// Whether a child is only a copy of its second parent: it costs the same, and took over at least half of the
+/// edges in which the parents differ. The authors' program (GA-EAX) judges it like this too. `dearer` is how
+/// much more it costs than the second parent.
+pub(crate) fn is_copy(dearer: f64, exchanged: usize, differ: usize, tolerance: f64) -> bool {
     2 * exchanged >= differ && dearer.abs() <= tolerance
 }
 
@@ -740,9 +742,9 @@ pub(crate) fn is_copy(dearer: f64, [exchanged, differ]: [usize; 2], tolerance: f
 /// has at least two such cities, so few of them mean few subtours.
 pub(crate) struct Contacts {
     /// At how many cities each loop meets others.
-    pub(crate) alone: Vec<i32>,
+    pub(crate) total: Vec<i32>,
     /// The loops that each one meets, and at how many cities.
-    pub(crate) with: Vec<Vec<(usize, i32)>>,
+    pub(crate) by_loop: Vec<Vec<(usize, i32)>>,
 }
 
 impl Contacts {
@@ -780,15 +782,15 @@ impl Contacts {
             loops_at[city as usize][1] = number;
         }
         let mut contacts = Self {
-            alone: vec![0; loops.len()],
-            with: vec![Vec::new(); loops.len()],
+            total: vec![0; loops.len()],
+            by_loop: vec![Vec::new(); loops.len()],
         };
         for [a, b] in loops_at.into_iter().filter(|[a, b]| a != b) {
             for [a, b] in [[a, b], [b, a]].map(|pair| pair.map(|number| number as usize)) {
-                contacts.alone[a] += 1;
-                match contacts.with[a].iter_mut().find(|other| other.0 == b) {
+                contacts.total[a] += 1;
+                match contacts.by_loop[a].iter_mut().find(|other| other.0 == b) {
                     Some(other) => other.1 += 1,
-                    None => contacts.with[a].push((b, 1)),
+                    None => contacts.by_loop[a].push((b, 1)),
                 }
             }
         }
@@ -807,12 +809,13 @@ impl Contacts {
     ) -> Result<Vec<usize>, Error> {
         let mut block = Block::new(self);
         block.toggle(middle);
-        for &(number, _) in &self.with[middle] {
+        for &(number, _) in &self.by_loop[middle] {
             if loops[number].len() < loops[middle].len() && random.below(2) == 0 {
                 block.toggle(number);
             }
         }
         let mut best = (block.mixed, block.chosen.clone());
+        // Any other block is better than the whole second parent. If there is none, `is_copy` drops the child.
         if best.0 == 0 {
             best.0 = i32::MAX;
         }
@@ -840,7 +843,20 @@ impl Contacts {
                 last_gain = step;
             }
         }
-        Ok((0..loops.len()).filter(|&number| best.1[number]).collect())
+        let chosen: Vec<_> = (0..loops.len()).filter(|&number| best.1[number]).collect();
+        debug_assert!(
+            {
+                let meets = chosen.iter().flat_map(|&number| &self.by_loop[number]);
+                let inside: i32 = meets
+                    .filter(|other| best.1[other.0])
+                    .map(|other| other.1)
+                    .sum();
+                let total: i32 = chosen.iter().map(|&number| self.total[number]).sum();
+                best.0 == total - inside || best.0 == i32::MAX && total == inside
+            },
+            "the cities with edges of different parents are counted wrong"
+        );
+        Ok(chosen)
     }
 }
 
@@ -856,7 +872,7 @@ struct Block<'a> {
 
 impl<'a> Block<'a> {
     fn new(contacts: &'a Contacts) -> Self {
-        let loops = contacts.alone.len();
+        let loops = contacts.total.len();
         Self {
             contacts,
             chosen: vec![false; loops],
@@ -867,14 +883,14 @@ impl<'a> Block<'a> {
 
     /// How many more cities have edges of different parents once the loop is added or dropped.
     fn change(&self, number: usize) -> i32 {
-        let more = self.contacts.alone[number] - 2 * self.near[number];
+        let more = self.contacts.total[number] - 2 * self.near[number];
         if self.chosen[number] { -more } else { more }
     }
 
     fn toggle(&mut self, number: usize) {
         self.mixed += self.change(number);
         self.chosen[number] = !self.chosen[number];
-        for &(other, cities) in &self.contacts.with[number] {
+        for &(other, cities) in &self.contacts.by_loop[number] {
             self.near[other] += if self.chosen[number] { cities } else { -cities };
         }
     }

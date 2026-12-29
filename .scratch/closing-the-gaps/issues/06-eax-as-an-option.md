@@ -252,3 +252,11 @@ It compares each change alone and all together with the old EAX: 1,000 to 10,000
 - **`--grow --list` is promising for larger instances:** at 30,000 cities and 10 ms per city, EAX on one core is 0.05% shorter than the library on four cores (5 of 6 instances). At 3 ms per city it is 0.24% longer. So the size limit of 10,000 cities stays until sizes between 10,000 and 30,000 are measured.
 
 **Left for the user:** whether `block2` goes into the library.
+
+**2026-12-29, the user says "Build block2".** It replaces the old stage 2 in `solve` (`dashing-salesman/src/crossover.rs`), and nothing else changed: no 2-opt starts, no `--keepall`, no `--grow`, same limits.
+
+- **Checked with a fixed amount of work,** old against new from the same 40 tours after the same stage 1: 1,000 and 2,500 cities, uniform and clustered, four seeds each. Shorter in 5 of 16, equal in 11, never longer, on average 0.003%. Stage 2 took 1.2 s in total instead of 2.5 s.
+- **Not measured:** the whole `solve` with a time budget against the version before.
+- `the_first_tours_leave_time_to_combine_them` fails on the user's laptop, before this change too (3.6 to 4.9 s instead of 0.8 s, in a debug build). The likely reason is the undo log of the first tours, see ticket 11. Not looked into.
+
+- [ ] The new `solve` against the one before, at night, with 3 ms per city and more.

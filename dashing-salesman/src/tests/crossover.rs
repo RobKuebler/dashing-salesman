@@ -185,9 +185,9 @@ fn two_turned_pairs() -> ([Member; 2], [Vec<u32>; 2]) {
 fn loops_meet_across_edges_that_both_parents_have() {
     let ([first, second], loops) = two_turned_pairs();
     let contacts = Contacts::new([&first, &second], &loops);
-    // The loops share no city. They meet over the edges 34 and 70, which count as part of one of them.
-    assert_eq!(contacts.alone, [2, 2]);
-    assert_eq!(contacts.with, [[(1, 2)], [(0, 2)]]);
+    // The loops share no city. They meet over the edges 3-4 and 7-0, which count as part of one of them.
+    assert_eq!(contacts.total, [2, 2]);
+    assert_eq!(contacts.by_loop, [[(1, 2)], [(0, 2)]]);
 }
 
 #[test]
@@ -203,10 +203,10 @@ fn a_block_is_not_the_whole_second_parent() {
 
 #[test]
 fn a_copy_costs_the_same_and_exchanges_at_least_half_of_the_difference() {
-    assert!(is_copy(0.0, [4, 4], 1e-6));
-    assert!(is_copy(-1e-7, [2, 4], 1e-6));
-    assert!(!is_copy(0.0, [1, 4], 1e-6));
-    assert!(!is_copy(-1.0, [4, 4], 1e-6));
+    assert!(is_copy(0.0, 4, 4, 1e-6));
+    assert!(is_copy(-1e-7, 2, 4, 1e-6));
+    assert!(!is_copy(0.0, 1, 4, 1e-6));
+    assert!(!is_copy(-1.0, 4, 4, 1e-6));
 }
 
 #[test]
