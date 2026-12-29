@@ -5,6 +5,8 @@ use std::thread;
 use crate::candidates::Candidates;
 use crate::city_prices::city_prices;
 use crate::costs::{AnyCosts, Coordinates, Costs, Priced, Rounding};
+use crate::crossover::combine_tours;
+use crate::crossover::spread::{Plan, combine_tours_spread, compare};
 use crate::error::Error;
 use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::hilbert_curve::along_hilbert_curve;
@@ -38,30 +40,51 @@ pub(crate) struct Way {
     pub(crate) take: Take,
 }
 
-/// Returns the best tour and how many kicks all searches made. With pieces, only one thread counts.
+/// What to do after the first local search.
+#[derive(Clone, Copy)]
+pub(crate) enum How {
+    Search(Way),
+    Eax(Eax),
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Eax {
+    /// As the library does it, on one thread.
+    Library,
+    Spread(Plan),
+    /// Prints how both do with the same number of generations.
+    Compare {
+        tours: usize,
+        generations: usize,
+        threads: usize,
+    },
+}
+
+/// Returns the best tour and how many kicks all searches made. With pieces, only one thread counts. For a spread EAX
+/// these are the generations.
 pub(crate) fn solve(
     instance: &Instance,
-    way: Way,
+    how: How,
     watch: &mut Watch,
     seed: u64,
 ) -> Result<(Vec<usize>, u64), Error> {
     assert!(instance.endpoints == EndpointMode::RoundTrip);
     match &instance.costs {
-        AnyCosts::Euclidean(costs) => along_curve(costs, way, watch, seed),
-        AnyCosts::Rounded(costs) => along_curve(costs, way, watch, seed),
-        AnyCosts::RoundedUp(costs) => along_curve(costs, way, watch, seed),
+        AnyCosts::Euclidean(costs) => along_curve(costs, how, watch, seed),
+        AnyCosts::Rounded(costs) => along_curve(costs, how, watch, seed),
+        AnyCosts::RoundedUp(costs) => along_curve(costs, how, watch, seed),
         _ => panic!("only for coordinates"),
     }
 }
 
 fn along_curve<R: Rounding>(
     costs: &Coordinates<R>,
-    way: Way,
+    how: How,
     watch: &mut Watch,
     seed: u64,
 ) -> Result<(Vec<usize>, u64), Error> {
     let cities = along_hilbert_curve(&costs.xy);
-    let (order, kicks) = solve_costs(&costs.renumbered(&cities), way, watch, seed)?;
+    let (order, kicks) = solve_costs(&costs.renumbered(&cities), how, watch, seed)?;
     Ok((order.into_iter().map(|city| cities[city]).collect(), kicks))
 }
 
@@ -69,7 +92,7 @@ fn along_curve<R: Rounding>(
 /// does not depend on the seed, so all searches share it.
 pub(crate) fn solve_costs<C: Costs>(
     costs: &C,
-    way: Way,
+    how: How,
     watch: &mut Watch,
     seed: u64,
 ) -> Result<(Vec<usize>, u64), Error> {
@@ -89,6 +112,10 @@ pub(crate) fn solve_costs<C: Costs>(
     let (search, cooling) = Search::improved(priced, &candidates, start, watch)?;
     let order = search.order();
     drop(search);
+    let way = match how {
+        How::Search(way) => way,
+        How::Eax(eax) => return combine(priced, &candidates, order, eax, watch, &mut Random(seed)),
+    };
     let mut searchers: Vec<_> = (0..way.searches as u64)
         .map(|number| Searcher::new(costs, order.clone(), Random(seed_of(seed, number))))
         .collect();
@@ -110,6 +137,47 @@ pub(crate) fn solve_costs<C: Costs>(
     let best = searchers.into_iter().map(|searcher| searcher.best);
     let best = best.min_by(|a, b| a.0.total_cmp(&b.0));
     Ok((best.expect("there is a search").1, kicks))
+}
+
+fn combine<C: Costs>(
+    costs: &C,
+    candidates: &Candidates,
+    first: Vec<usize>,
+    eax: Eax,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<(Vec<usize>, u64), Error> {
+    match eax {
+        Eax::Library => Ok((combine_tours(costs, candidates, first, watch, random)?, 0)),
+        Eax::Spread(plan) => combine_tours_spread(costs, candidates, first, plan, watch, random),
+        Eax::Compare {
+            tours,
+            generations,
+            threads,
+        } => {
+            let results = compare(
+                costs,
+                candidates,
+                first,
+                tours,
+                generations,
+                threads,
+                watch,
+                random,
+            )?;
+            assert!(
+                !watch.time_is_up_now()?,
+                "too little time for a fair comparison"
+            );
+            for (name, [singles, blocks]) in ["library", "spread"].into_iter().zip(results) {
+                println!(
+                    "{name} best {} mean {:.1} then best {} mean {:.1}",
+                    singles.0, singles.1, blocks.0, blocks.1
+                );
+            }
+            Ok((Vec::new(), 0))
+        }
+    }
 }
 
 /// The seed of a search. Far apart, so that runs with neighbouring seeds share no search.

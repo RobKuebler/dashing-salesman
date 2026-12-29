@@ -8,3 +8,10 @@ def test_every_way_is_compared_with_pieces_and_one_core_over_all_kinds():
             for i, ways in costs.items() for v, c in ways.items()]
     # Percent by hand: against pieces -1 and +3, against one -50.5 and +3. The largest peak is 2 MB times 103.
     assert "| mix | +1.000 (1 of 2) | -23.750 (1 of 2) | +3.000 | -1.000 | 206 |" in report(runs).splitlines()
+
+
+def test_other_ways_can_be_the_base():
+    runs = [dict(variant=v, instance="E1", budget=1, seed=1, cost=c, log=["n=5 VmHWM:2048kB"]) for v, c in dict(solve=100, four=98).items()]
+    lines = report(runs, ["solve"]).splitlines()
+    assert lines[0] == "| Way | against solve | E against solve | peak MB |"
+    assert "| four | -2.000 (1 of 1) | -2.000 | 2 |" in lines

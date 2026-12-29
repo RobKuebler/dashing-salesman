@@ -1,10 +1,16 @@
-//! Ticket 10: ways to use several cores, for round trips given as coordinates.
+//! Tickets 10 and 11: ways to use several cores, for round trips given as coordinates.
 //!
 //!     cores FILE.tsp BUDGET SEED OUT SEARCHES THREADS ROUNDS none|best|current
-//!     cores FILE.tsp BUDGET SEED OUT solve
+//!     cores FILE.tsp BUDGET SEED OUT solve [THREADS]
+//!     cores FILE.tsp BUDGET SEED OUT eax library
+//!     cores FILE.tsp BUDGET SEED OUT eax THREADS MICROSECONDS
+//!     cores FILE.tsp BUDGET SEED OUT compare TOURS GENERATIONS THREADS
 //!
 //! The library's own files are compiled in, so this measures its real search without changing it.
-//! `solve` is the library's solve on one thread, which combines tours (EAX) where that pays off.
+//! `solve` is the library's solve, on one thread by default. It combines tours (EAX) where that pays off.
+//! `eax` does so at any size and budget: the library's on one thread, or spread over several, with the time on the
+//! clock to plan per tour and city. `compare` runs both EAX for a fixed number of generations per stage, however long
+//! that takes up to BUDGET, and writes no tour.
 #![allow(dead_code, unused_imports)]
 
 #[path = "../../../../dashing-salesman/src/assignment.rs"]
@@ -21,8 +27,11 @@ mod cheapest_arcs;
 mod city_prices;
 #[path = "../../../../dashing-salesman/src/costs.rs"]
 mod costs;
-#[path = "../../../../dashing-salesman/src/crossover.rs"]
-mod crossover;
+mod crossover {
+    // The library's file, see build.rs.
+    include!(concat!(env!("OUT_DIR"), "/crossover.rs"));
+    pub(crate) mod spread;
+}
 #[path = "../../../../dashing-salesman/src/dynamic_programming.rs"]
 mod dynamic_programming;
 #[path = "../../../../dashing-salesman/src/error.rs"]
@@ -86,8 +95,9 @@ mod tests;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
+use crossover::spread::Plan;
 use watch::{Limit, Watch};
-use ways::{Take, Way};
+use ways::{Eax, How, Take, Way};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -116,9 +126,38 @@ fn main() {
     let stop = &AtomicBool::new(false);
     let began = Instant::now();
     let (order, kicks) = match way {
-        [solve] if solve == "solve" => {
-            let trip = instance.solve(budget, seed, Some(1), stop).unwrap();
+        [solve, threads @ ..] if solve == "solve" => {
+            let threads = threads
+                .first()
+                .map_or(1, |threads| threads.parse().unwrap());
+            let trip = instance.solve(budget, seed, Some(threads), stop).unwrap();
             (trip.order, 0)
+        }
+        [eax, how @ ..] if eax == "eax" => {
+            let eax = match how {
+                [library] if library == "library" => Eax::Library,
+                [threads, microseconds] => Eax::Spread(Plan {
+                    threads: threads.parse().unwrap(),
+                    time_per_tour: Duration::from_secs_f64(
+                        microseconds.parse::<f64>().unwrap() / 1e6,
+                    ),
+                }),
+                _ => panic!("wrong arguments, see the top of main.rs"),
+            };
+            let watch = &mut Watch::new(Limit::Time { began, budget }, stop);
+            ways::solve(&instance, How::Eax(eax), watch, seed).unwrap()
+        }
+        [compare, tours, generations, threads] if compare == "compare" => {
+            let watch = &mut Watch::new(Limit::Time { began, budget }, stop);
+            let [tours, generations, threads] =
+                [tours, generations, threads].map(|number| number.parse().unwrap());
+            let eax = Eax::Compare {
+                tours,
+                generations,
+                threads,
+            };
+            ways::solve(&instance, How::Eax(eax), watch, seed).unwrap();
+            return;
         }
         [searches, threads, rounds, take] => {
             let way = Way {
@@ -133,7 +172,7 @@ fn main() {
                 },
             };
             let watch = &mut Watch::new(Limit::Time { began, budget }, stop);
-            ways::solve(&instance, way, watch, seed).unwrap()
+            ways::solve(&instance, How::Search(way), watch, seed).unwrap()
         }
         _ => panic!("wrong arguments, see the top of main.rs"),
     };

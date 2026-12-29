@@ -33,3 +33,25 @@ Four separate EAX runs with the best one winning are not worth building first: w
 - **The planned number of tours** assumes 50 microseconds per tour and city on one core.
 - **The limits** of 3 ms per city and 10,000 cities were set for one core.
 - **Not included:** paths, matrices and asymmetric instances (ticket 09).
+
+## Comments
+
+**2026-12-29, the memory is fixed, the prototype and the night script are ready. Nothing is measured yet.**
+
+- **Memory:** the suspicion was right. From a random order through 3,000 cities, a single city's moves filled the undo log with 2.1 million entries, and that grows with the square of the number of cities. `improve_all` now calls `keep` after every move. A test makes sure that the log never holds more than one move.
+- **Time:** the same loop did not look at the clock between the moves of one city. Now it does, and `the_first_tours_leave_time_to_combine_them` passes on the user's laptop (see ticket 06).
+- **The prototype** is in `prototype-cores/src/crossover/spread.rs`, the library's EAX is unchanged. Threads make the first tours and share out the pairs of a generation. All pairs see the tours and edge counts from the start of the generation, and children take their places at its end. So the result is the same on any number of threads, unless the time runs out.
+- **Price:** until the end of a generation, the new tours are kept next to the old ones. That can double the memory for tours, to about 480 MB at 100,000 cities.
+
+| Name in the results | What it is |
+|---|---|
+| `solve` | what the library does today with four threads: EAX on one core from 3 ms per city up to 10,000 cities, otherwise pieces from 10,000 cities on and one core below |
+| `one` | the library's EAX on one core, also where `solve` does not use it |
+| `four`, `fewer` | EAX on four cores with four times or twice as many tours as on one, but at most 300: `four` reaches that at 3.75 ms per city, `fewer` at 7.5 |
+| `grown1`, `grown4` | EAX on one and four cores, with fewer tours above 10,000 cities (as `--grow` in ticket 06). `grown1` is the prototype on one thread |
+
+**Night run,** about 6.5 hours, when the user says so:
+
+- [ ] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/eax-cores-night.sh`
+
+It measures 1,000 to 31,623 cities from 1 ms per city on, 100,000 cities at 3 ms, the peak memory before and after the fix, and both kinds of EAX for the same number of generations. Mostly one seed, so only clear differences count. "Before" at 100,000 cities is not run again: it needed over 9 GB (ticket 06). **Not covered:** sizes between 10,000 and 31,623.
