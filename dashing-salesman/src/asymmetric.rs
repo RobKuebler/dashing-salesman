@@ -13,6 +13,7 @@ use crate::candidates::Candidates;
 use crate::cheapest_arcs::CheapestArcs;
 use crate::city_prices::{PriceRounds, SparseGraph, best_prices_from, center};
 use crate::costs::{Costs, Matrix, Unrounded};
+use crate::crossover::{combine_asymmetric_tours, pays_off};
 use crate::error::{Error, check_stop};
 use crate::greedy_edge_matching::{greedy_edge_matching, greedy_edge_matching_after};
 use crate::instance::EndpointMode;
@@ -21,7 +22,7 @@ use crate::matrix_lower_bound::equalizing_prices;
 use crate::random::Random;
 use crate::search::{Search, find_order};
 use crate::trip::order_cost;
-use crate::watch::Watch;
+use crate::watch::{Tricks, Watch};
 
 /// How many arcs out of and into each city are candidates.
 const PER_CITY: usize = 8;
@@ -118,7 +119,13 @@ fn find_order_of<const PATH: bool>(
     }
 
     let tenth = watch.tenth_for_two()?;
+    // A trial never combines tours, because it says which kicks do better.
+    let tricks = Tricks {
+        combine_from: None,
+        ..watch.tricks
+    };
     let trial = &mut Watch::new(tenth.starting_now(), stop);
+    trial.tricks = tricks;
     let never_reversed = search_from(start, &costs, &candidates, trial, random)?;
     let memory = costs.into_memory();
     let matrix = matrix_for_reversals(
@@ -136,6 +143,7 @@ fn find_order_of<const PATH: bool>(
     };
     let start = start_both_ways(&costs, endpoints, stop)?;
     let trial = &mut Watch::new(tenth.starting_now(), stop);
+    trial.tricks = tricks;
     let reversed = search_from(start, &costs, &candidates_both_ways, trial, random)?;
 
     let cost = |order: &[usize]| order_cost(original, endpoints, order);
@@ -330,6 +338,9 @@ fn search_from<C: Costs>(
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
     let (search, cooling) = Search::improved(costs, candidates, start, watch)?;
+    if pays_off(costs, watch) {
+        return combine_asymmetric_tours(costs, candidates, search.order(), watch, random);
+    }
     search.finish(cooling, watch, random)
 }
 

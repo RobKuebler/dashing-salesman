@@ -150,6 +150,34 @@ impl Candidates {
         }
     }
 
+    /// These candidates for the [halves](crate::crossover::Halves) of the cities `costs` is about. Leaving halves
+    /// come first, then entering ones.
+    pub(crate) fn of_halves<C: Costs>(&self, costs: &C, halves: &impl Costs) -> Self {
+        let cities = costs.cities() as u32;
+        let mut all = Vec::with_capacity(2 * cities as usize * self.per_city);
+        for city in 0..cities {
+            let others = self
+                .of(city)
+                .iter()
+                .map(|&(_, other)| (other + cities) as usize);
+            add_row(halves, city as usize, others.collect(), &mut all);
+        }
+        for city in 0..cities {
+            // Without reversals, the arcs into a city have their own list.
+            let from = if C::SYMMETRIC {
+                self.of(city)
+            } else {
+                self.into(city)
+            };
+            let others = from.iter().map(|&(_, other)| other as usize);
+            add_row(halves, (city + cities) as usize, others.collect(), &mut all);
+        }
+        Self {
+            all,
+            per_city: self.per_city,
+        }
+    }
+
     /// The candidates of `city` and what the way there costs, cheapest first.
     #[inline]
     pub(crate) fn of(&self, city: u32) -> &[(f64, u32)] {

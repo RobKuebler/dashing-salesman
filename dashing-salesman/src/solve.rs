@@ -10,7 +10,7 @@ use crate::hilbert_curve::along_hilbert_curve;
 use crate::instance::{EndpointMode, Instance};
 use crate::search::find_order;
 use crate::trip::Trip;
-use crate::watch::{Limit, Watch};
+use crate::watch::{Limit, Tricks, Watch};
 
 /// With fewer cities, one core is used.
 const CITIES_FOR_SEVERAL_THREADS: usize = 10_000;
@@ -64,8 +64,18 @@ impl Instance {
         threads: Option<usize>,
         stop: &AtomicBool,
     ) -> Result<Trip, Error> {
-        let ends = self.endpoints;
         let watch = &mut Watch::new(limit, stop);
+        watch.tricks = Tricks::from_env();
+        self.search_with(watch, seed, threads)
+    }
+
+    pub(crate) fn search_with(
+        &self,
+        watch: &mut Watch,
+        seed: u64,
+        threads: Option<usize>,
+    ) -> Result<Trip, Error> {
+        let ends = self.endpoints;
         let threads = self.threads(threads);
         let order = match &self.costs {
             AnyCosts::Euclidean(costs) => find_order_along_curve(costs, ends, threads, watch, seed),
