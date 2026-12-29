@@ -103,6 +103,9 @@ fn find_tour<C: Costs>(
         return match Candidates::new(costs, watch)? {
             Some(candidates) => {
                 let (search, cooling) = Search::improved(costs, &candidates, first, watch)?;
+                if pays_off(costs, watch) {
+                    return combine_tours(costs, &candidates, search.order(), watch, random);
+                }
                 search.finish(cooling, watch, random)
             }
             None => Ok(first),
@@ -124,7 +127,7 @@ fn find_tour<C: Costs>(
     }
     let start = start(&edges, watch)?;
     let (search, cooling) = Search::improved(priced, &candidates, start, watch)?;
-    if pays_off(priced, watch.limit) {
+    if pays_off(priced, watch) {
         return combine_tours(priced, &candidates, search.order(), watch, random);
     }
     if threads == 1 {
@@ -150,11 +153,13 @@ pub(crate) struct Search<'a, C> {
     costs: &'a C,
     candidates: &'a Candidates,
     tour: Tour,
-    /// Only for coordinates, and only once [`find_long_edges`](Self::find_long_edges) was called.
+    /// Only once [`find_long_edges`](Self::find_long_edges) was called.
     long_edges: Option<LongEdges<'a, C>>,
     /// What the edges of the tour cost more than the mean of both directions, added up from position 0
     /// on. Stays empty if the costs are not [skewed](Costs::SKEWED).
     skews: RunningSums,
+    /// Whether half of the local kicks begin at badly placed cities. Always so with coordinates.
+    pub(crate) aim: bool,
     /// The cities where a move may help, because something changed there. Each at most once.
     queue: VecDeque<u32>,
     queued: Vec<bool>,
@@ -201,6 +206,7 @@ impl<'a, C: Costs> Search<'a, C> {
         let mut search = Self {
             costs,
             candidates,
+            aim: costs.coordinates().is_some(),
             queue: tour.order().iter().copied().collect(),
             queued: vec![true; cities],
             cost: tour.order().iter().map(cost).sum(),
@@ -229,7 +235,7 @@ impl<'a, C: Costs> Search<'a, C> {
     ) -> Result<(Self, Cooling), Error> {
         let mut search = Self::new(costs, candidates, start);
         search.improve_all(watch, true)?;
-        let [start, route_start] = search.start_temperatures(watch.limit);
+        let [start, route_start] = search.start_temperatures(watch);
         let cooling = Cooling {
             began: watch.elapsed,
             start,
@@ -300,8 +306,10 @@ impl<'a, C: Costs> Search<'a, C> {
     }
 
     /// Lists the long edges of the tour for the route kicks. From here on, the list follows it.
-    pub(crate) fn find_long_edges(&mut self) {
-        if self.costs.coordinates().is_some() {
+    ///
+    /// Matrices only have route kicks if `matrices` says so (ticket 09).
+    pub(crate) fn find_long_edges(&mut self, matrices: bool) {
+        if self.costs.coordinates().is_some() || matrices {
             let order = self.tour.order();
             let piece = self.edges != order.len();
             let mean_edge = piece.then(|| self.mean_edge());
@@ -335,7 +343,12 @@ impl<'a, C: Costs> Search<'a, C> {
         watch: &mut Watch,
         random: &mut Random,
     ) -> Result<u64, Error> {
-        self.find_long_edges();
+        self.find_long_edges(watch.tricks.route_kicks);
+        self.aim |= watch.tricks.aimed_kicks;
+        if watch.tricks.log {
+            let long = self.long_edges.as_ref().map_or(0, LongEdges::count);
+            eprintln!("diag long edges={long}");
+        }
         let began = watch.now();
         // The time that route kicks took so far.
         let mut route_kicks = Duration::ZERO;
@@ -380,21 +393,29 @@ impl<'a, C: Costs> Search<'a, C> {
     }
 
     /// What local kicks and route kicks start with.
-    fn start_temperatures(&self, limit: Limit) -> [f64; 2] {
-        // Without coordinates there are no route kicks.
-        if !C::SYMMETRIC {
-            return [ASYMMETRIC_TEMPERATURE; 2];
-        }
-        if self.costs.coordinates().is_none() {
-            return [MATRIX_TEMPERATURE; 2];
-        }
-        let milliseconds = match limit {
+    fn start_temperatures(&self, watch: &Watch) -> [f64; 2] {
+        let milliseconds = match watch.limit {
             Limit::Time { budget, .. } => budget.div_duration_f64(Duration::from_millis(1)),
             Limit::Kicks(kicks) => kicks as f64 / KICKS_PER_MILLISECOND,
         };
         let per_city = milliseconds / self.queued.len() as f64;
-        let start = (TEMPERATURE_PER_MILLISECOND * per_city).clamp(0.1, 1.0);
-        [start, (ROUTE_TEMPERATURE * per_city.min(1.0)).max(start)]
+        let route_start = ROUTE_TEMPERATURE * per_city.min(1.0);
+        if self.costs.coordinates().is_some() {
+            let start = (TEMPERATURE_PER_MILLISECOND * per_city).clamp(0.1, 1.0);
+            return [start, route_start.max(start)];
+        }
+        let start = if C::SYMMETRIC {
+            MATRIX_TEMPERATURE
+        } else {
+            ASYMMETRIC_TEMPERATURE
+        };
+        if !watch.tricks.route_kicks {
+            return [start; 2];
+        }
+        // In the unit that these costs are measured in.
+        let mean_edges = self.costs.temperature_unit();
+        let mean_edges = mean_edges.map_or(1.0, |unit| self.mean_edge() / unit);
+        [start, (route_start * mean_edges).max(start)]
     }
 
     /// Makes all moves since the last call final.
@@ -730,11 +751,15 @@ impl<'a, C: Costs> Search<'a, C> {
         self.apply(&Exchange::new(&positions, &DOUBLE_BRIDGE));
     }
 
-    /// The kick without reversals: swaps two neighbouring stretches at a random place. Needs 3
-    /// cities.
+    /// The kick without reversals: swaps two neighbouring stretches at a random place, or at a [badly placed
+    /// city](Self::place_to_kick) if it is aimed. Needs 3 cities.
     fn swap_stretches(&mut self, random: &mut Random) {
         let cities = self.queued.len();
-        let before = random.below(cities);
+        let before = if self.aim {
+            self.tour.position(self.place_to_kick(random)) as usize
+        } else {
+            random.below(cities)
+        };
         let most = CITIES_TO_SWAP.min(cities - 1);
         // Two different numbers from 1 to `most`. The smaller one is where the first stretch ends.
         let one = 1 + random.below(most);
@@ -764,7 +789,8 @@ impl<'a, C: Costs> Search<'a, C> {
             return false;
         };
         let edges = long_edges.choose(random);
-        if edges.is_empty() {
+        // Without reversals, two edges can only be joined as they were.
+        if edges.len() < if C::SYMMETRIC { 2 } else { 3 } {
             return false;
         }
         let first = |&[a, b]: &[u32; 2]| if self.tour.next(a) == b { a } else { b };
@@ -773,7 +799,7 @@ impl<'a, C: Costs> Search<'a, C> {
         positions.sort_unstable();
         let exchange = (0..WAYS_TO_RECONNECT)
             .map(|_| {
-                let exchange = reconnect(&positions, random);
+                let exchange = reconnect::<C>(&positions, random);
                 (self.cost_of_new_edges(&exchange), exchange)
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -789,14 +815,14 @@ impl<'a, C: Costs> Search<'a, C> {
         joined
             .enumerate()
             .filter(|(end, other)| end < other)
-            .map(|(end, other)| self.cost(ends[end], ends[other]))
+            .map(|(end, other)| self.cost_along(ends[end], ends[other], end % 2 == 0))
             .sum()
     }
 
     fn place_to_kick(&self, random: &mut Random) -> u32 {
         let cities = self.costs.real_cities();
         let mut place = random.below(cities) as u32;
-        if self.costs.coordinates().is_some() && random.below(2) == 0 {
+        if self.aim && random.below(2) == 0 {
             let mut worst = self.detour(place);
             for _ in 1..CITIES_TO_COMPARE {
                 let city = random.below(cities) as u32;
@@ -816,7 +842,13 @@ impl<'a, C: Costs> Search<'a, C> {
         if self.is_locked(city, next) {
             return f64::NEG_INFINITY;
         }
-        self.cost(city, next) - self.candidates.of(city)[0].0
+        let candidates = self.candidates.of(city);
+        // Only the prices that come with coordinates make a dummy city as dear as the others.
+        let compares = |&&(_, other): &&(f64, u32)| {
+            self.costs.coordinates().is_some() || (other as usize) < self.costs.real_cities()
+        };
+        let cheapest = candidates.iter().find(compares).unwrap_or(&candidates[0]);
+        self.cost(city, next) - cheapest.0
     }
 
     #[inline]
@@ -846,14 +878,25 @@ impl<'a, C: Costs> Search<'a, C> {
 }
 
 /// A random way to join the ends of the edges at `positions` to one tour, but not to the same one.
-fn reconnect(positions: &[u32], random: &mut Random) -> Exchange {
+///
+/// Without reversals, there have to be at least 3 edges.
+fn reconnect<C: Costs>(positions: &[u32], random: &mut Random) -> Exchange {
     let mut ends: [u8; 2 * MAX_EDGES] = std::array::from_fn(|end| end as u8);
     let ends = &mut ends[..2 * positions.len()];
     let mut joined = [0; 2 * MAX_EDGES];
     let joined = &mut joined[..2 * positions.len()];
-    // At least one in three tries succeeds, whatever the number of edges.
+    // At least one in three tries succeeds with reversals, and one in six without, whatever the number of edges.
     loop {
-        random.shuffle(ends);
+        if C::SYMMETRIC {
+            random.shuffle(ends);
+        } else {
+            // Every even end, where a stretch ends, gets joined to an odd one, where one begins.
+            let mut begins: [usize; MAX_EDGES] = std::array::from_fn(|edge| 2 * edge + 1);
+            random.shuffle(&mut begins[..positions.len()]);
+            for (pair, begin) in ends.chunks_exact_mut(2).zip(begins) {
+                pair[1] = begin as u8;
+            }
+        }
         for pair in ends.chunks_exact(2) {
             joined[usize::from(pair[0])] = pair[1];
             joined[usize::from(pair[1])] = pair[0];

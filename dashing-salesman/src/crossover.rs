@@ -1,4 +1,4 @@
-//! Combines many different tours into better ones, for round trips with enough time (edge assembly
+//! Combines many different tours into better ones, if there is enough time (edge assembly
 //! crossover, EAX, after Nagata and Kobayashi).
 //!
 //! Two tours of the same cities differ in some edges. Those split into loops that take turns between an
@@ -46,15 +46,19 @@ const NONE: u32 = u32::MAX;
 type Edge = [u32; 2];
 
 /// Whether [`combine_tours`] is the better choice than one long search.
-pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit) -> bool {
-    let Limit::Time { budget, .. } = limit else {
+pub(crate) fn pays_off<C: Costs>(costs: &C, watch: &Watch) -> bool {
+    let Limit::Time { budget, .. } = watch.limit else {
         return false;
     };
     let round_trip = costs.locked_edge().is_none() && costs.dummy_city().is_none();
-    costs.coordinates().is_some()
-        && round_trip
-        && (5..=MOST_CITIES).contains(&costs.cities())
-        && budget >= TIME_PER_CITY.saturating_mul(costs.cities() as u32)
+    let from = if costs.coordinates().is_some() && round_trip {
+        Some(TIME_PER_CITY)
+    } else {
+        watch.tricks.combine_from
+    };
+    let cities = costs.real_cities();
+    (5..=MOST_CITIES).contains(&cities)
+        && from.is_some_and(|from| budget >= from.saturating_mul(cities as u32))
 }
 
 /// Builds many different tours and combines them, again and again until the time is up. Returns the best
@@ -67,13 +71,70 @@ pub(crate) fn combine_tours<C: Costs>(
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
+    let new_tour = |watch: &mut Watch, random: &mut Random| {
+        let order = random_order(costs, random);
+        Ok(Search::improved(costs, candidates, order, watch)?.0.order())
+    };
+    combine(costs, candidates, first, new_tour, watch, random)
+}
+
+/// The same for asymmetric costs. The local search sees the cities, and only the crossover their
+/// [halves](Halves).
+pub(crate) fn combine_asymmetric_tours<C: Costs>(
+    costs: &C,
+    candidates: &Candidates,
+    first: Vec<usize>,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<Vec<usize>, Error> {
+    let halves = &Halves::new(costs);
+    let new_tour = |watch: &mut Watch, random: &mut Random| {
+        let order = random_order(costs, random);
+        let (search, _) = Search::improved(costs, candidates, order, watch)?;
+        Ok(halves.split(&search.order()))
+    };
+    let first = halves.split(&first);
+    let best = combine(
+        halves,
+        &halves.candidates(candidates),
+        first,
+        new_tour,
+        watch,
+        random,
+    )?;
+    Ok(halves.join(&best))
+}
+
+fn combine<C: Costs>(
+    costs: &C,
+    candidates: &Candidates,
+    first: Vec<usize>,
+    new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error>,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<Vec<usize>, Error> {
+    watch.combined = true;
     let mut best = Member::new(costs, first);
     while !watch.time_is_up_now()? {
-        let mut members = different_tours(costs, candidates, best, watch, random)?;
+        let mut members = different_tours(costs, best, &new_tour, watch, random)?;
+        let log = watch.tricks.log;
+        let report = |what: &str, members: &[Member], watch: &Watch| {
+            if log {
+                let costs = members.iter().map(|member| member.cost);
+                let best = costs.clone().fold(f64::INFINITY, f64::min);
+                let mean = costs.sum::<f64>() / members.len() as f64;
+                let (tours, time) = (members.len(), watch.now().as_secs_f64());
+                eprintln!("diag {what} tours={tours} t={time:.2} best={best} mean={mean:.1}");
+            }
+        };
+        report("first", &members, watch);
         let mut population = Population::new(costs, candidates, &mut members);
         for stage in [Stage::SingleLoops, Stage::Blocks] {
             population.evolve(stage, watch, random)?;
+            report(&format!("{stage:?}"), population.members, watch);
         }
+        // The first population says enough.
+        watch.tricks.log = false;
         best = members
             .into_iter()
             .min_by(|a, b| a.cost.total_cmp(&b.cost))
@@ -82,13 +143,13 @@ pub(crate) fn combine_tours<C: Costs>(
     Ok(best.order())
 }
 
-/// `first`, and tours that the local search makes from random orders in at most half of the time that is
-/// left. From one start alone, the tours would have too many edges in common. A tour that is not finished
-/// by then is dropped.
+/// `first`, and tours that `new_tour` makes with the local search from random orders, in at most half of the
+/// time that is left. From one start alone, the tours would have too many edges in common. A tour that is not
+/// finished by then is dropped.
 pub(crate) fn different_tours<C: Costs>(
     costs: &C,
-    candidates: &Candidates,
     first: Member,
+    new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error>,
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<Member>, Error> {
@@ -102,25 +163,129 @@ pub(crate) fn different_tours<C: Costs>(
         began,
         budget: watch.elapsed + left / 2,
     };
-    let time_per_tour = TIME_PER_TOUR_AND_CITY.saturating_mul(costs.cities() as u32);
-    let count = left.div_duration_f64(time_per_tour) as usize;
+    let time_per_tour = TIME_PER_TOUR_AND_CITY.saturating_mul(costs.real_cities() as u32);
+    let count = left.div_duration_f64(time_per_tour) * watch.tricks.more_tours.unwrap_or(1.0);
+    let count = count as usize;
     while members.len() < count.clamp(FEWEST_TOURS, MOST_TOURS) {
-        let mut order: Vec<_> = (0..costs.cities()).collect();
-        random.shuffle(&mut order);
-        let (search, _) = Search::improved(costs, candidates, order, watch)?;
+        let order = new_tour(watch, random)?;
         if watch.time_is_up_now()? {
             break;
         }
-        members.push(Member::new(costs, search.order()));
+        members.push(Member::new(costs, order));
     }
     watch.limit = limit;
     Ok(members)
 }
 
+/// All cities in a random order, but with the locked edge.
+pub(crate) fn random_order<C: Costs>(costs: &C, random: &mut Random) -> Vec<usize> {
+    let mut order: Vec<_> = (0..costs.cities()).collect();
+    random.shuffle(&mut order);
+    if let Some([from, to]) = costs.locked_edge() {
+        order.retain(|&city| city != to);
+        let place = order.iter().position(|&city| city == from);
+        order.insert(place.expect("an order visits every city") + 1, to);
+    }
+    order
+}
+
+/// An asymmetric instance as a symmetric one with twice as many cities. Each city becomes two halves, one that
+/// tours leave and one that they enter, with a locked edge between them. Arcs lead from a leaving to an entering
+/// half. So every exchange that keeps the locked edges also keeps the direction of all arcs, and crossover
+/// needs to know nothing about directions.
+///
+/// City `i` leaves from half `i`, and is entered at half `cities + i`.
+///
+/// Only for crossover. The search would ask for [`locked_edge`](Costs::locked_edge), which can only name one, and
+/// not get any.
+pub(crate) struct Halves<'a, C> {
+    costs: &'a C,
+    cities: usize,
+}
+
+impl<'a, C: Costs> Halves<'a, C> {
+    pub(crate) fn new(costs: &'a C) -> Self {
+        Self {
+            costs,
+            cities: costs.cities(),
+        }
+    }
+
+    pub(crate) fn candidates(&self, candidates: &Candidates) -> Candidates {
+        candidates.of_halves(self.costs, self)
+    }
+
+    /// The tour through the halves for a tour through the cities.
+    pub(crate) fn split(&self, order: &[usize]) -> Vec<usize> {
+        let halves = order.iter().flat_map(|&city| [city + self.cities, city]);
+        halves.collect()
+    }
+
+    /// The tour through the cities again, in the direction that it has to go.
+    pub(crate) fn join(&self, halves: &[usize]) -> Vec<usize> {
+        let place = halves.iter().position(|&half| half == 0);
+        let next = (place.expect("an order visits every half") + 1) % halves.len();
+        let backwards = halves[next] == self.cities;
+        let leaving = halves.iter().copied().filter(|&half| half < self.cities);
+        let mut order: Vec<_> = leaving.collect();
+        if backwards {
+            order.reverse();
+        }
+        order
+    }
+
+    /// The arc between a leaving and an entering half.
+    #[inline]
+    fn arc(&self, a: usize, b: usize) -> [usize; 2] {
+        debug_assert!((a < self.cities) != (b < self.cities));
+        [a.min(b), a.max(b) - self.cities]
+    }
+}
+
+impl<C: Costs> Costs for Halves<'_, C> {
+    type Rounding = C::Rounding;
+
+    const SYMMETRIC: bool = true;
+
+    fn cities(&self) -> usize {
+        2 * self.cities
+    }
+
+    /// Counts each city once.
+    fn real_cities(&self) -> usize {
+        self.costs.real_cities()
+    }
+
+    #[inline]
+    fn cost(&self, a: usize, b: usize) -> f64 {
+        let [from, to] = self.arc(a, b);
+        self.costs.cost(from, to) + self.costs.skew(from, to)
+    }
+
+    #[inline]
+    fn cost_without_prices(&self, a: usize, b: usize) -> f64 {
+        let [from, to] = self.arc(a, b);
+        self.costs.cost_without_prices(from, to) + self.costs.skew(from, to)
+    }
+
+    fn largest(&self) -> f64 {
+        self.costs.largest()
+    }
+
+    #[inline]
+    fn is_locked(&self, a: usize, b: usize) -> bool {
+        if a.abs_diff(b) == self.cities {
+            return true;
+        }
+        let locked = self.costs.locked_edge();
+        locked.is_some_and(|edge| (a < self.cities) != (b < self.cities) && edge == self.arc(a, b))
+    }
+}
+
 /// One tour of the population.
 pub(crate) struct Member {
     pub(crate) tour: Tour,
-    /// Without prices, and apart from rounding errors.
+    /// Without prices and the locked edge, and apart from rounding errors.
     pub(crate) cost: f64,
 }
 
@@ -131,7 +296,7 @@ impl Member {
         Self { tour, cost }
     }
 
-    fn order(&self) -> Vec<usize> {
+    pub(crate) fn order(&self) -> Vec<usize> {
         self.tour
             .order()
             .iter()
@@ -157,7 +322,13 @@ impl Member {
 }
 
 fn cost_of<C: Costs>(costs: &C, tour: &Tour) -> f64 {
-    let cost = |&city: &u32| costs.cost_without_prices(city as usize, tour.next(city) as usize);
+    let cost = |&city: &u32| {
+        let [from, to] = [city, tour.next(city)].map(|city| city as usize);
+        if costs.is_locked(from, to) {
+            return 0.0;
+        }
+        costs.cost_without_prices(from, to)
+    };
     tour.order().iter().map(cost).sum()
 }
 
@@ -390,6 +561,10 @@ impl<'a, C: Costs> Crossover<'a, C> {
 
     fn cost(&self, a: u32, b: u32) -> f64 {
         self.costs.cost(a as usize, b as usize)
+    }
+
+    fn is_locked(&self, a: u32, b: u32) -> bool {
+        self.costs.is_locked(a as usize, b as usize)
     }
 
     /// Splits the edges that only one parent has into loops, at random.
@@ -668,8 +843,15 @@ impl<'a, C: Costs> Crossover<'a, C> {
                 if merged_into[self.subtour_of(parent, c)] == subtour {
                     continue;
                 }
+                // Both parents have the locked edge, so only a merge could take it out.
                 for b in self.neighbours[a as usize] {
+                    if self.is_locked(a, b) {
+                        continue;
+                    }
                     for d in self.neighbours[c as usize] {
+                        if self.is_locked(c, d) {
+                            continue;
+                        }
                         let loss = joins + self.cost(b, d) - self.cost(a, b) - self.cost(c, d);
                         if cheapest.is_none_or(|cheapest| loss < cheapest.0) {
                             cheapest = Some((loss, [a, b, c, d]));

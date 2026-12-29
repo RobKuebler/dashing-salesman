@@ -197,6 +197,20 @@ pub(crate) struct Matrix<const SYMMETRIC: bool> {
     pub(crate) largest: f64,
 }
 
+impl<const SYMMETRIC: bool> Matrix<SYMMETRIC> {
+    /// The same cities with new numbers: city `i` is the one that was `order[i]`.
+    pub(crate) fn renumbered(&self, order: &[usize]) -> Self {
+        let rows = order.iter().flat_map(|&from| {
+            let row = &self.costs[from * self.cities..][..self.cities];
+            order.iter().map(|&to| row[to])
+        });
+        Self {
+            costs: rows.collect(),
+            ..*self
+        }
+    }
+}
+
 impl<const SYMMETRIC: bool> Costs for Matrix<SYMMETRIC> {
     type Rounding = Unrounded;
 

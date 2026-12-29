@@ -12,7 +12,7 @@ const MEAN_EDGES: f64 = 5.0;
 /// A route kick changes a long edge and some of this many long edges closest to it.
 const CLOSEST: usize = 8;
 
-/// The long edges of a tour, kept up to date while the tour changes. For coordinates only.
+/// The long edges of a tour, kept up to date while the tour changes. Without reversals, these are arcs.
 pub(crate) struct LongEdges<'a, C> {
     costs: &'a C,
     candidates: &'a Candidates,
@@ -23,7 +23,7 @@ pub(crate) struct LongEdges<'a, C> {
     /// list begins after the first local search, and from there the mean edge falls by only a few
     /// percent.
     limit: f64,
-    /// The two cities of each edge, in any order.
+    /// The two cities of each edge, in any order if the costs are symmetric.
     edges: Vec<[u32; 2]>,
     /// What `edges` was at the last [`keep`](Self::keep).
     kept: Vec<[u32; 2]>,
@@ -74,8 +74,15 @@ impl<'a, C: Costs> LongEdges<'a, C> {
             if end % 2 == 0 {
                 self.remove([ends[end], ends[end + 1]]);
             }
-            if end < other && self.is_long([ends[end], ends[other]]) {
-                self.edges.push([ends[end], ends[other]]);
+            // Arcs leave the even ends.
+            let (from, to) = if end % 2 == 0 {
+                (end, other)
+            } else {
+                (other, end)
+            };
+            let edge = [ends[from], ends[to]];
+            if end < other && self.is_long(edge) {
+                self.edges.push(edge);
                 self.changed = true;
             }
         }
@@ -85,7 +92,8 @@ impl<'a, C: Costs> LongEdges<'a, C> {
         if !self.is_long([a, b]) {
             return;
         }
-        let same = |&edge: &[u32; 2]| edge == [a, b] || edge == [b, a];
+        // A move can take out the arc from `a` to `b` and add the one back.
+        let same = |&edge: &[u32; 2]| edge == [a, b] || C::SYMMETRIC && edge == [b, a];
         if let Some(index) = self.edges.iter().position(same) {
             self.edges.swap_remove(index);
             self.changed = true;
@@ -106,6 +114,10 @@ impl<'a, C: Costs> LongEdges<'a, C> {
             self.edges.clone_from(&self.kept);
             self.changed = false;
         }
+    }
+
+    pub(crate) fn count(&self) -> usize {
+        self.edges.len()
     }
 
     #[cfg(test)]
@@ -137,7 +149,17 @@ impl<'a, C: Costs> LongEdges<'a, C> {
     /// The distance between the closest ends of two edges.
     fn between(&self, one: [u32; 2], other: [u32; 2]) -> f64 {
         one.into_iter()
-            .flat_map(|a| other.map(|b| if a == b { 0.0 } else { self.distance(a, b) }))
+            .flat_map(|a| {
+                other.map(|b| {
+                    if a == b {
+                        0.0
+                    } else if C::SYMMETRIC {
+                        self.distance(a, b)
+                    } else {
+                        self.distance(a, b).min(self.distance(b, a))
+                    }
+                })
+            })
             .fold(f64::INFINITY, f64::min)
     }
 
@@ -145,11 +167,25 @@ impl<'a, C: Costs> LongEdges<'a, C> {
     /// never long, because its distance is 0.
     fn is_long(&self, [a, b]: [u32; 2]) -> bool {
         let distance = self.distance(a, b);
-        // Almost all edges fail the first check, which is why the second one may take longer.
+        let into = || {
+            if C::SYMMETRIC {
+                self.cheapest_candidate(b)
+            } else {
+                self.cheapest_way_into(b)
+            }
+        };
+        // Almost all edges fail the first check, which is why the others may take longer.
         distance > self.limit
-            && [a, b]
-                .into_iter()
-                .all(|city| distance - self.cheapest_candidate(city) > self.limit)
+            && distance - self.cheapest_candidate(a) > self.limit
+            && distance - into() > self.limit
+    }
+
+    /// What the cheapest candidate arc into `city` costs. Without reversals, a dummy city counts like any other,
+    /// because these costs do not know it.
+    fn cheapest_way_into(&self, city: u32) -> f64 {
+        let candidates = self.candidates.into(city).iter();
+        let distances = candidates.map(|&(_, from)| self.distance(from, city));
+        distances.fold(f64::INFINITY, f64::min)
     }
 
     /// What the way to the cheapest candidate of `city` costs, not counting the dummy city.

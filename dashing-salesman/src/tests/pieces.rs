@@ -281,11 +281,11 @@ fn long_edges_of_a_piece_are_long_for_the_whole_tour() {
     let mut order: Vec<_> = (0..100).collect();
     order.sort_by_key(|city| city % 5);
     let mut search = Search::new(costs, &candidates, order);
-    search.find_long_edges();
+    search.find_long_edges(false);
     assert!(!search.long_edges().is_empty());
     // The other 100 edges are much longer.
     search.belongs_to(1e9, 200);
-    search.find_long_edges();
+    search.find_long_edges(false);
     assert!(search.long_edges().is_empty());
 }
 

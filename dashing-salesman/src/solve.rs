@@ -3,14 +3,15 @@ use std::thread::available_parallelism;
 use std::time::{Duration, Instant};
 
 use crate::asymmetric::find_asymmetric_order;
-use crate::costs::{AnyCosts, Coordinates, Rounding, with_costs};
+use crate::costs::{AnyCosts, Coordinates, Matrix, Rounding, with_costs};
 use crate::dynamic_programming::{MAX_CITIES, best_order};
 use crate::error::{Error, check_stop};
+use crate::greedy_edge_matching::greedy_edge_matching;
 use crate::hilbert_curve::along_hilbert_curve;
 use crate::instance::{EndpointMode, Instance};
 use crate::search::find_order;
 use crate::trip::Trip;
-use crate::watch::{Limit, Watch};
+use crate::watch::{Limit, Tricks, Watch};
 
 /// With fewer cities, one core is used.
 const CITIES_FOR_SEVERAL_THREADS: usize = 10_000;
@@ -64,14 +65,34 @@ impl Instance {
         threads: Option<usize>,
         stop: &AtomicBool,
     ) -> Result<Trip, Error> {
-        let ends = self.endpoints;
         let watch = &mut Watch::new(limit, stop);
+        watch.tricks = Tricks::from_env();
+        self.search_with(watch, seed, threads)
+    }
+
+    pub(crate) fn search_with(
+        &self,
+        watch: &mut Watch,
+        seed: u64,
+        threads: Option<usize>,
+    ) -> Result<Trip, Error> {
+        let ends = self.endpoints;
         let threads = self.threads(threads);
         let order = match &self.costs {
             AnyCosts::Euclidean(costs) => find_order_along_curve(costs, ends, threads, watch, seed),
             AnyCosts::Rounded(costs) => find_order_along_curve(costs, ends, threads, watch, seed),
             AnyCosts::RoundedUp(costs) => find_order_along_curve(costs, ends, threads, watch, seed),
+            AnyCosts::Symmetric(costs) if watch.tricks.renumber => {
+                along_first_tour(costs, ends, watch.stop, |costs, ends| {
+                    find_order(costs, ends, threads, watch, seed)
+                })
+            }
             AnyCosts::Symmetric(costs) => find_order(costs, ends, threads, watch, seed),
+            AnyCosts::Asymmetric(costs) if watch.tricks.renumber => {
+                along_first_tour(costs, ends, watch.stop, |costs, ends| {
+                    find_asymmetric_order(costs, ends, watch, seed)
+                })
+            }
             AnyCosts::Asymmetric(costs) => find_asymmetric_order(costs, ends, watch, seed),
         }?;
         Ok(self.trip(order))
@@ -107,5 +128,18 @@ fn find_order_along_curve<R: Rounding>(
     let cities = along_hilbert_curve(&costs.xy);
     let endpoints = endpoints.renumbered(&cities);
     let order = find_order(&costs.renumbered(&cities), endpoints, threads, watch, seed)?;
+    Ok(order.into_iter().map(|city| cities[city]).collect())
+}
+
+/// Lets `find` see the cities in the order of a greedy tour, for matrices, which have no curve to go along. So
+/// cities that are close to each other are close in memory. Holds a second copy of the matrix.
+pub(crate) fn along_first_tour<const SYMMETRIC: bool>(
+    costs: &Matrix<SYMMETRIC>,
+    endpoints: EndpointMode,
+    stop: &AtomicBool,
+    find: impl FnOnce(&Matrix<SYMMETRIC>, EndpointMode) -> Result<Vec<usize>, Error>,
+) -> Result<Vec<usize>, Error> {
+    let cities = greedy_edge_matching(costs, EndpointMode::RoundTrip, stop)?;
+    let order = find(&costs.renumbered(&cities), endpoints.renumbered(&cities))?;
     Ok(order.into_iter().map(|city| cities[city]).collect())
 }

@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 use super::cases::{Case, Random, assert_close, for_each_case};
 use crate::costs::AnyCosts;
 use crate::dynamic_programming::best_order;
-use crate::watch::Limit;
+use crate::solve::along_first_tour;
+use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Error, Instance, Metric, Trip};
 
 const ENDPOINT_MODES: [EndpointMode; 4] = [
@@ -498,4 +499,49 @@ fn needs_a_thread() {
         result.unwrap_err().to_string(),
         "threads is 0, but must be at least 1"
     );
+}
+
+/// The new numbers must neither show in the result nor change the ends.
+#[test]
+fn renumbered_matrices_give_valid_trips_in_the_numbers_of_the_user() {
+    for_each_case(15..=17, |case| {
+        if !matches!(
+            case.instance.costs,
+            AnyCosts::Symmetric(_) | AnyCosts::Asymmetric(_)
+        ) {
+            return;
+        }
+        let stop = AtomicBool::new(false);
+        let watch = &mut Watch::new(Limit::Kicks(50), &stop);
+        watch.tricks.renumber = true;
+        case.check(&case.instance.search_with(watch, 1, None).unwrap());
+    });
+}
+
+/// On a line, whose cities have random numbers, the new ones follow the line.
+#[test]
+fn renumbers_a_matrix_along_a_first_tour() {
+    let places: Vec<_> = (0..50).map(|city| city * 17 % 50).collect();
+    let costs = places
+        .iter()
+        .flat_map(|&a| places.iter().map(move |&b| f64::from(i32::abs(a - b))));
+    let instance = Instance::from_matrix(costs.collect(), EndpointMode::FixedStart { start: 3 });
+    let AnyCosts::Symmetric(costs) = &instance.unwrap().costs else {
+        unreachable!()
+    };
+    let stop = AtomicBool::new(false);
+    let ends = EndpointMode::FixedStart { start: 3 };
+    let order = along_first_tour(costs, ends, &stop, |costs, ends| {
+        let between = |a: usize, b: usize| costs.costs[a * 50 + b];
+        // Along a tour, nearly every city is next to the one before.
+        let next = (1..50)
+            .filter(|&city| between(city - 1, city) <= 2.0)
+            .count();
+        assert!(next >= 45, "{next}");
+        let EndpointMode::FixedStart { start } = ends else {
+            unreachable!()
+        };
+        Ok((start..50).chain(0..start).collect())
+    });
+    assert_eq!(order.unwrap()[0], 3);
 }

@@ -3,10 +3,15 @@ use std::time::{Duration, Instant};
 
 use super::cases::{assert_close, for_each_case};
 use super::lower_bound::random_places;
+use crate::asymmetric::{AveragedArcs, Ends, working_copy};
 use crate::candidates::Candidates;
-use crate::costs::{Coordinates, Costs, Rounding, ToNearest, Unrounded, with_costs};
+use crate::cheapest_arcs::CheapestArcs;
+use crate::costs::{
+    AnyCosts, Coordinates, Costs, Matrix, Rounding, ToNearest, Unrounded, with_costs,
+};
 use crate::crossover::{
-    Contacts, Member, Population, Stage, combine_tours, different_tours, is_copy, pays_off,
+    Contacts, Halves, Member, Population, Stage, combine_tours, different_tours, is_copy, pays_off,
+    random_order,
 };
 use crate::path::with_round_trip;
 use crate::random::Random;
@@ -36,8 +41,7 @@ fn random_tours<C: Costs>(
     random: &mut Random,
 ) -> Vec<Member> {
     let mut tour = || {
-        let mut order: Vec<_> = (0..costs.cities()).collect();
-        random.shuffle(&mut order);
+        let mut order = random_order(costs, random);
         if improved {
             let search = Search::improved(costs, candidates, order, &mut no_limit());
             order = search.unwrap().0.order();
@@ -61,6 +65,14 @@ fn evolve<C: Costs>(
         let costs = members.iter().map(|member| member.cost);
         costs.fold(f64::INFINITY, f64::min)
     };
+    let locked = |member: &Member| {
+        let order = member.order();
+        let next = order.iter().cycle().skip(1);
+        (order.iter().zip(next))
+            .filter(|&(&a, &b)| costs.is_locked(a, b))
+            .count()
+    };
+    let expected = locked(&members[0]);
     let before = best(members);
     let mut population = Population::new(costs, candidates, members);
     for &stage in stages {
@@ -76,6 +88,9 @@ fn evolve<C: Costs>(
         );
         let cost = |i: usize| {
             let [from, to] = [i, (i + 1) % order.len()].map(|i| order[i] as usize);
+            if costs.is_locked(from, to) {
+                return 0.0;
+            }
             costs.cost_without_prices(from, to)
         };
         let cost: f64 = (0..order.len()).map(cost).sum();
@@ -84,25 +99,81 @@ fn evolve<C: Costs>(
             "{name}: {cost}, not {}",
             member.cost
         );
+        assert_eq!(locked(member), expected, "{name}: a locked edge is gone");
     }
     let after = best(members);
     assert!(after <= before, "{name}: from {before} to {after}");
     [before, after]
 }
 
+/// Paths have a locked edge or a dummy city, or both. No child may lose them.
 #[test]
-fn finds_the_optimum_of_small_instances_from_random_tours() {
+fn finds_the_optimum_of_small_symmetric_instances_from_random_tours() {
     for_each_case(5..=7, |case| {
-        if case.endpoints != EndpointMode::RoundTrip || !case.symmetric() {
+        if !case.symmetric() {
             return;
         }
-        with_costs!(&case.instance.costs, costs => {
-            let candidates = Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
-            let random = &mut Random(1);
-            let mut tours = random_tours(costs, &candidates, 60, false, random);
-            let [_, cost] = evolve(costs, &candidates, &mut tours, &BOTH_STAGES, random, &case.name);
-            assert!(cost - case.brute_force() <= 1e-9 * cost, "{}: {cost}", case.name);
+        with_costs!(&case.instance.costs, original => {
+            with_round_trip!(original, case.endpoints, costs, open => {
+                let candidates = Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+                let random = &mut Random(1);
+                let mut tours = random_tours(costs, &candidates, 30, false, random);
+                evolve(costs, &candidates, &mut tours, &BOTH_STAGES, random, &case.name);
+                let best = tours.iter().min_by(|a, b| a.cost.total_cmp(&b.cost)).unwrap();
+                let order = open(best.order());
+                assert!(case.has_right_ends(&case.instance.trip(order.clone()).order), "{}", case.name);
+                let cost = case.cost(&order);
+                assert!(cost - case.brute_force() <= 1e-9 * cost, "{}: {cost}", case.name);
+            })
         });
+    });
+}
+
+/// Combines random tours of an asymmetric instance, and returns the best one.
+fn combine_halves<C: Costs>(costs: &C, candidates: &Candidates, name: &str) -> Vec<usize> {
+    let halves = &Halves::new(costs);
+    let candidates = &halves.candidates(candidates);
+    let random = &mut Random(1);
+    let mut tours: Vec<_> = (0..30)
+        .map(|_| Member::new(halves, halves.split(&random_order(costs, random))))
+        .collect();
+    evolve(halves, candidates, &mut tours, &BOTH_STAGES, random, name);
+    let best = tours.iter().min_by(|a, b| a.cost.total_cmp(&b.cost));
+    halves.join(&best.unwrap().order())
+}
+
+/// With both forms that the matrix has in the search: the one without reversals, where a path has one city
+/// less, and the one with them.
+#[test]
+fn finds_the_optimum_of_small_asymmetric_instances_from_random_tours() {
+    for_each_case(5..=7, |case| {
+        let AnyCosts::Asymmetric(original) = &case.instance.costs else {
+            return;
+        };
+        let ends = Ends::new(original, case.endpoints);
+        let check = |order: Vec<usize>, form: &str| {
+            let trip = case.instance.trip(order);
+            case.check(&trip);
+            let best = case.brute_force();
+            assert!(
+                trip.cost - best <= 1e-9 * best,
+                "{}, {form}: {}",
+                case.name,
+                trip.cost
+            );
+        };
+
+        let merged = ends.merged(working_copy(original, &ends, Vec::new()));
+        let none = &vec![0.0; merged.cities];
+        let arcs = CheapestArcs::new(&merged, none, none, 8, &GO).unwrap();
+        let order = combine_halves(&merged, &Candidates::from_arcs(&arcs), &case.name);
+        check(ends.open_merged(order), "without reversals");
+
+        let matrix = working_copy(original, &ends, Vec::new());
+        let costs = &AveragedArcs::<true>::new(matrix, ends, &GO).unwrap();
+        let candidates = Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+        let order = combine_halves(costs, &candidates, &case.name);
+        check(ends.open(order), "with reversals");
     });
 }
 
@@ -235,12 +306,16 @@ fn cities_in_one_place_end_in_time() {
 
 #[test]
 fn the_first_tours_leave_time_to_combine_them() {
-    // So many cities that a single tour takes longer than the whole budget.
-    let costs = &Coordinates::<Unrounded>::new(random_places(20_000, 0), 2e6);
+    // So many cities that a single tour takes longer than the whole budget, on fast computers too.
+    let costs = &Coordinates::<Unrounded>::new(random_places(60_000, 0), 2e6);
     let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
-    let first = Member::new(costs, (0..20_000).collect());
+    let first = Member::new(costs, (0..60_000).collect());
     let watch = &mut seconds_from_now(1.0);
-    let tours = different_tours(costs, candidates, first, watch, &mut Random(1)).unwrap();
+    let new_tour = |watch: &mut Watch, random: &mut Random| {
+        let order = random_order(costs, random);
+        Ok(Search::improved(costs, candidates, order, watch)?.0.order())
+    };
+    let tours = different_tours(costs, first, new_tour, watch, &mut Random(1)).unwrap();
     assert!(
         watch.now() < Duration::from_millis(800),
         "{:?}",
@@ -251,6 +326,44 @@ fn the_first_tours_leave_time_to_combine_them() {
         unreachable!()
     };
     assert_eq!(budget, Duration::from_secs(1));
+}
+
+/// As many tours for the same number of cities, whether they are split into halves or not.
+#[test]
+fn the_number_of_tours_goes_by_the_time_per_city() {
+    let costs = &Coordinates::<Unrounded>::new(random_places(1_000, 0), 2e6);
+    let halves = &Halves::new(costs);
+    let any_order = |watch: &mut Watch, random: &mut Random| {
+        watch.look()?;
+        Ok(random_order(costs, random))
+    };
+    let split =
+        |watch: &mut Watch, random: &mut Random| Ok(halves.split(&any_order(watch, random)?));
+    let first: Vec<_> = (0..1_000).collect();
+    // 50 microseconds per tour and city, but the clock runs on until the first look at it.
+    for (more, expected) in [
+        (None, 100),
+        (Some(2.0), 200),
+        (Some(9.0), 300),
+        (Some(0.1), 20),
+    ] {
+        let random = &mut Random(1);
+        let watch = &mut seconds_from_now(5.0);
+        watch.tricks.more_tours = more;
+        let tours = different_tours(
+            costs,
+            Member::new(costs, first.clone()),
+            any_order,
+            watch,
+            random,
+        );
+        assert_eq!(tours.unwrap().len(), expected);
+        let watch = &mut seconds_from_now(5.0);
+        watch.tricks.more_tours = more;
+        let whole = Member::new(halves, halves.split(&first));
+        let tours = different_tours(halves, whole, split, watch, random);
+        assert_eq!(tours.unwrap().len(), expected);
+    }
 }
 
 #[test]
@@ -277,26 +390,82 @@ fn stops_at_once_if_the_stop_flag_is_set() {
 }
 
 #[test]
-fn only_round_trips_with_coordinates_and_enough_time_are_worth_it() {
+fn combining_needs_enough_time_and_not_too_many_cities() {
     let costs = &Coordinates::<Unrounded>::new(random_places(1_000, 0), 2e6);
-    let limit = |milliseconds| Limit::Time {
-        began: Instant::now(),
-        budget: Duration::from_millis(milliseconds),
-    };
-    assert!(pays_off(costs, limit(3_000)));
-    assert!(!pays_off(costs, limit(2_999)));
-    assert!(!pays_off(costs, Limit::Kicks(u64::MAX)));
+    let watch = |milliseconds| seconds_from_now(milliseconds as f64 / 1e3);
+    assert!(pays_off(costs, &watch(3_000)));
+    assert!(!pays_off(costs, &watch(2_999)));
+    assert!(!pays_off(costs, &Watch::new(Limit::Kicks(u64::MAX), &GO)));
     let too_many = &Coordinates::<Unrounded>::new(vec![[0.0; 2]; 10_001], 0.0);
-    assert!(!pays_off(too_many, limit(1_000_000)));
+    assert!(!pays_off(too_many, &watch(1_000_000)));
     let largest = &Coordinates::<Unrounded>::new(vec![[0.0; 2]; 10_000], 0.0);
-    assert!(pays_off(largest, limit(30_000)));
+    assert!(pays_off(largest, &watch(30_000)));
+}
+
+/// Everything but round trips with coordinates.
+#[test]
+fn paths_and_matrices_only_combine_with_the_switch() {
+    let costs = &Coordinates::<Unrounded>::new(random_places(1_000, 0), 2e6);
+    let matrix = &Matrix::<true> {
+        costs: vec![1.0; 1_000_000],
+        cities: 1_000,
+        largest: 1.0,
+    };
+    let watch = |milliseconds, from: Option<u64>| {
+        let mut watch = seconds_from_now(milliseconds as f64 / 1e3);
+        watch.tricks.combine_from = from.map(Duration::from_millis);
+        watch
+    };
+    for (milliseconds, from, expected) in [
+        (100_000, None, false),
+        (2_000, Some(2), true),
+        (1_999, Some(2), false),
+    ] {
+        let watch = &watch(milliseconds, from);
+        assert_eq!(pays_off(matrix, watch), expected, "{from:?}");
+        for endpoints in [
+            EndpointMode::FixedStartAndEnd { start: 0, end: 1 },
+            EndpointMode::FixedStart { start: 0 },
+            EndpointMode::FreeEnds,
+        ] {
+            with_round_trip!(costs, endpoints, path, _open => {
+                assert_eq!(pays_off(path, watch), expected, "{endpoints:?}, {from:?}");
+            });
+        }
+    }
+}
+
+/// The whole search, with the switch on, against the proven optimum. The instances are too large for kicks
+/// to be unnecessary, and small enough for the exact solve.
+#[test]
+fn a_search_that_combines_finds_proven_optima_in_every_endpoint_mode() {
+    let xy = random_places(40, 0);
+    let matrix: Vec<_> = xy
+        .iter()
+        .flat_map(|a| xy.iter().map(move |b| (a[0] - b[0]).hypot(a[1] - b[1])))
+        .collect();
     for endpoints in [
-        EndpointMode::FixedStartAndEnd { start: 0, end: 1 },
-        EndpointMode::FixedStart { start: 0 },
+        EndpointMode::RoundTrip,
+        EndpointMode::FixedStartAndEnd { start: 7, end: 3 },
+        EndpointMode::FixedStart { start: 7 },
         EndpointMode::FreeEnds,
     ] {
-        let worth_it =
-            with_round_trip!(costs, endpoints, path, _open => pays_off(path, limit(10_000)));
-        assert!(!worth_it, "{endpoints:?}");
+        for instance in [
+            Instance::from_coordinates(xy.clone(), Metric::Euclidean, endpoints),
+            Instance::from_matrix(matrix.clone(), endpoints),
+        ] {
+            let instance = instance.unwrap();
+            let watch = &mut seconds_from_now(0.4);
+            watch.tricks.combine_from = Some(Duration::ZERO);
+            let trip = instance.search_with(watch, 1, Some(1)).unwrap();
+            let exact = instance.solve_exact(None, &GO).unwrap();
+            assert!(exact.proven_optimal);
+            assert!(
+                trip.cost <= exact.cost * (1.0 + 1e-9),
+                "{endpoints:?}: {}",
+                trip.cost
+            );
+            assert!(watch.combined, "{endpoints:?}");
+        }
     }
 }

@@ -4,6 +4,7 @@ use std::cell::Cell;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
+use super::asymmetric;
 use super::cases::{Case, for_each_case};
 use super::lower_bound::random_places;
 use super::memory::most_held;
@@ -106,7 +107,55 @@ fn check_steps<C: Costs>(
         // Without reversals, the matrix of a path can have other cities.
         start = greedy_edge_matching(costs, EndpointMode::RoundTrip, &GO).unwrap();
     }
+    // Matrices may hold prices, or one city for the two ends of a path. So their long edges are compared with a
+    // search through the whole tour, by the same costs.
+    let distance = |a: u32, b: u32| costs.cost_without_prices(a as usize, b as usize);
+    let edges = |tour: &[u32]| -> Vec<[u32; 2]> {
+        let next = tour.iter().cycle().skip(1);
+        let edges = tour.iter().zip(next).map(|(&a, &b)| [a, b]);
+        edges
+            .filter(|&[a, b]| !costs.is_locked(a as usize, b as usize))
+            .collect()
+    };
+    let tour: Vec<_> = start.iter().map(|&city| city as u32).collect();
+    let total: f64 = edges(&tour).iter().map(|&[a, b]| distance(a, b)).sum();
+    let limit = 5.0 * total / tour.len() as f64;
+    let is_long_in_matrix = |&[a, b]: &[u32; 2]| {
+        let real = |&&(_, other): &&(f64, u32)| Some(other as usize) != costs.dummy_city();
+        let away = candidates.of(a).iter().filter(real);
+        let from_a = away.map(|&(_, to)| distance(a, to));
+        let to_b: Vec<_> = if C::SYMMETRIC {
+            let away = candidates.of(b).iter().filter(real);
+            away.map(|&(_, to)| distance(b, to)).collect()
+        } else {
+            let arcs = candidates.into(b).iter();
+            arcs.map(|&(_, from)| distance(from, b)).collect()
+        };
+        let cheapest = [
+            from_a.fold(f64::INFINITY, f64::min),
+            to_b.into_iter().fold(f64::INFINITY, f64::min),
+        ];
+        (cheapest.iter()).all(|cheapest| distance(a, b) - cheapest > limit)
+            && distance(a, b) > limit
+    };
     let assert_long_edges = |search: &Search<C>| {
+        if costs.coordinates().is_none() {
+            // A search through the whole tour after every move takes too long for the largest cases.
+            if costs.cities() > 100 {
+                return;
+            }
+            let mut expected = edges(&search.tour().collect::<Vec<_>>());
+            expected.retain(is_long_in_matrix);
+            let mut listed = search.long_edges().to_vec();
+            if C::SYMMETRIC {
+                let edges = expected.iter_mut().chain(&mut listed);
+                edges.for_each(|edge| edge.sort_unstable());
+            }
+            expected.sort_unstable();
+            listed.sort_unstable();
+            assert_eq!(listed, expected, "{name}");
+            return;
+        }
         let order: Vec<_> = order(search).into_iter().map(|city| city as u32).collect();
         let cost = |a: u32, b: u32| case.costs[a as usize][b as usize];
         let is_long = |&[a, b]: &[u32; 2]| {
@@ -126,7 +175,7 @@ fn check_steps<C: Costs>(
             .iter()
             .zip(next)
             .map(|(&a, &b)| [a.min(b), a.max(b)])
-            .filter(|edge| costs.coordinates().is_some() && is_long(edge))
+            .filter(is_long)
             .collect();
         let sorted = |&[a, b]: &[u32; 2]| [a.min(b), a.max(b)];
         let mut listed: Vec<_> = search.long_edges().iter().map(sorted).collect();
@@ -136,7 +185,7 @@ fn check_steps<C: Costs>(
     };
     let mut random = Random(1);
     let mut search = Search::new(costs, candidates, start);
-    search.find_long_edges();
+    search.find_long_edges(true);
     assert_long_edges(&search);
     let mut route_kicks = 0;
     // Enough to keep and undo both kinds of kick, but round trips are checked longer.
@@ -147,9 +196,11 @@ fn check_steps<C: Costs>(
         if kick > 0 {
             // Keeps and undoes both kinds of kick.
             if kick % 4 < 2 {
-                let possible = search.long_edges().len() >= 2;
-                assert_eq!(search.route_kick(&mut random), possible, "{name}");
-                route_kicks += usize::from(possible);
+                let possible = search.long_edges().len() >= if C::SYMMETRIC { 2 } else { 3 };
+                let kicked = search.route_kick(&mut random);
+                // Without reversals, two edges cannot be reconnected, and sometimes it chooses only two.
+                assert!(kicked == possible || !C::SYMMETRIC && !kicked, "{name}");
+                route_kicks += usize::from(kicked);
             } else {
                 search.kick(&mut random);
             }
@@ -223,6 +274,7 @@ fn every_move_kick_and_undo_matches_a_full_recalculation() {
 
 #[test]
 fn every_move_without_reversals_matches_a_full_recalculation() {
+    let route_kicks = Cell::new(0);
     let exchanged = &Cell::new([0; 6]);
     let test = |case: &Case| {
         let AnyCosts::Asymmetric(matrix) = &case.instance.costs else {
@@ -247,19 +299,23 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
             let candidates = Candidates::from_arcs(&prices.cheapest);
             let costs = PricedArcs::new(matrix.clone(), prices.prices, unit, &GO).unwrap();
             let largest = costs.largest();
-            check_steps(
-                &costs,
-                &candidates,
-                |order| ends.open_merged(order),
-                largest,
-                0.0,
-                case,
-                exchanged,
-            );
+            let open = |order| ends.open_merged(order);
+            let count = check_steps(&costs, &candidates, open, largest, 0.0, case, exchanged);
+            route_kicks.set(route_kicks.get() + count);
         }
     };
     for_each_case(3..=14, test);
     for_each_case(60..=60, test);
+    // The cases above have no long arcs.
+    for seed in 0..5 {
+        for endpoints in asymmetric::MODES {
+            test(&asymmetric::with_ends(
+                asymmetric::case("clusters", 100, seed),
+                endpoints,
+            ));
+        }
+    }
+    assert!(route_kicks.get() > 100, "{}", route_kicks.get());
     // Moves of 3 and 5 edges.
     assert_eq!(
         exchanged.get().map(|count| count > 0),
@@ -342,6 +398,73 @@ fn local_kicks_stay_local_despite_the_dummy_city() {
         assert!(last.unwrap() - first.unwrap() < 200, "{changed:?}");
         search.undo();
     }
+}
+
+/// 400 cities on a line, visited in order, except that two of them have changed places. So four cities have a long
+/// way to the next one.
+#[test]
+fn aimed_kicks_begin_at_badly_placed_cities_of_a_matrix() {
+    const KICKS: usize = 10_000;
+    fn share<C: Costs>(costs: &C, candidates: &Candidates, aim: bool) -> f64 {
+        let mut order: Vec<_> = (0..costs.cities()).collect();
+        order.swap(220, 300);
+        let mut search = Search::new(costs, candidates, order);
+        search.aim = aim;
+        while search.next_in_queue().is_some() {}
+        let random = &mut Random(1);
+        let mut hits = 0;
+        for _ in 0..KICKS {
+            search.kick(random);
+            let changed: Vec<_> = std::iter::from_fn(|| search.next_in_queue()).collect();
+            let bad = |city: &u32| [219, 220, 299, 300].contains(city);
+            hits += usize::from(changed.iter().any(bad));
+            search.undo();
+        }
+        hits as f64 / KICKS as f64
+    }
+    let costs = (0..400).flat_map(|a| (0..400).map(move |b| f64::from(i32::abs(a - b))));
+    let costs: Vec<f64> = costs.collect();
+    let symmetric = Matrix::<true> {
+        costs: costs.clone(),
+        cities: 400,
+        largest: 399.0,
+    };
+    let mut watch = Watch::new(Limit::Kicks(0), &GO);
+    let candidates = Candidates::new(&symmetric, &mut watch).unwrap().unwrap();
+    // The worst of 8 random cities is one of these 4 with a probability of 1 - (396 / 400)^8 = 0.077, in half
+    // of the kicks. That makes 0.038, less the kicks that hit them anyway.
+    let aimed = share(&symmetric, &candidates, true) - share(&symmetric, &candidates, false);
+    assert!((0.02..0.05).contains(&aimed), "{aimed}");
+
+    let one_way = Matrix::<false> {
+        costs,
+        cities: 400,
+        largest: 399.0,
+    };
+    let prices = GuidingPrices::new(&one_way, vec![0.0; 800], &GO).unwrap();
+    let candidates = Candidates::from_arcs(&prices.cheapest);
+    let aimed = share(&one_way, &candidates, true) - share(&one_way, &candidates, false);
+    assert!((0.02..0.05).contains(&aimed), "{aimed}");
+
+    // The dummy city is the cheapest candidate of all, but it says nothing about how well a city is
+    // placed. Half of the cities are far from all others, but nobody can do better there.
+    let place = |city: i32| {
+        f64::from(if city < 200 {
+            1_000 * city
+        } else {
+            200_000 + city
+        })
+    };
+    let costs = (0..400).flat_map(|a| (0..400).map(move |b| (place(a) - place(b)).abs()));
+    let spread = Matrix::<true> {
+        costs: costs.collect(),
+        cities: 400,
+        largest: 200_399.0,
+    };
+    let path = Path::anywhere(&spread);
+    let candidates = Candidates::new(&path, &mut watch).unwrap().unwrap();
+    let aimed = share(&path, &candidates, true) - share(&path, &candidates, false);
+    assert!((0.02..0.05).contains(&aimed), "{aimed}");
 }
 
 /// The same with a dummy city for each end.
@@ -467,6 +590,63 @@ fn route_kicks_start_hotter_the_more_time_there_is_per_city() {
             }
         }
     });
+}
+
+/// The temperature of route kicks is in mean edges, but the search without reversals measures in its own unit.
+#[test]
+fn route_kicks_on_matrices_are_as_hot_as_with_coordinates() {
+    let line = |a: usize, b: usize| a.abs_diff(b) as f64;
+    let costs: Vec<_> = (0..200)
+        .flat_map(|a| (0..200).map(move |b| line(a, b)))
+        .collect();
+    // Goes there and back, so the mean edge is 199 / 100.
+    let start: Vec<_> = (0..200)
+        .step_by(2)
+        .chain((1..200).step_by(2).rev())
+        .collect();
+    let starts = |search: &dyn Fn(&mut Watch) -> Cooling, route_kicks| {
+        let (began, budget) = (Instant::now(), Duration::from_millis(100));
+        let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
+        watch.tricks.route_kicks = route_kicks;
+        let cooling = search(watch);
+        [cooling.start, cooling.route_start]
+    };
+    let assert_starts = |found: [f64; 2], expected: [f64; 2]| {
+        for (found, expected) in found.into_iter().zip(expected) {
+            assert!((found - expected).abs() < 1e-9, "{found}, not {expected}");
+        }
+    };
+
+    let symmetric = Matrix::<true> {
+        costs: costs.clone(),
+        cities: 200,
+        largest: 199.0,
+    };
+    let mut watch = Watch::new(Limit::Kicks(0), &GO);
+    let candidates = Candidates::new(&symmetric, &mut watch).unwrap().unwrap();
+    let search = |watch: &mut Watch| {
+        let search = Search::improved(&symmetric, &candidates, start.clone(), watch);
+        search.unwrap().1
+    };
+    assert_starts(starts(&search, false), [0.3, 0.3]);
+    // Half a millisecond per city, so half of 4.
+    assert_starts(starts(&search, true), [0.3, 2.0]);
+
+    let one_way = Matrix::<false> {
+        costs,
+        cities: 200,
+        largest: 199.0,
+    };
+    let prices = GuidingPrices::new(&one_way, vec![0.0; 400], &GO).unwrap();
+    let candidates = Candidates::from_arcs(&prices.cheapest);
+    let costs = PricedArcs::new(one_way, prices.prices, 5.0, &GO).unwrap();
+    let search = |watch: &mut Watch| {
+        let search = Search::improved(&costs, &candidates, start.clone(), watch);
+        search.unwrap().1
+    };
+    assert_starts(starts(&search, false), [0.1, 0.1]);
+    // Two mean edges in units of 5.
+    assert_starts(starts(&search, true), [0.1, 2.0 * 1.99 / 5.0]);
 }
 
 #[test]

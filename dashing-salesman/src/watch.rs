@@ -31,8 +31,49 @@ impl Limit {
     }
 }
 
+/// Prototype of ticket 09, to be removed before anything is merged: what paths and matrices do not use yet, and two
+/// options for every crossover. The search reads it from the watch only because the watch gets everywhere.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Tricks {
+    /// With at least this much time per city, paths and matrices combine tours too.
+    pub(crate) combine_from: Option<Duration>,
+    /// Matrices get route kicks, as coordinates do.
+    pub(crate) route_kicks: bool,
+    /// Half of the kicks on matrices begin at the worst placed of a few cities, as for coordinates.
+    pub(crate) aimed_kicks: bool,
+    /// Matrices get renumbered along a first tour, as coordinates do along a Hilbert curve.
+    pub(crate) renumber: bool,
+    /// The crossover takes this many times as many tours.
+    pub(crate) more_tours: Option<f64>,
+    /// Prints how the crossover gets on.
+    pub(crate) log: bool,
+}
+
+impl Tricks {
+    pub(crate) fn from_env() -> Self {
+        let number = |name| -> Option<f64> {
+            let text = std::env::var(name).ok()?;
+            Some(
+                text.parse()
+                    .unwrap_or_else(|_| panic!("{name} is {text:?}")),
+            )
+        };
+        Self {
+            combine_from: number("TSP_COMBINE_MS").map(|ms| Duration::from_secs_f64(ms / 1e3)),
+            route_kicks: number("TSP_ROUTE").is_some(),
+            aimed_kicks: number("TSP_AIM").is_some(),
+            renumber: number("TSP_RENUMBER").is_some(),
+            more_tours: number("TSP_TOURS"),
+            log: number("TSP_LOG").is_some(),
+        }
+    }
+}
+
 /// Keeps an eye on the time budget and the stop flag.
 pub(crate) struct Watch<'a> {
+    pub(crate) tricks: Tricks,
+    /// Whether the search combined tours. Only tests ask.
+    pub(crate) combined: bool,
     pub(crate) limit: Limit,
     pub(crate) stop: &'a AtomicBool,
     calls: u32,
@@ -43,6 +84,8 @@ pub(crate) struct Watch<'a> {
 impl<'a> Watch<'a> {
     pub(crate) fn new(limit: Limit, stop: &'a AtomicBool) -> Self {
         Self {
+            tricks: Tricks::default(),
+            combined: false,
             limit,
             stop,
             calls: 0,
