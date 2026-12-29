@@ -423,16 +423,20 @@ impl<'a, C: Costs> Search<'a, C> {
 
     /// The local search: improves the tour until no city is left in the queue or the time is up.
     ///
-    /// With `keep`, all moves are final at once. The first local search needs that, because
-    /// remembering its many moves would take a lot of memory.
+    /// With `keep`, every move is final at once. The first local search needs that, because
+    /// remembering its moves would take a lot of memory, even those of a single city.
     pub(crate) fn improve_all(&mut self, watch: &mut Watch, keep: bool) -> Result<(), Error> {
         while !watch.time_is_up()? {
             let Some(city) = self.next_in_queue() else {
                 break;
             };
-            while self.improve(city) {}
-            if keep {
-                self.keep();
+            while self.improve(city) {
+                if keep {
+                    self.keep();
+                    if watch.time_is_up()? {
+                        break;
+                    }
+                }
             }
         }
         Ok(())

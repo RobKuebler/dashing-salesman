@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use super::cases::{Case, for_each_case};
 use super::lower_bound::random_places;
+use super::memory::most_held;
 use crate::asymmetric::{
     AveragedArcs, Ends, Guide, GuidingPrices, PricedArcs, add_prices, prices_for_path, working_copy,
 };
@@ -514,6 +515,23 @@ fn the_first_local_search_remembers_no_moves() {
             assert!(search.tour().eq(improved), "{}", case.name);
         });
     });
+}
+
+/// From a random order, one city can make many long moves in a row. At 100,000 cities, remembering those
+/// took over 9 GB.
+#[test]
+fn a_bad_start_takes_little_memory() {
+    let cities = 3_000;
+    let costs = &Coordinates::<Unrounded>::new(random_places(cities, 0), 2e6);
+    let mut watch = Watch::new(Limit::Kicks(0), &GO);
+    let candidates = &Candidates::new(costs, &mut watch).unwrap().unwrap();
+    let mut order: Vec<_> = (0..cities).collect();
+    Random(1).shuffle(&mut order);
+    let mut search = Search::new(costs, candidates, order);
+    let most = most_held(|| search.improve_all(&mut watch, true).unwrap());
+    // One move writes less than the whole tour, with 4 bytes per city. The rest is room to grow.
+    let per_city = most / cities as isize;
+    assert!(per_city <= 40, "{per_city} bytes per city");
 }
 
 #[test]
