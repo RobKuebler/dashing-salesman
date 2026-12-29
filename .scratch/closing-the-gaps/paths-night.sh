@@ -1,5 +1,6 @@
 #!/bin/bash
 # Ticket 09, one night of about 5 hours: which tricks of symmetric round trips help paths and matrices. SMOKE=1 makes tiny runs.
+# "paths-night.sh sizes": the second night, about 5 hours, on up to how many cities EAX pays off for matrices.
 # Finished runs are skipped, so the same call goes on after a stop. A new paths09 binary needs new names for the results.
 set -u
 G=/home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps
@@ -48,6 +49,42 @@ matrix() {  # kind cities seed command...
   "$@" > $file.new  # the exit code of the old generators means nothing, so count the numbers. Some add their parameters at the end
   if [ $(wc -w < $file.new) -ge $((cities * cities + 2)) ]; then mv $file.new $file; else echo "FAILED: $file"; fi
 }
+if [ "${1:-}" = sizes ]; then
+  SEEDS="851 852 853 854 855 856"; [ -n "${SMOKE:-}" ] && SEEDS=851
+  for n in 50 100 200 500 1000 1500 2000; do bash night.sh make $n $SEEDS; done
+  for n in 200 500 1000 1500 2000; do for s in $SEEDS; do
+    root=$(awk "BEGIN { print int(sqrt($n) + 0.5) }")  # the parameters of cranes and coins grow with it, as in the generators' "commands"
+    matrix SE $n $s $PY matrices.py symmetric $I/E$n.$s.tsp
+    matrix SC $n $s $PY matrices.py symmetric $I/C$n.$s.tsp
+    matrix smat $n $s $A/smatgen $n $s 1000000
+    matrix RE $n $s $PY matrices.py roads $I/E$n.$s.tsp $s
+    matrix RC $n $s $PY matrices.py roads $I/C$n.$s.tsp $s
+    matrix amat $n $s $A/amatgen $n $s 1000000
+    matrix stilt $n $s $A/stiltgen $n $s 2 1 4 1000000
+    matrix rtilt $n $s $A/rtiltgen $n $s 1 0 2 1000000
+    matrix crane $n $s $A/cranegen $n $s $root 1000000
+    matrix coin $n $s $A/coingen $n $s $((root * 10)) 10
+    matrix shop $n $s $A/shopgen $n $s 50 1000 1.000
+  done; done
+  # name mode budgets ways files, with the budgets in ms per city
+  sizes() { local name=$1 mode=$2 n=$3 ms=$4; shift 4; run sizes-$name$n $mode "$(for m in $ms; do awk "BEGIN { print $n * $m / 1000 }"; done | xargs)" "base eax" "$@"; }
+  for n in 200 500 1000 1500 2000; do
+    echo "== $n cities"
+    sizes symmetric tour $n "3 10" $I/{SE,SC,smat}$n.85?.mat
+    sizes asymmetric tour $n "5 10" $I/{RE,RC,amat,stilt,rtilt,crane,coin,shop}$n.85?.mat
+  done
+  for mode in fixed start free; do
+    echo "== paths, $mode"
+    for n in 200 1000 2000; do
+      sizes symmetric $mode $n 3 $I/{SE,SC,smat}$n.85?.mat
+      sizes asymmetric $mode $n 10 $I/{RE,RC,amat,stilt}$n.85?.mat
+    done
+    for n in 50 100 200 500; do sizes coordinates $mode $n 3 $I/[ECG]$n.85?.tsp; done
+  done
+  echo "ticket 09, sizes done $(date)"
+  exit
+fi
+
 SEEDS="841 842 843"; [ -n "${SMOKE:-}" ] && SEEDS=841
 for n in 1000 3000 10000; do bash night.sh make $n $SEEDS; done
 for n in 1000 3000; do for s in $SEEDS; do

@@ -29,9 +29,13 @@ From reading the spec and code on 2026-12-28, nothing measured. "?" is not check
 
 ## Comments
 
-**2026-12-29, prototype built and measured. The library on `main` is unchanged, the user decides what is adopted.** Numbers: [results](../results/2026-12-29-paths-and-matrices.md).
+**2026-12-29, prototype built and measured, and the user agreed to the suggestions below.** Numbers: [results](../results/2026-12-29-paths-and-matrices.md).
 
-### Suggestion
+- [x] **1, paths with coordinates:** in the library, with the limits of round trips.
+- [ ] **2 and 3, matrices:** built on the branch `gaps-t09-eax-matrices` behind a switch. The second night run below decides from and up to how many cities they go in.
+- [x] **4, dropped:** the code only remains on `gaps-t09-paths-asymmetric`.
+
+### Suggestions
 
 1. **Adopt EAX for paths with coordinates,** with the limits of round trips: from 3 ms per city, up to 10,000 cities.
 2. **Adopt EAX for symmetric matrices,** same start, but only up to 1,000 cities for now. With random costs and 3,000 cities it was 8 to 12% longer, because the time ran out in the first stage. Matrices with uniform or clustered cities gained at 3,000 too, so finding the reason is worth it.
@@ -65,7 +69,18 @@ On the branch `gaps-t09-paths-asymmetric`, because the changes sit in the middle
 
 **First impression, before the measurement:** one run of 4 s each with 1,000 cities: EAX was shorter for a clustered path, a clustered symmetric matrix, streets and stilt cranes, and level on `shop`. On random asymmetric costs (`amat`) it was 0.7% longer.
 
-### Night run
+### Second night run
+
+About 5 hours (2,508 runs), when the user says so. It uses the same program as the first one:
+
+- [ ] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/paths-night.sh sizes`
+
+- **Question:** from and up to how many cities does EAX pay off for matrices, also with random costs?
+- **Instances:** new ones, six per kind and size (seeds 851 to 856), with 200, 500, 1,000, 1,500 and 2,000 cities. Paths over matrices with 200, 1,000 and 2,000.
+- **Budgets:** 3 and 10 ms per city for symmetric matrices, 5 and 10 for asymmetric ones. For paths over matrices only 3 (symmetric) and 10 (asymmetric).
+- **Paths with coordinates and 50 to 500 cities** at 3 ms per city are in it too. The library combines paths there already, as it does round trips, but for paths nothing below 1,000 cities was measured.
+
+### First night run
 
 Done on 2026-12-29, 1,573 runs in 4 hours, and 89 of them repeated because the laptop was busy:
 
