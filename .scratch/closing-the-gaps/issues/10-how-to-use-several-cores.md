@@ -4,7 +4,7 @@
 
 **Blocked by:** none (ticket 06 decides what EAX does in `solve`)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] A prototype, outside the library, with these ways on four cores:
   - **Pieces** (now): one tour, one piece per thread.
@@ -61,3 +61,5 @@ One seed each. Up to 10,000 cities there are nine instances per size, at 31,623 
 - **fast-tsp with four threads** is ahead at 1,000 cities and 1 s (0.03% ahead of our best way), level at 5 s, and behind `solve` at 10,000 cities.
 
 **Recommendation:** leave the library as it is, no sharing and no mix. Put the cores into EAX instead (ticket 11). **Left for the user:** whether to follow that.
+
+**2026-12-29, the user decides:** the library keeps using the cores as it does today. EAX on several cores is ticket 11.
