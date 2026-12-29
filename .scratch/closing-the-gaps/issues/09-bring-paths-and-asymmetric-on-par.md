@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] Every trick has a verdict for paths and for asymmetric instances: already used, adopted, or not possible or not worth it, with the reason.
+- [x] Every trick has a verdict for paths and for asymmetric instances: already used, adopted, or not possible or not worth it, with the reason.
 - [ ] A prototype and a measurement before anything goes into the library, on generated instances. The user decides what is adopted.
 
 ## Where to start
@@ -29,21 +29,28 @@ From reading the spec and code on 2026-12-28, nothing measured. "?" is not check
 
 ## Comments
 
-**2026-12-29, the prototype and the night script are ready. Nothing is measured yet, and the library on `main` is unchanged.**
+**2026-12-29, prototype built and measured. The library on `main` is unchanged, the user decides what is adopted.** Numbers: [results](../results/2026-12-29-paths-and-matrices.md).
 
-### Verdicts so far
+### Suggestion
 
-"Measure" means built behind a switch, the night run decides.
+1. **Adopt EAX for paths with coordinates,** with the limits of round trips: from 3 ms per city, up to 10,000 cities.
+2. **Adopt EAX for symmetric matrices,** same start, but only up to 1,000 cities for now. With random costs and 3,000 cities it was 8 to 12% longer, because the time ran out in the first stage. Matrices with uniform or clustered cities gained at 3,000 too, so finding the reason is worth it.
+3. **Adopt EAX for asymmetric instances** from 10 ms per city, up to 1,000 cities.
+4. **Drop** route kicks, aimed kicks and new numbers for matrices, and twice as many tours.
+
+Nothing was measured between 1,000 and 3,000 cities, nor below 1,000. Before 2 and 3 go into the library, they need more instances there.
+
+### Verdicts
 
 | Trick | Paths with coordinates | Symmetric matrices | Asymmetric |
 |---|---|---|---|
 | Candidate set, greedy start, local search, local kicks | used | used | used in their own form |
 | City prices | used | not worth it: no gain, and C3000.11 got far worse ([design ticket 14](../../tsp-solver/issues/14-asymmetric-search.md)) | used without reversals. With them only where cities have large costs of their own, for the same reason |
-| Route kicks | used | measure | measure, also without reversals |
-| Kicks at the worst placed cities | used | measure | measure |
-| New city numbers | used (Hilbert curve) | measure, along a greedy tour instead | measure, the same |
-| Several cores | used from 10,000 cities on. Below that as for round trips: too little gain (ticket 10) | not worth it, see below | not worth it, see below |
-| EAX | measure | measure | measure |
+| Route kicks | used | not worth it, no steady gain | not worth it, no steady gain, also without reversals |
+| Kicks at the worst placed cities | used | not worth it: only random costs gained, and EAX gains far more there | not worth it, no steady gain |
+| New city numbers | used (Hilbert curve) | not worth it along a greedy tour: no gain, and half as much memory again | not worth it: no gain, and up to a third more memory |
+| Several cores | used from 10,000 cities on, but no gain there either. EAX on one core is better. Below that too little gain (ticket 10) | not worth it, see below | not worth it, see below |
+| EAX | **worth it**, from 1 ms per city | **worth it** up to 1,000 cities, above that not with random costs | **worth it** up to 1,000 cities from 10 ms per city |
 
 **Several cores for matrices:** `solve` uses them only from 10,000 cities on, because below that they gained at most 0.12% (ticket 10, for coordinates). A matrix of that size needs 800 MB, twice that for asymmetric instances. This is a judgement from those numbers, not a measurement.
 
@@ -56,13 +63,13 @@ On the branch `gaps-t09-paths-asymmetric`, because the changes sit in the middle
 - **Route kicks without reversals** need at least three long arcs, because two can only be joined as they were.
 - **Not included:** cutting a matrix into pieces, and EAX on several cores (ticket 11).
 
-**First impression only,** one run of 4 s each with 1,000 cities: EAX was shorter for a clustered path, a clustered symmetric matrix, streets and stilt cranes, and level on `shop`. On random asymmetric costs (`amat`) it was 0.7% longer.
+**First impression, before the measurement:** one run of 4 s each with 1,000 cities: EAX was shorter for a clustered path, a clustered symmetric matrix, streets and stilt cranes, and level on `shop`. On random asymmetric costs (`amat`) it was 0.7% longer.
 
 ### Night run
 
-About 5 hours (1,573 runs), when the user says so:
+Done on 2026-12-29, 1,573 runs in 4 hours, and 89 of them repeated because the laptop was busy:
 
-- [ ] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/paths-night.sh`
+- [x] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/paths-night.sh`
 
 | Name in the results | What it is |
 |---|---|
