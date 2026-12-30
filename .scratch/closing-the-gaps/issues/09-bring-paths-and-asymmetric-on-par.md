@@ -108,3 +108,5 @@ Done on 2026-12-29, 1,573 runs in 4 hours, and 89 of them repeated because the l
 
 
 **2026-12-30, the user decides:** EAX for matrices goes into the library: 3 ms per city for symmetric, 5 ms for asymmetric ones, both up to 1,500 cities. The limit for coordinates stays at 3 ms. At 1 ms, `solve` missed the best route between tiny far-apart clusters by up to 8% (local branch `eax-1ms`). The same kind of clusters as matrices, with 600 cities and three seeds, showed no such problem: misses of at most 2.8% near the limits, none at twice the limit.
+
+**2026-12-30, merged.** Matrices combine tours in the library (`678e762`). A round trip over an asymmetric matrix that is only symmetric costs in disguise counts as symmetric (3 ms). The test `finds_the_best_route_between_clusters` missed once on the laptop when all tests ran at the same time, and passes alone. It depends on the clock.

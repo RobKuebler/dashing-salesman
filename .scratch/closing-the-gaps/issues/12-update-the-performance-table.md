@@ -19,3 +19,7 @@
 `solve` on one core, five seeds: pcb3038 at 10 and 60 s, fnl4461, E10k.0 and C10k.0 at 60 s. linkern and fast-tsp keep their numbers.
 
 **2026-12-30, measured and entered.** Five seeds, median percent above the best known tour: pcb3038 0.00 at 10 and 60 s, fnl4461 0.00, E10k.0 0.01, C10k.0 0.04 at 60 s. The text about where linkern and fast-tsp are ahead fits these numbers. The second box waits for the decision on ticket 11.
+
+**2026-12-30:** matrices combine tours now too (ticket 09). The page says that its numbers on asymmetric matrices were measured before this. New ones are still to be measured, at night.
+
+- [ ] The numbers on matrices in `docs/performance.md` measured again, and that sentence gone.

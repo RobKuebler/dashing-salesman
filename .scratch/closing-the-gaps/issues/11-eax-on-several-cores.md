@@ -65,3 +65,7 @@ It measures 1,000 to 31,623 cities from 1 ms per city on, 100,000 cities at 3 ms
 **Recommendation:** lower the limit of 3 ms per city to 1 ms, which needs no new code. Build EAX on several cores for coordinates from 10,000 up to 31,623 cities, with fewer tours above 10,000. Below 10,000 cities it gains too little for the extra code, except at 10,000 with less than 3 ms. Before that: more seeds, and a size between 10,000 and 31,623.
 
 **Left for the user:** what goes into the library.
+
+**2026-12-30, the user decides: the limit for coordinates stays at 3 ms per city.** 1 ms was tried and is not in the library. With 600 cities in 12 tiny far-apart clusters, `solve` with 1 ms per city missed the best route by up to 8% (1 s) and, in most tries at 1.7 s, by 3 to 9%, where the long search of today finds it. One instance, three seeds, by day. The generated clustered instances of this ticket do not show it. The attempt is on the local branch `eax-1ms`.
+
+Before anyone tries a lower limit again: a test with such clusters, at several sizes, has to pass. EAX on several cores is still open. It needs more seeds and a size between 10,000 and 31,623 first.
