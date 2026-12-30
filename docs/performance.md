@@ -20,7 +20,7 @@ On asymmetric matrices of 171 to 1,000 cities (the public instances ftv170 and r
 
 ## Combining tours
 
-With enough time, `solve` builds many different tours and combines them, for round trips and paths:
+With enough time, `solve` builds many different tours and [combines them](solve/many-tours.md), for round trips and paths:
 
 | Input | Up to | At least |
 |---|---|---|

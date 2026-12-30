@@ -4,6 +4,7 @@ usage: draw.py [NAME ...]   (all of them without a name; needs matplotlib and ff
 """
 
 import math
+import random as rnd
 import subprocess
 import sys
 from pathlib import Path
@@ -100,6 +101,19 @@ def annealed(search, kicks, start):
         search.kick()
         finish(search)
         yield left, before, search.accept(before, start * left)
+
+
+def raise_population(search, size, seed=0):
+    """Tours after the local search from random orders, as sets of edges."""
+    random, tours = rnd.Random(seed), []
+    for _ in range(size):
+        order = list(range(len(search.xy)))
+        random.shuffle(order)
+        search.set(order)
+        search.queue = order
+        finish(search)
+        tours.append(model.edges_of(search.order))
+    return tours
 
 
 def pipeline():
@@ -1050,7 +1064,197 @@ def stretches():
     save(figure, "stretches")
 
 
-PICTURES = [pipeline, bounds, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, pieces, hilbert, one_way, tour_apart, two_edges, two_worlds, paths, spread_out, assignment, running_sums, score, circles, account, boxes, auction, stretches]
+def flow():
+    """What `solve` does, step by step, and the two ways to spend the rest of the time."""
+    figure, ax = plt.subplots(figsize=(10, 5.6))
+    ax.set(xlim=(0, 10), ylim=(0, 5.6))
+    ax.axis("off")
+
+    def box(x, y, width, text, color=MUTED, height=0.74, fill="white"):
+        ax.add_patch(matplotlib.patches.FancyBboxPatch((x - width / 2, y - height / 2), width, height, boxstyle="round,pad=0,rounding_size=0.1", fc=fill, ec=color, lw=1.8))
+        ax.text(x, y, text, ha="center", va="center", linespacing=1.4)
+
+    def arrow(*points, color=MUTED):
+        ax.plot(*np.array(points[:-1]).T, color=color, lw=1.8) if len(points) > 2 else None
+        ax.annotate("", points[-1], points[-2], arrowprops=dict(arrowstyle="-|>", color=color, lw=1.8, shrinkA=0, shrinkB=0, mutation_scale=15))
+
+    ax.text(0.15, 5.4, "Preparation", color=MUTED)
+    for x, text in [(1.15, "1. Renumber\nthe cities"), (3.1, "2. Prices"), (4.95, "3. Candidates")]:
+        box(x, 4.8, 1.6, text)
+    ax.text(6.0, 5.4, "One good tour", color=MUTED)
+    box(6.9, 4.8, 1.6, "4. Greedy tour", INK)
+    box(8.9, 4.8, 1.6, "5. Local\nsearch", INK)
+    for one, two in [(1.95, 2.3), (3.9, 4.15), (5.75, 6.1), (7.7, 8.1)]:
+        arrow((one, 4.8), (two, 4.8))
+    arrow((8.9, 4.43), (8.9, 3.95), (5, 3.95), (5, 3.62))
+    box(5, 3.25, 3.9, "Enough time for this many cities?", INK, fill="#f3f3f3")
+    arrow((3.05, 3.25), (2.3, 3.25), (2.3, 2.62), color=BLUE)
+    arrow((6.95, 3.25), (7.7, 3.25), (7.7, 2.62), color=ORANGE)
+    ax.text(2.6, 3.36, "no", ha="center")
+    ax.text(7.4, 3.36, "yes", ha="center")
+    box(2.3, 2.1, 3.9, "6a. Kick one tour\nbreak, repair, keep or undo", BLUE, 1.04)
+    box(7.7, 2.1, 3.9, "6b. Combine many tours\nup to 300 tours have children", ORANGE, 1.04)
+    for x, color in [(2.3, BLUE), (7.7, ORANGE)]:
+        side = -1 if x < 5 else 1
+        edge = x + side * 1.95
+        arrow((edge, 1.85), (edge + side * 0.25, 1.85), (edge + side * 0.25, 2.35), (edge, 2.35), color=color)
+        arrow((x, 1.58), (x, 0.55), (5 + side * 1.0, 0.55), color=color)
+        ax.text(x + side * 0.12, 1.05, "time is up", ha="right" if side < 0 else "left", va="center", color=MUTED)
+    box(5, 0.55, 2.0, "The tour", INK)
+    save(figure, "flow")
+
+
+def best_of_both():
+    """Eight cities in a ring. One parent has a mistake on the left, the other one on the right."""
+    angles = np.radians(90 - 22.5 - 45 * np.arange(8))
+    xy = np.c_[1.35 * np.cos(angles), np.sin(angles)] * 3
+    d = np.round(model.distances(xy), 1)
+    first, second = model.edges_of([0, 1, 2, 3, 4, 6, 5, 7]), model.edges_of([0, 2, 1, 3, 4, 5, 6, 7])
+    found = sorted(model.loops(first, second, rnd.Random(0)), key=min)
+    assert [set(loop) for loop in found] == [{0, 1, 2, 3}, {4, 5, 6, 7}]
+    good, bad = [(first - out) | new for out, new in map(model.swapped, reversed(found))]
+    assert good == model.edges_of(list(range(8)))
+    length = lambda edges: f"length {model.total(d, edges):.1f}"
+    figure, axes = plt.subplots(1, 5, figsize=(16, 2.9))
+    panels = [
+        (f"Parent 1\n{length(first)}", [(first, BLUE)]),
+        (f"Parent 2\n{length(second)}", [(second, ORANGE)]),
+        ("Where they differ:\ntwo loops", [(first & second, FAINT), (first - second, BLUE), (second - first, ORANGE)]),
+        (f"Parent 1, left loop swapped\n{length(good)}", [(good & first, BLUE), (good - first, ORANGE)]),
+        (f"Parent 1, right loop swapped\n{length(bad)}", [(bad & first, BLUE), (bad - first, ORANGE)]),
+    ]
+    for ax, (title, groups) in zip(axes, panels):
+        map_axes(ax, xy, 0.12)
+        for edges, color in groups:
+            lines(ax, xy, edges, color, 2.6)
+        dots(ax, xy, 40)
+        for city in range(8):
+            ax.text(*(xy[city] + np.array([0.5, 0.65]) * (np.cos(angles[city]), np.sin(angles[city]))), "ABCDEFGH"[city], ha="center", va="center", fontweight="bold")
+        ax.set_title(title)
+    marks = [plt.Line2D([], [], color=color, lw=2.6) for color in (BLUE, ORANGE, FAINT)]
+    figure.legend(marks, ["from parent 1", "from parent 2", "in both"], loc="lower center", ncol=3, frameon=False, bbox_to_anchor=(0.5, -0.08))
+    save(figure, "best-of-both")
+
+
+def birth():
+    """How two tours get a child, in slow motion: a loop that leaves two circles, which are then merged."""
+    for seed in range(1, 500):
+        xy = uniform(60, seed)
+        search, _, _ = model.prepared(xy)
+        d, (first, second) = search.d, raise_population(search, 2, seed)
+        random = rnd.Random(seed)
+        for loop in model.loops(first, second, random):
+            out, new = model.swapped(loop)
+            apart = first - out | new
+            steps = list(model.merge(d, search.rows, apart))
+            if not (8 <= len(loop) <= 14 and len(set(loop)) == len(loop) and len(model.circles(apart)) == 2 and len(steps) == 1):
+                continue
+            merged_out, merged_new, result = steps[0]
+            small = min(model.circles(apart), key=len)
+            if len(small) >= 6 and model.total(d, result) < min(model.total(d, first), model.total(d, second)) - 1:
+                break
+        else:
+            continue
+        break
+    figure, ax = plt.subplots(figsize=(6, 6.5))
+    figure.subplots_adjust(0.02, 0.02, 0.98, 0.9)
+    film = Film(figure, "birth")
+
+    def scene(title, groups, seconds):
+        ax.clear()
+        map_axes(ax, xy)
+        for edges, color, width, style in groups:
+            lines(ax, xy, map(tuple, edges), color, width, linestyles=style)
+        dots(ax, xy)
+        ax.set_title(title)
+        film.show(seconds)
+
+    dashed = (0, (2, 1.5))
+    length = lambda edges: f"length {model.total(d, edges):.0f}"
+    both = first & second
+    scene(f"Parent 1\n{length(first)}", [(first, BLUE, 2, "-")], 2.5)
+    scene(f"Parent 2\n{length(second)}", [(second, ORANGE, 2, "-")], 2.5)
+    apart_groups = [(both, FAINT, 2, "-"), (first - second, BLUE, 2, "-"), (second - first, ORANGE, 2, "-")]
+    scene("Both at once. Gray: they agree\nblue: only in parent 1, orange: only in parent 2", apart_groups, 3.5)
+    walk = [frozenset(step) for step in zip(loop, loop[1:] + loop[:1])]
+    for count in range(1, len(walk) + 1):
+        steps_done = walk[:count]
+        shown = [(first | second, FAINT, 1.4, "-"), (steps_done[::2], BLUE, 3, "-"), (steps_done[1::2], ORANGE, 3, "-")]
+        scene(f"Walk along a loop: blue, orange, blue, orange ...\nstep {count} of {len(walk)}", shown, 0.6 if count < len(walk) else 2)
+    scene("Take the blue edges of the loop out of parent 1 ...\n ", [(first - out, MUTED, 1.6, "-"), (out, BLUE, 2.4, dashed)], 2.5)
+    scene(f"... and put the orange ones in\ntwo circles, {length(apart)}", [(apart - new, MUTED, 1.6, "-"), (new, ORANGE, 2.8, "-")], 3)
+    scene("The cheapest way to join them: these two edges go ...\n ", [(apart - merged_out, MUTED, 1.6, "-"), (merged_out, VIOLET, 2.4, dashed)], 2.5)
+    scene(f"... and these two come in. A child is born!\n{length(result)}", [(result - merged_new, MUTED, 1.6, "-"), (merged_new, VIOLET, 2.8, "-")], 2)
+    film.end()
+
+
+def population():
+    """Thirty tours on top of each other, generation by generation, until they agree."""
+    xy = uniform()
+    search, _, _ = model.prepared(xy)
+    d, tours = search.d, raise_population(search, 30)
+    lengths = [[model.total(d, tour) for tour in tours]]
+    history = [[set(tour) for tour in tours]]
+    for tours in model.generations(d, search.rows, tours):
+        history.append([set(tour) for tour in tours])
+        lengths.append([model.total(d, tour) for tour in tours])
+    last = len(history) - 1
+    figure, (ax, curve) = plt.subplots(1, 2, figsize=(10, 5.2))
+    figure.subplots_adjust(0.02, 0.12, 0.97, 0.88, wspace=0.18)
+    film = Film(figure, "population")
+    mean, best = [np.mean(row) for row in lengths], [min(row) for row in lengths]
+    for number, tours in enumerate(history):
+        counts = model.Counter(edge for tour in tours for edge in tour)
+        everywhere = [edge for edge, count in counts.items() if count == len(tours)]
+        ax.clear()
+        map_axes(ax, xy)
+        for edge, count in counts.items():
+            if count < len(tours):
+                lines(ax, xy, [tuple(edge)], ORANGE, 1.8, alpha=0.15 + 0.85 * count / len(tours))
+        lines(ax, xy, map(tuple, everywhere), BLUE, 1.8)
+        dots(ax, xy, 7)
+        ax.set_title(f"Generation {number}: {len(counts)} different edges\nblue: in all 30 tours, orange: only in some")
+        curve.clear()
+        for generation in range(number + 1):
+            curve.plot([generation] * len(tours), lengths[generation], ".", color=FAINT, ms=5, zorder=1)
+        curve.plot(mean[: number + 1], color=ORANGE, lw=2, label="average tour")
+        curve.plot(best[: number + 1], color=BLUE, lw=2, label="best tour")
+        curve.set(xlim=(-0.4, last + 0.4), ylim=(min(best) - 3, max(lengths[0]) + 3), xlabel="generation", title="Length of the tours (gray: each of the 30)")
+        curve.legend(frameon=False, loc="upper right")
+        curve.grid(axis="y", color="#eeeeee")
+        film.show(2.5 if number == 0 else 0.8)
+    film.end()
+
+
+def halves():
+    """Two halves per city turn one-way costs into an instance where directions take care of themselves."""
+    figure, axes = plt.subplots(1, 2, figsize=(10.5, 3.9))
+    centers = np.array([(0, 0), (2.6, 0), (2.6, 1.9), (0, 1.9)])
+    towards = np.array([(1, 0), (0, 1), (-1, 0), (0, -1)])  # where the arc out of each city goes
+    for ax, title in zip(axes, ["Four cities with one-way arcs", "The same tour through eight halves"]):
+        ax.set(xlim=(-0.95, 3.55), ylim=(-0.75, 2.65), aspect="equal", title=title)
+        ax.axis("off")
+    for city in range(4):
+        after = (city + 1) % 4
+        axes[0].annotate("", centers[after], centers[city], arrowprops=dict(arrowstyle="-|>", color=BLUE, lw=2.4, shrinkA=15, shrinkB=15, mutation_scale=17))
+        axes[0].plot(*centers[city], "o", ms=25, mfc="white", mec=INK, mew=1.6)
+        axes[0].text(*centers[city], "ABCD"[city], ha="center", va="center", fontweight="bold")
+    enter = centers - 0.38 * np.roll(towards, 1, axis=0)
+    leave = centers + 0.38 * towards
+    for city in range(4):
+        axes[1].plot(*np.array([enter[city], leave[city]]).T, color=ORANGE, lw=4, zorder=1)
+        axes[1].plot(*np.array([leave[city], enter[(city + 1) % 4]]).T, color=BLUE, lw=2.4, zorder=1)
+        for place, color in [(enter[city], "#dcebfb"), (leave[city], "white")]:
+            axes[1].plot(*place, "o", ms=17, mfc=color, mec=INK, mew=1.4, zorder=2)
+        outside = centers[city] + 0.2 * np.sign(centers[city] - centers.mean(0))
+        axes[1].text(*outside, "ABCD"[city], ha="center", va="center", fontweight="bold")
+    marks = [plt.Line2D([], [], marker="o", ls="", ms=11, mfc=color, mec=INK) for color in ("#dcebfb", "white")]
+    marks += [plt.Line2D([], [], color=ORANGE, lw=4), plt.Line2D([], [], color=BLUE, lw=2.4)]
+    figure.legend(marks, ["entering half", "leaving half", "rope: never cut", "costs as much as the arc"], loc="lower center", ncol=4, frameon=False, bbox_to_anchor=(0.5, -0.04))
+    save(figure, "halves")
+
+
+PICTURES = [pipeline, bounds, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, pieces, hilbert, one_way, tour_apart, two_edges, two_worlds, paths, spread_out, assignment, running_sums, score, circles, account, boxes, auction, stretches, flow, best_of_both, birth, population, halves]
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)

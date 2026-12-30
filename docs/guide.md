@@ -61,6 +61,8 @@ A round trip begins at city 0. On symmetric instances it goes to the lower-numbe
 
 The default heuristic solve. It is tuned for 5,000 to 100,000 cities given as coordinates and works to about 1 million, without a speed target there. It takes matrices up to any size that fits in memory, and is tuned for up to 10,000 cities.
 
+For up to 10,000 cities given as coordinates, a budget of at least 3 ms per city pays off, so 3 s for 1,000 cities. From there on, `solve` [combines many tours](solve/many-tours.md) instead of improving a single one. The limits for matrices are [here](performance.md#combining-tours).
+
 `seed` does not promise identical results, because the search depends on the clock.
 
 See [how close it comes](performance.md#how-close-solve-comes).

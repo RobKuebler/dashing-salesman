@@ -1,12 +1,13 @@
 """A small, slow model of `solve` for round trips given as coordinates, only used to draw the pictures.
 
-It follows the rules and constants of the Rust code (search.rs, candidates.rs, city_prices.rs) but
-leaves out everything that is only there for speed. It compares all pairs of cities, so keep it
-to a few hundred.
+It follows the rules and constants of the Rust code (search.rs, candidates.rs, city_prices.rs,
+crossover.rs) but leaves out everything that is only there for speed, and the second stage of the
+crossover. It compares all pairs of cities, so keep it to a few hundred.
 """
 
 import math
 import random as rnd
+from collections import Counter
 
 import numpy as np
 
@@ -286,3 +287,123 @@ def prepared(xy, seed=0):
     rows = candidates(xy, d, tree, prices)
     start = list(greedy(d, d + prices[:, None] + prices[None], rows))
     return Search(xy, d, prices, rows, order_of(start), seed), rounds, start
+
+
+def edges_of(order):
+    """The edges of a tour, without a direction."""
+    return {frozenset(edge) for edge in zip(order, order[1:] + order[:1])}
+
+
+def ends_of(edges):
+    """For each city, the other ends of its edges."""
+    ends = {}
+    for a, b in edges:
+        ends.setdefault(a, []).append(b)
+        ends.setdefault(b, []).append(a)
+    return ends
+
+
+def loops(first, second, random):
+    """Splits the edges that only one of two tours has into loops, at random. A loop is a list of cities.
+    Its first edge is from the first tour, the next one from the second, and so on in turns."""
+    left = [ends_of(sorted(map(sorted, first - second))), ends_of(sorted(map(sorted, second - first)))]
+    starts, found = list(left[0]), []
+    random.shuffle(starts)
+    for start in starts:
+        while left[0][start]:
+            walk = [start]
+            while walk:
+                city, ends = walk[-1], left[(len(walk) - 1) % 2]
+                to = random.choice(ends[city])
+                ends[city].remove(to)
+                ends[to].remove(city)
+                parity = len(walk) % 2
+                place = next((i for i in range(parity, len(walk), 2) if walk[i] == to), None)
+                if place is None:
+                    walk.append(to)
+                    continue
+                # We left this city over an edge of the same tour before, so the way since then is a loop.
+                loop, walk = walk[place:], walk[:place]
+                found.append(loop[parity:] + loop[:parity])
+                if place:
+                    walk.append(to)
+    return found
+
+
+def swapped(loop):
+    """The edges that a loop takes out of the first tour, and those that it puts in."""
+    steps = [frozenset(step) for step in zip(loop, loop[1:] + loop[:1])]
+    return set(steps[::2]), set(steps[1::2])
+
+
+def circles(edges):
+    """The separate circles that the edges form, as sets of cities."""
+    ends, left, found = ends_of(edges), set(range(len(edges))), []
+    while left:
+        circle, todo = set(), [min(left)]
+        while todo:
+            city = todo.pop()
+            if city not in circle:
+                circle.add(city)
+                todo += ends[city]
+        found.append(circle)
+        left -= circle
+    return found
+
+
+def merge(d, rows, edges):
+    """Joins the smallest circle with another one in the cheapest way, until one is left. Yields the edges
+    that go out and in, and the result."""
+    while len(parts := circles(edges)) > 1:
+        ends, small = ends_of(edges), min(parts, key=len)
+        ways = [(d[a, c] + d[b, e] - d[a, b] - d[c, e], a, b, c, e) for a in small for c in rows[a] if c not in small for b in ends[a] for e in ends[c]]
+        if not ways:
+            return
+        _, a, b, c, e = min(ways)
+        out, new = {frozenset((a, b)), frozenset((c, e))}, {frozenset((a, c)), frozenset((b, e))}
+        edges = edges - out | new
+        yield out, new, edges
+
+
+def total(d, edges):
+    return sum(d[tuple(edge)] for edge in edges)
+
+
+def child(d, rows, parent, loop):
+    """The first parent with the edges of a loop exchanged and all circles merged, or None if it is not
+    shorter then."""
+    out, new = swapped(loop)
+    edges = parent - out | new
+    if total(d, edges) >= total(d, parent) - 1e-9:
+        return None
+    for _, _, edges in merge(d, rows, edges):
+        pass
+    return edges if len(circles(edges)) == 1 and total(d, edges) < total(d, parent) - 1e-9 else None
+
+
+def lost_variety(counts, tours, parent, edges):
+    """How much less the tours differ (as entropy) if a child replaces its first parent."""
+    share = lambda count: -count / tours * math.log(count / tours) if count else 0
+    lost = sum(share(counts[edge]) - share(counts[edge] - 1) for edge in parent - edges)
+    return lost + sum(share(counts[edge]) - share(counts[edge] + 1) for edge in edges - parent)
+
+
+def generations(d, rows, tours, seed=0, children=30):
+    """Changes the tours, given as sets of edges, and yields after each generation."""
+    random, counts = rnd.Random(seed), Counter(edge for tour in tours for edge in tour)
+    changed = True
+    while changed:
+        changed = False
+        random.shuffle(tours)
+        for i in range(len(tours)):
+            parent, other = tours[i], tours[(i + 1) % len(tours)]
+            found = loops(parent, other, random)
+            random.shuffle(found)
+            born = [edges for loop in found[:children] if (edges := child(d, rows, parent, loop))]
+            if born:
+                value = lambda edges: (total(d, parent) - total(d, edges)) / max(1e-9, lost_variety(counts, len(tours), parent, edges))
+                tours[i] = max(born, key=value)
+                counts.subtract(parent - tours[i])
+                counts.update(tours[i] - parent)
+                changed = True
+        yield tours

@@ -2,7 +2,7 @@
 
 The local search has given up: no small change makes the tour shorter. What now?
 
-Kicks are the answer, and [they are worth more](index.md#what-is-each-trick-worth) than all the other tricks that come after the local search. In one sentence: **break a small part of the tour on purpose, repair it, and keep the result if you like it.** Why on earth should breaking something help?
+Kicks are the answer, at least if there is not enough time to raise [many tours](many-tours.md). And [they are worth more](index.md#what-is-each-trick-worth) than all the other tricks that come after the local search. In one sentence: **break a small part of the tour on purpose, repair it, and keep the result if you like it.** Why on earth should breaking something help?
 
 ## The idea
 
@@ -114,7 +114,7 @@ How warm should we start? That depends on how much time there is. The temperatur
 This has two consequences that you should know about:
 
 - **The time budget is not just a deadline, it sets the plan.** If you stop a run of 60 seconds after 10 seconds, it is still warm and exploring. A run of 10 seconds is done with that and has polished its tour.
-- **You get the tour at the end, not the best one ever seen.** On one core, `solve` does not even remember the best one (unless it [combines many tours](index.md#many-tours-instead-of-one), which keeps it). That sounds strange, but in the end the temperature is so low that the two are usually the same, or very close.
+- **You get the tour at the end, not the best one ever seen.** On one core, `solve` does not even remember the best one (unless it [combines many tours](many-tours.md), which keeps it). That sounds strange, but in the end the temperature is so low that the two are usually the same, or very close.
 
 ## Route kicks
 
@@ -146,3 +146,7 @@ A few details:
 - **No ferries, no route kicks.** If the cities are spread evenly, there are no long edges, and all the time goes into local kicks.
 
 On clustered cities, this is the most valuable of all the extra tricks. But it is no silver bullet: on some instances, `solve` still gets [trapped](../performance.md#known-limits) in a poor route.
+
+## Still stuck?
+
+After many kicks, even this gets slow: the tour is so good that nearly every kick makes it worse. You could give `solve` six times as much time and hardly see a difference. But remember what we said about starting again: it throws away everything that was good already. What if we could build many tours and throw away *nothing*? This is what happens with [many tours](many-tours.md).

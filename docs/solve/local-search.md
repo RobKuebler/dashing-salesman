@@ -80,4 +80,4 @@ The list will become even more useful in the next step. If we change the tour at
 
 In our example, the greedy tour was 14.4% longer than the best one we know, and now it is only 1.9%. Not bad!
 
-But we are stuck. There are better tours, but none of them can be reached with a single one of our chains. Any way to them first leads through a worse tour. It is like sitting in a small valley in the fog: every step leads up, although there is a much deeper valley nearby. We need something to push us out of here. We need a [kick](kicks.md).
+But we are stuck. There are better tours, but none of them can be reached with a single one of our chains. Any way to them first leads through a worse tour. It is like sitting in a small valley in the fog: every step leads up, although there is a much deeper valley nearby. We need something to push us out of here. We need a [kick](kicks.md), or some help from [other tours](many-tours.md).

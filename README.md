@@ -10,7 +10,7 @@ A tour is a round trip that visits every city once. A path visits every city onc
 
 - **Paths as well as tours.** Fix the start and end, only the start, or neither, with an argument. You don't need to add a dummy city.
 - **Asymmetric costs.** Pass the matrix. The library detects that A to B and B to A differ.
-- **One call for a good tour.** `solve` takes a time budget and needs no tuning.
+- **One call for a good tour.** `solve` takes a time budget and needs no tuning. It picks the method that fits your input and your time.
 - **A measure of quality.** `lower_bound` gives a cost that no tour can beat, so you can see how far yours could be from the optimum.
 - **Large instances.** Given coordinates, it works up to about 1 million cities.
 
