@@ -1,6 +1,6 @@
 # Many tours
 
-So far, `solve` was a loner: it had a single tour and kicked it around until the time was up. But if there is enough time, it does something smarter. It raises **a whole population of tours and lets them have children.**
+So far, `solve` was a loner: it had a single tour and kicked it around until the time was up. (With several cores, there are several loners.) But if there is enough time, it does something smarter. It raises **a whole population of tours and lets them have children.**
 
 This is called **edge assembly crossover**, or **EAX** for short, and was invented by [Nagata and Kobayashi](https://doi.org/10.1287/ijoc.1120.0506). It is one of the best ideas for the traveling salesman problem that anybody has had so far. And the core of it fits into a picture with eight cities.
 

@@ -35,7 +35,7 @@ impl Limit {
 pub(crate) struct Watch<'a> {
     /// On how many threads the search combined tours, or 0 if it did not. Only tests ask.
     #[cfg(test)]
-    pub(crate) combined: usize,
+    pub(crate) combined_on: usize,
     pub(crate) limit: Limit,
     pub(crate) stop: &'a AtomicBool,
     calls: u32,
@@ -47,7 +47,7 @@ impl<'a> Watch<'a> {
     pub(crate) fn new(limit: Limit, stop: &'a AtomicBool) -> Self {
         Self {
             #[cfg(test)]
-            combined: 0,
+            combined_on: 0,
             limit,
             stop,
             calls: 0,

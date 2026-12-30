@@ -49,7 +49,7 @@ Step 3 is not just the icing on the cake. This is how far the tours were above t
 Now in more detail. This is everything that happens, including the preparation:
 
 ```{image} ../_static/flow.svg
-:alt: Steps 1 to 5 follow each other: renumber the cities, prices, candidates, greedy tour, local search. Then solve asks if there is enough time for this many cities. If not, it kicks one tour until the time is up. If so, it combines many tours until the time is up
+:alt: Steps 1 to 5 follow each other: renumber the cities, prices, candidates, greedy tour, local search. Then solve asks if there is enough time for this many cities. If not, every core kicks a tour until the time is up. If so, it combines many tours until the time is up
 ```
 
 | Step | What it does | The intuition |
@@ -86,7 +86,7 @@ If you know the field, you will ask this first.
 
 **It is not LKH, but it borrows LKH's best idea.** [LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/) by Keld Helsgaun is one of the strongest solvers there are. The prices and the choice of candidates in steps 2 and 3 come from [his paper](https://doi.org/10.1016/S0377-2217(99)00284-2). The search in steps 5 and 6a is simpler than his, and none of his code is used.
 
-**It is EAX if there is enough time.** Then step 6b is [edge assembly crossover](many-tours.md) by [Nagata and Kobayashi](https://doi.org/10.1287/ijoc.1120.0506), with [a few changes](many-tours.md#what-is-different-from-the-paper). We have written it ourselves, too. With less time, `solve` is a loner that works on a single tour.
+**It is EAX if there is enough time.** Then step 6b is [edge assembly crossover](many-tours.md) by [Nagata and Kobayashi](https://doi.org/10.1287/ijoc.1120.0506), with [a few changes](many-tours.md#what-is-different-from-the-paper). We have written it ourselves, too. With less time, there is no population: each core works on a tour of its own, or on a piece of a large one.
 
 Here is the family tree:
 

@@ -1185,8 +1185,8 @@ z
     </g>
    </g>
    <g id="text_11">
-    <!-- 6a. Kick one tour -->
-    <g style="fill: #191919" transform="translate(88.83125 197.640937) scale(0.11 -0.11)">
+    <!-- 6a. Kick one tour per core -->
+    <g style="fill: #191919" transform="translate(64.284922 196.575312) scale(0.11 -0.11)">
      <defs>
       <path id="DejaVuSans-19" d="M 2113 2584 
 Q 1688 2584 1439 2293 
@@ -1264,6 +1264,15 @@ z
      <use xlink:href="#DejaVuSans-52" transform="translate(683.578125 0)"/>
      <use xlink:href="#DejaVuSans-58" transform="translate(744.765625 0)"/>
      <use xlink:href="#DejaVuSans-55" transform="translate(808.140625 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(849.25 0)"/>
+     <use xlink:href="#DejaVuSans-53" transform="translate(881.03125 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(944.515625 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(1006.046875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1047.15625 0)"/>
+     <use xlink:href="#DejaVuSans-46" transform="translate(1078.9375 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(1133.921875 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(1195.109375 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(1234.015625 0)"/>
     </g>
     <!-- break, repair, keep or undo -->
     <g style="fill: #191919" transform="translate(60.6025 211.975312) scale(0.11 -0.11)">

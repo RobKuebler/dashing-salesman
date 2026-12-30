@@ -482,6 +482,9 @@ fn every_instance_uses_several_threads() {
 /// on average, because the trials may choose another kind of search then.
 #[test]
 fn several_threads_are_better_on_small_instances() {
+    if thread::available_parallelism().unwrap().get() == 1 {
+        return;
+    }
     let mut random = Random(3);
     let xy: Vec<_> = (0..200)
         .map(|_| [0; 2].map(|_| random.up_to(1e6)))

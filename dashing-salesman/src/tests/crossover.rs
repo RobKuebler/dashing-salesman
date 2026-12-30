@@ -487,7 +487,7 @@ fn a_search_that_combines_finds_proven_optima_in_every_endpoint_mode() {
                 trip.cost
             );
             assert_eq!(
-                watch.combined,
+                watch.combined_on,
                 instance.threads(Some(threads)),
                 "{endpoints:?}"
             );
@@ -513,15 +513,13 @@ fn several_threads_combine_larger_instances() {
 }
 
 /// All pairs of a generation see the tours from its start, so it does not matter which thread takes which.
-#[test]
-fn any_number_of_threads_gives_the_same_generations() {
-    let costs = &Coordinates::<Unrounded>::new(random_places(500, 0), 2e6);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+fn check_generations<C: Costs>(costs: &C, candidates: &Candidates, orders: &[Vec<usize>]) {
     let results: Vec<_> = [2, 3, 8]
         .into_iter()
         .map(|threads| {
             let random = &mut Random(1);
-            let mut tours = random_tours(costs, candidates, 30, true, random);
+            let tours = orders.iter().map(|order| Member::new(costs, order.clone()));
+            let mut tours: Vec<_> = tours.collect();
             let mut population = Population::new(costs, candidates, &mut tours, threads);
             for stage in [Stage::SingleLoops, Stage::Blocks] {
                 population.evolve(stage, &mut no_limit(), random).unwrap();
@@ -529,8 +527,21 @@ fn any_number_of_threads_gives_the_same_generations() {
             tours.iter().map(Member::order).collect::<Vec<_>>()
         })
         .collect();
+    assert_ne!(results[0], orders);
     assert_eq!(results[0], results[1]);
     assert_eq!(results[0], results[2]);
+}
+
+#[test]
+fn any_number_of_threads_gives_the_same_generations() {
+    let costs = &Coordinates::<Unrounded>::new(random_places(300, 0), 2e6);
+    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let tours = random_tours(costs, candidates, 30, true, &mut Random(1));
+    let orders: Vec<_> = tours.iter().map(Member::order).collect();
+    check_generations(costs, candidates, &orders);
+    let halves = &Halves::new(costs);
+    let orders: Vec<_> = orders.iter().map(|order| halves.split(order)).collect();
+    check_generations(halves, &halves.candidates(candidates), &orders);
 }
 
 #[test]

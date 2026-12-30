@@ -7,6 +7,7 @@
 //! has nearly only edges that one of its parents has, and those are mostly good ones.
 
 use std::cmp::Reverse;
+use std::iter;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
@@ -144,7 +145,7 @@ fn combine<C: Costs>(
 ) -> Result<Vec<usize>, Error> {
     #[cfg(test)]
     {
-        watch.combined = threads;
+        watch.combined_on = threads;
     }
     let mut best = Member::new(costs, first);
     while !watch.time_is_up_now()? {
@@ -217,6 +218,7 @@ fn planned_tours(left: Duration, cities: usize, threads: usize) -> usize {
 }
 
 /// Gives the jobs from 0 to `jobs` to the workers, one thread each, always the next one to whoever is free.
+/// The first worker runs on this thread, so there is always one, even if the system has no more threads.
 /// A worker that gets `None` stops. Returns the results in the order of the jobs, with their numbers.
 fn share_out<W: Send, T: Send>(
     workers: &mut [W],
@@ -237,13 +239,17 @@ fn share_out<W: Send, T: Send>(
             }
         }
     };
+    let (first, others) = (workers.split_first_mut()).expect("there is at least one worker");
     let done: Result<Vec<_>, Error> = thread::scope(|scope| {
-        let threads: Vec<_> = (workers.iter_mut())
-            .map(|worker| scope.spawn(move || run(worker)))
+        let threads: Vec<_> = (others.iter_mut())
+            .filter_map(|worker| {
+                let thread = thread::Builder::new();
+                thread.spawn_scoped(scope, move || run(worker)).ok()
+            })
             .collect();
-        (threads.into_iter())
-            .map(|thread| thread.join().expect("no worker panics"))
-            .collect()
+        let first = run(first);
+        let others = (threads.into_iter()).map(|thread| thread.join().expect("no worker panics"));
+        iter::once(first).chain(others).collect()
     });
     let mut done: Vec<_> = done?.into_iter().flatten().collect();
     done.sort_unstable_by_key(|&(job, _)| job);

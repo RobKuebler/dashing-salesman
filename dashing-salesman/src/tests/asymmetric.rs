@@ -523,7 +523,8 @@ fn the_search_holds_one_matrix() {
     {
         let case = with_ends(case(kind, 300, 0), endpoints);
         let most = most_held(|| {
-            let trip = case.instance.search(Limit::Kicks(20), 1, None, &GO);
+            // Only the memory of this thread counts.
+            let trip = case.instance.search(Limit::Kicks(20), 1, Some(1), &GO);
             case.check(&trip.unwrap());
         });
         let matrices = most as f64 / (8.0 * 300.0 * 300.0);
@@ -737,7 +738,7 @@ fn a_search_that_combines_finds_proven_optima() {
             let trip = case.instance.search_with(watch, 1, Some(2)).unwrap();
             case.check(&trip);
             assert_eq!(
-                watch.combined,
+                watch.combined_on,
                 case.instance.threads(Some(2)),
                 "{}",
                 case.name

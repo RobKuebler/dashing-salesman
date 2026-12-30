@@ -1092,7 +1092,7 @@ def flow():
     arrow((6.95, 3.25), (7.7, 3.25), (7.7, 2.62), color=ORANGE)
     ax.text(2.6, 3.36, "no", ha="center")
     ax.text(7.4, 3.36, "yes", ha="center")
-    box(2.3, 2.1, 3.9, "6a. Kick one tour\nbreak, repair, keep or undo", BLUE, 1.04)
+    box(2.3, 2.1, 3.9, "6a. Kick one tour per core\nbreak, repair, keep or undo", BLUE, 1.04)
     box(7.7, 2.1, 3.9, "6b. Combine many tours\nup to 300 tours have children", ORANGE, 1.04)
     for x, color in [(2.3, BLUE), (7.7, ORANGE)]:
         side = -1 if x < 5 else 1
