@@ -55,6 +55,11 @@ impl Instance {
             let order = with_costs!(&self.costs, costs => best_order(costs, self.endpoints));
             return Ok(self.trip(order));
         }
+        // PROTOTYPE, not for main: DS_KICKS fixes the number of kicks per thread, so that no clock matters.
+        if let Ok(kicks) = std::env::var("DS_KICKS") {
+            let kicks = kicks.parse().expect("a number of kicks");
+            return self.search(Limit::Kicks(kicks), seed, threads, stop);
+        }
         let budget = time_budget;
         self.search(Limit::Time { began, budget }, seed, threads, stop)
     }

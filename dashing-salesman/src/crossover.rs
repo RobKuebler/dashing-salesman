@@ -48,6 +48,9 @@ const CHILDREN: usize = 30;
 /// generations if that is more.
 const PATIENCE: usize = 50;
 
+/// [`cross`] ends after this many tries in a row without a better tour.
+const TRIES_TO_CROSS: usize = 2;
+
 /// The search for a good [block](Stage::Blocks) ends after this many steps in a row without a better one.
 const STEPS: usize = 20;
 /// For how many steps at most a loop stays as it is after a change.
@@ -169,6 +172,41 @@ fn combine<C: Costs>(
             .expect("there is at least the best tour so far");
     }
     Ok(best.order())
+}
+
+/// Crosses a few tours that began as the same one, and returns the result. It is never worse than the best of them.
+///
+/// They were changed in different places, so most of their loops have nothing to do with each other. A child of
+/// [`Population`] takes one of them, which is right for many tours that shall stay different. Here only the
+/// best tour counts, so it takes every loop that makes it cheaper. That adds up what the tours gained.
+pub(crate) fn cross<C: Costs>(
+    costs: &C,
+    candidates: &Candidates,
+    mut tours: Vec<Member>,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<Member, Error> {
+    tours.sort_by(|a, b| a.cost.total_cmp(&b.cost));
+    let mut others = tours.into_iter();
+    let mut best = others.next().expect("there is a tour to cross");
+    let others: Vec<_> = others.collect();
+    let mut crossover = Crossover::new(costs, candidates, best.cost);
+    // The edges can be split into loops in many ways, so another try may find more.
+    let mut tries = 0;
+    while tries < TRIES_TO_CROSS {
+        tries += 1;
+        for other in &others {
+            if watch.time_is_up_now()? {
+                return Ok(best);
+            }
+            let before = best.cost;
+            best = crossover.take_over(best, other, watch, random)?;
+            if best.cost < before - crossover.tolerance {
+                tries = 0;
+            }
+        }
+    }
+    Ok(best)
 }
 
 /// `first`, and tours that `new_tour` makes with the local search from random orders, in at most half of the
@@ -756,6 +794,13 @@ impl<'a, C: Costs> Crossover<'a, C> {
         }
     }
 
+    /// Makes `parent` the tour that the next children change.
+    fn start_from(&mut self, parent: &Member) {
+        for &city in parent.tour.order() {
+            self.neighbours[city as usize] = [parent.tour.prev(city), parent.tour.next(city)];
+        }
+    }
+
     /// Some children of the parents that the loops come from. All of them are cheaper than the first parent.
     /// Blocks that only copy the second one are left out.
     fn children(
@@ -769,9 +814,7 @@ impl<'a, C: Costs> Crossover<'a, C> {
         if loops.is_empty() {
             return Ok(Vec::new());
         }
-        for &city in first.tour.order() {
-            self.neighbours[city as usize] = [first.tour.prev(city), first.tour.next(city)];
-        }
+        self.start_from(first);
         let mut middles: Vec<_> = (0..loops.len()).collect();
         random.shuffle(&mut middles);
         let contacts = match stage {
@@ -801,6 +844,34 @@ impl<'a, C: Costs> Crossover<'a, C> {
             children.extend(child);
         }
         Ok(children)
+    }
+
+    /// The first tour after taking over every loop from the second one that makes it cheaper.
+    fn take_over(
+        &mut self,
+        mut first: Member,
+        second: &Member,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<Member, Error> {
+        let loops = self.loops([&first, second], random);
+        self.start_from(&first);
+        for number in 0..loops.len() {
+            if watch.time_is_up()? {
+                break;
+            }
+            // Merging the subtours of an earlier loop may have changed edges of this one.
+            let found = &loops[number];
+            let fits = (0..found.len())
+                .all(|i| first.has([found[i], found[(i + 1) % found.len()]]) == (i % 2 == 0));
+            if !fits {
+                continue;
+            }
+            if let Some(child) = self.child(&first, &loops, &[number]) {
+                first = self.born(&first, &child);
+            }
+        }
+        Ok(first)
     }
 
     /// The child that is cheapest for the variety it costs, if there is one.

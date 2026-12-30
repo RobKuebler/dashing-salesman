@@ -2,6 +2,7 @@
 //! changes it at random places, repairs it, and keeps or undoes the result, until the time is up.
 
 use std::collections::VecDeque;
+use std::iter;
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -10,7 +11,7 @@ use std::time::Duration;
 use crate::candidates::Candidates;
 use crate::city_prices::city_prices;
 use crate::costs::{Costs, Priced};
-use crate::crossover::{combine_tours, pays_off, pays_off_with_kicks};
+use crate::crossover::{Member, combine_tours, cross, pays_off, pays_off_with_kicks};
 use crate::error::Error;
 use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::instance::EndpointMode;
@@ -135,6 +136,16 @@ fn find_tour<C: Costs>(
     }
     let start = start(&edges, watch)?;
     let (search, cooling) = Search::improved(priced, &candidates, start, watch)?;
+    // PROTOTYPE, not for main: DS_WAY=crossN kicks on all threads and crosses their tours N times.
+    let way = std::env::var("DS_WAY").unwrap_or_default();
+    if let Some(rounds) = way.strip_prefix("cross") {
+        let rounds = rounds.parse().expect("a number of rounds");
+        return search.kick_and_cross(cooling, threads, rounds, watch, random);
+    }
+    if way == "kick" {
+        return search.finish(cooling, threads, watch, random);
+    }
+    assert!(way.is_empty(), "unknown DS_WAY {way}");
     if pays_off(priced, watch.limit, threads) {
         return combine_tours(priced, &candidates, search.order(), threads, watch, random);
     }
@@ -325,6 +336,64 @@ impl<'a, C: Costs> Search<'a, C> {
             let kicks_win = cost_of(costs, &kicked) < cost_of(costs, &combined);
             Ok(if kicks_win { kicked } else { combined })
         })
+    }
+
+    /// PROTOTYPE: all threads kick the same tour in their own way. After each round their tours are
+    /// [crossed](cross), which adds up what they gained, and all go on with the result.
+    pub(crate) fn kick_and_cross(
+        self,
+        cooling: Cooling,
+        threads: usize,
+        rounds: usize,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<Vec<usize>, Error> {
+        /// The share of each round that crossing may take. Only the last one needs it to be kept free.
+        const FOR_CROSSING: f64 = 0.03;
+        let (costs, candidates) = (self.costs, self.candidates);
+        let (limit, stop) = (watch.limit, watch.stop);
+        let reserve = match limit {
+            Limit::Time { .. } => FOR_CROSSING / rounds as f64,
+            Limit::Kicks(_) => 0.0,
+        };
+        let mut best = Member::new(costs, self.order());
+        let mut kicks = 0;
+        for round in 1..=rounds {
+            let until = reserve + (1.0 - reserve) * (1.0 - round as f64 / rounds as f64);
+            let order = best.order();
+            let kicked = thread::scope(|scope| {
+                let threads: Vec<_> = (0..threads)
+                    .map(|_| {
+                        let (order, mut random) = (order.clone(), Random(random.next()));
+                        scope.spawn(move || {
+                            let mut search = Self::new(costs, candidates, order);
+                            search.skip_local_search();
+                            let watch = &mut Watch::new(limit, stop);
+                            let done = |left| left <= until;
+                            let kicks = search.run(cooling, kicks, done, watch, &mut random)?;
+                            Ok((kicks, Member::new(costs, search.order())))
+                        })
+                    })
+                    .collect();
+                let kicked = (threads.into_iter())
+                    .map(|thread| thread.join().unwrap_or_else(|panic| resume_unwind(panic)));
+                kicked.collect::<Result<Vec<_>, Error>>()
+            })?;
+            let made = kicked.iter().map(|&(kicks, _)| kicks);
+            kicks = made.max().expect("there is at least one thread");
+            let costs_before: Vec<_> = kicked.iter().map(|(_, tour)| tour.cost).collect();
+            let began = watch.now();
+            let tours = iter::once(best).chain(kicked.into_iter().map(|(_, tour)| tour));
+            best = cross(costs, candidates, tours.collect(), watch, random)?;
+            if std::env::var("DS_VERBOSE").is_ok() {
+                let took = watch.now() - began;
+                eprintln!(
+                    "round {round}: {kicks} kicks, {costs_before:.0?} to {:.0}, {took:?}",
+                    best.cost
+                );
+            }
+        }
+        Ok(best.order())
     }
 
     /// For a tour that is locally optimal already.

@@ -11,8 +11,8 @@ use crate::costs::{
     AnyCosts, Coordinates, Costs, Matrix, Rounding, ToNearest, Unrounded, with_costs,
 };
 use crate::crossover::{
-    Contacts, Halves, Member, Population, Stage, combine_tours, different_tours, is_copy, pays_off,
-    pays_off_asymmetric, pays_off_with_kicks, random_order,
+    Contacts, Halves, Member, Population, Stage, combine_tours, cross, different_tours, is_copy,
+    pays_off, pays_off_asymmetric, pays_off_with_kicks, random_order,
 };
 use crate::path::with_round_trip;
 use crate::random::Random;
@@ -648,4 +648,87 @@ fn several_threads_stop_at_once_if_the_stop_flag_is_set() {
     );
     assert_eq!(result, Err(Error::Stopped));
     assert!(began.elapsed() < Duration::from_secs(60));
+}
+
+/// Four copies of the same tour after different kicks, and what the best one costs.
+fn kicked_copies<C: Costs>(costs: &C, candidates: &Candidates, kicks: u64) -> (Vec<Member>, f64) {
+    let watch = || Watch::new(Limit::Kicks(kicks), &GO);
+    let first = random_order(costs, &mut Random(7));
+    let (first, cooling) = Search::improved(costs, candidates, first, &mut watch()).unwrap();
+    let copies: Vec<_> = (0..4)
+        .map(|seed| {
+            let mut search = Search::new(costs, candidates, first.order());
+            search.skip_local_search();
+            let done = |left| left <= 0.0;
+            (search.run(cooling, 0, done, &mut watch(), &mut Random(seed))).unwrap();
+            Member::new(costs, search.order())
+        })
+        .collect();
+    let best = copies.iter().map(|copy| copy.cost);
+    let best = best.fold(f64::INFINITY, f64::min);
+    (copies, best)
+}
+
+#[test]
+fn crossing_kicked_copies_of_a_tour_adds_up_what_they_gained() {
+    let xy = random_places(400, 0);
+    let original = &Coordinates::<Unrounded>::new(xy, 1.5e6);
+    for endpoints in [
+        EndpointMode::RoundTrip,
+        EndpointMode::FixedStartAndEnd { start: 3, end: 90 },
+        EndpointMode::FixedStart { start: 5 },
+        EndpointMode::FreeEnds,
+    ] {
+        with_round_trip!(original, endpoints, costs, open => {
+            let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+            let (copies, best) = kicked_copies(costs, candidates, 200);
+            let crossed = cross(costs, candidates, copies, &mut no_limit(), &mut Random(1)).unwrap();
+            let order = crossed.order();
+            let real = Member::new(costs, order.clone());
+            assert!((real.cost - crossed.cost).abs() <= 1e-9 * real.cost);
+            assert!(crossed.cost < best, "{endpoints:?}: {} is not below {best}", crossed.cost);
+            let mut cities = order.clone();
+            cities.sort_unstable();
+            assert!(cities.into_iter().eq(0..costs.cities()), "{endpoints:?}: {order:?}");
+            let next = order.iter().cycle().skip(1);
+            let locked = order.iter().zip(next).filter(|&(&a, &b)| costs.is_locked(a, b)).count();
+            assert_eq!(locked, usize::from(costs.locked_edge().is_some()), "{endpoints:?}");
+            // Without the right ends, `open` panics or the path would be another one.
+            assert_eq!(open(order).len(), 400);
+        });
+    }
+}
+
+/// One round, because in several ones the threads would also gain from going on with the best tour.
+#[test]
+fn kicking_and_crossing_beats_the_best_thread_and_stops_when_told() {
+    let xy = random_places(1_500, 0);
+    let costs = &Coordinates::<Unrounded>::new(xy, 1.5e6);
+    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let search = || {
+        let first = random_order(costs, &mut Random(7));
+        Search::improved(costs, candidates, first, &mut no_limit()).unwrap()
+    };
+    let cost = |order: Vec<usize>| Member::new(costs, order).cost;
+    let watch = || Watch::new(Limit::Kicks(1_000), &GO);
+    for seed in 1..=6 {
+        let (kicked, cooling) = search();
+        let kicked = kicked.finish(cooling, 4, &mut watch(), &mut Random(seed));
+        let kicked = cost(kicked.unwrap());
+        let (crossed, cooling) = search();
+        let crossed = crossed.kick_and_cross(cooling, 4, 1, &mut watch(), &mut Random(seed));
+        let crossed = cost(crossed.unwrap());
+        assert!(
+            crossed < kicked,
+            "seed {seed}: {crossed} is not below {kicked}"
+        );
+    }
+
+    let stop = AtomicBool::new(true);
+    let (began, budget) = (Instant::now(), Duration::from_secs(60));
+    let watch = &mut Watch::new(Limit::Time { began, budget }, &stop);
+    let (stopped, cooling) = search();
+    let stopped = stopped.kick_and_cross(cooling, 4, 3, watch, &mut Random(1));
+    assert!(stopped.is_err());
+    assert!(began.elapsed() < Duration::from_secs(30));
 }
