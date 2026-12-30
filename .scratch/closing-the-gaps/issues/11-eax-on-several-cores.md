@@ -4,7 +4,7 @@
 
 **Blocked by:** 06 (its night run may change EAX). The first box is not blocked.
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] **Memory first, on one core.** Find out what needs more than 9 GB at 100,000 cities, and fix it. See below for the main suspect. Peak memory before and after at 10,000, 31,623 and 100,000 cities.
 - [x] A prototype, outside the library, that spreads one EAX run over several threads:
@@ -68,5 +68,17 @@ It measures 1,000 to 31,623 cities from 1 ms per city on, 100,000 cities at 3 ms
 
 **2026-12-30, built on the branch `eax-cores`, not merged yet.** `solve` combines tours on all its threads for coordinates from 10,000 to 31,623 cities, from 1 ms per city on, with fewer tours above 10,000. The night run decides:
 
-- [ ] `bash .scratch/closing-the-gaps/night-11-12.sh`, together with the matrix numbers of ticket 12.
-- [ ] Merge if it gains as the prototype did and the tiny clusters are not worse than on `main`. If they are worse below 3 ms per city, that limit becomes 3 ms.
+- [x] `bash .scratch/closing-the-gaps/night-11-12.sh`, together with the matrix numbers of ticket 12.
+- [x] Merge if it gains as the prototype did and the tiny clusters are not worse than on `main`. If they are worse below 3 ms per city, that limit becomes 3 ms.
+
+**2026-12-30, measured and merged with 3 ms per city,** as the user decided. [Results](../results/2026-12-30-eax-library.md).
+
+| Against `main`, four threads | 1 ms per city | 3 ms | 10 ms |
+|---|---|---|---|
+| 10,000 cities | -0.188% | -0.025% | -0.004% |
+| 20,000 cities | -0.140% | -0.125% | -0.103% |
+| 31,623 cities | -0.088% | -0.211% | -0.145% |
+
+- Paths gain as much or more, and two threads work too (31,623 cities, 3 ms: -0.178%).
+- At 1 ms, one of four runs on tiny clusters with 20,000 cities was about 1% longer. So the limit stays 3 ms per city, and only the largest size grows: 31,623 cities with more than one thread.
+- **Not covered:** more than two seeds on the clusters, so 3 ms is not proven safe, only not seen to fail.

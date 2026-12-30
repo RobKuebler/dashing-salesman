@@ -28,7 +28,7 @@ With enough time, `solve` builds many different tours and combines them, for rou
 | Symmetric matrix | 1,500 cities | 3 ms per city |
 | Asymmetric matrix | 1,500 cities | 5 ms per city |
 
-With coordinates, 10,000 to 31,623 cities and more than one core, all cores combine tours together, from 1 ms per city on.
+With coordinates and more than one core, this goes up to 31,623 cities, and from 10,000 cities on all cores combine tours together.
 
 A round trip over an asymmetric matrix that is only symmetric costs in disguise, for example distances plus a service time per city, counts as symmetric.
 
@@ -38,9 +38,11 @@ On matrices of 200 to 1,500 generated cities, the average tour was 0.01 to 0.2% 
 
 ## Cores
 
-For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says. From 10,000 to 31,623 cities with at least 1 ms per city, the cores [combine tours](#combining-tours) together instead of searching pieces.
+For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says. From 10,000 to 31,623 cities with at least 3 ms per city, the cores [combine tours](#combining-tours) together instead of searching pieces.
 
 More cores help modestly, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
+
+On generated instances with 10,000 to 31,623 cities and 4 cores, combining tours together gave tours and paths that were on average 0.02 to 0.21% shorter at 3 ms per city than without it. With round trips at 10 ms per city it was 0.00 to 0.15%.
 
 ## Where other solvers are better
 

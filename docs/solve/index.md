@@ -123,7 +123,7 @@ A few ideas sounded great, but did not survive a test with a prototype:
 
 ## Many tours instead of one
 
-Many different good tours know more than a single one. So with enough time, step 6 is replaced by **edge assembly crossover** (EAX). "Enough" is 3 ms per city for coordinates and symmetric matrices, and 5 ms for asymmetric ones, up to 10,000 cities with coordinates and 1,500 with a matrix. With several cores, 10,000 to 31,623 cities and coordinates, they share this work from 1 ms per city on:
+Many different good tours know more than a single one. So with enough time, step 6 is replaced by **edge assembly crossover** (EAX). "Enough" is 3 ms per city for coordinates and symmetric matrices, and 5 ms for asymmetric ones, up to 10,000 cities with coordinates and 1,500 with a matrix. With coordinates and several cores, the limit is 31,623 cities, and from 10,000 cities on they share this work:
 
 1. **Raise a population:** up to 300 tours, improved by step 5. The first starts from the greedy tour, the others from random orders.
 2. **Have children:** take two tours, exchange some of the edges in which they differ, and join the loose parts.

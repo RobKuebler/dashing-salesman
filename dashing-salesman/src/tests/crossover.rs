@@ -483,21 +483,21 @@ fn a_search_that_combines_finds_proven_optima_in_every_endpoint_mode() {
     }
 }
 
-/// Above 10,000 cities, and at 10,000 with little time, several threads are worth it (ticket 11).
+/// Several threads are worth it up to 31,623 cities, from the same time per city (ticket 11).
 #[test]
-fn several_threads_combine_larger_instances_with_less_time() {
+fn several_threads_combine_larger_instances() {
     let limit = |milliseconds| Limit::Time {
         began: Instant::now(),
         budget: Duration::from_millis(milliseconds),
     };
     let cities = |cities| Coordinates::<Unrounded>::new(vec![[0.0; 2]; cities], 0.0);
-    assert!(pays_off(&cities(10_000), limit(10_000), 4));
-    assert!(!pays_off(&cities(10_000), limit(9_999), 4));
-    assert!(pays_off(&cities(31_623), limit(31_623), 2));
+    assert!(pays_off(&cities(10_000), limit(30_000), 4));
+    assert!(!pays_off(&cities(10_000), limit(29_999), 4));
+    assert!(pays_off(&cities(10_001), limit(30_003), 2));
+    assert!(!pays_off(&cities(10_001), limit(1_000_000), 1));
+    assert!(pays_off(&cities(31_623), limit(94_869), 2));
+    assert!(!pays_off(&cities(31_623), limit(94_868), 2));
     assert!(!pays_off(&cities(31_624), limit(1_000_000), 4));
-    assert!(!pays_off(&cities(31_623), limit(1_000_000), 1));
-    // Below 10,000 cities, threads change nothing.
-    assert!(!pays_off(&cities(9_999), limit(29_996), 4));
 }
 
 /// All pairs of a generation see the tours from its start, so it does not matter which thread takes which.

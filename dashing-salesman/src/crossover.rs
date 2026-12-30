@@ -27,11 +27,9 @@ const MOST_CITIES: usize = 10_000;
 /// The same for matrices. At 2,000 cities with random costs, the tours were 2 to 6% longer, because the
 /// time ran out before they had become alike (ticket 09).
 const MOST_CITIES_OF_MATRICES: usize = 1_500;
-/// Several threads combine coordinates from this many cities up to [`MOST_CITIES_ON_SEVERAL_THREADS`], and
-/// with less time (ticket 11). At 100,000 cities, their tours were longer than those of searching pieces.
-const FEWEST_CITIES_ON_SEVERAL_THREADS: usize = 10_000;
+/// Several threads combine coordinates up to this many cities (ticket 11). At 100,000, their tours were
+/// longer than those of searching pieces.
 const MOST_CITIES_ON_SEVERAL_THREADS: usize = 31_623;
-const TIME_PER_CITY_ON_SEVERAL_THREADS: Duration = Duration::from_millis(1);
 /// Asymmetric instances need more time per city, because their local search does.
 const TIME_PER_CITY_ASYMMETRIC: Duration = Duration::from_millis(5);
 /// How long a population takes per tour and city until it stops getting better.
@@ -60,15 +58,12 @@ type Edge = [u32; 2];
 /// Whether [`combine_tours`] is the better choice than one long search, for coordinates and symmetric
 /// matrices. More than one thread is only allowed for coordinates.
 pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit, threads: usize) -> bool {
-    let several = FEWEST_CITIES_ON_SEVERAL_THREADS..=MOST_CITIES_ON_SEVERAL_THREADS;
-    if threads > 1 && several.contains(&costs.real_cities()) {
-        let most = MOST_CITIES_ON_SEVERAL_THREADS;
-        return enough(costs, limit, TIME_PER_CITY_ON_SEVERAL_THREADS, most);
-    }
-    let most = if costs.coordinates().is_some() {
-        MOST_CITIES
-    } else {
+    let most = if costs.coordinates().is_none() {
         MOST_CITIES_OF_MATRICES
+    } else if threads > 1 {
+        MOST_CITIES_ON_SEVERAL_THREADS
+    } else {
+        MOST_CITIES
     };
     enough(costs, limit, TIME_PER_CITY, most)
 }
@@ -214,7 +209,7 @@ fn planned_tours(left: Duration, cities: usize, threads: usize) -> usize {
     let mut per_tour = TIME_PER_TOUR_AND_CITY.saturating_mul(cities as u32);
     if threads > 1 {
         // The threads share the work. Above 10,000 cities a tour takes longer per city, so there are fewer.
-        let longer = cities as f64 / FEWEST_CITIES_ON_SEVERAL_THREADS as f64;
+        let longer = cities as f64 / MOST_CITIES as f64;
         per_tour = per_tour.mul_f64(longer.max(1.0) / threads as f64);
     }
     (left.div_duration_f64(per_tour) as usize).clamp(FEWEST_TOURS, MOST_TOURS)
