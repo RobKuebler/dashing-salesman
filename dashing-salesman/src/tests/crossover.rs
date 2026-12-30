@@ -74,7 +74,7 @@ fn evolve<C: Costs>(
     };
     let expected = locked(&members[0]);
     let before = best(members);
-    let mut population = Population::new(costs, candidates, members);
+    let mut population = Population::new(costs, candidates, members, 1);
     for &stage in stages {
         population.evolve(stage, &mut no_limit(), random).unwrap();
     }
@@ -288,7 +288,15 @@ fn uses_all_the_time_and_never_returns_a_worse_tour() {
     let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
     let (began, budget) = (Instant::now(), Duration::from_millis(300));
     let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
-    let order = combine_tours(costs, candidates, (0..40).collect(), watch, &mut Random(1)).unwrap();
+    let order = combine_tours(
+        costs,
+        candidates,
+        (0..40).collect(),
+        1,
+        watch,
+        &mut Random(1),
+    )
+    .unwrap();
     assert!(began.elapsed() >= budget);
     assert_close(Member::new(costs, order).cost, 78.0, "a line");
 }
@@ -298,8 +306,15 @@ fn cities_in_one_place_end_in_time() {
     let costs = &Coordinates::<Unrounded>::new(vec![[1.0, 2.0]; 500], 0.0);
     let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
     let watch = &mut seconds_from_now(0.3);
-    let order =
-        combine_tours(costs, candidates, (0..500).collect(), watch, &mut Random(1)).unwrap();
+    let order = combine_tours(
+        costs,
+        candidates,
+        (0..500).collect(),
+        1,
+        watch,
+        &mut Random(1),
+    )
+    .unwrap();
     assert!(watch.now() < Duration::from_secs(2), "{:?}", watch.now());
     assert_eq!(Member::new(costs, order).cost, 0.0);
 }
@@ -315,7 +330,7 @@ fn the_first_tours_leave_time_to_combine_them() {
         let order = random_order(costs, random);
         Ok(Search::improved(costs, candidates, order, watch)?.0.order())
     };
-    let tours = different_tours(costs, first, new_tour, watch, &mut Random(1)).unwrap();
+    let tours = different_tours(costs, first, new_tour, 1, watch, &mut Random(1)).unwrap();
     assert!(
         watch.now() < Duration::from_millis(800),
         "{:?}",
@@ -348,13 +363,14 @@ fn the_number_of_tours_goes_by_the_time_per_city() {
             costs,
             Member::new(costs, first.clone()),
             any_order,
+            1,
             watch,
             random,
         );
         assert_eq!(tours.unwrap().len(), expected);
         let watch = &mut seconds_from_now(budget);
         let whole = Member::new(halves, halves.split(&first));
-        let tours = different_tours(halves, whole, split, watch, random);
+        let tours = different_tours(halves, whole, split, 1, watch, random);
         assert_eq!(tours.unwrap().len(), expected);
     }
 }
@@ -365,7 +381,7 @@ fn a_pair_of_very_different_tours_does_not_outlast_the_time() {
     let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
     let random = &mut Random(1);
     let mut tours = random_tours(costs, candidates, 3, false, random);
-    let mut population = Population::new(costs, candidates, &mut tours);
+    let mut population = Population::new(costs, candidates, &mut tours, 1);
     let watch = &mut seconds_from_now(0.2);
     population.evolve(Stage::Blocks, watch, random).unwrap();
     assert!(watch.now() < Duration::from_secs(1), "{:?}", watch.now());
@@ -378,7 +394,14 @@ fn stops_at_once_if_the_stop_flag_is_set() {
     let (began, budget) = (Instant::now(), Duration::from_secs(3_600));
     let stop = &AtomicBool::new(true);
     let watch = &mut Watch::new(Limit::Time { began, budget }, stop);
-    let result = combine_tours(costs, candidates, (0..50).collect(), watch, &mut Random(1));
+    let result = combine_tours(
+        costs,
+        candidates,
+        (0..50).collect(),
+        1,
+        watch,
+        &mut Random(1),
+    );
     assert_eq!(result, Err(Error::Stopped));
 }
 
@@ -399,15 +422,15 @@ fn combines_only_with_enough_time_and_not_too_many_cities() {
     ] {
         // The dummy city of a path does not count.
         with_round_trip!(some, endpoints, costs, _open => {
-            assert!(pays_off(costs, limit(3_000)), "{endpoints:?}");
-            assert!(!pays_off(costs, limit(2_999)), "{endpoints:?}");
-            assert!(!pays_off(costs, Limit::Kicks(u64::MAX)), "{endpoints:?}");
+            assert!(pays_off(costs, limit(3_000), 1), "{endpoints:?}");
+            assert!(!pays_off(costs, limit(2_999), 1), "{endpoints:?}");
+            assert!(!pays_off(costs, Limit::Kicks(u64::MAX), 1), "{endpoints:?}");
         });
         with_round_trip!(largest, endpoints, costs, _open => {
-            assert!(pays_off(costs, limit(30_000)), "{endpoints:?}");
+            assert!(pays_off(costs, limit(30_000), 1), "{endpoints:?}");
         });
         with_round_trip!(too_many, endpoints, costs, _open => {
-            assert!(!pays_off(costs, limit(1_000_000)), "{endpoints:?}");
+            assert!(!pays_off(costs, limit(1_000_000), 1), "{endpoints:?}");
         });
     }
     // Only the number of cities counts, so the matrix can stay empty.
@@ -416,10 +439,10 @@ fn combines_only_with_enough_time_and_not_too_many_cities() {
         cities,
         largest: 1.0,
     };
-    assert!(pays_off(&matrix(1_000), limit(3_000)));
-    assert!(!pays_off(&matrix(1_000), limit(2_999)));
-    assert!(pays_off(&matrix(1_500), limit(1_000_000)));
-    assert!(!pays_off(&matrix(1_501), limit(1_000_000)));
+    assert!(pays_off(&matrix(1_000), limit(3_000), 1));
+    assert!(!pays_off(&matrix(1_000), limit(2_999), 1));
+    assert!(pays_off(&matrix(1_500), limit(1_000_000), 1));
+    assert!(!pays_off(&matrix(1_501), limit(1_000_000), 1));
     assert!(pays_off_asymmetric(&matrix(1_000), limit(5_000)));
     assert!(!pays_off_asymmetric(&matrix(1_000), limit(4_999)));
     assert!(pays_off_asymmetric(&matrix(1_500), limit(1_000_000)));
@@ -458,4 +481,64 @@ fn a_search_that_combines_finds_proven_optima_in_every_endpoint_mode() {
             assert!(watch.combined, "{endpoints:?}");
         }
     }
+}
+
+/// Above 10,000 cities, and at 10,000 with little time, several threads are worth it (ticket 11).
+#[test]
+fn several_threads_combine_larger_instances_with_less_time() {
+    let limit = |milliseconds| Limit::Time {
+        began: Instant::now(),
+        budget: Duration::from_millis(milliseconds),
+    };
+    let cities = |cities| Coordinates::<Unrounded>::new(vec![[0.0; 2]; cities], 0.0);
+    assert!(pays_off(&cities(10_000), limit(10_000), 4));
+    assert!(!pays_off(&cities(10_000), limit(9_999), 4));
+    assert!(pays_off(&cities(31_623), limit(31_623), 2));
+    assert!(!pays_off(&cities(31_624), limit(1_000_000), 4));
+    assert!(!pays_off(&cities(31_623), limit(1_000_000), 1));
+    // Below 10,000 cities, threads change nothing.
+    assert!(!pays_off(&cities(9_999), limit(29_996), 4));
+}
+
+/// All pairs of a generation see the tours from its start, so it does not matter which thread takes which.
+#[test]
+fn any_number_of_threads_gives_the_same_generations() {
+    let costs = &Coordinates::<Unrounded>::new(random_places(500, 0), 2e6);
+    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let results: Vec<_> = [2, 3, 8]
+        .into_iter()
+        .map(|threads| {
+            let random = &mut Random(1);
+            let mut tours = random_tours(costs, candidates, 30, true, random);
+            let mut population = Population::new(costs, candidates, &mut tours, threads);
+            for stage in [Stage::SingleLoops, Stage::Blocks] {
+                population.evolve(stage, &mut no_limit(), random).unwrap();
+            }
+            tours.iter().map(Member::order).collect::<Vec<_>>()
+        })
+        .collect();
+    assert_eq!(results[0], results[1]);
+    assert_eq!(results[0], results[2]);
+}
+
+#[test]
+fn several_threads_find_the_proven_optimum_and_keep_the_locked_edge() {
+    let xy = random_places(60, 0);
+    let instance = Instance::from_coordinates(
+        xy.clone(),
+        Metric::Euclidean,
+        EndpointMode::FixedStartAndEnd { start: 7, end: 3 },
+    );
+    let exact = instance.unwrap().solve_exact(None, &GO).unwrap();
+    let costs = &Coordinates::<Unrounded>::new(xy, 2e6);
+    with_round_trip!(costs, EndpointMode::FixedStartAndEnd { start: 7, end: 3 }, path, open => {
+        let candidates = &Candidates::new(path, &mut no_limit()).unwrap().unwrap();
+        let first = random_order(path, &mut Random(2));
+        let watch = &mut seconds_from_now(0.5);
+        let order = combine_tours(path, candidates, first, 4, watch, &mut Random(1)).unwrap();
+        let trip = open(order);
+        assert_eq!((trip[0], trip[trip.len() - 1]), (7, 3));
+        let cost: f64 = trip.windows(2).map(|pair| path.cost_without_prices(pair[0], pair[1])).sum();
+        assert!(cost <= exact.cost * (1.0 + 1e-9), "{cost}, not {}", exact.cost);
+    });
 }

@@ -7,6 +7,8 @@
 //! has nearly only edges that one of its parents has, and those are mostly good ones.
 
 use std::cmp::Reverse;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 use std::time::Duration;
 
 use crate::candidates::Candidates;
@@ -25,6 +27,11 @@ const MOST_CITIES: usize = 10_000;
 /// The same for matrices. At 2,000 cities with random costs, the tours were 2 to 6% longer, because the
 /// time ran out before they had become alike (ticket 09).
 const MOST_CITIES_OF_MATRICES: usize = 1_500;
+/// Several threads combine coordinates from this many cities up to [`MOST_CITIES_ON_SEVERAL_THREADS`], and
+/// with less time (ticket 11). At 100,000 cities, their tours were longer than those of searching pieces.
+const FEWEST_CITIES_ON_SEVERAL_THREADS: usize = 10_000;
+const MOST_CITIES_ON_SEVERAL_THREADS: usize = 31_623;
+const TIME_PER_CITY_ON_SEVERAL_THREADS: Duration = Duration::from_millis(1);
 /// Asymmetric instances need more time per city, because their local search does.
 const TIME_PER_CITY_ASYMMETRIC: Duration = Duration::from_millis(5);
 /// How long a population takes per tour and city until it stops getting better.
@@ -51,8 +58,13 @@ const NONE: u32 = u32::MAX;
 type Edge = [u32; 2];
 
 /// Whether [`combine_tours`] is the better choice than one long search, for coordinates and symmetric
-/// matrices.
-pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit) -> bool {
+/// matrices. More than one thread is only allowed for coordinates.
+pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit, threads: usize) -> bool {
+    let several = FEWEST_CITIES_ON_SEVERAL_THREADS..=MOST_CITIES_ON_SEVERAL_THREADS;
+    if threads > 1 && several.contains(&costs.real_cities()) {
+        let most = MOST_CITIES_ON_SEVERAL_THREADS;
+        return enough(costs, limit, TIME_PER_CITY_ON_SEVERAL_THREADS, most);
+    }
     let most = if costs.coordinates().is_some() {
         MOST_CITIES
     } else {
@@ -86,6 +98,7 @@ pub(crate) fn combine_tours<C: Costs>(
     costs: &C,
     candidates: &Candidates,
     first: Vec<usize>,
+    threads: usize,
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
@@ -93,7 +106,7 @@ pub(crate) fn combine_tours<C: Costs>(
         let order = random_order(costs, random);
         Ok(Search::improved(costs, candidates, order, watch)?.0.order())
     };
-    combine(costs, candidates, first, new_tour, watch, random)
+    combine(costs, candidates, first, new_tour, threads, watch, random)
 }
 
 /// The same for asymmetric costs. The local search sees the cities, and only the crossover their
@@ -117,6 +130,7 @@ pub(crate) fn combine_asymmetric_tours<C: Costs>(
         &halves.candidates(candidates),
         first,
         new_tour,
+        1,
         watch,
         random,
     )?;
@@ -127,7 +141,8 @@ fn combine<C: Costs>(
     costs: &C,
     candidates: &Candidates,
     first: Vec<usize>,
-    new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error>,
+    new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
+    threads: usize,
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
@@ -137,8 +152,8 @@ fn combine<C: Costs>(
     }
     let mut best = Member::new(costs, first);
     while !watch.time_is_up_now()? {
-        let mut members = different_tours(costs, best, &new_tour, watch, random)?;
-        let mut population = Population::new(costs, candidates, &mut members);
+        let mut members = different_tours(costs, best, &new_tour, threads, watch, random)?;
+        let mut population = Population::new(costs, candidates, &mut members, threads);
         for stage in [Stage::SingleLoops, Stage::Blocks] {
             population.evolve(stage, watch, random)?;
         }
@@ -156,7 +171,8 @@ fn combine<C: Costs>(
 pub(crate) fn different_tours<C: Costs>(
     costs: &C,
     first: Member,
-    new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error>,
+    new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
+    threads: usize,
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<Member>, Error> {
@@ -170,17 +186,72 @@ pub(crate) fn different_tours<C: Costs>(
         began,
         budget: watch.elapsed + left / 2,
     };
-    let time_per_tour = TIME_PER_TOUR_AND_CITY.saturating_mul(costs.real_cities() as u32);
-    let count = left.div_duration_f64(time_per_tour) as usize;
-    while members.len() < count.clamp(FEWEST_TOURS, MOST_TOURS) {
-        let order = new_tour(watch, random)?;
-        if watch.time_is_up_now()? {
-            break;
+    let count = planned_tours(left, costs.real_cities(), threads);
+    if threads == 1 {
+        while members.len() < count {
+            let order = new_tour(watch, random)?;
+            if watch.time_is_up_now()? {
+                break;
+            }
+            members.push(Member::new(costs, order));
         }
-        members.push(Member::new(costs, order));
+    } else {
+        let (seed, half, stop) = (random.next(), watch.limit, watch.stop);
+        let made = share_out(&mut vec![(); threads], count - 1, |(), number| {
+            let watch = &mut Watch::new(half, stop);
+            let order = new_tour(watch, &mut Random(seed.wrapping_add(number as u64)))?;
+            // A tour that is not finished in time is dropped.
+            Ok((!watch.time_is_up_now()?).then(|| Member::new(costs, order)))
+        })?;
+        members.extend(made.into_iter().map(|(_, member)| member));
     }
     watch.limit = limit;
     Ok(members)
+}
+
+/// How many tours there should be if this much time is left.
+fn planned_tours(left: Duration, cities: usize, threads: usize) -> usize {
+    let mut per_tour = TIME_PER_TOUR_AND_CITY.saturating_mul(cities as u32);
+    if threads > 1 {
+        // The threads share the work. Above 10,000 cities a tour takes longer per city, so there are fewer.
+        let longer = cities as f64 / FEWEST_CITIES_ON_SEVERAL_THREADS as f64;
+        per_tour = per_tour.mul_f64(longer.max(1.0) / threads as f64);
+    }
+    (left.div_duration_f64(per_tour) as usize).clamp(FEWEST_TOURS, MOST_TOURS)
+}
+
+/// Gives the jobs from 0 to `jobs` to the workers, one thread each, always the next one to whoever is free.
+/// A worker that gets `None` stops. Returns the results in the order of the jobs, with their numbers.
+fn share_out<W: Send, T: Send>(
+    workers: &mut [W],
+    jobs: usize,
+    work: impl Fn(&mut W, usize) -> Result<Option<T>, Error> + Sync,
+) -> Result<Vec<(usize, T)>, Error> {
+    let next = AtomicUsize::new(0);
+    let run = &|worker: &mut W| {
+        let mut done = Vec::new();
+        loop {
+            let job = next.fetch_add(1, Ordering::Relaxed);
+            if job >= jobs {
+                return Ok(done);
+            }
+            match work(worker, job)? {
+                Some(result) => done.push((job, result)),
+                None => return Ok(done),
+            }
+        }
+    };
+    let done: Result<Vec<_>, Error> = thread::scope(|scope| {
+        let threads: Vec<_> = (workers.iter_mut())
+            .map(|worker| scope.spawn(move || run(worker)))
+            .collect();
+        (threads.into_iter())
+            .map(|thread| thread.join().expect("no worker panics"))
+            .collect()
+    });
+    let mut done: Vec<_> = done?.into_iter().flatten().collect();
+    done.sort_unstable_by_key(|&(job, _)| job);
+    Ok(done)
 }
 
 /// All cities in a random order, but with the locked edge.
@@ -361,7 +432,8 @@ struct Child {
 pub(crate) struct Population<'a, C> {
     members: &'a mut Vec<Member>,
     counts: EdgeCounts,
-    crossover: Crossover<'a, C>,
+    /// One per thread.
+    crossovers: Vec<Crossover<'a, C>>,
 }
 
 impl<'a, C: Costs> Population<'a, C> {
@@ -369,10 +441,13 @@ impl<'a, C: Costs> Population<'a, C> {
         costs: &'a C,
         candidates: &'a Candidates,
         members: &'a mut Vec<Member>,
+        threads: usize,
     ) -> Self {
         Self {
             counts: EdgeCounts::new(members),
-            crossover: Crossover::new(costs, candidates, members[0].cost),
+            crossovers: (0..threads)
+                .map(|_| Crossover::new(costs, candidates, members[0].cost))
+                .collect(),
             members,
         }
     }
@@ -394,7 +469,7 @@ impl<'a, C: Costs> Population<'a, C> {
             }
             let costs = self.members.iter().map(|member| member.cost);
             let cost = costs.fold(f64::INFINITY, f64::min);
-            if cost < best - self.crossover.tolerance {
+            if cost < best - self.crossovers[0].tolerance {
                 (best, last_gain) = (cost, generation);
             }
         }
@@ -410,26 +485,61 @@ impl<'a, C: Costs> Population<'a, C> {
         random: &mut Random,
     ) -> Result<bool, Error> {
         random.shuffle(self.members);
+        if self.crossovers.len() > 1 {
+            return self.next_generation_on_threads(stage, watch, random);
+        }
+        let crossover = &mut self.crossovers[0];
         let mut differ = false;
         for i in 0..self.members.len() {
             if watch.time_is_up_now()? {
                 return Ok(false);
             }
             let parents = [i, (i + 1) % self.members.len()].map(|i| &self.members[i]);
-            let loops = self.crossover.loops(parents, random);
+            let loops = crossover.loops(parents, random);
             differ |= !loops.is_empty();
-            let child = self
-                .crossover
-                .children(parents, &loops, stage, watch, random)?
-                .into_iter()
-                .map(|child| (self.counts.value(&child), child))
-                .max_by(|a, b| a.0.total_cmp(&b.0));
-            if let Some((_, child)) = child {
+            let child =
+                crossover.best_child(parents, &loops, &self.counts, stage, watch, random)?;
+            if let Some(child) = child {
                 self.counts.update(&child);
-                self.members[i] = self.crossover.born(&self.members[i], &child);
+                self.members[i] = crossover.born(&self.members[i], &child);
             }
         }
         Ok(differ)
+    }
+
+    /// The same on several threads. All pairs see the tours and edge counts from the start of the
+    /// generation, and the children take their places at its end.
+    fn next_generation_on_threads(
+        &mut self,
+        stage: Stage,
+        watch: &Watch,
+        random: &mut Random,
+    ) -> Result<bool, Error> {
+        let seed = random.next();
+        let (members, counts) = (&*self.members, &self.counts);
+        let (limit, stop) = (watch.limit, watch.stop);
+        let pairs = share_out(&mut self.crossovers, members.len(), |crossover, i| {
+            let watch = &mut Watch::new(limit, stop);
+            if watch.time_is_up_now()? {
+                return Ok(None);
+            }
+            let random = &mut Random(seed.wrapping_add(i as u64));
+            let parents = [&members[i], &members[(i + 1) % members.len()]];
+            let loops = crossover.loops(parents, random);
+            let child = crossover.best_child(parents, &loops, counts, stage, watch, random)?;
+            let born = child.map(|child| (crossover.born(parents[0], &child), child));
+            Ok(Some((!loops.is_empty(), born)))
+        })?;
+        let in_time = pairs.len() == self.members.len();
+        let mut differ = false;
+        for (i, (parents_differ, born)) in pairs {
+            differ |= parents_differ;
+            if let Some((member, child)) = born {
+                self.counts.update(&child);
+                self.members[i] = member;
+            }
+        }
+        Ok(in_time && differ)
     }
 }
 
@@ -680,6 +790,25 @@ impl<'a, C: Costs> Crossover<'a, C> {
             children.extend(child);
         }
         Ok(children)
+    }
+
+    /// The child that is cheapest for the variety it costs, if there is one.
+    fn best_child(
+        &mut self,
+        parents: [&Member; 2],
+        loops: &[Loop],
+        counts: &EdgeCounts,
+        stage: Stage,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<Option<Child>, Error> {
+        let children = self.children(parents, loops, stage, watch, random)?;
+        let valued = children
+            .into_iter()
+            .map(|child| (counts.value(&child), child));
+        Ok(valued
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, child)| child))
     }
 
     /// Exchanges the edges of the chosen loops in the first parent. Returns how many subtours that leaves,
