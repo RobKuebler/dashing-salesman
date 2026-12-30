@@ -72,4 +72,22 @@
 | E10000 path | 1 s | 4 | 8 | +0.011 ± 0.022 (3) | +0.047 ± 0.025 (2) | +0.128 ± 0.030 (1) |
 | C10000 | 1 s | 4 | 8 | +0.092 ± 0.173 (4) | -0.202 ± 0.109 (7) | +0.109 ± 0.181 (4) |
 
-**Answer: neither idea goes into the library.** Good prices are worth their time. A smaller share only helps pcb3038 with 0.15 and perhaps clusters with 0.1, and makes pr1002, fnl4461 and its paths longer. Not tested: a larger share, longer time limits, matrices (they have no price rounds).
+**Answer: neither idea goes into the library.** Good prices are worth their time. A smaller share only helps pcb3038 with 0.15 and perhaps clusters with 0.1, and makes pr1002, fnl4461 and its paths longer. Not tested: longer time limits, matrices (they have no price rounds).
+
+## More price rounds, 2026-12-30
+
+The same with `price_share.py 0.25 0.3`.
+
+| Instance | Time | Threads | Seeds | 0.25 | 0.3 |
+|---|---|---|---|---|---|
+| pr1002 | 0.2 s | 4 | 30 | -0.007 ± 0.010 (8) | +0.001 ± 0.008 (6) |
+| pcb3038 | 0.2 s | 4 | 30 | +0.030 ± 0.019 (11) | +0.028 ± 0.018 (16) |
+| fnl4461 | 0.2 s | 4 | 30 | -0.048 ± 0.014 (21) | -0.046 ± 0.014 (21) |
+| fnl4461 path | 0.2 s | 4 | 30 | -0.040 ± 0.017 (23) | -0.057 ± 0.015 (22) |
+| pcb3038 | 0.2 s | 1 | 20 | +0.030 ± 0.037 (9) | -0.026 ± 0.027 (11) |
+| fnl4461 | 0.2 s | 1 | 20 | -0.069 ± 0.019 (15) | +0.011 ± 0.024 (9) |
+| E10000 | 1 s | 4 | 8 | -0.025 ± 0.024 (5) | -0.024 ± 0.025 (5) |
+| E10000 path | 1 s | 4 | 8 | +0.014 ± 0.024 (4) | +0.018 ± 0.021 (2) |
+| C10000 | 1 s | 4 | 8 | -0.029 ± 0.139 (5) | -0.297 ± 0.183 (5) |
+
+**The share stays at 0.2.** Only fnl4461 gains clearly, about 0.05%. Everything else is within the noise.

@@ -1,6 +1,6 @@
-"""Ticket 16: tours with a smaller share of the time for the price rounds, against today's 0.2. About 4 minutes.
+"""Ticket 16: tours with another share of the time for the price rounds, against today's 0.2. About 4 minutes.
 
-usage: PYTHON price_share.py   (PYTHON has dashing-salesman from the branch fewer-price-rounds, which reads DS_SHARE)
+usage: PYTHON price_share.py [SHARE ...]   (PYTHON has dashing-salesman from the branch fewer-price-rounds, which reads DS_SHARE)
 """
 import fcntl
 import os
@@ -11,7 +11,7 @@ import dashing_salesman as ds
 import numpy as np
 from libraries import LOCKS, bench
 
-SHARES = [0.2, 0.15, 0.1, 0.07]
+SHARES = [0.2, *map(float, sys.argv[1:] or (0.15, 0.1, 0.07))]
 # Instance, path, seconds, threads, seeds
 CASES = [("pr1002", False, 0.2, 4, 30), ("pcb3038", False, 0.2, 4, 30), ("fnl4461", False, 0.2, 4, 30), ("fnl4461", True, 0.2, 4, 30), ("pcb3038", False, 0.2, 1, 20), ("fnl4461", False, 0.2, 1, 20), ("E10000", False, 1, 4, 8), ("E10000", True, 1, 4, 8), ("C10000", False, 1, 4, 8)]
 
