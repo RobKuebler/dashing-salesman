@@ -68,7 +68,7 @@ On matrices of 200 to 1,500 generated cities, the average tour was 0.01 to 0.2% 
 
 **If you run several `solve` calls at the same time,** one per core for example, pass `threads=1`. Otherwise they take the cores away from each other.
 
-On small instances given as coordinates, more cores help most between 0.4 and 3 ms per city, where one kicks and the others combine. With 2,000 and 10,000 uniform cities, that gave tours and paths 0.05 to 0.23% shorter than four cores that only kick or search pieces. On clustered ones with 10,000 cities it was 0.6% on average, but single runs were up to 1.9% longer.
+On small instances given as coordinates, more cores help most between 0.4 and 3 ms per city, where one kicks and the others combine. With 2,000 and 10,000 uniform cities, that gave tours and paths 0.05 to 0.23% shorter than four cores that only kick or search pieces. On clustered ones with 10,000 cities it was 0.7% on average, but single runs were up to 1.9% longer.
 
 More cores help modestly on large instances, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1.
 
