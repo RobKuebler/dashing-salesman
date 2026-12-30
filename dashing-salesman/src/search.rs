@@ -61,7 +61,8 @@ const KICKS_PER_MILLISECOND: f64 = 20.0;
 /// because a kick would not find four places to cut in shorter ones.
 ///
 /// Several `threads` only work with coordinates and at least 10 cities per thread, or 20 for paths. Where
-/// [combining tours](combine_tours) is the better choice, only one is used.
+/// [combining tours](combine_tours) is the better choice, all of them share that from 10,000 cities
+/// on, and fewer cities use only one.
 pub(crate) fn find_order<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,

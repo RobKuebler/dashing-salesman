@@ -13,6 +13,7 @@ use crate::crossover::{
     Contacts, Halves, Member, Population, Stage, combine_tours, different_tours, is_copy, pays_off,
     pays_off_asymmetric, random_order,
 };
+use crate::error::Error;
 use crate::path::with_round_trip;
 use crate::random::Random;
 use crate::search::Search;
@@ -541,4 +542,23 @@ fn several_threads_find_the_proven_optimum_and_keep_the_locked_edge() {
         let cost: f64 = trip.windows(2).map(|pair| path.cost_without_prices(pair[0], pair[1])).sum();
         assert!(cost <= exact.cost * (1.0 + 1e-9), "{cost}, not {}", exact.cost);
     });
+}
+
+#[test]
+fn several_threads_stop_at_once_if_the_stop_flag_is_set() {
+    let costs = &Coordinates::<Unrounded>::new(random_places(500, 0), 2e6);
+    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let stop = AtomicBool::new(true);
+    let (began, budget) = (Instant::now(), Duration::from_secs(3_600));
+    let watch = &mut Watch::new(Limit::Time { began, budget }, &stop);
+    let result = combine_tours(
+        costs,
+        candidates,
+        (0..500).collect(),
+        4,
+        watch,
+        &mut Random(1),
+    );
+    assert_eq!(result, Err(Error::Stopped));
+    assert!(began.elapsed() < Duration::from_secs(60));
 }

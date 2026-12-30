@@ -16,6 +16,7 @@ cd $G
 PY="uv run --offline --no-project --python 3.14 --with numpy python"
 LIMIT="systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0"  # for each run, so that only this one gets killed
 
+THREADS=4
 # One call per run, so that a crash loses only that run. Every file begins with the other version.
 run() {  # name mode cities "ms per city" seeds file...
   local name=$1 mode=$2 n=$3 ms=$4 seeds=$5 m budget file first=0 way ways; shift 5
@@ -26,7 +27,7 @@ run() {  # name mode cities "ms per city" seeds file...
       ways="main new"; [ $((first++ % 2)) = 1 ] && ways="new main"
       for way in $ways; do
         $PY measure.py --results $N/t11-$name-$mode$n-$budget.jsonl --budget $budget --seeds $seeds --mode $mode \
-          --variant "$way=taskset -c 0-3 $LIMIT $BIN/lib11-$way {file} $mode {budget} {seed} {out} 4" $file > /dev/null || echo "FAILED: $way $file $mode $budget"
+          --variant "$way=taskset -c 0-$((THREADS - 1)) $LIMIT $BIN/lib11-$way {file} $mode {budget} {seed} {out} $THREADS" $file > /dev/null || echo "FAILED: $way $file $mode $budget"
       done
     done
     $PY cores_report.py --against main $N/t11-$name-$mode$n-$budget.jsonl
@@ -56,6 +57,11 @@ for n in 10000 20000; do run clusters tour $n "1 3" 1-2 $I/X$n.[12].tsp; done
 echo "== 11: round trips"
 for n in 10000 20000; do run round tour $n "1 3 10" 1-1 $I/[ECG]$n.86?.tsp; done
 run round tour 31623 "1 3 10" 1-1 $I/[ECG]31623.86[12].tsp
+echo "== 11: two threads, because only four were measured"
+THREADS=2
+run two tour 10000 "1 3" 1-1 $I/[ECG]10000.861.tsp
+run two tour 31623 "1 3" 1-1 $I/[ECG]31623.861.tsp
+THREADS=4
 echo "== 11: paths"
 for mode in fixed free; do for n in 10000 20000; do run paths $mode $n "1 3" 1-1 $I/[ECG]$n.861.tsp; done; done
 
