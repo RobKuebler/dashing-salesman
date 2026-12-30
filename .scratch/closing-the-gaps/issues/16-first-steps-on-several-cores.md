@@ -4,11 +4,12 @@
 
 **Blocked by:** nothing
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] Measure how long each step takes.
 - [x] Check how much shorter tours get with the time that could be saved.
-- [ ] The user decides what gets built.
+- [x] The user decides (2026-12-30): drop idea 2, test idea 1.
+- [x] Test fewer price rounds.
 
 ## Measured, 2026-12-30
 
@@ -54,3 +55,21 @@
 - **Only fnl4461 at 0.2 s gains clearly,** up to 0.1%. Everywhere else the change is within the noise.
 - **pcb3038 at 0.2 s gains nothing,** and that is where fast-tsp leads.
 - **Recommendation:** do not build idea 2. Try idea 1, fewer price rounds when time is short.
+
+## Fewer price rounds, 2026-12-30
+
+[price_share.py](../price_share.py) with the local branch `fewer-price-rounds`, where the share of the time for the prices can be set. Today it is 0.2. Change of the length in percent, mean ± standard error over seeds (in brackets: how many were shorter). E and C have another instance for each seed.
+
+| Instance | Time | Threads | Seeds | 0.15 | 0.1 | 0.07 |
+|---|---|---|---|---|---|---|
+| pr1002 | 0.2 s | 4 | 30 | +0.133 ± 0.038 (8) | +0.084 ± 0.031 (9) | +0.105 ± 0.020 (4) |
+| pcb3038 | 0.2 s | 4 | 30 | -0.071 ± 0.021 (21) | -0.019 ± 0.026 (19) | +0.192 ± 0.023 (2) |
+| fnl4461 | 0.2 s | 4 | 30 | +0.076 ± 0.014 (4) | +0.164 ± 0.010 (0) | +0.143 ± 0.011 (1) |
+| fnl4461 path | 0.2 s | 4 | 30 | +0.040 ± 0.011 (9) | +0.058 ± 0.007 (2) | +0.043 ± 0.008 (5) |
+| pcb3038 | 0.2 s | 1 | 20 | -0.011 ± 0.040 (11) | -0.042 ± 0.037 (15) | +0.294 ± 0.025 (0) |
+| fnl4461 | 0.2 s | 1 | 20 | +0.057 ± 0.024 (7) | +0.180 ± 0.026 (2) | +0.175 ± 0.016 (0) |
+| E10000 | 1 s | 4 | 8 | +0.006 ± 0.019 (4) | +0.050 ± 0.017 (1) | +0.116 ± 0.016 (0) |
+| E10000 path | 1 s | 4 | 8 | +0.011 ± 0.022 (3) | +0.047 ± 0.025 (2) | +0.128 ± 0.030 (1) |
+| C10000 | 1 s | 4 | 8 | +0.092 ± 0.173 (4) | -0.202 ± 0.109 (7) | +0.109 ± 0.181 (4) |
+
+**Answer: neither idea goes into the library.** Good prices are worth their time. A smaller share only helps pcb3038 with 0.15 and perhaps clusters with 0.1, and makes pr1002, fnl4461 and its paths longer. Not tested: a larger share, longer time limits, matrices (they have no price rounds).
