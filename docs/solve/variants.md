@@ -17,7 +17,7 @@ The catch: nobody can improve anything **across the borders**. `solve` has two r
 - **Move the borders.** The tour is cut 5 times, each time at other places.
 - **Let one thread look at everything.** This happens in the last quarter of each of these 5 rounds. It is important for clusters, because a [route kick](kicks.md#route-kicks) can only exchange ferries that are in the same piece. Without it, four cores were *worse* than one there.
 
-This is only worth it for large instances, so `solve` does it for coordinates and from 10,000 cities on (except where it [combines many tours](index.md#many-tours-instead-of-one)). Do not expect miracles: four cores give tours that are [0.1 to 0.27% shorter](../performance.md#cores).
+This is only worth it for large instances, so `solve` does it for coordinates and from 10,000 cities on (except where it [combines many tours](index.md#many-tours-instead-of-one), which up to 31,623 cities the cores do together). Do not expect miracles: four cores give tours that are [0.1 to 0.27% shorter](../performance.md#cores).
 
 ## Paths
 

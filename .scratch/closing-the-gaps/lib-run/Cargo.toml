@@ -1,0 +1,15 @@
+[package]
+name = "lib-run"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+dashing-salesman = { path = "../../../dashing-salesman" }
+
+# As in the library.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+
+[workspace]

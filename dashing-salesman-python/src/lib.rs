@@ -305,7 +305,8 @@ mod python {
         /// With enough time, solve combines many tours instead of improving a single one, on one
         /// thread: at least 3 ms per city for up to 10,000 cities given as coordinates, the same
         /// for up to 1,500 cities given as a symmetric matrix, and 5 ms for up to 1,500 with an
-        /// asymmetric one.
+        /// asymmetric one. With coordinates from 10,000 to 31,623 cities and more than one thread,
+        /// all threads combine tours together, from 1 ms per city on.
         ///
         /// The same seed need not give the same result twice, because the search depends on the
         /// clock. seed is a whole number from 0.

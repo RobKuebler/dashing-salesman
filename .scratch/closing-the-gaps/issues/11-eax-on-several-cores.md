@@ -65,3 +65,8 @@ It measures 1,000 to 31,623 cities from 1 ms per city on, 100,000 cities at 3 ms
 **Recommendation:** lower the limit of 3 ms per city to 1 ms, which needs no new code. Build EAX on several cores for coordinates from 10,000 up to 31,623 cities, with fewer tours above 10,000. Below 10,000 cities it gains too little for the extra code, except at 10,000 with less than 3 ms. Before that: more seeds, and a size between 10,000 and 31,623.
 
 **Left for the user:** what goes into the library.
+
+**2026-12-30, built on the branch `eax-cores`, not merged yet.** `solve` combines tours on all its threads for coordinates from 10,000 to 31,623 cities, from 1 ms per city on, with fewer tours above 10,000. The night run decides:
+
+- [ ] `bash .scratch/closing-the-gaps/night-11-12.sh`, together with the matrix numbers of ticket 12.
+- [ ] Merge if it gains as the prototype did and the tiny clusters are not worse than on `main`. If they are worse below 3 ms per city, that limit becomes 3 ms.
