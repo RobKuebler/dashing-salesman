@@ -90,3 +90,11 @@ Median percent against today (worst), 2 seeds on 4 instances, below 0 is shorter
 ```
 
 It goes on after a stop. Not in it: 1 crossing, paths, more than 4 threads.
+
+**2026-12-30, later:** Built `mix` and `combine` without their limits, and `feedN`: kick and cross for N percent of the time on all threads, then EAX on all of them, beginning with the result. One run each looked good on pcb3038 at 1 s (0.04 to 0.07% above the optimum) and xmc10150 at 4 s (0.13 to 0.29%). That proves nothing yet. The comparison is ready, about 50 minutes, alone on the machine, with `lib-run` built from this branch:
+
+```bash
+~/.cache/dashing-salesman-notebook-venv/bin/python .scratch/closing-the-gaps/earlier_eax.py run .scratch/closing-the-gaps/earlier_eax.jsonl
+```
+
+The generated instances, from 0.1 to 1 ms per city and up to 30,000 cities, set the limits.

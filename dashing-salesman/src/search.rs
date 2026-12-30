@@ -136,11 +136,31 @@ fn find_tour<C: Costs>(
     }
     let start = start(&edges, watch)?;
     let (search, cooling) = Search::improved(priced, &candidates, start, watch)?;
-    // PROTOTYPE, not for main: DS_WAY=crossN kicks on all threads and crosses their tours N times.
+    // PROTOTYPE, not for main. DS_WAY=crossN kicks on all threads and crosses their tours N times. feedN does
+    // that three times in N percent of the time, and then combines the result with new tours. mix and combine
+    // are what `solve` does, but without its limits.
     let way = std::env::var("DS_WAY").unwrap_or_default();
     if let Some(rounds) = way.strip_prefix("cross") {
         let rounds = rounds.parse().expect("a number of rounds");
         return search.kick_and_cross(cooling, threads, rounds, watch, random);
+    }
+    if let Some(percent) = way.strip_prefix("feed") {
+        let share: f64 = percent.parse().expect("percent");
+        let Limit::Time { began, budget } = watch.limit else {
+            panic!("combining needs a time limit");
+        };
+        watch.look()?;
+        let kicking = budget.saturating_sub(watch.elapsed).mul_f64(share / 100.0);
+        let budget = watch.elapsed + kicking;
+        let part = &mut Watch::new(Limit::Time { began, budget }, watch.stop);
+        let first = search.kick_and_cross(cooling, threads, 3, part, random)?;
+        return combine_tours(priced, &candidates, first, threads, watch, random);
+    }
+    if way == "mix" {
+        return search.kick_and_combine(cooling, threads, watch, random);
+    }
+    if way == "combine" {
+        return combine_tours(priced, &candidates, search.order(), threads, watch, random);
     }
     if way == "kick" {
         return search.finish(cooling, threads, watch, random);

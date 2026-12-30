@@ -57,7 +57,7 @@ def runs():
                 yield "TSPLIB", name, budget, budget, seed
         for group, names in GENERATED.items() if seed <= 2 else []:
             for name in names:
-                for step in PER_CITY:
+                for step in PER_CITY if seed == 1 or "30000" not in name else []:
                     yield group, name, step, step * int(name[1:].split(".")[0]) / 1000, seed
 
 
@@ -112,11 +112,12 @@ def report(file):
                 e = [100 * (c / OPTIMA[name] - 1) for (w, n, s, _), c in cost.items() if (w, n, s) == (way, name, budget)]
                 cells.append(f"{statistics.median(e):.3f} ({max(e):.3f})" if e else "-")
             print(f"| {name} | {budget:g} |", " | ".join(cells), "|")
-    print("\nPercent against today, below 0 is shorter: median (worst) of all runs\n\n| Instances | ms per city |", " | ".join(WAYS[1:3]), "|\n|---|---|---|---|")
+    ours = [way for way in WAYS[1:] if way != "fast-tsp"]
+    print("\nPercent against today, below 0 is shorter: median (worst) of all runs\n\n| Instances | ms per city |", " | ".join(ours), "|\n|---|---|" + "---|" * len(ours))
     for group, names in GENERATED.items():
         for step in PER_CITY:
             cells = []
-            for way in WAYS[1:3]:
+            for way in ours:
                 d = [100 * (c / cost["today", n, s, seed] - 1) for (w, n, s, seed), c in cost.items() if w == way and n in names and s == step and ("today", n, s, seed) in cost]
                 cells.append(f"{statistics.median(d):+.3f} ({max(d):+.3f})" if d else "-")
             print(f"| {group} | {step:g} |", " | ".join(cells), "|")
