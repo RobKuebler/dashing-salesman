@@ -7,6 +7,7 @@
 **Status:** ready-for-human
 
 - [x] Measure how long each step takes.
+- [x] Check how much shorter tours get with the time that could be saved.
 - [ ] The user decides what gets built.
 
 ## Measured, 2026-12-30
@@ -34,3 +35,22 @@
 
 1. **Fewer price rounds when time is short.** Only a constant, helps on one core too. May cost quality.
 2. **Spare tour on another core, and the city-by-city steps on all of them.** Estimate with perfect sharing: 23 of 63 ms on fnl4461 at 0.2 s, so about 17% more time for kicks. On E100000 at 10 s about 0.7 of 2.7 s, 10% more.
+
+## What idea 2 could gain at best, 2026-12-30
+
+[extra_time.py](../extra_time.py): the library of `main` against itself with the extra time that perfect sharing over four cores would free up. Four threads, same seeds on both sides. Negative is shorter.
+
+| Instance | Time | Extra time | Change of the length, mean ± standard error | Shorter in |
+|---|---|---|---|---|
+| pr1002 | 0.2 s | 6 ms | +0.003% ± 0.018 | 12 of 40 |
+| pcb3038 | 0.2 s | 19 ms | -0.006% ± 0.024 | 20 of 40 |
+| fnl4461 | 0.2 s | 29 ms | -0.104% ± 0.013 | 35 of 40 |
+| fnl4461 path | 0.2 s | 29 ms | -0.065% ± 0.012 | 35 of 40 |
+| E10000 | 1 s | 69 ms | -0.025% ± 0.016 | 7 of 10 |
+| E10000 path | 1 s | 69 ms | -0.021% ± 0.018 | 6 of 10 |
+| C10000 | 1 s | 68 ms | +0.249% ± 0.179 | 4 of 10 |
+| E100000 | 10 s | 899 ms | -0.006% ± 0.010 | 2 of 4 |
+
+- **Only fnl4461 at 0.2 s gains clearly,** up to 0.1%. Everywhere else the change is within the noise.
+- **pcb3038 at 0.2 s gains nothing,** and that is where fast-tsp leads.
+- **Recommendation:** do not build idea 2. Try idea 1, fewer price rounds when time is short.
