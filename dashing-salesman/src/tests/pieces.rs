@@ -10,6 +10,7 @@ use super::cases::Random as Coordinate;
 use crate::candidates::Candidates;
 use crate::costs::{Coordinates, Costs, Priced, Rounding, ToNearest, Unrounded, Up};
 use crate::crossover::random_order;
+use crate::greedy_edge_matching::greedy_edge_matching;
 use crate::path::{Path, with_round_trip};
 use crate::pieces::{improve_pieces, search_in_pieces};
 use crate::random::Random;
@@ -449,6 +450,33 @@ fn never_returns_a_worse_tour_than_the_one_before_the_pieces() {
                 search_in_pieces(priced, &candidates, start, 3, hot, watch, random).unwrap();
             assert!(sorted(&order).into_iter().eq(0..200));
             assert!(cost(costs, &order) <= before * (1.0 + 1e-12));
+        }
+    }
+}
+
+/// There is no time to build even one more tour of so many cities, so combining returns the first one.
+#[test]
+fn kicking_and_combining_returns_the_better_result() {
+    let [xy, ..] = instances(10_000);
+    let costs = &costs_of::<Unrounded>(&xy);
+    let candidates = Candidates::new(costs, &mut Watch::new(Limit::Kicks(0), &GO));
+    let candidates = &candidates.unwrap().unwrap();
+    let greedy = greedy_edge_matching(costs, EndpointMode::RoundTrip, &GO).unwrap();
+    let no_limit = &mut Watch::new(Limit::Kicks(0), &GO);
+    let (search, _) = Search::improved(costs, candidates, greedy, no_limit).unwrap();
+    let order = search.order();
+    // Cold kicks only make the tour shorter. Hot ones ruin it.
+    for (start, kicks_win) in [(1e-9, true), (1e9, false)] {
+        let mut search = Search::new(costs, candidates, order.clone());
+        search.skip_local_search();
+        let (began, budget) = (Instant::now(), Duration::from_millis(100));
+        let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
+        let found = search.kick_and_combine(cooling(start), 2, watch, &mut Random(1));
+        let change = cost(costs, &found.unwrap()) / cost(costs, &order) - 1.0;
+        if kicks_win {
+            assert!(change < -1e-9, "{change}");
+        } else {
+            assert!(change.abs() < 1e-9, "{change}");
         }
     }
 }

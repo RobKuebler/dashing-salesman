@@ -6,6 +6,8 @@ So far, we have looked at round trips through points on a map, with one core. Th
 
 Your computer has several cores, so none of them should be idle. If there is enough time, they [combine many tours](many-tours.md#several-cores) together. This is easy, because there is plenty of work to share. But what if there is only one tour? Every kick changes it. If four threads kicked the same tour at the same time, they would constantly step on each other's toes. There are two ways out.
 
+If there is a bit less time, [one core kicks and the others combine](many-tours.md#a-safety-net). The two ways below are for even less.
+
 ### Small instances: everybody for themselves
 
 Give each thread **its own copy** of the tour and its own random numbers, let all of them kick until the time is up, and take the best tour. Computer scientists call this **embarrassingly parallel**, because there is nothing clever about it: the threads do not even talk to each other.
@@ -51,7 +53,7 @@ If you pass a matrix, `solve` does not know where the cities are. It only knows 
 | Candidates | from the tree and by quadrant | spread out, see below |
 | Route kicks | yes | no |
 | Several cores | yes | yes, but no pieces |
-| [Many tours](many-tours.md) | up to 10,000 cities, or 31,623 with several cores | up to 1,500 cities |
+| [Many tours](many-tours.md) | up to 10,000 cities, or 31,623 with several cores, which also need [less time](many-tours.md#a-safety-net) | up to 1,500 cities |
 
 Why twice "no"? A spanning tree and long edges only need costs, and a matrix has those. So we tried both, but prices and route kicks gave no reliable gain for matrices. (As you will see below, there *are* prices for asymmetric matrices.)
 

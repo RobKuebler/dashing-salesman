@@ -10,13 +10,13 @@ use std::time::Duration;
 use crate::candidates::Candidates;
 use crate::city_prices::city_prices;
 use crate::costs::{Costs, Priced};
-use crate::crossover::{combine_tours, pays_off};
+use crate::crossover::{combine_tours, pays_off, pays_off_with_kicks};
 use crate::error::Error;
 use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::instance::EndpointMode;
 use crate::long_edges::LongEdges;
 use crate::path::with_round_trip;
-use crate::pieces::{AbandonOnPanic, search_in_pieces};
+use crate::pieces::{AbandonOnPanic, cost_of, search_in_pieces};
 use crate::random::Random;
 use crate::running_sums::RunningSums;
 use crate::tour::{Exchange, MAX_EDGES, Tour};
@@ -66,8 +66,8 @@ pub(crate) const CITIES_FOR_PIECES: usize = 10_000;
 /// Finds a very good tour or path for a symmetric instance. Paths need at least 6 cities,
 /// because a kick would not find four places to cut in shorter ones.
 ///
-/// Where [combining tours](combine_tours) is the better choice, all `threads` share that. Otherwise each
-/// one kicks a tour of its own, or a [piece](search_in_pieces) of a large one.
+/// Where [combining tours](combine_tours) is the better choice, all `threads` share that. With less time
+/// and coordinates, one of them [kicks](Search::kick_and_combine) meanwhile. With even less, each one kicks a tour of its own, or a [piece](search_in_pieces) of a large one.
 pub(crate) fn find_order<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,
@@ -136,6 +136,9 @@ fn find_tour<C: Costs>(
     let (search, cooling) = Search::improved(priced, &candidates, start, watch)?;
     if pays_off(priced, watch.limit, threads) {
         return combine_tours(priced, &candidates, search.order(), threads, watch, random);
+    }
+    if threads > 1 && pays_off_with_kicks(priced, watch.limit) {
+        return search.kick_and_combine(cooling, threads, watch, random);
     }
     if threads == 1 || costs.real_cities() < CITIES_FOR_PIECES {
         return search.finish(cooling, threads, watch, random);
@@ -295,6 +298,32 @@ impl<'a, C: Costs> Search<'a, C> {
             Ok(best)
         })?;
         Ok(order)
+    }
+
+    /// Kicks the tour on one thread and combines tours on all others, until the time is up. Returns the better
+    /// result. Needs at least 2 threads and symmetric costs.
+    pub(crate) fn kick_and_combine(
+        self,
+        cooling: Cooling,
+        threads: usize,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<Vec<usize>, Error> {
+        let (costs, candidates, first) = (self.costs, self.candidates, self.order());
+        let (limit, stop) = (watch.limit, watch.stop);
+        let mut own = Random(random.next());
+        thread::scope(|scope| {
+            let kick = move || self.finish(cooling, 1, &mut Watch::new(limit, stop), &mut own);
+            // If the system has no thread left, combining has to do.
+            let kicked = thread::Builder::new().spawn_scoped(scope, kick).ok();
+            let combined = combine_tours(costs, candidates, first, threads - 1, watch, random)?;
+            let Some(kicked) = kicked else {
+                return Ok(combined);
+            };
+            let kicked = kicked.join().unwrap_or_else(|panic| resume_unwind(panic))?;
+            let kicks_win = cost_of(costs, &kicked) < cost_of(costs, &combined);
+            Ok(if kicks_win { kicked } else { combined })
+        })
     }
 
     /// For a tour that is locally optimal already.

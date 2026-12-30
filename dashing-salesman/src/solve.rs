@@ -27,7 +27,9 @@ impl Instance {
     /// With enough time, all threads combine many tours together instead of each improving a single
     /// one: at least 3 ms per city for up to 10,000 cities given as coordinates, the same for up
     /// to 1,500 cities given as a symmetric matrix, and 5 ms for up to 1,500 with an asymmetric one.
-    /// With coordinates and more than one thread, this goes up to 31,623 cities.
+    /// With coordinates and more than one thread, this goes up to 31,623 cities, and for up to 10,000
+    /// cities it begins at 0.4 ms per city: one thread improves a single tour then, and the others
+    /// combine.
     ///
     /// The same `seed` need not give the same result twice, because the search depends on the clock.
     /// Setting `stop` from another thread ends the call. Returns the trip.

@@ -11,7 +11,7 @@ use crate::costs::{
 };
 use crate::crossover::{
     Contacts, Halves, Member, Population, Stage, combine_tours, different_tours, is_copy, pays_off,
-    pays_off_asymmetric, random_order,
+    pays_off_asymmetric, pays_off_with_kicks, random_order,
 };
 use crate::path::with_round_trip;
 use crate::random::Random;
@@ -447,6 +447,50 @@ fn combines_only_with_enough_time_and_not_too_many_cities() {
     assert!(!pays_off_asymmetric(&matrix(1_000), limit(4_999)));
     assert!(pays_off_asymmetric(&matrix(1_500), limit(1_000_000)));
     assert!(!pays_off_asymmetric(&matrix(1_501), limit(1_000_000)));
+}
+
+/// With several threads, one kicks and the others combine if there is not enough time for all of them to combine.
+#[test]
+fn several_threads_combine_and_kick_with_less_time() {
+    let milliseconds = |budget| Limit::Time {
+        began: Instant::now(),
+        budget: Duration::from_millis(budget),
+    };
+    let cities = |cities| Coordinates::<Unrounded>::new(vec![[0.0; 2]; cities], 0.0);
+    assert!(pays_off_with_kicks(&cities(1_000), milliseconds(400)));
+    assert!(!pays_off_with_kicks(&cities(1_000), milliseconds(399)));
+    assert!(pays_off_with_kicks(&cities(10_000), milliseconds(4_000)));
+    assert!(!pays_off_with_kicks(&cities(10_001), milliseconds(10_000)));
+
+    let xy = random_places(200, 0);
+    for endpoints in [
+        EndpointMode::RoundTrip,
+        EndpointMode::FixedStartAndEnd { start: 7, end: 3 },
+        EndpointMode::FixedStart { start: 7 },
+        EndpointMode::FreeEnds,
+    ] {
+        let instance =
+            Instance::from_coordinates(xy.clone(), Metric::Euclidean, endpoints).unwrap();
+        for threads in [1, 2] {
+            let watch = &mut seconds_from_now(0.3);
+            let trip = instance.search_with(watch, 1, Some(threads)).unwrap();
+            assert_eq!(
+                watch.combined_on,
+                instance.threads(Some(threads)) - 1,
+                "{endpoints:?}"
+            );
+            let mut order = trip.order;
+            match endpoints {
+                EndpointMode::FixedStartAndEnd { start, end } => {
+                    assert_eq!([order[0], order[199]], [start, end]);
+                }
+                EndpointMode::FixedStart { start } => assert_eq!(order[0], start),
+                EndpointMode::RoundTrip | EndpointMode::FreeEnds => {}
+            }
+            order.sort_unstable();
+            assert!(order.into_iter().eq(0..200), "{endpoints:?}");
+        }
+    }
 }
 
 /// The whole search with enough time to combine tours, against the proven optimum. The instances are too large for kicks

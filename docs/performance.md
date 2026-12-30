@@ -47,7 +47,7 @@ With enough time, `solve` builds many different tours and [combines them](solve/
 | Symmetric matrix | 1,500 cities | 3 ms per city |
 | Asymmetric matrix | 1,500 cities | 5 ms per city |
 
-With coordinates and more than one core, this goes up to 31,623 cities. All cores combine tours together.
+With coordinates and more than one core, this goes up to 31,623 cities, and all cores combine tours together. For up to 10,000 cities it also begins earlier, at 0.4 ms per city: then one core [kicks](solve/kicks.md) a single tour, the others combine, and the better result wins.
 
 A round trip over an asymmetric matrix that is only symmetric costs in disguise, for example distances plus a service time per city, counts as symmetric.
 
@@ -62,8 +62,9 @@ On matrices of 200 to 1,500 generated cities, the average tour was 0.01 to 0.2% 
 | Situation | What the cores do |
 |---|---|
 | Enough time to [combine tours](#combining-tours) | they combine them together |
-| Less time, coordinates, at least 10,000 cities | each one searches a piece of the tour, with at most one core per 1,000 cities |
-| Less time, everything else | each one searches on its own, and the best tour wins |
+| Less, but at least 0.4 ms per city, coordinates, up to 10,000 cities | one kicks a single tour, the others combine tours, and the better result wins |
+| Even less time, coordinates, at least 10,000 cities | each one searches a piece of the tour, with at most one core per 1,000 cities |
+| Even less time, everything else | each one searches on its own, and the best tour wins |
 
 **If you run several `solve` calls at the same time,** one per core for example, pass `threads=1`. Otherwise they take the cores away from each other.
 

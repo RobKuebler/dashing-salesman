@@ -31,6 +31,9 @@ const MOST_CITIES_OF_MATRICES: usize = 1_500;
 /// Several threads combine coordinates up to this many cities (ticket 11). At 100,000, their tours were
 /// longer than those of searching pieces.
 const MOST_CITIES_ON_SEVERAL_THREADS: usize = 31_623;
+/// The same if one more thread kicks. It is the safety net: with little time, combining alone can miss the best route
+/// between tiny clusters. At 0.07 ms the tours were longer than those of kicks alone (ticket 15).
+const TIME_PER_CITY_WITH_KICKS: Duration = Duration::from_micros(400);
 /// Asymmetric instances need more time per city, because their local search does.
 const TIME_PER_CITY_ASYMMETRIC: Duration = Duration::from_millis(5);
 /// How long a population takes per tour and city until it stops getting better.
@@ -69,7 +72,13 @@ pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit, threads: usize) -> boo
     enough(costs, limit, TIME_PER_CITY, most)
 }
 
-/// The same for [`combine_asymmetric_tours`].
+/// Whether [`Search::kick_and_combine`] is the better choice for coordinates if [`combine_tours`] alone is not.
+/// Needs more than one thread.
+pub(crate) fn pays_off_with_kicks<C: Costs>(costs: &C, limit: Limit) -> bool {
+    enough(costs, limit, TIME_PER_CITY_WITH_KICKS, MOST_CITIES)
+}
+
+/// The same as [`pays_off`] for [`combine_asymmetric_tours`].
 pub(crate) fn pays_off_asymmetric<C: Costs>(costs: &C, limit: Limit) -> bool {
     enough(
         costs,

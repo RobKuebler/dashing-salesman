@@ -127,12 +127,13 @@ It decides on its own, there is nothing to switch on. It only depends on the num
 |---|---|---|---|
 | Coordinates | 10,000 cities | 3 ms per city | 3 s for 1,000 cities |
 | Coordinates, more than one core | 31,623 cities | 3 ms per city | 60 s for 20,000 cities |
+| Coordinates, more than one core, [with a safety net](#a-safety-net) | 10,000 cities | 0.4 ms per city | 0.4 s for 1,000 cities |
 | Symmetric matrix | 1,500 cities | 3 ms per city | 3 s for 1,000 cities |
 | Asymmetric matrix | 1,500 cities | 5 ms per city | 5 s for 1,000 cities |
 
 In all other cases, it [kicks](kicks.md) a single tour, or [one per core](variants.md#several-cores). (With up to 14 cities, it does [neither](variants.md#up-to-14-cities).)
 
-**A tip:** if you have 1,000 cities and a budget of 2 seconds, consider making it 3.
+**A tip:** if you have 1,000 cities, a single core and a budget of 2 seconds, consider making it 3.
 
 ### Why not always?
 
@@ -144,12 +145,14 @@ The number of tours depends on the time as well: one for each 50 microseconds pe
 
 ### Why not both?
 
-Kicks *or* many tours: `solve` decides once, right after the first local search, and then sticks to it. The two share the local search, which repairs the tour after a kick and also raises the tours of a population. But a population never gets kicked. Why not? Because the two want different things:
+Kicks *or* many tours: `solve` decides once, right after the first local search, and then each core sticks to it. The two share the local search, which repairs the tour after a kick and also raises the tours of a population. But a population never gets kicked. Why not? Because the two want different things:
 
 - **Kicks want all the time for a single tour.** The [temperature](kicks.md#keep-or-undo) falls slowly over the whole time budget. With only a part of the time, there is less to explore.
 - **A population wants many different tours, and quickly.** Kicking each of them would make them better, but there would be fewer of them in the same time.
 
-This is only the intuition, we have not measured a mix. But there is not much left to gain, as you will see in a moment.
+This is only the intuition, we have not measured kicking the tours of a population. But there is not much left to gain, as you will see in a moment.
+
+With several cores, *different* cores can do different things, and that is a good idea if time is short. More on this [below](#a-safety-net).
 
 There is one exception: asymmetric matrices that look nearly symmetric. There, two searches [compete](variants.md#asymmetric-matrices) first, and they do so with kicks. If there is enough time, the winner then continues with many tours.
 
@@ -193,6 +196,12 @@ If you walk along such a tour, you go: enter, rope, leave, enter, rope, leave, a
 A population is easy to share: every core raises its own tours, and later takes the next pair whenever it is free. To keep the cores out of each other's way, all of them look at the tours **from the start of the generation**. The children only take their places when everybody is done.
 
 `solve` always does this if it may use more than one core. Do not expect too much for small instances: up to 3,000 cities, one core is already so good that four of them made the tours at most 0.01% shorter in our tests.
+
+### A safety net
+
+What if there is less than 3 ms per city? Then combining is a gamble. Usually, it still gives much better tours than kicks. But if the cities form tiny clusters that are far apart, a population that was raised in a hurry may agree on a poor order of the clusters. In our tests, one core that combined 2,000 such cities within 1 or 2 seconds did that in 3 of 16 runs.
+
+With several cores, we do not have to choose. **One core plays it safe and [kicks](kicks.md) a single tour, all others combine, and the better result wins.** `solve` does this from 0.4 ms per city on. With even less time, there is not enough left to raise a population, and every core kicks its own tour.
 
 ## What is different from the paper?
 

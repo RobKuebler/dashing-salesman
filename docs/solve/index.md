@@ -28,7 +28,7 @@ Here is the short answer, for a round trip given as coordinates:
 
 1. **A greedy start.** Take the cheapest edges first, as long as they fit into a tour.
 2. **A local search, like 2-opt, but bigger.** The well-known 2-opt exchanges 2 edges at a time. `solve` exchanges **2, 3 or 4 edges** in one move. It does not try all combinations, but follows a chain: remove an edge, add a new one at the loose end, remove the next one, and so on, until closing the tour makes it shorter. This is the idea of **Lin and Kernighan**, stopped at 4 edges.
-3. **Then, one of two things for the rest of the time.** What "enough time" means depends on [the input](many-tours.md#when-does-solve-do-this). For up to 10,000 cities, it is 3 ms per city, so 3 seconds for 1,000 cities.
+3. **Then, one of two things for the rest of the time.** What "enough time" means depends on [the input](many-tours.md#when-does-solve-do-this). For up to 10,000 cities, it is 3 ms per city, so 3 seconds for 1,000 cities. In between, several cores [do both](many-tours.md#a-safety-net).
    - **Not enough time: kicks.** Break a small area, repair it with the local search, and keep the result or undo it. Slightly worse tours are sometimes kept as well, but less and less often towards the end. If the cities form clusters, there are also **route kicks**, which only change the long edges between the clusters.
    - **Enough time: many tours.** Build up to 300 different tours with the local search, and combine two at a time by swapping some of the edges in which they differ. This is **edge assembly crossover** (EAX).
 
@@ -62,7 +62,7 @@ Now in more detail. This is everything that happens, including the preparation:
 | 6a | If time is short: [kick](kicks.md), repair, keep or undo, until the time is up | a little chaos gets you out of a dead end |
 | 6b | Otherwise: raise [many tours](many-tours.md) and combine them, until the time is up | where good tours agree, they are probably right |
 
-It is either 6a or 6b, with [one small exception](many-tours.md#why-not-both). Steps 1 to 5 run on one core, and step 6 on [all of them](variants.md#several-cores).
+On one core, it is either 6a or 6b, with [one small exception](many-tours.md#why-not-both). Several cores can do both at once if the time is [neither short nor long](many-tours.md#a-safety-net). Steps 1 to 5 run on one core, and step 6 on [all of them](variants.md#several-cores).
 
 ### Why do we need steps 1 to 3?
 
@@ -86,7 +86,7 @@ If you know the field, you will ask this first.
 
 **It is not LKH, but it borrows LKH's best idea.** [LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/) by Keld Helsgaun is one of the strongest solvers there are. The prices and the choice of candidates in steps 2 and 3 come from [his paper](https://doi.org/10.1016/S0377-2217(99)00284-2). The search in steps 5 and 6a is simpler than his, and none of his code is used.
 
-**It is EAX if there is enough time.** Then step 6b is [edge assembly crossover](many-tours.md) by [Nagata and Kobayashi](https://doi.org/10.1287/ijoc.1120.0506), with [a few changes](many-tours.md#what-is-different-from-the-paper). We have written it ourselves, too. With less time, there is no population: each core works on a tour of its own, or on a piece of a large one.
+**It is EAX if there is enough time.** Then step 6b is [edge assembly crossover](many-tours.md) by [Nagata and Kobayashi](https://doi.org/10.1287/ijoc.1120.0506), with [a few changes](many-tours.md#what-is-different-from-the-paper). We have written it ourselves, too. With very little time, there is no population: each core works on a tour of its own, or on a piece of a large one.
 
 Here is the family tree:
 
