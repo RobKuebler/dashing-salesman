@@ -18,6 +18,25 @@ The table shows how close it comes on one core of a laptop (Intel i5-10300H). Ea
 
 On asymmetric matrices of 171 to 1,000 cities (the public instances ftv170 and rbg443, and generated ones of the types rtilt, disk, shop and super, which imitate practical problems such as reading a disk or scheduling jobs), the median was at most 0.25% above the best tour found at 1 s and 0.00% at 10 s. It was higher on a generated instance with 1,000 cities that imitates the trips of a crane: 0.75% at 1 s and 0.07% at 10 s (the same with ten other seeds).
 
+## Small instances and short times
+
+These are the instances and time limits of [fast-tsp's own comparison](https://fast-tsp.readthedocs.io/en/latest/comparisons.html), on the same laptop. Each number is how many percent a tour is above the optimum, as the median of five seeds. `solve` and fast-tsp ran on one core and on four. [OR-Tools](https://developers.google.com/optimization/routing) ran once with guided local search, because it takes no seed.
+
+| Instance | Time | `solve`, 1 core | `solve`, 4 cores | fast-tsp, 1 core | fast-tsp, 4 cores | OR-Tools |
+|---|---|---|---|---|---|---|
+| berlin52 | 0.2 s | 0.00 | 0.00 | 0.00 | 0.00 | 4.77 |
+| kroA200 | 0.2 s | 0.00 | 0.00 | 0.00 | 0.00 | 1.72 |
+| pcb442 | 0.2 s | 0.01 | 0.00 | 0.00 | 0.00 | 13.49 |
+| pr1002 | 0.2 s | 0.25 | **0.16** | 0.20 | 0.23 | 19.41 |
+| pcb3038 | 0.2 s | 0.51 | 0.46 | 0.58 | **0.29** | no tour |
+| fnl4461 | 0.2 s | 0.50 | **0.48** | 0.92 | 0.50 | no tour |
+| pcb3038 | 2 s | 0.29 | 0.25 | 0.21 | **0.11** | 21.92 |
+| fnl4461 | 2 s | 0.20 | 0.19 | 0.14 | **0.09** | 24.11 |
+| pcb3038 | 10 s | **0.00** | **0.00** | 0.09 | 0.03 | 15.45 |
+| fnl4461 | 10 s | 0.09 | 0.09 | 0.06 | **0.03** | 18.97 |
+
+The four smaller instances are not listed for 2 and 10 s: `solve` and fast-tsp always found the optimum there, on one core and on four. Differences of a few hundredths can be luck with five seeds.
+
 ## Combining tours
 
 With enough time, `solve` builds many different tours and [combines them](solve/many-tours.md), for round trips and paths:
@@ -48,7 +67,7 @@ On matrices of 200 to 1,500 generated cities, the average tour was 0.01 to 0.2% 
 
 **If you run several `solve` calls at the same time,** one per core for example, pass `threads=1`. Otherwise they take the cores away from each other.
 
-More cores help modestly on large instances, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
+On small instances, more cores help a little if the time is [short](#small-instances-and-short-times). More cores also help modestly on large instances, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
 
 On generated instances with 10,000 to 31,623 cities and 4 cores, combining tours together gave tours and paths that were on average 0.02 to 0.21% shorter at 3 ms per city than without it. With round trips at 10 ms per city it was 0.00 to 0.15%.
 
@@ -59,7 +78,8 @@ The leads are differences between the medians in the table, in percentage points
 - **[LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/)** finds shorter tours if it gets enough time.
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
 - **linkern**, from Concorde, was ahead on pla85900 by 0.48 points at 10 s and 0.33 at 60 s, and on xmc10150 by 0.28 at 1 s and 0.11 at 10 s.
-- **[fast-tsp](https://pypi.org/project/fast-tsp/)** was ahead on xmc10150 by 0.33 points at 1 s, 0.29 at 10 s and 0.14 at 60 s, and on pcb3038 by 0.13 at 1 s.
+- **[fast-tsp](https://pypi.org/project/fast-tsp/)** was ahead on xmc10150 by 0.33 points at 1 s, 0.29 at 10 s and 0.14 at 60 s, and on pcb3038 by 0.13 at 1 s. With four cores each, it was ahead on pcb3038 by 0.17 at 0.2 s and 0.14 at 2 s, and on fnl4461 by 0.10 at 2 s and 0.05 at 10 s.
+- **fast-tsp also gains more from several cores** when time is short.
 - linkern also had smaller leads, of up to 0.03 points, on pcb3038 and fnl4461 at 1 s.
 
 ## Known limits

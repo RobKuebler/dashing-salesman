@@ -4,7 +4,7 @@
 
 **Blocked by:** nothing
 
-**Status:** needs-triage
+**Status:** resolved
 
 - Instances: berlin52, kroA200, pcb442, pr1002, pcb3038, fnl4461. Limits: 0.2, 2 and 10 s.
 - Run everything on our laptop: their numbers come from an Apple M5 Pro and cannot be reused.
@@ -16,3 +16,5 @@
 ## Comments
 
 **2026-12-30.** The user asked whether this is worthwhile. Answer: yes, but small and mainly for the docs. They said not now.
+
+**2026-12-30, later: the user said yes, by day.** Measured with [libraries.py](../libraries.py): [before ticket 14](../results/2026-12-30-libraries.md) and [with all cores](../results/2026-12-30-all-cores.md). The second one is in `docs/performance.md`.

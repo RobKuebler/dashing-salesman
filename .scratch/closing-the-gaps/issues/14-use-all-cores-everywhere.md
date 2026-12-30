@@ -4,15 +4,15 @@
 
 **Blocked by:** 13 (its first run is the "before"; nothing may build or test while it measures)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] **Too little time to combine tours:** every thread kicks a copy of the tour after the first local search, with its own random numbers and the full time budget. The best tour wins. The threads share nothing ("independent" in ticket 10).
-- [ ] **Enough time to combine tours:** the threads combine them together, as from 10,000 cities on today.
-- [ ] Both also for paths, and for symmetric and asymmetric matrices.
-- [ ] From 10,000 cities with coordinates, everything stays as it is. `threads=1` still uses one core.
-- [ ] `docs/`, the docstrings in Rust and Python, and the tests say what happens now.
-- [ ] Measured with `libraries.py`: `solve` with one and with four threads, against fast-tsp with one and four.
-- [ ] Measured for matrices and paths before the merge: four threads are not worse than one.
+- [x] **Too little time to combine tours:** every thread kicks a copy of the tour after the first local search, with its own random numbers and the full time budget. The best tour wins. The threads share nothing ("independent" in ticket 10).
+- [x] **Enough time to combine tours:** the threads combine them together, as from 10,000 cities on today.
+- [x] Both also for paths, and for symmetric and asymmetric matrices.
+- [x] From 10,000 cities with coordinates, everything stays as it is. `threads=1` still uses one core.
+- [x] `docs/`, the docstrings in Rust and Python, and the tests say what happens now.
+- [x] Measured with `libraries.py`: `solve` with one and with four threads, against fast-tsp with one and four.
+- [x] Measured for matrices and paths before the merge: four threads are not worse than one.
 
 ## Why
 
@@ -30,3 +30,12 @@
 - **Tiny instances:** each generation starts new threads. With 15 to 200 cities that may cost more than it gains.
 - **Many solves at once:** someone who already runs one `solve` per core now gets too many threads. The docs should tell them to pass `threads=1`.
 - **Speed per core** falls when all four work, because the clock slows down and they share the cache.
+
+## Comments
+
+**2026-12-30, built, reviewed and measured.** [Results](../results/2026-12-30-all-cores.md).
+
+- **Four threads are not worse than one** in any median, for coordinates, matrices and paths.
+- **fast-tsp with four threads is still ahead** on pcb3038 at 0.2 and 2 s and on fnl4461 at 2 and 10 s. `solve` is ahead on pr1002 at 0.2 s and pcb3038 at 10 s.
+- **Not more threads than logical cores** below 10,000 cities and for matrices, because each one has a whole tour.
+- **Not measured:** how much of a short budget the first steps take on one core, and whether sharing the best tour would help below 1 ms per city.
