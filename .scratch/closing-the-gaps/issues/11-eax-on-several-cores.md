@@ -4,14 +4,14 @@
 
 **Blocked by:** 06 (its night run may change EAX). The first box is not blocked.
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
-- [ ] **Memory first, on one core.** Find out what needs more than 9 GB at 100,000 cities, and fix it. See below for the main suspect. Peak memory before and after at 10,000, 31,623 and 100,000 cities.
-- [ ] A prototype, outside the library, that spreads one EAX run over several threads:
+- [x] **Memory first, on one core.** Find out what needs more than 9 GB at 100,000 cities, and fix it. See below for the main suspect. Peak memory before and after at 10,000, 31,623 and 100,000 cities.
+- [x] A prototype, outside the library, that spreads one EAX run over several threads:
   - **First tours:** every thread makes its own from random orders.
   - **Pairs:** the pairs of a generation are shared out among the threads.
-- [ ] Measured on four cores against EAX on one core, and against what `solve` does today: 1,000 to 31,623 cities, uniform, clustered and circuit, from 1 ms per city on. 100,000 cities only if the memory allows it. Peak memory too.
-- [ ] The report names the shortest time per city and the largest size at which it pays off. The user decides what goes into the library.
+- [x] Measured on four cores against EAX on one core, and against what `solve` does today: 1,000 to 31,623 cities, uniform, clustered and circuit, from 1 ms per city on. 100,000 cities only if the memory allows it. Peak memory too.
+- [x] The report names the shortest time per city and the largest size at which it pays off. The user decides what goes into the library.
 
 ## Why
 
@@ -52,6 +52,16 @@ Four separate EAX runs with the best one winning are not worth building first: w
 
 **Night run,** about 6.5 hours, when the user says so:
 
-- [ ] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/eax-cores-night.sh`
+- [x] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/eax-cores-night.sh`
 
 It measures 1,000 to 31,623 cities from 1 ms per city on, 100,000 cities at 3 ms, the peak memory before and after the fix, and both kinds of EAX for the same number of generations. Mostly one seed, so only clear differences count. "Before" at 100,000 cities is not run again: it needed over 9 GB (ticket 06). **Not covered:** sizes between 10,000 and 31,623.
+
+**2026-12-30, measured.** [Results](../results/2026-12-30-eax-cores.md). No run failed.
+
+- **Shortest time:** 1 ms per city, the shortest measured, at 1,000 to 31,623 cities.
+- **Largest size:** 31,623 cities, on four cores with fewer tours. Not at 100,000.
+- **Memory:** fixed, at most 189 MB.
+
+**Recommendation:** lower the limit of 3 ms per city to 1 ms, which needs no new code. Build EAX on several cores for coordinates from 10,000 up to 31,623 cities, with fewer tours above 10,000. Below 10,000 cities it gains too little for the extra code, except at 10,000 with less than 3 ms. Before that: more seeds, and a size between 10,000 and 31,623.
+
+**Left for the user:** what goes into the library.

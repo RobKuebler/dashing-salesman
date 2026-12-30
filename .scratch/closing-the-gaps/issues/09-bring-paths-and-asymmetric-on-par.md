@@ -4,7 +4,7 @@
 
 **Blocked by:** 06 (decides what EAX looks like in `solve`)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [x] Every trick has a verdict for paths and for asymmetric instances: already used, adopted, or not possible or not worth it, with the reason.
 - [ ] A prototype and a measurement before anything goes into the library, on generated instances. The user decides what is adopted.
@@ -73,7 +73,7 @@ On the branch `gaps-t09-paths-asymmetric`, because the changes sit in the middle
 
 About 5 hours (2,508 runs), when the user says so. It uses the same program as the first one:
 
-- [ ] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/paths-night.sh sizes`
+- [x] `bash /home/robert/Projects/dashing-salesman/.scratch/closing-the-gaps/paths-night.sh sizes`
 
 - **Question:** from and up to how many cities does EAX pay off for matrices, also with random costs?
 - **Instances:** new ones, six per kind and size (seeds 851 to 856), with 200, 500, 1,000, 1,500 and 2,000 cities. Paths over matrices with 200, 1,000 and 2,000.
@@ -99,3 +99,11 @@ Done on 2026-12-29, 1,573 runs in 4 hours, and 89 of them repeated because the l
 - **Compared with today's library only.** How far both are from the optimum stays open.
 - **Not covered:** the tricks in combination, kicks and new numbers for asymmetric paths with more than 1,000 cities, and matrices above 3,000 cities.
 - **The program** is `gaps-night/paths09` in `tsp-solver/bench/work/`, built from the branch with `cargo build --release` in `prototype-paths/`.
+
+**2026-12-30, the second night run is measured.** [Results](../results/2026-12-30-eax-sizes.md).
+
+- **Symmetric matrices:** EAX pays off up to 1,500 cities. At 2,000, random costs are 2 to 6% longer.
+- **Asymmetric instances:** it pays off from 5 ms per city up to 1,500 cities.
+- **Small paths with coordinates:** nothing to change.
+
+**Left for the user:** adopt EAX for matrices with these limits? Then the switches on `gaps-t09-eax-matrices` become fixed limits.
