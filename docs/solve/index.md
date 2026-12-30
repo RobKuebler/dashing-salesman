@@ -62,6 +62,8 @@ Now in more detail. This is everything that happens, including the preparation:
 | 6a | If time is short: [kick](kicks.md), repair, keep or undo, until the time is up | a little chaos gets you out of a dead end |
 | 6b | Otherwise: raise [many tours](many-tours.md) and combine them, until the time is up | where good tours agree, they are probably right |
 
+It is either 6a or 6b, with [one small exception](many-tours.md#why-not-both).
+
 ### Why do we need steps 1 to 3?
 
 Steps 4 to 6 are the ones that build and improve the tour. In principle, they would work on their own. Steps 1 to 3 are **preparation**: they do not touch any tour, but they make the later steps much faster and a bit smarter. It is easiest to see this backwards:

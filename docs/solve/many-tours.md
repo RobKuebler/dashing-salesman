@@ -142,6 +142,17 @@ How bad is that? With 2,000 cities and random costs in a matrix, the tours of an
 
 The number of tours depends on the time as well: one for each 50 microseconds per city, but at least 20 and at most 300. For 1,000 cities and 3 seconds, that makes about 60 tours. And raising them may take at most half of the time.
 
+### Why not both?
+
+Kicks *or* many tours: `solve` decides once, right after the first local search, and then sticks to it. The two share the local search, which repairs the tour after a kick and also raises the tours of a population. But a population never gets kicked. Why not? Because the two want different things:
+
+- **Kicks want all the time for a single tour.** The [temperature](kicks.md#keep-or-undo) falls slowly over the whole time budget. With only a part of the time, there is less to explore.
+- **A population wants many different tours, and quickly.** Kicking each of them would make them better, but there would be fewer of them in the same time.
+
+This is only the intuition, we have not measured a mix. But there is not much left to gain, as you will see in a moment.
+
+There is one exception: asymmetric matrices that look nearly symmetric. There, two searches [compete](variants.md#asymmetric-matrices) first, and they do so with kicks. If there is enough time, the winner then continues with many tours.
+
 ### What is it worth?
 
 This is how far the tours were above the best ones we found, on one core and on average over nine instances per size (uniform, clustered, and similar to circuit boards):
