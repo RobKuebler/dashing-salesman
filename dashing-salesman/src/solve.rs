@@ -24,9 +24,11 @@ impl Instance {
     ///
     /// `threads` is the number of threads to use, by default one per physical core. Only instances
     /// given as coordinates with at least 10,000 cities use more than one, and at most one per 1,000
-    /// cities. Everything else runs on one, whatever `threads` says. Instances given as
-    /// coordinates, with up to 10,000 cities and at least 3 ms of time per city, also run on one,
-    /// because there `solve` combines many tours instead of improving a single one.
+    /// cities. Everything else runs on one, whatever `threads` says.
+    ///
+    /// With enough time, `solve` combines many tours instead of improving a single one, on one
+    /// thread: at least 3 ms per city for up to 10,000 cities given as coordinates, the same for up
+    /// to 1,500 cities given as a symmetric matrix, and 5 ms for up to 1,500 with an asymmetric one.
     ///
     /// The same `seed` need not give the same result twice, because the search depends on the clock.
     /// Setting `stop` from another thread ends the call. Returns the trip.
@@ -64,8 +66,17 @@ impl Instance {
         threads: Option<usize>,
         stop: &AtomicBool,
     ) -> Result<Trip, Error> {
-        let ends = self.endpoints;
         let watch = &mut Watch::new(limit, stop);
+        self.search_with(watch, seed, threads)
+    }
+
+    pub(crate) fn search_with(
+        &self,
+        watch: &mut Watch,
+        seed: u64,
+        threads: Option<usize>,
+    ) -> Result<Trip, Error> {
+        let ends = self.endpoints;
         let threads = self.threads(threads);
         let order = match &self.costs {
             AnyCosts::Euclidean(costs) => find_order_along_curve(costs, ends, threads, watch, seed),

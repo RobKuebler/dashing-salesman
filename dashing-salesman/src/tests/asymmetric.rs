@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::cases::{Case, Random, for_each_case};
 use super::memory::most_held;
@@ -32,7 +32,7 @@ const KINDS: [&str; 7] = [
 ];
 
 /// A round trip with costs of one of the [`KINDS`], or nearly symmetric ones with few connections.
-fn case(kind: &str, cities: usize, seed: u64) -> Case {
+pub fn case(kind: &str, cities: usize, seed: u64) -> Case {
     let mut random = Random(seed);
     let place = |random: &mut Random| [0; 2].map(|_| random.up_to(1e3));
     let centers: Vec<_> = (0..cities.div_ceil(20))
@@ -93,7 +93,7 @@ const PATHS: [EndpointMode; 5] = [
     EndpointMode::FreeEnds,
 ];
 
-const MODES: [EndpointMode; 4] = [EndpointMode::RoundTrip, PATHS[1], PATHS[3], PATHS[4]];
+pub const MODES: [EndpointMode; 4] = [EndpointMode::RoundTrip, PATHS[1], PATHS[3], PATHS[4]];
 
 /// The same with a random service time of up to `most` for entering each city.
 fn with_service_times(case: &Case, most: f64) -> Case {
@@ -110,7 +110,7 @@ fn with_service_times(case: &Case, most: f64) -> Case {
 }
 
 /// The same costs in another endpoint mode.
-fn with_ends(case: Case, endpoints: EndpointMode) -> Case {
+pub fn with_ends(case: Case, endpoints: EndpointMode) -> Case {
     let name = format!("{}, {endpoints:?}", case.name);
     Case::from_matrix(name, case.costs, endpoints)
 }
@@ -718,5 +718,34 @@ fn stops_every_search_for_paths() {
             search.join().unwrap()
         });
         assert_eq!(result, Err(Error::Stopped), "{}", case.name);
+    }
+}
+
+/// One kind for each [`Choice`]: a symmetric matrix behind service times, both searches, and only the one
+/// without reversals.
+#[test]
+fn a_search_that_combines_finds_proven_optima() {
+    for kind in [
+        "distances with a service time",
+        "nearly symmetric",
+        "random costs",
+    ] {
+        for endpoints in MODES {
+            let case = with_ends(case(kind, 30, 1), endpoints);
+            let (began, budget) = (Instant::now(), Duration::from_millis(500));
+            let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
+            let trip = case.instance.search_with(watch, 1, None).unwrap();
+            case.check(&trip);
+            assert!(watch.combined, "{}", case.name);
+            assert!(began.elapsed() < 2 * budget, "{}", case.name);
+            let exact = case.instance.solve_exact(None, &GO).unwrap();
+            assert!(exact.proven_optimal);
+            assert!(
+                trip.cost <= exact.cost * (1.0 + 1e-9),
+                "{}: {}",
+                case.name,
+                trip.cost
+            );
+        }
     }
 }

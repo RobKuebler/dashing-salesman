@@ -20,7 +20,16 @@ On asymmetric matrices of 171 to 1,000 cities (the public instances ftv170 and r
 
 ## Combining tours
 
-For round trips and paths with up to 10,000 cities given as coordinates, `solve` builds many different tours and combines them if there are at least 3 ms per city, for example 3 s for 1,000 cities. On generated instances with 1,000 to 10,000 cities, the tours were on average 0.03 to 0.12% shorter than without it, and the paths 0.04 to 0.12%. For round trips with up to 100 cities there was no difference.
+With enough time, `solve` builds many different tours and combines them, for round trips and paths:
+
+| Input | Up to | At least |
+|---|---|---|
+| Coordinates | 10,000 cities | 3 ms per city, for example 3 s for 1,000 cities |
+| Symmetric matrix | 1,500 cities | 3 ms per city |
+| Asymmetric matrix | 1,500 cities | 5 ms per city |
+ On generated instances with 1,000 to 10,000 cities, the tours were on average 0.03 to 0.12% shorter than without it, and the paths 0.04 to 0.12%. For round trips with up to 100 cities there was no difference.
+
+On matrices of 200 to 1,500 generated cities, the average tour was 0.01 to 0.2% shorter for symmetric matrices of uniform and clustered places, 0.1 to 5% for random symmetric costs, and 0.09 to 0.25% for asymmetric ones. The numbers on matrices above were measured before this.
 
 ## Cores
 

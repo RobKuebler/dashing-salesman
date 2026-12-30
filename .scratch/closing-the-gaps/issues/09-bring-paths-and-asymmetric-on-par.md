@@ -107,3 +107,5 @@ Done on 2026-12-29, 1,573 runs in 4 hours, and 89 of them repeated because the l
 - **Small paths with coordinates:** nothing to change.
 
 **Left for the user:** adopt EAX for matrices with these limits? Then the switches on `gaps-t09-eax-matrices` become fixed limits.
+
+**2026-12-30, the user decides:** EAX for matrices goes into the library: 3 ms per city for symmetric, 5 ms for asymmetric ones, both up to 1,500 cities. The limit for coordinates stays at 3 ms. At 1 ms, `solve` missed the best route between tiny far-apart clusters by up to 8% (local branch `eax-1ms`). The same kind of clusters as matrices, with 600 cities and three seeds, showed no such problem: misses of at most 2.8% near the limits, none at twice the limit.

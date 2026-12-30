@@ -103,6 +103,9 @@ fn find_tour<C: Costs>(
         return match Candidates::new(costs, watch)? {
             Some(candidates) => {
                 let (search, cooling) = Search::improved(costs, &candidates, first, watch)?;
+                if pays_off(costs, watch.limit) {
+                    return combine_tours(costs, &candidates, search.order(), watch, random);
+                }
                 search.finish(cooling, watch, random)
             }
             None => Ok(first),
