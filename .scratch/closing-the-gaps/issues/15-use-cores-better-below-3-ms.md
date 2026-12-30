@@ -4,7 +4,7 @@
 
 **Blocked by:** nothing
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] **Mix:** one thread kicks, the others combine tours, and the better result wins. The kicking one is the safety net for the clusters.
 - [x] **Sharing:** all threads kick and take over the best tour 10 or 100 times per run.
@@ -28,3 +28,10 @@
 **Recommendation:** the mix for coordinates up to 10,000 cities from 0.4 to 3 ms per city, with at least two threads. Then the first steps on several cores.
 
 **Left for the user:** whether the mix goes into the library.
+
+**2026-12-30, the user decides: the mix goes into the library.** Built, reviewed and [measured](../results/2026-12-30-mix.md) as recommended: coordinates up to 10,000 cities, from 0.4 to 3 ms per city, at least two threads.
+
+- **Against `main`:** shorter on uniform cities and paths with four threads in every case. Level on clusters with 2,000 cities. On clustered instances with 10,000 cities shorter on average in 10 of 12 cases, and 0.27% longer in two, within the noise.
+- **Against fast-tsp with four threads:** ahead on pcb3038 and fnl4461 at 2 and 10 s, behind on pcb3038 at 0.2 s.
+- **Accepted:** if a bug makes one thread panic, the call only ends when the time is up.
+- **Next, not started:** the first steps on several cores. They need 0.2 s on fnl4461.

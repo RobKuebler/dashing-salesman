@@ -187,7 +187,8 @@ fn finds_the_best_route_between_clusters() {
         {
             missed.push(number);
         }
-        // Without route kicks, 1.7 s is not enough here. With 1.8 s or more threads, `solve` would combine tours.
+        // Without route kicks, 1.7 s is not enough here. With 1.8 s, or several
+        // threads, `solve` would combine tours.
         if number == 6 {
             let trip = instance
                 .solve(Duration::from_millis(1_700), 0, Some(1), go)

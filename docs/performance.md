@@ -27,15 +27,15 @@ These are the instances and time limits of [fast-tsp's own comparison](https://f
 | berlin52 | 0.2 s | 0.00 | 0.00 | 0.00 | 0.00 | 4.77 |
 | kroA200 | 0.2 s | 0.00 | 0.00 | 0.00 | 0.00 | 1.72 |
 | pcb442 | 0.2 s | 0.01 | 0.00 | 0.00 | 0.00 | 13.49 |
-| pr1002 | 0.2 s | 0.25 | **0.16** | 0.20 | 0.23 | 19.41 |
-| pcb3038 | 0.2 s | 0.51 | 0.46 | 0.58 | **0.29** | no tour |
-| fnl4461 | 0.2 s | 0.50 | **0.48** | 0.92 | 0.50 | no tour |
-| pcb3038 | 2 s | 0.29 | 0.25 | 0.21 | **0.11** | 21.92 |
-| fnl4461 | 2 s | 0.20 | 0.19 | 0.14 | **0.09** | 24.11 |
-| pcb3038 | 10 s | **0.00** | **0.00** | 0.09 | 0.03 | 15.45 |
-| fnl4461 | 10 s | 0.09 | 0.09 | 0.06 | **0.03** | 18.97 |
+| pr1002 | 0.2 s | 0.25 | 0.08 | 0.20 | **0.00** | 19.41 |
+| pcb3038 | 0.2 s | 0.51 | 0.42 | 0.58 | **0.29** | no tour |
+| fnl4461 | 0.2 s | 0.50 | **0.47** | 0.92 | 0.59 | no tour |
+| pcb3038 | 2 s | 0.29 | **0.01** | 0.21 | 0.09 | 21.92 |
+| fnl4461 | 2 s | 0.20 | **0.04** | 0.14 | 0.07 | 24.11 |
+| pcb3038 | 10 s | **0.00** | **0.00** | 0.09 | 0.05 | 15.45 |
+| fnl4461 | 10 s | 0.09 | **0.00** | 0.06 | 0.06 | 18.97 |
 
-The four smaller instances are not listed for 2 and 10 s: `solve` and fast-tsp always found the optimum there, on one core and on four. Differences of a few hundredths can be luck with five seeds.
+The four smaller instances are not listed for 2 and 10 s: `solve` and fast-tsp always found the optimum there, on one core and on four. Differences of a few hundredths can be luck with five seeds. On pr1002 at 0.2 s, even larger ones can: fast-tsp with four cores had 0.23 in an earlier batch. For `solve` with four cores, the last three instances at 0.2 s have ten runs.
 
 ## Combining tours
 
@@ -63,12 +63,14 @@ On matrices of 200 to 1,500 generated cities, the average tour was 0.01 to 0.2% 
 |---|---|
 | Enough time to [combine tours](#combining-tours) | they combine them together |
 | Less, but at least 0.4 ms per city, coordinates, up to 10,000 cities | one kicks a single tour, the others combine tours, and the better result wins |
-| Even less time, coordinates, at least 10,000 cities | each one searches a piece of the tour, with at most one core per 1,000 cities |
-| Even less time, everything else | each one searches on its own, and the best tour wins |
+| Otherwise, coordinates, at least 10,000 cities | each one searches a piece of the tour, with at most one core per 1,000 cities |
+| Otherwise, everything else | each one searches on its own, and the best tour wins |
 
 **If you run several `solve` calls at the same time,** one per core for example, pass `threads=1`. Otherwise they take the cores away from each other.
 
-On small instances, more cores help a little if the time is [short](#small-instances-and-short-times). More cores also help modestly on large instances, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
+On small instances given as coordinates, more cores help most between 0.4 and 3 ms per city, where one kicks and the others combine. With 2,000 and 10,000 uniform cities, that gave tours and paths 0.05 to 0.23% shorter than four cores that only kick or search pieces. On clustered ones with 10,000 cities it was 0.6% on average, but single runs were up to 1.9% longer.
+
+More cores help modestly on large instances, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1.
 
 On generated instances with 10,000 to 31,623 cities and 4 cores, combining tours together gave tours and paths that were on average 0.02 to 0.21% shorter at 3 ms per city than without it. With round trips at 10 ms per city it was 0.00 to 0.15%.
 
@@ -79,8 +81,7 @@ The leads are differences between the medians in the table, in percentage points
 - **[LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/)** finds shorter tours if it gets enough time.
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
 - **linkern**, from Concorde, was ahead on pla85900 by 0.48 points at 10 s and 0.33 at 60 s, and on xmc10150 by 0.28 at 1 s and 0.11 at 10 s.
-- **[fast-tsp](https://pypi.org/project/fast-tsp/)** was ahead on xmc10150 by 0.33 points at 1 s, 0.29 at 10 s and 0.14 at 60 s, and on pcb3038 by 0.13 at 1 s. With four cores each, it was ahead on pcb3038 by 0.17 at 0.2 s and 0.14 at 2 s, and on fnl4461 by 0.10 at 2 s and 0.05 at 10 s.
-- **fast-tsp also gains more from several cores** when time is short.
+- **[fast-tsp](https://pypi.org/project/fast-tsp/)** was ahead on xmc10150 by 0.33 points at 1 s, 0.29 at 10 s and 0.14 at 60 s, and on pcb3038 by 0.13 at 1 s. With four cores each, it was ahead by 0.13 on pcb3038 and by 0.08 on pr1002, both at 0.2 s.
 - linkern also had smaller leads, of up to 0.03 points, on pcb3038 and fnl4461 at 1 s.
 
 ## Known limits

@@ -1,4 +1,5 @@
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use super::cases::{assert_close, for_each_case};
@@ -471,7 +472,7 @@ fn several_threads_combine_and_kick_with_less_time() {
     ] {
         let instance =
             Instance::from_coordinates(xy.clone(), Metric::Euclidean, endpoints).unwrap();
-        for threads in [1, 2] {
+        for threads in [1, 2, 3] {
             let watch = &mut seconds_from_now(0.3);
             let trip = instance.search_with(watch, 1, Some(threads)).unwrap();
             assert_eq!(
@@ -491,6 +492,26 @@ fn several_threads_combine_and_kick_with_less_time() {
             assert!(order.into_iter().eq(0..200), "{endpoints:?}");
         }
     }
+}
+
+#[test]
+fn kicking_and_combining_stops_if_the_stop_flag_is_set() {
+    let xy = random_places(10_000, 0);
+    let instance = Instance::from_coordinates(xy, Metric::Euclidean, EndpointMode::RoundTrip);
+    let instance = &instance.unwrap();
+    let stop = &AtomicBool::new(false);
+    // Just not enough for all threads to combine.
+    let (began, budget) = (Instant::now(), Duration::from_secs(29));
+    let result = thread::scope(|scope| {
+        let search =
+            scope.spawn(move || instance.search(Limit::Time { began, budget }, 0, Some(2), stop));
+        // By now, both threads search.
+        thread::sleep(Duration::from_secs(3));
+        stop.store(true, Ordering::Relaxed);
+        search.join().unwrap()
+    });
+    assert_eq!(result, Err(Error::Stopped));
+    assert!(began.elapsed() < Duration::from_secs(15));
 }
 
 /// The whole search with enough time to combine tours, against the proven optimum. The instances are too large for kicks

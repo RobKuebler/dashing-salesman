@@ -28,7 +28,7 @@ Here is the short answer, for a round trip given as coordinates:
 
 1. **A greedy start.** Take the cheapest edges first, as long as they fit into a tour.
 2. **A local search, like 2-opt, but bigger.** The well-known 2-opt exchanges 2 edges at a time. `solve` exchanges **2, 3 or 4 edges** in one move. It does not try all combinations, but follows a chain: remove an edge, add a new one at the loose end, remove the next one, and so on, until closing the tour makes it shorter. This is the idea of **Lin and Kernighan**, stopped at 4 edges.
-3. **Then, one of two things for the rest of the time.** What "enough time" means depends on [the input](many-tours.md#when-does-solve-do-this). For up to 10,000 cities, it is 3 ms per city, so 3 seconds for 1,000 cities. In between, several cores [do both](many-tours.md#a-safety-net).
+3. **Then, one of two things for the rest of the time.** What "enough time" means depends on [the input](many-tours.md#when-does-solve-do-this). For up to 10,000 cities, it is 3 ms per city, so 3 seconds for 1,000 cities. From 0.4 ms per city on, several cores [do both](many-tours.md#a-safety-net).
    - **Not enough time: kicks.** Break a small area, repair it with the local search, and keep the result or undo it. Slightly worse tours are sometimes kept as well, but less and less often towards the end. If the cities form clusters, there are also **route kicks**, which only change the long edges between the clusters.
    - **Enough time: many tours.** Build up to 300 different tours with the local search, and combine two at a time by swapping some of the edges in which they differ. This is **edge assembly crossover** (EAX).
 
@@ -49,7 +49,7 @@ Step 3 is not just the icing on the cake. This is how far the tours were above t
 Now in more detail. This is everything that happens, including the preparation:
 
 ```{image} ../_static/flow.svg
-:alt: Steps 1 to 5 follow each other: renumber the cities, prices, candidates, greedy tour, local search. Then solve asks if there is enough time for this many cities. If not, every core kicks a tour until the time is up. If so, it combines many tours until the time is up
+:alt: Steps 1 to 5 follow each other: renumber the cities, prices, candidates, greedy tour, local search. Then solve asks if there is enough time for this many cities. If not, every core kicks a tour until the time is up. If there is a bit too little, one core kicks and the others combine. If so, it combines many tours until the time is up
 ```
 
 | Step | What it does | The intuition |

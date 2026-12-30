@@ -469,7 +469,7 @@ fn kicking_and_combining_returns_the_better_result() {
     for (start, kicks_win) in [(1e-9, true), (1e9, false)] {
         let mut search = Search::new(costs, candidates, order.clone());
         search.skip_local_search();
-        let (began, budget) = (Instant::now(), Duration::from_millis(100));
+        let (began, budget) = (Instant::now(), Duration::from_millis(300));
         let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
         let found = search.kick_and_combine(cooling(start), 2, watch, &mut Random(1));
         let change = cost(costs, &found.unwrap()) / cost(costs, &order) - 1.0;

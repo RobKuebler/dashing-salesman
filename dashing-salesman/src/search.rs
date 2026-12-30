@@ -67,7 +67,8 @@ pub(crate) const CITIES_FOR_PIECES: usize = 10_000;
 /// because a kick would not find four places to cut in shorter ones.
 ///
 /// Where [combining tours](combine_tours) is the better choice, all `threads` share that. With less time
-/// and coordinates, one of them [kicks](Search::kick_and_combine) meanwhile. With even less, each one kicks a tour of its own, or a [piece](search_in_pieces) of a large one.
+/// and coordinates, one of them [kicks](Search::kick_and_combine) meanwhile. With even less, each one
+/// kicks a tour of its own, or a [piece](search_in_pieces) of a large one.
 pub(crate) fn find_order<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,

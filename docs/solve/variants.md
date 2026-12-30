@@ -53,7 +53,7 @@ If you pass a matrix, `solve` does not know where the cities are. It only knows 
 | Candidates | from the tree and by quadrant | spread out, see below |
 | Route kicks | yes | no |
 | Several cores | yes | yes, but no pieces |
-| [Many tours](many-tours.md) | up to 10,000 cities, or 31,623 with several cores, which also need [less time](many-tours.md#a-safety-net) | up to 1,500 cities |
+| [Many tours](many-tours.md) | up to 10,000 cities, or 31,623 with several cores | up to 1,500 cities |
 
 Why twice "no"? A spanning tree and long edges only need costs, and a matrix has those. So we tried both, but prices and route kicks gave no reliable gain for matrices. (As you will see below, there *are* prices for asymmetric matrices.)
 

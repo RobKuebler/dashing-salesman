@@ -1100,6 +1100,7 @@ def flow():
         arrow((edge, 1.85), (edge + side * 0.25, 1.85), (edge + side * 0.25, 2.35), (edge, 2.35), color=color)
         arrow((x, 1.58), (x, 0.55), (5 + side * 1.0, 0.55), color=color)
         ax.text(x + side * 0.12, 1.05, "time is up", ha="right" if side < 0 else "left", va="center", color=MUTED)
+    ax.text(5, 2.1, "almost, and\nseveral cores:\nboth", ha="center", va="center", linespacing=1.4, color=MUTED)
     box(5, 0.55, 2.0, "The tour", INK)
     save(figure, "flow")
 
