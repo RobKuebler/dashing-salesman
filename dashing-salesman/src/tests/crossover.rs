@@ -13,7 +13,6 @@ use crate::crossover::{
     Contacts, Halves, Member, Population, Stage, combine_tours, different_tours, is_copy, pays_off,
     pays_off_asymmetric, random_order,
 };
-use crate::error::Error;
 use crate::path::with_round_trip;
 use crate::random::Random;
 use crate::search::Search;
