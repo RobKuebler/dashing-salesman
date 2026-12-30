@@ -28,7 +28,7 @@ With enough time, `solve` builds many different tours and [combines them](solve/
 | Symmetric matrix | 1,500 cities | 3 ms per city |
 | Asymmetric matrix | 1,500 cities | 5 ms per city |
 
-With coordinates and more than one core, this goes up to 31,623 cities, and from 10,000 cities on all cores combine tours together.
+With coordinates and more than one core, this goes up to 31,623 cities. All cores combine tours together.
 
 A round trip over an asymmetric matrix that is only symmetric costs in disguise, for example distances plus a service time per city, counts as symmetric.
 
@@ -38,9 +38,17 @@ On matrices of 200 to 1,500 generated cities, the average tour was 0.01 to 0.2% 
 
 ## Cores
 
-For instances given as coordinates with at least 10,000 cities, round trips and paths alike, `solve` uses all physical cores by default, and at most one core per 1,000 cities. Matrices, smaller instances and all other methods run on one core, whatever `threads` says. From 10,000 to 31,623 cities with at least 3 ms per city, the cores [combine tours](#combining-tours) together instead of searching pieces.
+`solve` uses all physical cores by default, for every kind of input. All other methods run on one core. What the cores do depends on the instance:
 
-More cores help modestly, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
+| Situation | What the cores do |
+|---|---|
+| Enough time to [combine tours](#combining-tours) | they combine them together |
+| Less time, coordinates, at least 10,000 cities | each one searches a piece of the tour, with at most one core per 1,000 cities |
+| Less time, everything else | each one searches on its own, and the best tour wins |
+
+**If you run several `solve` calls at the same time,** one per core for example, pass `threads=1`. Otherwise they take the cores away from each other.
+
+More cores help modestly on large instances, on round trips and paths. On 100,000 uniform cities and on pla85900 with 10 s, 4 cores gave tours and paths 0.1 to 0.27% shorter than 1. On clustered instances with 10,000 cities they made no clear difference.
 
 On generated instances with 10,000 to 31,623 cities and 4 cores, combining tours together gave tours and paths that were on average 0.02 to 0.21% shorter at 3 ms per city than without it. With round trips at 10 ms per city it was 0.00 to 0.15%.
 

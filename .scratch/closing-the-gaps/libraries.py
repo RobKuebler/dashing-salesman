@@ -1,4 +1,4 @@
-"""Ticket 13: solve, fast-tsp and OR-Tools on the instances and time limits of fast-tsp's comparison page. About 25 minutes.
+"""Ticket 13: solve, fast-tsp and OR-Tools on the instances and time limits of fast-tsp's comparison page. About 30 minutes.
 
 usage: PYTHON libraries.py run RESULTS.jsonl [smoke]   (goes on after a stop: finished runs are skipped)
        PYTHON libraries.py report RESULTS.jsonl
@@ -22,8 +22,7 @@ import numpy as np
 
 OPTIMA = {"berlin52": 7542, "kroA200": 29368, "pcb442": 50778, "pr1002": 259045, "pcb3038": 137694, "fnl4461": 182566}
 BUDGETS, SEEDS = [0.2, 2, 10], [1, 2, 3, 4, 5]
-# solve uses one core below 10,000 cities, so it needs no second column.
-SOLVERS = {"solve": 1, "fast-tsp": 1, "fast-tsp-4": 4, "ortools": 1}
+SOLVERS = {"solve": 1, "solve-4": 4, "fast-tsp": 1, "fast-tsp-4": 4, "ortools": 1}  # with their threads
 LOCKS = ["/tmp/dashing-salesman-bench.lock", str(bench.WORK / "bench.lock"), os.path.expanduser("~/.cache/dashing-salesman-build.lock")]
 
 
@@ -31,12 +30,12 @@ def child(solver, name, budget, seed, out):
     if solver in ("fast-tsp", "ortools"):
         return bench.child(solver, name, budget, seed, out)
     data, metric = bench.load(name)
-    if solver == "solve":
+    if solver.startswith("solve"):
         import dashing_salesman as ds
 
         assert metric == "EUC_2D"
         begin = time.perf_counter()
-        tour = ds.Instance.from_coordinates(data, metric="rounded").solve(time_budget=budget, seed=seed).order
+        tour = ds.Instance.from_coordinates(data, metric="rounded").solve(time_budget=budget, seed=seed, threads=SOLVERS[solver]).order
     else:
         import fast_tsp
 
@@ -81,7 +80,7 @@ def run(file, smoke):
         for budget in BUDGETS[:1] if smoke else BUDGETS:
             for name in OPTIMA:
                 turn += 1  # another solver begins each time, so that slow drifts hit all of them
-                for solver in solvers[turn % 4 :] + solvers[: turn % 4]:
+                for solver in solvers[turn % len(solvers) :] + solvers[: turn % len(solvers)]:
                     if solver == "ortools" and seed > 1:
                         continue  # it takes no seed
                     if (solver, name, budget, seed) not in finished:

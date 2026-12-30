@@ -734,9 +734,14 @@ fn a_search_that_combines_finds_proven_optima() {
             let case = with_ends(case(kind, 30, 1), endpoints);
             let (began, budget) = (Instant::now(), Duration::from_millis(500));
             let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
-            let trip = case.instance.search_with(watch, 1, None).unwrap();
+            let trip = case.instance.search_with(watch, 1, Some(2)).unwrap();
             case.check(&trip);
-            assert!(watch.combined, "{}", case.name);
+            assert_eq!(
+                watch.combined,
+                case.instance.threads(Some(2)),
+                "{}",
+                case.name
+            );
             assert!(began.elapsed() < 2 * budget, "{}", case.name);
             let exact = case.instance.solve_exact(None, &GO).unwrap();
             assert!(exact.proven_optimal);

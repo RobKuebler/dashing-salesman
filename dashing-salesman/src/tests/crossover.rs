@@ -464,13 +464,21 @@ fn a_search_that_combines_finds_proven_optima_in_every_endpoint_mode() {
         EndpointMode::FixedStart { start: 7 },
         EndpointMode::FreeEnds,
     ] {
-        for instance in [
-            Instance::from_coordinates(xy.clone(), Metric::Euclidean, endpoints),
-            Instance::from_matrix(matrix.clone(), endpoints),
+        for (instance, threads) in [
+            (
+                Instance::from_coordinates(xy.clone(), Metric::Euclidean, endpoints),
+                1,
+            ),
+            (
+                Instance::from_coordinates(xy.clone(), Metric::Euclidean, endpoints),
+                2,
+            ),
+            (Instance::from_matrix(matrix.clone(), endpoints), 1),
+            (Instance::from_matrix(matrix.clone(), endpoints), 2),
         ] {
             let instance = instance.unwrap();
             let watch = &mut seconds_from_now(0.4);
-            let trip = instance.search_with(watch, 1, Some(1)).unwrap();
+            let trip = instance.search_with(watch, 1, Some(threads)).unwrap();
             let exact = instance.solve_exact(None, &GO).unwrap();
             assert!(exact.proven_optimal);
             assert!(
@@ -478,7 +486,11 @@ fn a_search_that_combines_finds_proven_optima_in_every_endpoint_mode() {
                 "{endpoints:?}: {}",
                 trip.cost
             );
-            assert!(watch.combined, "{endpoints:?}");
+            assert_eq!(
+                watch.combined,
+                instance.threads(Some(threads)),
+                "{endpoints:?}"
+            );
         }
     }
 }

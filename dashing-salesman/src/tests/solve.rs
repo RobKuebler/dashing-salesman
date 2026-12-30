@@ -446,7 +446,8 @@ fn several_threads_find_valid_paths() {
 }
 
 #[test]
-fn only_large_instances_with_coordinates_use_several_threads() {
+fn every_instance_uses_several_threads() {
+    let logical = thread::available_parallelism().unwrap().get();
     let round_trip = EndpointMode::RoundTrip;
     let metrics = [Metric::Euclidean, Metric::Rounded, Metric::RoundedUp];
     let round_trips = metrics.map(|metric| large_instance(10_000, metric, round_trip));
@@ -458,13 +459,82 @@ fn only_large_instances_with_coordinates_use_several_threads() {
             [1, 2, 10, 10, 10]
         );
         let by_default = instance.threads(None);
-        let logical = thread::available_parallelism().unwrap().get();
         assert!((1..=logical.min(10)).contains(&by_default), "{by_default}");
     }
+    // Here every thread has a whole tour, so more of them than cores would only slow each other down.
     let small = large_instance(9_999, Metric::Euclidean, round_trip);
-    let matrix = Instance::from_matrix(vec![1.0; 20 * 20], round_trip).unwrap();
-    for instance in [small, matrix] {
-        assert_eq!([Some(4), None].map(|n| instance.threads(n)), [1, 1]);
+    let [symmetric, asymmetric] = [1.0, 2.0].map(|cost| {
+        let mut costs = vec![1.0; 20 * 20];
+        costs[1] = cost;
+        Instance::from_matrix(costs, round_trip).unwrap()
+    });
+    for instance in [small, symmetric, asymmetric] {
+        assert_eq!(
+            [1, logical, logical + 1, usize::MAX].map(|n| instance.threads(Some(n))),
+            [1, logical, logical, logical]
+        );
+        let by_default = instance.threads(None);
+        assert_eq!(by_default, logical.min(num_cpus::get_physical()));
+    }
+}
+
+/// The first thread makes the same kicks as one alone, and the best tour wins. With asymmetric costs, that only holds
+/// on average, because the trials may choose another kind of search then.
+#[test]
+fn several_threads_are_better_on_small_instances() {
+    let mut random = Random(3);
+    let xy: Vec<_> = (0..200)
+        .map(|_| [0; 2].map(|_| random.up_to(1e6)))
+        .collect();
+    let distances = |detour: f64, random: &mut Random| {
+        let arcs = xy.iter().flat_map(|a| xy.iter().map(move |b| (a, b)));
+        let arcs = arcs.map(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]));
+        arcs.map(|cost| cost * (1.0 + random.up_to(detour)))
+            .collect::<Vec<_>>()
+    };
+    let [symmetric, asymmetric] = [0.0, 1.0].map(|detour| distances(detour, &mut random));
+    for endpoints in ENDPOINT_MODES {
+        for (kind, instance) in [
+            (
+                "coordinates",
+                Instance::from_coordinates(xy.clone(), Metric::Euclidean, endpoints),
+            ),
+            (
+                "symmetric",
+                Instance::from_matrix(symmetric.clone(), endpoints),
+            ),
+            (
+                "asymmetric",
+                Instance::from_matrix(asymmetric.clone(), endpoints),
+            ),
+        ] {
+            let instance = instance.unwrap();
+            let mut totals = [0.0; 2];
+            for seed in 0..5 {
+                let [one, two, again] = [1, 2, 2].map(|threads| {
+                    let limit = Limit::Kicks(200);
+                    let trip = instance.search(limit, seed, Some(threads), &AtomicBool::new(false));
+                    let trip = trip.unwrap();
+                    let mut cities = trip.order.clone();
+                    cities.sort_unstable();
+                    assert!(cities.into_iter().eq(0..200), "{kind}, {endpoints:?}");
+                    trip
+                });
+                assert_eq!(two, again, "{kind}, {endpoints:?}");
+                assert!(
+                    kind == "asymmetric" || two.cost <= one.cost * (1.0 + 1e-9),
+                    "{kind}, {endpoints:?}: {} with 2 threads, {} with 1",
+                    two.cost,
+                    one.cost
+                );
+                totals[0] += one.cost;
+                totals[1] += two.cost;
+            }
+            assert!(
+                totals[1] < totals[0] * (1.0 - 1e-9),
+                "{kind}, {endpoints:?}: {totals:?}"
+            );
+        }
     }
 }
 

@@ -56,7 +56,7 @@ const NONE: u32 = u32::MAX;
 type Edge = [u32; 2];
 
 /// Whether [`combine_tours`] is the better choice than one long search, for coordinates and symmetric
-/// matrices. More than one thread is only allowed for coordinates.
+/// matrices.
 pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit, threads: usize) -> bool {
     let most = if costs.coordinates().is_none() {
         MOST_CITIES_OF_MATRICES
@@ -110,6 +110,7 @@ pub(crate) fn combine_asymmetric_tours<C: Costs>(
     costs: &C,
     candidates: &Candidates,
     first: Vec<usize>,
+    threads: usize,
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
@@ -125,7 +126,7 @@ pub(crate) fn combine_asymmetric_tours<C: Costs>(
         &halves.candidates(candidates),
         first,
         new_tour,
-        1,
+        threads,
         watch,
         random,
     )?;
@@ -143,7 +144,7 @@ fn combine<C: Costs>(
 ) -> Result<Vec<usize>, Error> {
     #[cfg(test)]
     {
-        watch.combined = true;
+        watch.combined = threads;
     }
     let mut best = Member::new(costs, first);
     while !watch.time_is_up_now()? {

@@ -185,7 +185,7 @@ pub(crate) fn improve_pieces<C: Costs>(
 
 /// Tells the other threads to end when this one panics. Otherwise the call would only end after the
 /// whole step.
-struct AbandonOnPanic<'a>(&'a AtomicBool);
+pub(crate) struct AbandonOnPanic<'a>(pub(crate) &'a AtomicBool);
 
 impl Drop for AbandonOnPanic<'_> {
     fn drop(&mut self) {

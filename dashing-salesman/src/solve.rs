@@ -8,13 +8,11 @@ use crate::dynamic_programming::{MAX_CITIES, best_order};
 use crate::error::{Error, check_stop};
 use crate::hilbert_curve::along_hilbert_curve;
 use crate::instance::{EndpointMode, Instance};
-use crate::search::find_order;
+use crate::search::{CITIES_FOR_PIECES, find_order};
 use crate::trip::Trip;
 use crate::watch::{Limit, Watch};
 
-/// With fewer cities, one core is used.
-const CITIES_FOR_SEVERAL_THREADS: usize = 10_000;
-/// There is at most one thread for this many cities.
+/// Where several threads search pieces of one tour, there is at most one for this many cities.
 const CITIES_PER_THREAD: usize = 1_000;
 
 impl Instance {
@@ -22,15 +20,14 @@ impl Instance {
     /// once, otherwise it uses all the time. If that is too short to build any tour, it takes
     /// longer.
     ///
-    /// `threads` is the number of threads to use, by default one per physical core. Only instances
-    /// given as coordinates with at least 10,000 cities use more than one, and at most one per 1,000
-    /// cities. Everything else runs on one, whatever `threads` says.
+    /// `threads` is the number of threads to use, by default one per physical core. There are never
+    /// more than logical cores, or than one per 1,000 cities for at least 10,000 cities given as
+    /// coordinates. Pass 1 if you run several searches at the same time.
     ///
-    /// With enough time, `solve` combines many tours instead of improving a single one, usually on
-    /// one thread: at least 3 ms per city for up to 10,000 cities given as coordinates, the same for up
+    /// With enough time, all threads combine many tours together instead of each improving a single
+    /// one: at least 3 ms per city for up to 10,000 cities given as coordinates, the same for up
     /// to 1,500 cities given as a symmetric matrix, and 5 ms for up to 1,500 with an asymmetric one.
-    /// With coordinates and more than one thread, this goes up to 31,623 cities, and from 10,000
-    /// cities on all threads combine tours together.
+    /// With coordinates and more than one thread, this goes up to 31,623 cities.
     ///
     /// The same `seed` need not give the same result twice, because the search depends on the clock.
     /// Setting `stop` from another thread ends the call. Returns the trip.
@@ -85,7 +82,7 @@ impl Instance {
             AnyCosts::Rounded(costs) => find_order_along_curve(costs, ends, threads, watch, seed),
             AnyCosts::RoundedUp(costs) => find_order_along_curve(costs, ends, threads, watch, seed),
             AnyCosts::Symmetric(costs) => find_order(costs, ends, threads, watch, seed),
-            AnyCosts::Asymmetric(costs) => find_asymmetric_order(costs, ends, watch, seed),
+            AnyCosts::Asymmetric(costs) => find_asymmetric_order(costs, ends, threads, watch, seed),
         }?;
         Ok(self.trip(order))
     }
@@ -94,19 +91,24 @@ impl Instance {
     pub(crate) fn threads(&self, threads: Option<usize>) -> usize {
         let cities = self.cities();
         let matrix = matches!(self.costs, AnyCosts::Symmetric(_) | AnyCosts::Asymmetric(_));
-        if matrix || cities < CITIES_FOR_SEVERAL_THREADS {
-            return 1;
-        }
         let threads = threads.unwrap_or_else(physical_cores);
-        threads.min(cities / CITIES_PER_THREAD)
+        threads.min(if matrix || cities < CITIES_FOR_PIECES {
+            // Each thread has a whole tour, so more than there are cores would only slow the others down.
+            logical_cores()
+        } else {
+            cities / CITIES_PER_THREAD
+        })
     }
 }
 
 /// The number of physical cores this program may use.
 fn physical_cores() -> usize {
-    // Only this one respects the limits of containers, but it counts logical cores.
-    let logical = available_parallelism().map_or(1, |count| count.get());
-    logical.min(num_cpus::get_physical())
+    // Only the logical ones respect the limits of containers.
+    logical_cores().min(num_cpus::get_physical())
+}
+
+fn logical_cores() -> usize {
+    available_parallelism().map_or(1, |count| count.get())
 }
 
 /// Numbers the cities along a Hilbert curve during the search.

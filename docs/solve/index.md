@@ -62,7 +62,7 @@ Now in more detail. This is everything that happens, including the preparation:
 | 6a | If time is short: [kick](kicks.md), repair, keep or undo, until the time is up | a little chaos gets you out of a dead end |
 | 6b | Otherwise: raise [many tours](many-tours.md) and combine them, until the time is up | where good tours agree, they are probably right |
 
-It is either 6a or 6b, with [one small exception](many-tours.md#why-not-both).
+It is either 6a or 6b, with [one small exception](many-tours.md#why-not-both). Steps 1 to 5 run on one core, and step 6 on [all of them](variants.md#several-cores).
 
 ### Why do we need steps 1 to 3?
 

@@ -4,9 +4,19 @@ So far, we have looked at round trips through points on a map, with one core. Th
 
 ## Several cores
 
-If there is enough time, the cores [combine many tours](many-tours.md#several-cores) together, up to 31,623 cities. This is easy, because there is plenty of work to share. But what if there is only one tour? Every kick changes it. If four threads kicked the same tour at the same time, they would constantly step on each other's toes.
+Your computer has several cores, so none of them should be idle. If there is enough time, they [combine many tours](many-tours.md#several-cores) together. This is easy, because there is plenty of work to share. But what if there is only one tour? Every kick changes it. If four threads kicked the same tour at the same time, they would constantly step on each other's toes. There are two ways out.
 
-So we use **divide and conquer**: cut the tour into four pieces and give one to each thread. The rule is that the first and the last city of each piece must stay where they are. This way, everybody can work in peace, and in the end the pieces still fit together.
+### Small instances: everybody for themselves
+
+Give each thread **its own copy** of the tour and its own random numbers, let all of them kick until the time is up, and take the best tour. Computer scientists call this **embarrassingly parallel**, because there is nothing clever about it: the threads do not even talk to each other.
+
+Why does this help at all, if all of them do the same? Because kicks are a lottery. Say four threads end up with tours that are 0.1%, 0.2%, 0.3% and 0.4% above the best one. A single thread would have given you any one of these, so 0.25% on average. Now you get all four and keep the one with 0.1%.
+
+`solve` does this for matrices, and for coordinates with fewer than 10,000 cities.
+
+### Large instances: divide and conquer
+
+With 100,000 cities, all threads would have far too few kicks for their whole tour, and four half-finished tours are not better than one. So we **divide the work**: cut the tour into four pieces and give one to each thread. The rule is that the first and the last city of each piece must stay where they are. This way, everybody can work in peace, and in the end the pieces still fit together.
 
 ```{image} ../_static/pieces.svg
 :alt: The same tour cut into four coloured pieces, then cut at other places, then as a whole
@@ -17,7 +27,7 @@ The catch: nobody can improve anything **across the borders**. `solve` has two r
 - **Move the borders.** The tour is cut 5 times, each time at other places.
 - **Let one thread look at everything.** This happens in the last quarter of each of these 5 rounds. It is important for clusters, because a [route kick](kicks.md#route-kicks) can only exchange ferries that are in the same piece. Without it, four cores were *worse* than one there.
 
-Several cores are only worth it for large instances, so `solve` uses them for coordinates and from 10,000 cities on. Do not expect miracles: with 100,000 cities and 10 seconds, four cores gave tours that were [0.1 to 0.27% shorter](../performance.md#cores).
+`solve` does this for coordinates and from 10,000 cities on. Do not expect miracles: with 100,000 cities and 10 seconds, four cores gave tours that were [0.1 to 0.27% shorter](../performance.md#cores).
 
 ## Paths
 
@@ -40,10 +50,10 @@ If you pass a matrix, `solve` does not know where the cities are. It only knows 
 | Prices | yes | no |
 | Candidates | from the tree and by quadrant | spread out, see below |
 | Route kicks | yes | no |
-| Several cores | yes | no |
+| Several cores | yes | yes, but no pieces |
 | [Many tours](many-tours.md) | up to 10,000 cities, or 31,623 with several cores | up to 1,500 cities |
 
-Why the three times "no"? A spanning tree and long edges only need costs, and a matrix has those. So we tried both, but prices and route kicks gave no reliable gain for matrices. And several cores only pay off for so many cities that the matrix alone would take 800 MB. (As you will see below, there *are* prices for asymmetric matrices.)
+Why twice "no"? A spanning tree and long edges only need costs, and a matrix has those. So we tried both, but prices and route kicks gave no reliable gain for matrices. (As you will see below, there *are* prices for asymmetric matrices.)
 
 How do we avoid that all candidates are in the same cluster if we do not even know directions? Here is a neat trick. **Take the nearest city, and then ignore everybody who is closer to it than to you.** They live behind it, so to speak, and you can reach them through it. Then take the nearest of those that are left, and so on. The result is a set of cities in different directions, without ever using a direction. If there are fewer than 8, the nearest of the others fill up the list.
 

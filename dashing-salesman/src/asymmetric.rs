@@ -56,6 +56,7 @@ const LARGE_CITY_COSTS: f64 = 10.0;
 pub(crate) fn find_asymmetric_order(
     original: &Matrix<false>,
     endpoints: EndpointMode,
+    threads: usize,
     watch: &mut Watch,
     seed: u64,
 ) -> Result<Vec<usize>, Error> {
@@ -63,9 +64,9 @@ pub(crate) fn find_asymmetric_order(
         return Ok((0..original.cities).collect());
     }
     if endpoints == EndpointMode::RoundTrip {
-        find_order_of::<false>(original, endpoints, watch, seed)
+        find_order_of::<false>(original, endpoints, threads, watch, seed)
     } else {
-        find_order_of::<true>(original, endpoints, watch, seed)
+        find_order_of::<true>(original, endpoints, threads, watch, seed)
     }
 }
 
@@ -73,6 +74,7 @@ pub(crate) fn find_asymmetric_order(
 fn find_order_of<const PATH: bool>(
     original: &Matrix<false>,
     endpoints: EndpointMode,
+    threads: usize,
     watch: &mut Watch,
     seed: u64,
 ) -> Result<Vec<usize>, Error> {
@@ -89,14 +91,16 @@ fn find_order_of<const PATH: bool>(
             let costs = AveragedArcs::<PATH>::new(matrix, ends, stop)?;
             let start = start_both_ways(&costs, endpoints, stop)?;
             let order = match Candidates::new(&costs, watch)? {
-                Some(candidates) => search_from(start, &costs, &candidates, watch, random, true)?,
+                Some(candidates) => {
+                    search_from(start, &costs, &candidates, threads, watch, random, true)?
+                }
                 None => start,
             };
             return Ok(ends.open(order));
         }
         Choice::Symmetric { prices, .. } => {
             let costs = symmetric_with(merged, &prices, stop)?;
-            return find_order(&costs, endpoints, 1, watch, seed);
+            return find_order(&costs, endpoints, threads, watch, seed);
         }
         Choice::WithoutReversals(guide) => (guide, false),
         Choice::Both(guide) => (guide, true),
@@ -114,13 +118,13 @@ fn find_order_of<const PATH: bool>(
     let arcs: Vec<_> = arcs.into_iter().map(|(_, arc)| arc).collect();
     let start = greedy_edge_matching_after(&costs, EndpointMode::RoundTrip, &arcs, stop)?;
     if !both || watch.time_is_up()? {
-        let order = search_from(start, &costs, &candidates, watch, random, true)?;
+        let order = search_from(start, &costs, &candidates, threads, watch, random, true)?;
         return Ok(ends.open_merged(order));
     }
 
     let tenth = watch.tenth_for_two()?;
     let trial = &mut Watch::new(tenth.starting_now(), stop);
-    let never_reversed = search_from(start, &costs, &candidates, trial, random, false)?;
+    let never_reversed = search_from(start, &costs, &candidates, threads, trial, random, false)?;
     let memory = costs.into_memory();
     let matrix = matrix_for_reversals(
         original,
@@ -137,18 +141,42 @@ fn find_order_of<const PATH: bool>(
     };
     let start = start_both_ways(&costs, endpoints, stop)?;
     let trial = &mut Watch::new(tenth.starting_now(), stop);
-    let reversed = search_from(start, &costs, &candidates_both_ways, trial, random, false)?;
+    let reversed = search_from(
+        start,
+        &costs,
+        &candidates_both_ways,
+        threads,
+        trial,
+        random,
+        false,
+    )?;
 
     let cost = |order: &[usize]| order_cost(original, endpoints, order);
     let never_reversed_order = ends.open_merged(never_reversed.clone());
     let reversed_order = ends.open(reversed.clone());
     let (from_trial, in_the_end) = if cost(&reversed_order) < cost(&never_reversed_order) {
-        let order = search_from(reversed, &costs, &candidates_both_ways, watch, random, true)?;
+        let order = search_from(
+            reversed,
+            &costs,
+            &candidates_both_ways,
+            threads,
+            watch,
+            random,
+            true,
+        )?;
         (reversed_order, ends.open(order))
     } else {
         let matrix = ends.merged(working_copy(original, &ends, costs.into_memory()));
         let costs = PricedArcs::new(matrix, prices.prices, unit, stop)?;
-        let order = search_from(never_reversed, &costs, &candidates, watch, random, true)?;
+        let order = search_from(
+            never_reversed,
+            &costs,
+            &candidates,
+            threads,
+            watch,
+            random,
+            true,
+        )?;
         (never_reversed_order, ends.open_merged(order))
     };
     // The search first accepts worse tours again.
@@ -327,6 +355,7 @@ fn search_from<C: Costs>(
     start: Vec<usize>,
     costs: &C,
     candidates: &Candidates,
+    threads: usize,
     watch: &mut Watch,
     random: &mut Random,
     // A trial never combines tours, because it says which kicks do better.
@@ -334,9 +363,9 @@ fn search_from<C: Costs>(
 ) -> Result<Vec<usize>, Error> {
     let (search, cooling) = Search::improved(costs, candidates, start, watch)?;
     if may_combine && pays_off_asymmetric(costs, watch.limit) {
-        return combine_asymmetric_tours(costs, candidates, search.order(), watch, random);
+        return combine_asymmetric_tours(costs, candidates, search.order(), threads, watch, random);
     }
-    search.finish(cooling, watch, random)
+    search.finish(cooling, threads, watch, random)
 }
 
 /// Which searches a matrix gets.

@@ -130,7 +130,7 @@ It decides on its own, there is nothing to switch on. It only depends on the num
 | Symmetric matrix | 1,500 cities | 3 ms per city | 3 s for 1,000 cities |
 | Asymmetric matrix | 1,500 cities | 5 ms per city | 5 s for 1,000 cities |
 
-In all other cases, it [kicks](kicks.md) a single tour. (With up to 14 cities, it does [neither](variants.md#up-to-14-cities).)
+In all other cases, it [kicks](kicks.md) a single tour, or [one per core](variants.md#several-cores). (With up to 14 cities, it does [neither](variants.md#up-to-14-cities).)
 
 **A tip:** if you have 1,000 cities and a budget of 2 seconds, consider making it 3.
 
@@ -192,7 +192,7 @@ If you walk along such a tour, you go: enter, rope, leave, enter, rope, leave, a
 
 A population is easy to share: every core raises its own tours, and later takes the next pair whenever it is free. To keep the cores out of each other's way, all of them look at the tours **from the start of the generation**. The children only take their places when everybody is done.
 
-`solve` does this for coordinates and from 10,000 cities on. For smaller instances, one core is already good enough that more of them hardly helped.
+`solve` always does this if it may use more than one core. Do not expect too much for small instances: up to 3,000 cities, one core is already so good that four of them made the tours at most 0.01% shorter in our tests.
 
 ## What is different from the paper?
 

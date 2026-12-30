@@ -1,4 +1,5 @@
-//! Calls the search on several threads directly, because `solve` only uses it from 10,000 cities on.
+//! Several threads for one tour, and for one tour each. `solve` only cuts tours from 10,000 cities on, so most
+//! tests call that directly.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -8,7 +9,8 @@ use std::time::{Duration, Instant};
 use super::cases::Random as Coordinate;
 use crate::candidates::Candidates;
 use crate::costs::{Coordinates, Costs, Priced, Rounding, ToNearest, Unrounded, Up};
-use crate::path::Path;
+use crate::crossover::random_order;
+use crate::path::{Path, with_round_trip};
 use crate::pieces::{improve_pieces, search_in_pieces};
 use crate::random::Random;
 use crate::search::{Cooling, Search, find_order};
@@ -16,7 +18,6 @@ use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Error};
 
 static GO: AtomicBool = AtomicBool::new(false);
-const HOUR: Duration = Duration::from_secs(3600);
 const ENDPOINT_MODES: [EndpointMode; 4] = [
     EndpointMode::RoundTrip,
     EndpointMode::FixedStartAndEnd { start: 7, end: 3 },
@@ -64,19 +65,23 @@ fn solve_with<R: Rounding>(
     find_order(&costs_of::<R>(xy), endpoints, threads, watch, 1)
 }
 
-/// For long budgets, with which [`find_order`] would combine tours on one thread instead.
+/// The same as [`solve_with`], but in pieces and without combining tours.
 fn in_pieces<R: Rounding>(
     xy: &[[f64; 2]],
+    endpoints: EndpointMode,
+    threads: usize,
     limit: Limit,
     stop: &AtomicBool,
 ) -> Result<Vec<usize>, Error> {
-    let costs = &costs_of::<R>(xy);
-    let priced = &priced(costs);
-    let watch = &mut Watch::new(limit, stop);
-    let candidates = Candidates::new(priced, watch)?.expect("there is enough time");
-    let start = (0..xy.len()).collect();
-    let random = &mut Random(1);
-    search_in_pieces(priced, &candidates, start, 3, cooling(1.0), watch, random)
+    let real = &costs_of::<R>(xy);
+    with_round_trip!(real, endpoints, costs, open => {
+        let priced = &priced(costs);
+        let watch = &mut Watch::new(limit, stop);
+        let candidates = Candidates::new(priced, watch)?.expect("there is enough time");
+        let start = random_order(costs, &mut Random(2));
+        let random = &mut Random(1);
+        search_in_pieces(priced, &candidates, start, threads, cooling(1.0), watch, random).map(open)
+    })
 }
 
 fn check_order(order: &[usize], endpoints: EndpointMode, cities: usize) {
@@ -254,7 +259,7 @@ fn every_piece_has_its_own_seed() {
 #[should_panic(expected = "a piece needs at least 10 cities")]
 fn refuses_pieces_that_are_too_small() {
     let [xy, ..] = instances(29);
-    let _ = solve::<Unrounded>(&xy, 3, Limit::Kicks(5), &GO);
+    let _ = in_pieces::<Unrounded>(&xy, EndpointMode::RoundTrip, 3, Limit::Kicks(5), &GO);
 }
 
 /// The first piece is a millionth of the size of the second one. Compared to the whole tour, all of
@@ -416,10 +421,13 @@ fn a_fixed_number_of_kicks_and_threads_gives_the_same_result_twice() {
             // Down to fewer kicks than there are steps.
             for kicks in [0, 1, 3, 200] {
                 let limit = Limit::Kicks(kicks);
-                let order = solve_with::<Unrounded>(&xy, ends, 3, limit, &GO).unwrap();
-                check_order(&order, ends, 300);
-                let again = solve_with::<Uneven>(&xy, ends, 3, limit, &GO);
-                assert_eq!(again, Ok(order));
+                let whole = [solve_with::<Unrounded>, solve_with::<Uneven>];
+                let pieces = [in_pieces::<Unrounded>, in_pieces::<Uneven>];
+                for [search, uneven] in [whole, pieces] {
+                    let order = search(&xy, ends, 3, limit, &GO).unwrap();
+                    check_order(&order, ends, 300);
+                    assert_eq!(uneven(&xy, ends, 3, limit, &GO), Ok(order));
+                }
             }
         }
     }
@@ -448,37 +456,42 @@ fn never_returns_a_worse_tour_than_the_one_before_the_pieces() {
 #[test]
 fn the_time_budget_and_the_stop_flag_end_all_threads() {
     let [xy, ..] = instances(300);
-    let (began, budget) = (Instant::now(), Duration::from_millis(500));
-    let order = solve::<Unrounded>(&xy, 3, Limit::Time { began, budget }, &GO).unwrap();
-    assert!(sorted(&order).into_iter().eq(0..300));
-    let elapsed = began.elapsed();
-    assert!(budget <= elapsed && elapsed < 2 * budget, "{elapsed:?}");
+    let round_trip = EndpointMode::RoundTrip;
+    for search in [solve_with::<Unrounded>, in_pieces::<Unrounded>] {
+        let (began, budget) = (Instant::now(), Duration::from_millis(500));
+        let limit = Limit::Time { began, budget };
+        let order = search(&xy, round_trip, 3, limit, &GO).unwrap();
+        assert!(sorted(&order).into_iter().eq(0..300));
+        let elapsed = began.elapsed();
+        assert!(budget <= elapsed && elapsed < 2 * budget, "{elapsed:?}");
 
-    let stop = AtomicBool::new(false);
-    let began = Instant::now();
-    let budget_of_an_hour = Limit::Time {
-        began,
-        budget: HOUR,
-    };
-    let result = thread::scope(|scope| {
-        let search = scope.spawn(|| in_pieces::<Unrounded>(&xy, budget_of_an_hour, &stop));
-        // By now, the threads search their pieces.
-        thread::sleep(budget);
-        stop.store(true, Ordering::Relaxed);
-        search.join().unwrap()
-    });
-    assert_eq!(result, Err(Error::Stopped));
-    assert!(began.elapsed() < 2 * budget);
+        let (xy, stop) = (&xy, &AtomicBool::new(false));
+        let began = Instant::now();
+        // With so much time, `solve_with` would combine tours.
+        let endless = Limit::Kicks(u64::MAX);
+        let result = thread::scope(|scope| {
+            let search = scope.spawn(move || search(xy, round_trip, 3, endless, stop));
+            // By now, all threads search.
+            thread::sleep(budget);
+            stop.store(true, Ordering::Relaxed);
+            search.join().unwrap()
+        });
+        assert_eq!(result, Err(Error::Stopped));
+        assert!(began.elapsed() < 2 * budget);
+    }
 }
 
 /// Panics once in the middle of the search, on one of the threads.
 struct Panics;
 
+static CALLS_BEFORE_PANIC: AtomicUsize = AtomicUsize::new(0);
+
 impl Rounding for Panics {
     fn round(distance: f64) -> f64 {
-        static CALLS: AtomicUsize = AtomicUsize::new(0);
-        // The threads for the pieces have no name.
-        if thread::current().name().is_none() && CALLS.fetch_add(1, Ordering::Relaxed) == 100_000 {
+        // Only the threads of the search have no name.
+        if thread::current().name().is_none()
+            && CALLS_BEFORE_PANIC.fetch_sub(1, Ordering::Relaxed) == 1
+        {
             panic!("this panic belongs to the test");
         }
         distance
@@ -489,15 +502,17 @@ impl Rounding for Panics {
 fn a_panic_on_one_thread_ends_the_call() {
     let [xy, ..] = instances(300);
     let began = Instant::now();
-    let limit = Limit::Time {
-        began,
-        budget: HOUR,
-    };
-    let result = catch_unwind(AssertUnwindSafe(|| in_pieces::<Panics>(&xy, limit, &GO)));
-    let message = result.unwrap_err();
-    assert_eq!(
-        message.downcast_ref(),
-        Some(&"this panic belongs to the test")
-    );
+    for search in [solve_with::<Panics>, in_pieces::<Panics>] {
+        CALLS_BEFORE_PANIC.store(100_000, Ordering::Relaxed);
+        let limit = Limit::Kicks(u64::MAX);
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            search(&xy, EndpointMode::RoundTrip, 3, limit, &GO)
+        }));
+        let message = result.unwrap_err();
+        assert_eq!(
+            message.downcast_ref(),
+            Some(&"this panic belongs to the test")
+        );
+    }
     assert!(began.elapsed() < Duration::from_secs(30));
 }

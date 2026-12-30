@@ -2,7 +2,9 @@
 //! changes it at random places, repairs it, and keeps or undoes the result, until the time is up.
 
 use std::collections::VecDeque;
-use std::sync::atomic::AtomicBool;
+use std::panic::resume_unwind;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 use std::time::Duration;
 
 use crate::candidates::Candidates;
@@ -14,7 +16,7 @@ use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::instance::EndpointMode;
 use crate::long_edges::LongEdges;
 use crate::path::with_round_trip;
-use crate::pieces::search_in_pieces;
+use crate::pieces::{AbandonOnPanic, search_in_pieces};
 use crate::random::Random;
 use crate::running_sums::RunningSums;
 use crate::tour::{Exchange, MAX_EDGES, Tour};
@@ -57,12 +59,15 @@ const ASYMMETRIC_TEMPERATURE: f64 = 0.1;
 /// Stands in for the clock if the number of kicks is fixed.
 const KICKS_PER_MILLISECOND: f64 = 20.0;
 
+/// With coordinates and at least this many cities, several threads search pieces of one tour. Otherwise
+/// each one kicks a whole tour.
+pub(crate) const CITIES_FOR_PIECES: usize = 10_000;
+
 /// Finds a very good tour or path for a symmetric instance. Paths need at least 6 cities,
 /// because a kick would not find four places to cut in shorter ones.
 ///
-/// Several `threads` only work with coordinates and at least 10 cities per thread, or 20 for paths. Where
-/// [combining tours](combine_tours) is the better choice, all of them share that from 10,000 cities
-/// on, and fewer cities use only one.
+/// Where [combining tours](combine_tours) is the better choice, all `threads` share that. Otherwise each
+/// one kicks a tour of its own, or a [piece](search_in_pieces) of a large one.
 pub(crate) fn find_order<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,
@@ -104,10 +109,11 @@ fn find_tour<C: Costs>(
         return match Candidates::new(costs, watch)? {
             Some(candidates) => {
                 let (search, cooling) = Search::improved(costs, &candidates, first, watch)?;
-                if pays_off(costs, watch.limit, 1) {
-                    return combine_tours(costs, &candidates, search.order(), 1, watch, random);
+                if pays_off(costs, watch.limit, threads) {
+                    let first = search.order();
+                    return combine_tours(costs, &candidates, first, threads, watch, random);
                 }
-                search.finish(cooling, watch, random)
+                search.finish(cooling, threads, watch, random)
             }
             None => Ok(first),
         };
@@ -131,8 +137,8 @@ fn find_tour<C: Costs>(
     if pays_off(priced, watch.limit, threads) {
         return combine_tours(priced, &candidates, search.order(), threads, watch, random);
     }
-    if threads == 1 {
-        return search.finish(cooling, watch, random);
+    if threads == 1 || costs.real_cities() < CITIES_FOR_PIECES {
+        return search.finish(cooling, threads, watch, random);
     }
     let order = search.order();
     drop(search);
@@ -242,15 +248,53 @@ impl<'a, C: Costs> Search<'a, C> {
         Ok((search, cooling))
     }
 
-    /// Kicks the tour until the time is up, and returns it.
+    /// Kicks the tour until the time is up, and returns it. Each thread does that with a copy of its own,
+    /// and the best tour wins. The first one makes the same kicks as one thread alone.
     pub(crate) fn finish(
         mut self,
         cooling: Cooling,
+        threads: usize,
         watch: &mut Watch,
         random: &mut Random,
     ) -> Result<Vec<usize>, Error> {
-        self.run(cooling, 0, |left| left <= 0.0, watch, random)?;
-        Ok(self.order())
+        let (costs, candidates) = (self.costs, self.candidates);
+        let (limit, stop) = (watch.limit, watch.stop);
+        let abandoned = &AtomicBool::new(false);
+        let done = |left| left <= 0.0 || abandoned.load(Ordering::Relaxed);
+        // From another source, so that the first thread gets the same numbers as alone.
+        let mut seeds = Random(!random.0);
+        let others: Vec<_> = (1..threads)
+            .map(|_| (self.order(), Random(seeds.next())))
+            .collect();
+        let (_, order) = thread::scope(|scope| {
+            let others: Vec<_> = (others.into_iter())
+                .filter_map(|(order, mut random)| {
+                    let search = move || {
+                        let _guard = AbandonOnPanic(abandoned);
+                        let mut search = Self::new(costs, candidates, order);
+                        search.skip_local_search();
+                        let watch = &mut Watch::new(limit, stop);
+                        search.run(cooling, 0, done, watch, &mut random)?;
+                        Ok((search.cost, search.order()))
+                    };
+                    // If the system has no thread left, there is one tour less.
+                    thread::Builder::new().spawn_scoped(scope, search).ok()
+                })
+                .collect();
+            let _guard = AbandonOnPanic(abandoned);
+            self.run(cooling, 0, done, watch, random)?;
+            let mut best = (self.cost, self.order());
+            for thread in others {
+                let found: Result<_, Error> =
+                    thread.join().unwrap_or_else(|panic| resume_unwind(panic));
+                let found = found?;
+                if found.0 < best.0 {
+                    best = found;
+                }
+            }
+            Ok(best)
+        })?;
+        Ok(order)
     }
 
     /// For a tour that is locally optimal already.
