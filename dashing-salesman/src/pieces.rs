@@ -87,7 +87,7 @@ fn first_place<C: Costs>(costs: &C, order: &[usize], random: &mut Random) -> usi
 }
 
 /// What a round trip costs without prices and the locked edge.
-fn cost_of<C: Costs>(costs: &C, order: &[usize]) -> f64 {
+pub(crate) fn cost_of<C: Costs>(costs: &C, order: &[usize]) -> f64 {
     let next = order.iter().cycle().skip(1);
     let edges = order.iter().zip(next);
     let edges = edges.filter(|&(&a, &b)| !costs.is_locked(a, b));

@@ -134,6 +134,26 @@ fn find_tour<C: Costs>(
     }
     let start = start(&edges, watch)?;
     let (search, cooling) = Search::improved(priced, &candidates, start, watch)?;
+    // PROTOTYPE, not for main: DS_WAY says what the cores do.
+    let way = std::env::var("DS_WAY").unwrap_or_default();
+    if std::env::var("DS_VERBOSE").is_ok() {
+        eprintln!("first local search done after {:?}", watch.now());
+    }
+    if way == "combine" {
+        return combine_tours(priced, &candidates, search.order(), threads, watch, random);
+    }
+    if way == "mix" {
+        return kick_and_combine(search, cooling, threads, watch, random);
+    }
+    if way == "pieces" {
+        let order = search.order();
+        return search_in_pieces(priced, &candidates, order, threads, cooling, watch, random);
+    }
+    if let Some(rounds) = way.strip_prefix("share") {
+        let rounds = rounds.parse().expect("a number of rounds");
+        return share(search, cooling, threads, rounds, watch, random);
+    }
+    assert!(way.is_empty(), "unknown DS_WAY {way}");
     if pays_off(priced, watch.limit, threads) {
         return combine_tours(priced, &candidates, search.order(), threads, watch, random);
     }
@@ -143,6 +163,78 @@ fn find_tour<C: Costs>(
     let order = search.order();
     drop(search);
     search_in_pieces(priced, &candidates, order, threads, cooling, watch, random)
+}
+
+/// PROTOTYPE: one thread kicks, all others combine tours, and the better result wins.
+fn kick_and_combine<C: Costs>(
+    search: Search<C>,
+    cooling: Cooling,
+    threads: usize,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<Vec<usize>, Error> {
+    let (costs, candidates, first) = (search.costs, search.candidates, search.order());
+    let (limit, stop) = (watch.limit, watch.stop);
+    let mut other = Random(!random.0);
+    let [kicked, combined] = thread::scope(|scope| {
+        let kicker = scope
+            .spawn(move || search.finish(cooling, 1, &mut Watch::new(limit, stop), &mut other));
+        let combined = combine_tours(costs, candidates, first, threads - 1, watch, random);
+        [kicker.join().unwrap(), combined]
+    });
+    let (kicked, combined) = (kicked?, combined?);
+    let better = crate::pieces::cost_of(costs, &kicked) < crate::pieces::cost_of(costs, &combined);
+    if std::env::var("DS_VERBOSE").is_ok() {
+        eprintln!("winner: {}", if better { "kicks" } else { "combining" });
+    }
+    Ok(if better { kicked } else { combined })
+}
+
+/// PROTOTYPE: all threads kick a tour of their own, and take over the best one at the end of each round.
+fn share<C: Costs>(
+    first: Search<C>,
+    cooling: Cooling,
+    threads: usize,
+    rounds: usize,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<Vec<usize>, Error> {
+    let (costs, candidates) = (first.costs, first.candidates);
+    let (limit, stop) = (watch.limit, watch.stop);
+    let copy = |order| {
+        let mut search = Search::new(costs, candidates, order);
+        search.skip_local_search();
+        search
+    };
+    let order = first.order();
+    let mut searches: Vec<_> = (0..threads)
+        .map(|_| (copy(order.clone()), Random(random.next())))
+        .collect();
+    for round in 1..=rounds {
+        let until = 1.0 - round as f64 / rounds as f64;
+        thread::scope(|scope| {
+            for (search, random) in &mut searches {
+                scope.spawn(move || {
+                    let watch = &mut Watch::new(limit, stop);
+                    search
+                        .run(cooling, 0, |left| left <= until, watch, random)
+                        .unwrap();
+                });
+            }
+        });
+        let costs = searches.iter().map(|(search, _)| search.cost).enumerate();
+        let (best, cost) = costs.min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+        let order = searches[best].0.order();
+        if round == rounds {
+            return Ok(order);
+        }
+        for (search, _) in &mut searches {
+            if search.cost > cost {
+                *search = copy(order.clone());
+            }
+        }
+    }
+    unreachable!()
 }
 
 /// How the temperature falls: evenly from the first kick to the last one.
