@@ -15,7 +15,7 @@
 ## Known
 
 - The prototype is the branch `all-cores-proto`: `DS_WAY` picks the way. [ways.py](../ways.py) measures.
-- On fnl4461, everything up to the end of the first local search takes 0.204 s on one core, pcb3038 0.055 s. So at 0.2 s no way to kick or combine can help fnl4461. Only faster first steps could.
+- **Corrected on 2026-12-30:** at 0.2 s, everything up to the end of the first local search takes 63 ms on fnl4461 and 55 ms on pcb3038 ([ticket 16](16-first-steps-on-several-cores.md)). This said 0.204 s for fnl4461 before, but that was with 1 s of time: the price rounds take up to a fifth of it.
 
 ## Comments
 
@@ -34,4 +34,4 @@
 - **Against `main`:** shorter on uniform cities and paths with four threads in every case. Level on clusters with 2,000 cities. On clustered instances with 10,000 cities shorter on average in 10 of 12 cases, and 0.27% longer in two, within the noise.
 - **Against fast-tsp with four threads:** ahead on pcb3038 and fnl4461 at 2 and 10 s, behind on pcb3038 at 0.2 s.
 - **Accepted:** if a bug makes one thread panic, the call only ends when the time is up.
-- **Next, not started:** the first steps on several cores. They need 0.2 s on fnl4461.
+- **Next:** the first steps on several cores, [ticket 16](16-first-steps-on-several-cores.md).

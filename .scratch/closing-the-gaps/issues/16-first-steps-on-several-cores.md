@@ -1,0 +1,36 @@
+# 16: The first steps on several cores
+
+**Question:** Everything up to the end of the first local search runs on one core. Which of these steps are worth spreading over the cores?
+
+**Blocked by:** nothing
+
+**Status:** ready-for-human
+
+- [x] Measure how long each step takes.
+- [ ] The user decides what gets built.
+
+## Measured, 2026-12-30
+
+[first_steps.py](../first_steps.py) with the branch `start-timing`, which only adds timestamps. i5-10300H, one core, median of 5 runs, milliseconds. E uniform, C clustered, M a symmetric matrix.
+
+| Instance | Time | Renumber | Spare tour | Graph for prices | Price rounds | Closest cities | Candidates | Greedy tour | Local search | All | Share of the time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| pr1002 | 0.2 s | 0.3 | 1.6 | 1.8 | 36.6 | 0.6 | 2.0 | 0.5 | 1.1 | 45 | 22% |
+| pcb3038 | 0.2 s | 0.6 | 4.6 | 5.7 | 31.2 | 2.1 | 6.4 | 1.7 | 2.7 | 55 | 28% |
+| fnl4461 | 0.2 s | 0.8 | 7.4 | 8.6 | 27.0 | 2.9 | 9.6 | 2.7 | 4.2 | 63 | 32% |
+| fnl4461 | 2 s | 0.8 | 7.4 | 8.6 | 167.0 | 3.0 | 9.6 | 2.6 | 3.7 | 202 | 10% |
+| E10000 | 1 s | 1.7 | 17.8 | 19.8 | 170.1 | 7.9 | 21.7 | 6.3 | 10.6 | 256 | 26% |
+| C10000 | 1 s | 1.6 | 18.3 | 19.6 | 169.7 | 7.7 | 21.7 | 6.5 | 13.8 | 259 | 26% |
+| E10000 | 10 s | 1.7 | 17.7 | 19.7 | 435.1 | 7.9 | 21.7 | 6.3 | 10.0 | 520 | 5% |
+| E100000 | 10 s | 16.8 | 297.4 | 217.9 | 1624.6 | 107.1 | 237.6 | 86.9 | 127.4 | 2719 | 27% |
+| M1000 | 1 s | 0.1 | 6.6 | - | - | - | 16.1 | - | 1.6 | 24 | 2% |
+| M3000 | 3 s | 0.1 | 52.6 | - | - | - | 136.2 | - | 5.5 | 195 | 6% |
+
+- **The price rounds take 43 to 84%** of the first steps with coordinates. Each round needs the prices of the one before, so they cannot simply be shared out. Up to 100 rounds run, in at most a fifth of the time (graph included).
+- **The spare tour** is only for the case that the time runs out. Nothing waits for it, so another core could build it meanwhile.
+- **Graph, closest cities and candidates** go city by city, so they can be shared out.
+
+## Ideas, nothing measured
+
+1. **Fewer price rounds when time is short.** Only a constant, helps on one core too. May cost quality.
+2. **Spare tour on another core, and the city-by-city steps on all of them.** Estimate with perfect sharing: 23 of 63 ms on fnl4461 at 0.2 s, so about 17% more time for kicks. On E100000 at 10 s about 0.7 of 2.7 s, 10% more.
