@@ -4,10 +4,10 @@
 
 **Blocked by:** 06 (decides what EAX looks like in `solve`)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] Every trick has a verdict for paths and for asymmetric instances: already used, adopted, or not possible or not worth it, with the reason.
-- [ ] A prototype and a measurement before anything goes into the library, on generated instances. The user decides what is adopted.
+- [x] A prototype and a measurement before anything goes into the library, on generated instances. The user decides what is adopted.
 
 ## Where to start
 
@@ -32,7 +32,7 @@ From reading the spec and code on 2026-12-28, nothing measured. "?" is not check
 **2026-12-29, prototype built and measured, and the user agreed to the suggestions below.** Numbers: [results](../results/2026-12-29-paths-and-matrices.md).
 
 - [x] **1, paths with coordinates:** in the library, with the limits of round trips.
-- [ ] **2 and 3, matrices:** built on the branch `gaps-t09-eax-matrices` behind a switch. The second night run below decides from and up to how many cities they go in.
+- [x] **2 and 3, matrices:** in the library, with the limits in the last comment.
 - [x] **4, dropped:** the code only remains on `gaps-t09-paths-asymmetric`.
 
 ### Suggestions
@@ -106,6 +106,5 @@ Done on 2026-12-29, 1,573 runs in 4 hours, and 89 of them repeated because the l
 - **Asymmetric instances:** it pays off from 5 ms per city up to 1,500 cities.
 - **Small paths with coordinates:** nothing to change.
 
-**Left for the user:** adopt EAX for matrices with these limits? Then the switches on `gaps-t09-eax-matrices` become fixed limits.
 
 **2026-12-30, the user decides:** EAX for matrices goes into the library: 3 ms per city for symmetric, 5 ms for asymmetric ones, both up to 1,500 cities. The limit for coordinates stays at 3 ms. At 1 ms, `solve` missed the best route between tiny far-apart clusters by up to 8% (local branch `eax-1ms`). The same kind of clusters as matrices, with 600 cities and three seeds, showed no such problem: misses of at most 2.8% near the limits, none at twice the limit.

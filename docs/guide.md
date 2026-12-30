@@ -4,7 +4,7 @@ The examples use `np`, `ds` and `xy` from the [first instance](index.md#a-first-
 
 ## Coordinates or a matrix
 
-Use **coordinates** if the cost is the straight-line distance in the plane. They need little memory and are the only input for which `solve` uses several cores or [combines many tours](performance.md#combining-tours). `metric` is `"euclidean"` (the default), `"rounded"` (to the nearest whole number, `EUC_2D` in TSPLIB) or `"rounded_up"` (`CEIL_2D`).
+Use **coordinates** if the cost is the straight-line distance in the plane. They need little memory and are the only input for which `solve` uses several cores. With enough time, `solve` [combines many tours](performance.md#combining-tours), for larger instances with coordinates than with a matrix. `metric` is `"euclidean"` (the default), `"rounded"` (to the nearest whole number, `EUC_2D` in TSPLIB) or `"rounded_up"` (`CEIL_2D`).
 
 Latitude and longitude are not coordinates in the plane. Project them first, or calculate a matrix.
 

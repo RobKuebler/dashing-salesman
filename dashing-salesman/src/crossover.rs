@@ -63,8 +63,12 @@ pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit) -> bool {
 
 /// The same for [`combine_asymmetric_tours`].
 pub(crate) fn pays_off_asymmetric<C: Costs>(costs: &C, limit: Limit) -> bool {
-    let most = MOST_CITIES_OF_MATRICES;
-    enough(costs, limit, TIME_PER_CITY_ASYMMETRIC, most)
+    enough(
+        costs,
+        limit,
+        TIME_PER_CITY_ASYMMETRIC,
+        MOST_CITIES_OF_MATRICES,
+    )
 }
 
 fn enough<C: Costs>(costs: &C, limit: Limit, per_city: Duration, most: usize) -> bool {

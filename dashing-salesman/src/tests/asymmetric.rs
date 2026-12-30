@@ -32,7 +32,7 @@ const KINDS: [&str; 7] = [
 ];
 
 /// A round trip with costs of one of the [`KINDS`], or nearly symmetric ones with few connections.
-pub fn case(kind: &str, cities: usize, seed: u64) -> Case {
+fn case(kind: &str, cities: usize, seed: u64) -> Case {
     let mut random = Random(seed);
     let place = |random: &mut Random| [0; 2].map(|_| random.up_to(1e3));
     let centers: Vec<_> = (0..cities.div_ceil(20))
@@ -93,7 +93,7 @@ const PATHS: [EndpointMode; 5] = [
     EndpointMode::FreeEnds,
 ];
 
-pub const MODES: [EndpointMode; 4] = [EndpointMode::RoundTrip, PATHS[1], PATHS[3], PATHS[4]];
+const MODES: [EndpointMode; 4] = [EndpointMode::RoundTrip, PATHS[1], PATHS[3], PATHS[4]];
 
 /// The same with a random service time of up to `most` for entering each city.
 fn with_service_times(case: &Case, most: f64) -> Case {
@@ -110,7 +110,7 @@ fn with_service_times(case: &Case, most: f64) -> Case {
 }
 
 /// The same costs in another endpoint mode.
-pub fn with_ends(case: Case, endpoints: EndpointMode) -> Case {
+fn with_ends(case: Case, endpoints: EndpointMode) -> Case {
     let name = format!("{}, {endpoints:?}", case.name);
     Case::from_matrix(name, case.costs, endpoints)
 }
