@@ -16,7 +16,7 @@ The table shows how close it comes on one core of a laptop (Intel i5-10300H). Ea
 | E100k.0 (uniform) | 100,000 | | 0.46 / 0.64 / - | 0.26 / 0.28 / - |
 | C100k.0 (clustered) | 100,000 | | 1.24 / 2.62 / - | 0.98 / 1.33 / - |
 
-On asymmetric matrices of 171 to 1,000 cities (the public instances ftv170 and rbg443, and generated ones of the types rtilt, disk, shop and super, which imitate practical problems such as reading a disk or scheduling jobs), the median was at most 0.23% above the best tour found at 1 s and 0.03% at 10 s. It was higher on a generated instance with 1,000 cities that imitates the trips of a crane: 0.70% at 1 s and 0.64% at 10 s (0.29% with ten other seeds).
+On asymmetric matrices of 171 to 1,000 cities (the public instances ftv170 and rbg443, and generated ones of the types rtilt, disk, shop and super, which imitate practical problems such as reading a disk or scheduling jobs), the median was at most 0.25% above the best tour found at 1 s and 0.00% at 10 s. It was higher on a generated instance with 1,000 cities that imitates the trips of a crane: 0.75% at 1 s and 0.07% at 10 s (the same with ten other seeds).
 
 ## Combining tours
 
@@ -34,7 +34,7 @@ A round trip over an asymmetric matrix that is only symmetric costs in disguise,
 
 On generated instances with 1,000 to 10,000 cities given as coordinates, the tours were on average 0.03 to 0.12% shorter than without it, and the paths 0.04 to 0.12%. For round trips with up to 100 cities there was no difference.
 
-On matrices of 200 to 1,500 generated cities, the average tour was 0.01 to 0.2% shorter for symmetric matrices of uniform and clustered places, 0.1 to 5% for random symmetric costs, and 0.09 to 0.25% for asymmetric ones. The numbers on matrices above were measured before this.
+On matrices of 200 to 1,500 generated cities, the average tour was 0.01 to 0.2% shorter for symmetric matrices of uniform and clustered places, 0.1 to 5% for random symmetric costs, and 0.09 to 0.25% for asymmetric ones.
 
 ## Cores
 
