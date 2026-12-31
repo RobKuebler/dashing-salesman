@@ -22,7 +22,7 @@
 - **Needs `eax_compare.py` (ticket 20) and `cuopt_compare.py` (ticket 21) in this folder**, from `main` or from their branches.
 - Before measuring: rebase on `main` and take ticket 19's LKH choice (`LKH`, `lkh_settings` in `paths.py`; it runs four copies of 2.0.11 now).
 
-Phase 2, from this folder, after rebasing on `main`. The user agreed on 2026-12-31 (also in the coordinator chat) to stopping voxtype for the cuOpt runs of this ticket. `paths.py run` stops it itself once it has the locks and starts it again, also after a failure.
+Phase 2, from this folder, after rebasing on `main`. The user agreed on 2026-12-31 (also in the coordinator chat) to stopping voxtype, and later the same day to keeping it off until all benchmarks are done: `paths.py run` stops it, nobody here starts it (the coordinator does).
 
 Build, then the tests and a short smoke run (about 10 minutes), then the measurement (about 4 hours, estimated from the time limits):
 
@@ -35,7 +35,7 @@ systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 /home/robert/Pr
 ```
 
 ```bash
-flock /home/robert/.cache/dashing-salesman-build.lock nice -n 19 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 bash -c 'systemctl --user stop voxtype; trap "systemctl --user start voxtype" EXIT; PYTHONPATH=/home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q -p no:cacheprovider test_paths.py'
+flock /home/robert/.cache/dashing-salesman-build.lock nice -n 19 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 bash -c 'systemctl --user stop voxtype; PYTHONPATH=/home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q -p no:cacheprovider test_paths.py'
 ```
 
 ```bash

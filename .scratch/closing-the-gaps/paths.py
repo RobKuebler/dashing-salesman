@@ -17,12 +17,11 @@ any way between two cities from all others. LKH can also lock an edge, so it get
 between the two ends instead.
 linkern, LKH and GA-EAX use one core, so four copies run at once and the best path counts.
 GA-EAX only takes coordinates, so its copy here also reads a matrix. It runs with each of ticket 20's settings, and the
-report takes the best one for each instance and time. cuOpt runs on the GPU, so voxtype is stopped during the runs.
+report takes the best one for each instance and time. cuOpt runs on the GPU, so voxtype is stopped, and not started again.
 A solver without a path in time is a result, "no path" in the table: nobody gets extra time or another try. GA-EAX's
 clock includes reading the matrix. linkern and LKH are killed at twice the time plus 5 s, and a path from fast-tsp,
 OR-Tools or cuOpt does not count if the call took more than twice the time.
 """
-import contextlib
 import fcntl
 import json
 import os
@@ -322,19 +321,6 @@ def read(file):
 key = lambda one: (one["solver"], one["kind"], one["n"], one["mode"], one["seconds"], one["seed"])
 
 
-@contextlib.contextmanager
-def without_voxtype():
-    """It holds 1.5 of the 4 GB of the GPU. The user agreed on 2026-12-31 to stopping it for this run."""
-    active = subprocess.run(["systemctl", "--user", "is-active", "-q", "voxtype"]).returncode == 0
-    if active:
-        subprocess.run(["systemctl", "--user", "stop", "voxtype"], check=True)
-    try:
-        yield
-    finally:
-        if active:
-            subprocess.run(["systemctl", "--user", "start", "voxtype"], check=True)
-
-
 def run(file, smoke):
     missing = [str(program) for program in (LIB_RUN, LINKERN, LKH, EAX / "normal/jikken", CUOPT_PYTHON) if not program.exists()]
     if missing:
@@ -342,25 +328,25 @@ def run(file, smoke):
     held = [open(lock, "a") for lock in LOCKS]
     for lock in held:
         fcntl.flock(lock, fcntl.LOCK_EX)  # nothing else may measure or build meanwhile
-    with without_voxtype():
-        if (used := int(cuopt_compare.gpu("memory.used"))) > 200:
-            sys.exit(f"Others hold {used} MiB of GPU memory (voxtype?), which cuOpt would miss. Stop them first.")
-        finished = {key(one) for one in read(file) if "error" not in one}
-        turn = 0
-        for seed in SEEDS[:1] if smoke else SEEDS:
-            for n, budgets in list(BUDGETS.items())[: 1 if smoke else None]:
-                for seconds in budgets[:1] if smoke else budgets:
-                    for kind in "EC":
-                        for mode in MODES:
-                            turn += 1  # another solver begins each time, so that slow drifts hit all of them
-                            for solver in SOLVERS[turn % len(SOLVERS) :] + SOLVERS[: turn % len(SOLVERS)]:
-                                one = dict(solver=solver, kind=kind, n=n, mode=mode, seconds=seconds, seed=seed)
-                                if solver == "ortools" and seed > 1:  # it takes no seed
-                                    continue
-                                if key(one) not in finished:
-                                    one |= measure(solver, instance(kind, n), mode, seconds, seed)
-                                    with open(file, "a") as results:
-                                        print(json.dumps(one), file=results, flush=True)
+    subprocess.run(["systemctl", "--user", "stop", "voxtype"])  # it holds GPU memory; the user wants it off until all benchmarks are done
+    if (used := int(cuopt_compare.gpu("memory.used"))) > 200:
+        sys.exit(f"Others hold {used} MiB of GPU memory (voxtype?), which cuOpt would miss. Stop them first.")
+    finished = {key(one) for one in read(file) if "error" not in one}
+    turn = 0
+    for seed in SEEDS[:1] if smoke else SEEDS:
+        for n, budgets in list(BUDGETS.items())[: 1 if smoke else None]:
+            for seconds in budgets[:1] if smoke else budgets:
+                for kind in "EC":
+                    for mode in MODES:
+                        turn += 1  # another solver begins each time, so that slow drifts hit all of them
+                        for solver in SOLVERS[turn % len(SOLVERS) :] + SOLVERS[: turn % len(SOLVERS)]:
+                            one = dict(solver=solver, kind=kind, n=n, mode=mode, seconds=seconds, seed=seed)
+                            if solver == "ortools" and seed > 1:  # it takes no seed
+                                continue
+                            if key(one) not in finished:
+                                one |= measure(solver, instance(kind, n), mode, seconds, seed)
+                                with open(file, "a") as results:
+                                    print(json.dumps(one), file=results, flush=True)
     report(file)
 
 
