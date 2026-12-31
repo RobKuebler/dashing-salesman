@@ -1,6 +1,7 @@
 """uv run --no-project --with numpy --with pytest pytest -q test_eax_compare.py  (builds GA-EAX: nothing may be measuring)"""
 import random
 import subprocess
+from pathlib import Path
 import time
 
 import pytest
@@ -74,3 +75,28 @@ def test_a_failed_run_is_written_down_and_tried_again(tmp_path):
     for _ in range(2):
         eax.run(results, [("solve", file, 1, [1])])
     assert [("error" in r, "costs" in r) for r in eax.crossing.read(results)] == [(True, False)] * 2
+
+
+def test_one_seed_and_no_half_hour_runs():
+    plan = list(eax.whole_plan())
+    assert {seed for _, _, seed, _ in plan} == {1}
+    assert max(t for *_, times in plan for t in times) == 300
+
+
+@pytest.mark.parametrize("finishes", [True, False])
+def test_a_solve_tour_that_comes_too_late_is_no_tour_and_is_not_tried_again(tmp_path, monkeypatch, finishes):
+    file = instance(tmp_path, 5)
+    calls = []
+
+    def lib_run(args, **kwargs):  # takes 5 s for a limit of 1 s, or never ends
+        calls.append(args)
+        if not finishes:
+            raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+        Path(args[-2]).write_text("0 1 2 3 4")
+        return subprocess.CompletedProcess(args, 0, "", "n=5 wall=5.000")
+
+    monkeypatch.setattr(eax.subprocess, "run", lib_run)
+    for _ in range(2):
+        eax.run(tmp_path / "r.jsonl", [("solve", file, 1, [1])])
+    (record,) = eax.crossing.read(tmp_path / "r.jsonl")
+    assert record["costs"] == {"1": None} and "error" not in record and len(calls) == 1

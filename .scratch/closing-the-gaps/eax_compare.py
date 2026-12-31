@@ -1,11 +1,11 @@
-"""Ticket 20: solve against GA-EAX on the public instances, both on four cores. About 10 hours.
+"""Ticket 20: solve against GA-EAX on the public instances, both on four cores. About 3 hours.
 
 usage: PYTHON eax_compare.py prepare | run RESULTS.jsonl | report RESULTS.jsonl   (run goes on after a stop)
 
 PYTHON needs numpy. prepare builds lib-run from this tree and GA-EAX from work/ga-eax/, both into work/.
 GA-EAX has one thread, so four copies with different seeds run at once and the best tour counts. It runs once up to the
 longest time and its best tour is read at every time limit on the way; its clock includes reading and preprocessing.
-solve runs once per time limit. Each setting (population/offspring) is measured, and the report takes the best one for
+solve runs once per time limit. Without a tour in time, the result is "no tour". One seed. Each setting (population/offspring) is measured, and the report takes the best one for
 each instance and time, which is in GA-EAX's favour.
 """
 import fcntl
@@ -27,7 +27,7 @@ SOURCE = crossing.WORK / "ga-eax/GA-EAX-main/GA_EAX_1.0"
 BUILT = crossing.WORK / "ga-eax-anytime"
 SMALL = ["pcb3038", "fnl4461", "xmc10150", "E10k.0", "C10k.0", "d18512"]
 LARGE = ["pla85900", "E100k.0", "C100k.0"]  # GA-EAX needs minutes here before its first tour
-TIMES, LARGE_TIMES = [1, 10, 60, 300], [10, 60, 300, 1800]
+TIMES, LARGE_TIMES = [1, 10, 60, 300], [10, 60, 300]
 SETTINGS = [(10, 10), (30, 10), (100, 30), (300, 30)]  # recommended: 300 and 30
 NAMES = [f"eax {population}/{kids}" for population, kids in SETTINGS]
 TINY_TIMES = TIMES[:3]  # 10/10 is only there for short times
@@ -129,29 +129,33 @@ def measure_eax(binaries, file, setting, seed, times):
 
 
 def measure_solve(file, seed, seconds):
+    """Its tour only counts if solve took no longer than the limit, plus a little for stopping."""
     data = bench.load(file.stem)
     with tempfile.TemporaryDirectory(dir=crossing.WORK) as folder:
         out = Path(folder) / "tour"
         args = [crossing.LIB_RUN, file, "tour", seconds, seed, out, 4]
-        done = subprocess.run([*LIMIT, "taskset", "-c", "0-3", *map(str, args)], capture_output=True, text=True, timeout=2 * seconds + 60)
-        if not out.exists():
+        try:
+            done = subprocess.run([*LIMIT, "taskset", "-c", "0-3", *map(str, args)],
+                                  capture_output=True, text=True, timeout=2 * seconds + 60)
+        except subprocess.TimeoutExpired:
+            return dict(costs={str(seconds): None}, wall=None)
+        if not out.exists():  # it broke, which is not the same as being too slow
             raise RuntimeError(f"no tour, exit {done.returncode}: {done.stderr[-300:]}")
         cost = bench.score(*data, [int(city) for city in out.read_text().split()])
-    wall = done.stderr.split("wall=")[-1].split()[0] if "wall=" in done.stderr else None
-    return dict(costs={str(seconds): cost}, wall=wall)
+    wall = float(done.stderr.split("wall=")[-1].split()[0])
+    return dict(costs={str(seconds): cost if wall <= 1.05 * seconds + 0.1 else None}, wall=wall)
 
 
 def whole_plan():
-    """(solver, file, seed, times), one seed after the other, so that a stop leaves complete seeds"""
+    """(solver, file, seed, times)"""
     inst = crossing.WORK / "inst"
-    for seed in (1, 2, 3):
-        for names, times, settings, seeds in ((SMALL, TIMES, SETTINGS, 3), (LARGE, LARGE_TIMES, SETTINGS[1:2], 1)):
-            for name in names if seed <= seeds else []:
-                file = inst / f"{name}.tsp"
-                for seconds in times:
-                    yield "solve", file, seed, [seconds]
-                for population, kids in settings:
-                    yield f"eax {population}/{kids}", file, seed, TINY_TIMES if population == 10 else times
+    for names, times, settings in ((SMALL, TIMES, SETTINGS), (LARGE, LARGE_TIMES, SETTINGS[1:2])):
+        for name in names:
+            file = inst / f"{name}.tsp"
+            for seconds in times:
+                yield "solve", file, 1, [seconds]
+            for population, kids in settings:
+                yield f"eax {population}/{kids}", file, 1, TINY_TIMES if population == 10 else times
 
 
 def run(results, plan, binaries=BUILT):
@@ -204,6 +208,8 @@ def main(mode, results=None):
         run(results, whole_plan())
     records = crossing.read(results)
     print(table(records))
+    walls = [(r["wall"] - int(seconds), r["name"], seconds) for r in records if r.get("wall") for seconds in r["costs"]]
+    print("solve's longest time over the limit:", max(walls, default=None))
     print("Versions used:", sorted({(r["name"], r["version"]) for r in records if "version" in r}))
     print("Highest load before a run:", max(r["load"] for r in records))
     print("Failed runs:", [r for r in records if "error" in r])
