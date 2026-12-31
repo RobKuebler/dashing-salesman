@@ -1,4 +1,4 @@
-"""Ticket 22. Needs the programs in bench/work and lib-run built.
+"""Ticket 22. Needs the programs in bench/work, lib-run built, `paths.py prepare` run and a free GPU.
 
 PYTHONPATH=$W/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q test_paths.py
 """
@@ -37,10 +37,26 @@ def test_a_tour_that_does_not_join_the_two_ends_is_no_path():
         paths.cost_of(CITIES, [0, 1, 8, 2, 3, 4, 5, 6, 7], "fixed")
 
 
-@pytest.mark.parametrize("solver", paths.SOLVERS)
+def instance(folder, cities):
+    lines = [f"{i} {x:.0f} {y:.0f}" for i, (x, y) in enumerate(cities, 1)]
+    file = folder / f"S{len(cities)}.tsp"
+    head = [f"NAME : S{len(cities)}", "TYPE : TSP", f"DIMENSION : {len(cities)}", "EDGE_WEIGHT_TYPE : EUC_2D", "NODE_COORD_SECTION"]
+    file.write_text("\n".join(head + lines + ["EOF\n"]))
+    return file
+
+
+# GA-EAX needs more than 50 cities, too many to try every path. On a line, the best one just walks along it.
+LINE = [(0, 0), *((int(x), 0) for x in np.random.default_rng(60).permutation(np.arange(1, 59)) * 1000), (59000, 0)]
+
+
+@pytest.mark.parametrize("solver", ["eax 30/10", "cuopt"])
+@pytest.mark.parametrize("mode", paths.MODES)
+def test_solvers_that_need_more_cities_walk_along_a_line(solver, mode, tmp_path):
+    assert paths.measure(solver, instance(tmp_path, LINE), mode, 2, 1)["cost"] == 59000
+
+
+@pytest.mark.parametrize("solver", ["solve", "fast-tsp", "linkern", "lkh", "lkh-large", "ortools"])
 @pytest.mark.parametrize("mode", paths.MODES)
 def test_every_solver_finds_the_optimal_path_of_a_small_instance(solver, mode, tmp_path):
-    lines = [f"{i} {x:.0f} {y:.0f}" for i, (x, y) in enumerate(CITIES, 1)]
-    file = tmp_path / "S9.tsp"
-    file.write_text("\n".join(["NAME: S9", "TYPE: TSP", "DIMENSION: 9", "EDGE_WEIGHT_TYPE: EUC_2D", "NODE_COORD_SECTION", *lines, "EOF\n"]))
+    file = instance(tmp_path, CITIES)
     assert paths.measure(solver, file, mode, 1, 1)["cost"] == optimum(mode)

@@ -17,13 +17,25 @@
 - `solve` (fixed, free) and OR-Tools (fixed) take paths themselves. Everyone else gets an added city; LKH with fixed ends gets coordinates with a locked edge.
 - Uniform and clustered, 200 / 1,000 / 5,000 cities (0.2 and 1 s; 1 and 10 s; 1, 10 and 60 s), 3 seeds, fixed and free ends. No start-only.
 - linkern and LKH: four copies; fast-tsp, solve: four threads; OR-Tools once on one core, up to 1,000 cities. LKH on matrices gets the reading time on top.
-- Not included: GA-EAX (reads only coordinates) and cuOpt (tickets 20, 21 choose their settings).
+- GA-EAX and cuOpt too (added the same day at the user's request). GA-EAX's copy gets a matrix reader and runs with all four settings of ticket 20, the report takes the best; reading the matrix comes on top of its time. cuOpt runs as in ticket 21.
+- Known minor handicap: with free ends and over 500 cities, the added city overflows one of GA-EAX's neighbor lists, which only skips some cities in its first 2-opt.
+- **Needs `eax_compare.py` (ticket 20) and `cuopt_compare.py` (ticket 21) in this folder**, from `main` or from their branches.
 - Before measuring: rebase on `main` and take ticket 19's LKH choice (`LKH`, `lkh_settings` in `paths.py`; it runs four copies of 2.0.11 now).
 
-Phase 2, from this folder. First the tests and a short smoke run (about 5 minutes), then the measurement (about 2 hours):
+Phase 2, from this folder, after rebasing on `main`. The GPU has to be free: `systemctl --user stop voxtype` before (the user agreed to this for the cuOpt runs of ticket 21, so ask again or confirm that it covers this run), `systemctl --user start voxtype` after, also on failure.
+
+Build, then the tests and a short smoke run (about 10 minutes), then the measurement (about 4 hours, estimated from the time limits):
 
 ```bash
-flock /home/robert/.cache/dashing-salesman-build.lock systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 bash -c 'W=/home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work; cargo build --release --manifest-path lib-run/Cargo.toml && PYTHONPATH=$W/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q test_paths.py'
+flock /home/robert/.cache/dashing-salesman-build.lock systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 cargo build --release --manifest-path lib-run/Cargo.toml
+```
+
+```bash
+systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/venv/bin/python paths.py prepare
+```
+
+```bash
+flock /home/robert/.cache/dashing-salesman-build.lock systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 env PYTHONPATH=/home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q test_paths.py
 ```
 
 ```bash
@@ -34,4 +46,4 @@ systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 -p OOMPolicy=co
 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 -p OOMPolicy=continue /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/venv/bin/python paths.py run results/paths22.jsonl
 ```
 
-`paths.py run` takes the three locks itself, in the agreed order, and waits for them.
+`paths.py prepare` and `run` take the three locks themselves, in the agreed order, and wait for them.
