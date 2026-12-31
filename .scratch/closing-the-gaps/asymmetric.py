@@ -1,9 +1,13 @@
-"""Ticket 23: solve against other solvers on the asymmetric matrices of the performance page.
+"""Ticket 23: solve against other solvers on the asymmetric matrices of the performance page. About 3.5 hours.
 
-    PYTHON asymmetric.py RESULTS.jsonl [SEEDS SECONDS,... INSTANCE,... SOLVER,...]      (goes on after a stop)
+    PYTHON asymmetric.py RESULTS.jsonl [smoke]      (goes on after a stop; runs where a program broke down are repeated)
 
-PYTHON needs numpy, fast-tsp and ortools (work/venv). lib-run has to be built (cargo build --release). Takes the three benchmark locks itself. linkern and fast-tsp only do symmetric matrices, so they get the
-usual conversion to twice as many cities. Prints percent above the best tour anyone found, median over the seeds.
+PYTHON needs numpy, fast-tsp and ortools (work/venv). lib-run has to be built (cargo build --release). Takes the three
+benchmark locks itself. linkern and fast-tsp only do symmetric matrices, so they get the usual conversion to twice as
+many cities. LKH is ticket 19's setup (3.0.15, four threads and runs); its Delaunay candidates need coordinates, so it
+first tries ticket 22's matrix settings on generated instances that are not measured and takes, for every size and time,
+the best. As in ticket 19, solve, linkern and LKH are killed at 1.1 times the limit plus 1 s. A solver without a tour in
+time is a result, "no tour" in the table. Prints percent above the best tour anyone found, median over the seeds.
 """
 import fcntl
 import json
@@ -17,17 +21,23 @@ from pathlib import Path
 
 import numpy as np
 
-import crossing
-import rivals
-from crossing import bench
+import paths
+from crossing import LIB_RUN, LOCKS, WORK, bench
+from paths import LINKERN, LKH, LKH_MATRIX, late
+from rivals import order as order_in
 
 HERE = Path(__file__).resolve().parent
-FILES = crossing.WORK / "t23"
+FILES = WORK / "t23"
+TUNING = HERE / "results/asymmetric23-lkh-settings.jsonl"
 INSTANCES = bench.ASYM + ["stilt1000.20"]  # stilt is the crane of the performance page
 SOLVERS = ["solve", "lkh", "linkern", "fast-tsp", "or-tools"]
-# Ticket 19 picks LKH's setup: change it in rivals.command and here how many copies run at once.
-LKH_COPIES = 4
-COPIES = {"lkh": LKH_COPIES, "linkern": 4}  # one core each, the best tour counts
+BUDGETS, SEEDS = [1, 10, 60], [1, 2, 3]
+# The generators' arguments, as in setup.sh, with a seed that no measured instance has.
+TUNE_SEED = 21
+GENERATORS = {"rtilt": [1, 0, 2, 1000000], "disk": [10, "10.0000", 1000000], "shop": [50, 1000, "1.000"],
+              "super": [20, 2], "stilt": [2, 1, 4, 1000000]}
+# LKH is at the optimum on the small public instances anyway, so three types do for their size.
+TUNE_ON = {200: ["rtilt", "disk", "stilt"], 1000: list(GENERATORS)}
 
 
 def convert(costs, largest=65535):
@@ -59,7 +69,7 @@ def back(tour):
     return arrive
 
 
-def table(cost, names, budgets, reference):
+def table(cost, names, budgets, reference, broken=()):
     solvers = list(dict.fromkeys(key[0] for key in cost))
     lines = ["| Instance | Best known | Time | " + " | ".join(solvers) + " |", "|---|---|---|" + "---|" * len(solvers)]
     for name in names:
@@ -68,8 +78,12 @@ def table(cost, names, budgets, reference):
             row = []
             for solver in solvers:
                 found = [c for key, c in cost.items() if key[:3] == (solver, name, seconds)]
-                bad = not found or None in found
-                row.append("no tour" if bad else f"{statistics.median(100 * (c / best - 1) for c in found):.3f}")
+                if any(key[:3] == (solver, name, seconds) for key in broken):
+                    row.append("failed")
+                elif not found or None in found:
+                    row.append("no tour")
+                else:
+                    row.append(f"{statistics.median(100 * (c / best - 1) for c in found):.3f}")
             lines.append(f"| {name} | {best} | {seconds:g} s | " + " | ".join(row) + " |")
     return "\n".join(lines)
 
@@ -97,115 +111,141 @@ def files(name, costs):
     return native, doubled
 
 
-def late(seconds):
-    """A solver that has no tour by then has none: a result for the table, not something to try again."""
-    return 2 * seconds + 5
-
-
-def command(solver, name, seconds, seed, folder):
-    native, doubled = FILES / f"{name}.atsp", FILES / f"{name}-2n.tsp"
-    out = folder / f"tour{seed}"
-    if solver == "solve":
-        return out, [crossing.LIB_RUN, crossing.WORK / "inst" / f"{name}.mat", "tour", seconds, seed, out, 4]
-    if solver in ("lkh", "linkern"):
-        return rivals.command(solver, native if solver == "lkh" else doubled, seconds, seed, folder, 4)
-    return out, [sys.executable, Path(__file__).resolve(), "child", solver, name, seconds, seed, out]
-
-
-def child(solver, name, seconds, seed, out):
-    bench.INST = crossing.WORK / "inst"
+def child(solver, file, seconds, seed, out):
+    """fast-tsp and OR-Tools, in a process of their own. Building the matrix is not timed, in their favour."""
+    bench.INST = file.parent
     if solver == "or-tools":
-        bench.child("ortools", name, seconds, seed, out)
+        bench.child("ortools", file.stem, seconds, seed, out)
         result = json.loads(Path(out).read_text())
         Path(out).unlink()
         if result["wall"] <= late(seconds):
             Path(out).write_text(" ".join(map(str, result["tour"])))
         return
-    costs, _ = bench.load(name)
     import fast_tsp
-    matrix = convert(costs).astype(np.uint16)
+    matrix = convert(bench.load(file.stem)[0]).astype(np.uint16)
     began = time.perf_counter()
     tour = back(fast_tsp.find_tour(matrix, duration_seconds=seconds, max_threads=4, seed=seed))
     if time.perf_counter() - began <= late(seconds):
         Path(out).write_text(" ".join(map(str, tour)))
 
 
-def order(solver, out):
-    if solver == "linkern":
-        return back(rivals.order(solver, out))
-    return rivals.order(solver, out)
-
-
-def measure(solver, name, seconds, seed):
-    """The cost of the best tour (None if there is none in time) and the wall time."""
-    bench.INST = crossing.WORK / "inst"
-    data = bench.load(name)
-    files(name, data[0])
-    copies = COPIES.get(solver, 1)
+def measure(solver, file, seconds, seed, lkh_settings=()):
+    """{"cost": of the best tour, "wall": seconds until all had ended}. The cost is None if there is no tour in time,
+    and then "error" says so if a program failed instead."""
+    bench.INST = file.parent
+    data = bench.load(file.stem)
+    native, doubled = files(file.stem, data[0])
     with tempfile.TemporaryDirectory(dir=FILES) as folder:
-        runs = [command(solver, name, seconds, 10 * seed + copy, Path(folder)) for copy in range(copies)]
-        limit = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=3G", "-p", "MemorySwapMax=0"]
-        running, began = [], time.perf_counter()
-        for core, (_, run) in enumerate(runs):
-            pin = ["taskset", "-c", str(core) if copies > 1 else "2" if solver == "or-tools" else "0-3"]
-            log = open(Path(folder) / f"log{core}", "w")
-            running.append(subprocess.Popen([*limit, *pin, *map(str, run)], cwd=folder, stdin=subprocess.DEVNULL, stdout=log, stderr=log))
-        # The children in Python also load the matrix first, which does not count; they time the solver themselves.
-        startup = 0 if solver in ("solve", "lkh", "linkern") else 60
-        for process in running:
-            try:
-                process.wait(late(seconds) + startup)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
-        wall = round(time.perf_counter() - began, 2)
+        folder = Path(folder)
+        out = folder / "tour"
+        outs, timeout = [out], late(seconds)
+        if solver == "solve":
+            commands = [("0-3", [LIB_RUN, file, "tour", seconds, seed, out, 4])]
+        elif solver == "lkh":
+            out, command = paths.lkh_parameters(folder, native, seconds, seed, list(lkh_settings))
+            outs, commands = [out], [("0-3", command)]
+        elif solver == "linkern":  # one core each, the best tour counts
+            outs = [folder / f"{copy}.tour" for copy in range(4)]
+            commands = [(str(copy), [LINKERN, "-Q", "-s", 10 * seed + copy, "-t", round(0.9 * seconds, 3), "-R", 2_000_000_000, "-o", out, doubled])
+                        for copy, out in enumerate(outs)]
+        else:
+            core = "0-3" if solver == "fast-tsp" else str(bench.CORE)
+            commands = [(core, [sys.executable, Path(__file__).resolve(), "child", solver, file, seconds, seed, out])]
+            timeout = 2 * seconds + 60  # imports and the matrix are not timed, the call is, in the child
+        began = time.monotonic()
+        failures = paths.at_once(commands, folder, timeout)
+        wall = round(time.monotonic() - began, 2)
         costs = []
-        for core, (out, _) in enumerate(runs):
+        for out in outs:
             try:
-                costs.append(bench.score(*data, order(solver, out)))
-            except (OSError, ValueError, IndexError) as error:
-                tail = (Path(folder) / f"log{core}").read_text()[-1000:]
-                with open(FILES / "errors.log", "a") as errors:
-                    print(solver, name, seconds, seed, error, tail, file=errors)
-        return min(costs, default=None), wall
+                order = order_in(solver, out)
+                costs.append(bench.score(*data, back(order) if solver == "linkern" else order))
+            except (OSError, ValueError, IndexError):  # no tour, a half written one, or a city parted from itself
+                pass
+        error = {"error": failures[0]} if failures and not costs else {}
+        return {"cost": min(costs, default=None), "wall": wall, **error}
+
+
+def generated(kind, n):
+    file = FILES / f"{kind}{n}.{TUNE_SEED}.mat"
+    if not file.exists():
+        command = [WORK / "atsp/atspgens" / f"{kind}gen", n, TUNE_SEED, *GENERATORS[kind]]
+        write(file, subprocess.run(list(map(str, command)), capture_output=True, text=True).stdout)  # exit codes are random
+    return file
+
+
+def size_of(cities):
+    """Which generated instances stand for one of this size."""
+    return 200 if cities <= 500 else 1000
+
+
+def tune(sizes, budgets):
+    """{(cities, seconds): name in LKH_MATRIX}, chosen on instances that are not measured."""
+    finished = {(r["setting"], r["n"], r["seconds"], r["kind"]) for r in paths.read(TUNING) if "error" not in r}
+    for n in sizes:
+        for seconds in budgets:
+            for kind in TUNE_ON[n]:
+                for setting, extra in LKH_MATRIX.items():
+                    if (setting, n, seconds, kind) not in finished:
+                        one = dict(setting=setting, n=n, seconds=seconds, kind=kind)
+                        one |= measure("lkh", generated(kind, n), seconds, 1, extra)
+                        with open(TUNING, "a") as results:
+                            print(json.dumps(one), file=results, flush=True)
+    runs = {(r["setting"], r["n"], r["seconds"], r["kind"]): r for r in paths.read(TUNING)}  # a repeat replaces a failure
+    chosen = paths.best_settings([r for r in runs.values() if r["n"] in sizes and r["seconds"] in budgets])
+    print("LKH for matrices:", chosen)
+    return chosen
 
 
 def main():
-    file, *rest = sys.argv[1:]
-    seeds, budgets, names, solvers = rest + ["3", "1,10,60", ",".join(INSTANCES), ",".join(SOLVERS)][len(rest):]
-    budgets = [int(b) for b in budgets.split(",")]
-    names, solvers = names.split(","), solvers.split(",")
-    # A missing tool must stop here, not fill a night with "no tour".
-    needed = {"solve": [crossing.LIB_RUN], "linkern": [crossing.WORK / "concorde/concorde/LINKERN/linkern"],
-              "lkh": [crossing.WORK / "lkh/LKH-2.0.11/LKH"]}
-    missing = [str(path) for solver in solvers for path in needed.get(solver, []) if not path.exists()]
-    missing += [m for s, m in [("fast-tsp", "fast_tsp"), ("or-tools", "ortools")] if s in solvers and not find_spec(m)]
+    global TUNING
+    file, *smoke = sys.argv[1:]
+    # A missing tool must stop here, not fill a night with failures.
+    missing = [str(path) for path in (LIB_RUN, LINKERN, LKH) if not path.exists()]
+    missing += [module for module in ("fast_tsp", "ortools") if not find_spec(module)]
     if missing:
         sys.exit(f"missing: {', '.join(missing)}")
-    held = [open(lock, "a") for lock in crossing.LOCKS]
+    held = [open(lock, "a") for lock in LOCKS]
     for lock in held:
         fcntl.flock(lock, fcntl.LOCK_EX)
-    cost = {}
-    if Path(file).exists():
-        cost = {(r["solver"], r["name"], r["seconds"], r["seed"]): r["cost"] for r in map(json.loads, open(file))}
-    for seed in range(1, int(seeds) + 1):
+    FILES.mkdir(exist_ok=True)
+    names, budgets, seeds = INSTANCES, BUDGETS, SEEDS
+    if smoke:
+        names, budgets, seeds = ["ftv170", "disk1000.20"], [1], [1]
+        TUNING = TUNING.with_stem(TUNING.stem + "-smoke")
+    instances = WORK / "inst"
+    bench.INST = instances
+    sizes = {name: size_of(len(bench.load(name)[0])) for name in names}
+    chosen = tune(sorted(set(sizes.values())), budgets)
+    done = {(r["solver"], r["name"], r["seconds"], r["seed"]): r for r in paths.read(file)}
+    turn = 0
+    for seed in seeds:
         for seconds in budgets:
             for name in names:
-                for solver in solvers:
+                turn += 1  # another solver begins each time, so that slow drifts hit all of them
+                for solver in SOLVERS[turn % len(SOLVERS):] + SOLVERS[:turn % len(SOLVERS)]:
+                    key = solver, name, seconds, seed
                     # OR-Tools takes no seed: once is enough.
-                    if (solver, name, seconds, seed) in cost or solver == "or-tools" and seed > 1:
+                    if key in done and "error" not in done[key] or solver == "or-tools" and seed > 1:
                         continue
-                    found, wall = measure(solver, name, seconds, seed)
-                    cost[solver, name, seconds, seed] = found
-                    print(solver, name, seconds, seed, found, f"{wall} s", file=sys.stderr, flush=True)
+                    settings = LKH_MATRIX[chosen[sizes[name], seconds]]
+                    done[key] = one = dict(solver=solver, name=name, seconds=seconds, seed=seed,
+                                           **measure(solver, instances / f"{name}.mat", seconds, seed, settings))
+                    print(*key, one["cost"], f"{one['wall']} s", one.get("error", ""), file=sys.stderr, flush=True)
                     with open(file, "a") as results:
-                        print(json.dumps(dict(solver=solver, name=name, seconds=seconds, seed=seed, cost=found, wall=wall)), file=results)
-    print(table(cost, names, budgets, bench.REF))
+                        print(json.dumps(one), file=results, flush=True)
+    cost = {key: r["cost"] for key in sorted(done, key=lambda k: SOLVERS.index(k[0])) for r in [done[key]]}
+    print(table(cost, names, budgets, bench.REF, [key for key, r in done.items() if "error" in r]))
+    print("\nIn time: 1.1 times the limit plus 1 s. failed: the program broke down.")
+    print("linkern reads the converted matrix as text, and that counts as its time.")
+    print("\nLKH settings:", {f"{n} cities, {seconds} s": setting for (n, seconds), setting in chosen.items()})
+    over = {s: max(round(r["wall"] - r["seconds"], 2) for r in done.values() if r["solver"] == s) for s in SOLVERS}
+    print("Longest wall time over the budget:", over)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "child":
-        solver, name, seconds, seed, out = sys.argv[2:]
-        child(solver, name, int(seconds), int(seed), out)
+        solver, file, seconds, seed, out = sys.argv[2:]
+        child(solver, Path(file), int(seconds), int(seed), out)
     else:
         main()

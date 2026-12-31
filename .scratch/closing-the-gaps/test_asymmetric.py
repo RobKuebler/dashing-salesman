@@ -47,3 +47,8 @@ def test_the_table_shows_medians_above_the_best_tour_anyone_found():
         "| Instance | Best known | Time | solve | lkh | or-tools |\n"
         "|---|---|---|---|---|---|\n"
         "| a | 100 | 1 s | 2.000 | no tour | 50.000 |")
+
+
+def test_a_program_that_broke_down_is_not_shown_as_too_slow():
+    found = {("solve", "a", 1, 1): None, ("lkh", "a", 1, 1): 100}
+    assert "| failed | 0.000 |" in asymmetric.table(found, ["a"], [1], {}, [("solve", "a", 1, 1)])
