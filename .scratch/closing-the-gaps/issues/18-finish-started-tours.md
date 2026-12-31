@@ -49,3 +49,5 @@ Mean percent against `main` ± standard error, below 0 is shorter:
 
 So by the rules fixed before measuring, it is not merged.
 
+
+**2026-12-31:** The user decided not to merge and to leave the ticket open. The code stays on `finish-started-tours` (commit fcbc4bb), not reviewed yet. Open: why random asymmetric costs get worse. A guess, not checked: finishing more tours leaves too little time to improve the result.
