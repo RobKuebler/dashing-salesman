@@ -114,7 +114,7 @@ How warm should we start? That depends on how much time there is. The temperatur
 This has two consequences that you should know about:
 
 - **The time budget is not just a deadline, it sets the plan.** If you stop a run of 60 seconds after 10 seconds, it is still warm and exploring. A run of 10 seconds is done with that and has polished its tour.
-- **You get the tour at the end, not the best one ever seen.** Unless it [combines many tours](many-tours.md), or cuts a large tour into [pieces](variants.md#several-cores), `solve` does not even remember the best one. That sounds strange, but in the end the temperature is so low that the two are usually the same, or very close.
+- **You get the tour at the end, not the best one ever seen.** That sounds strange, but in the end the temperature is so low that the two are usually the same, or very close. Only at the three moments when the cores [put their tours together](variants.md#several-cores), the best one is never lost.
 
 ## Route kicks
 
@@ -149,4 +149,4 @@ On clustered cities, this is the most valuable of all the extra tricks. But it i
 
 ## Still stuck?
 
-After many kicks, even this gets slow: the tour is so good that nearly every kick makes it worse. You could give `solve` six times as much time and hardly see a difference. But remember what we said about starting again: it throws away everything that was good already. What if we could build many tours and throw away *nothing*? This is what happens with [many tours](many-tours.md).
+After many kicks, even this gets slow: the tour is so good that nearly every kick makes it worse. You could give `solve` six times as much time and hardly see a difference. But remember what we said about starting again: it throws away everything that was good already. What if we could build many tours and throw away *nothing*? This is what happens with [many tours](many-tours.md), and in fact, `solve` does it *before* the first kick.

@@ -8,49 +8,33 @@
 
 use std::cmp::Reverse;
 use std::iter;
+use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
-use std::time::Duration;
 
 use crate::candidates::Candidates;
 use crate::costs::Costs;
 use crate::error::Error;
 use crate::random::Random;
-use crate::search::{Search, knob};
 use crate::tour::Tour;
 use crate::watch::{Limit, Watch};
 
-/// With at least this much time per city, combining tours beats kicking a single one.
-const TIME_PER_CITY: Duration = Duration::from_millis(3);
-/// The same if one more thread kicks. It is the safety net: with little time, combining alone can miss the best route
-/// between tiny clusters. At 0.07 ms the tours were longer than those of kicks alone (ticket 15).
-const TIME_PER_CITY_WITH_KICKS: Duration = Duration::from_micros(400);
-/// Above this, combining has not paid off: at 31,623 cities the tours were longer than those of several
-/// threads, and nothing in between was measured (ticket 06).
-const MOST_CITIES: usize = 10_000;
-/// The same for matrices. At 2,000 cities with random costs, the tours were 2 to 6% longer, because the
-/// time ran out before they had become alike (ticket 09).
-const MOST_CITIES_OF_MATRICES: usize = 1_500;
-/// Several threads combine coordinates up to this many cities (ticket 11). At 100,000, their tours were
-/// longer than those of searching pieces.
-const MOST_CITIES_ON_SEVERAL_THREADS: usize = 31_623;
-/// Asymmetric instances need more time per city, because their local search does.
-const TIME_PER_CITY_ASYMMETRIC: Duration = Duration::from_millis(5);
-/// How long a population takes per tour and city until it stops getting better.
-#[expect(dead_code)]
-const TIME_PER_TOUR_AND_CITY: Duration = Duration::from_micros(50);
-/// How many tours there should be, depending on the time. There are fewer if making them takes too long.
-const FEWEST_TOURS: usize = 20;
+/// The share of the time after the first tour that making the others may take.
+const TIME_FOR_TOURS: f64 = 1.0 / 3.0;
+/// With more tours, those that are made last would hardly add anything new.
 const MOST_TOURS: usize = 300;
+
+/// [Taking over all loops at once](Population::take_over) ends once a generation gains less than this share of
+/// what the first one did.
+const LEAST_GAIN: f64 = 0.25;
+/// [`cross`] ends after this many tries in a row without a better tour.
+const TRIES_TO_CROSS: usize = 2;
 
 /// How many children a pair of tours gets. The best one replaces its first parent.
 const CHILDREN: usize = 30;
 /// A stage ends after this many generations in a row without a better tour, or after a tenth of its
 /// generations if that is more.
 const PATIENCE: usize = 50;
-
-/// [`cross`] ends after this many tries in a row without a better tour.
-const TRIES_TO_CROSS: usize = 2;
 
 /// The search for a good [block](Stage::Blocks) ends after this many steps in a row without a better one.
 const STEPS: usize = 20;
@@ -63,91 +47,14 @@ const NONE: u32 = u32::MAX;
 /// The cities at its ends.
 type Edge = [u32; 2];
 
-/// Whether [`combine_tours`] is the better choice than one long search, for coordinates and symmetric
-/// matrices.
-pub(crate) fn pays_off<C: Costs>(costs: &C, limit: Limit, threads: usize) -> bool {
-    let most = if costs.coordinates().is_none() {
-        MOST_CITIES_OF_MATRICES
-    } else if threads > 1 {
-        MOST_CITIES_ON_SEVERAL_THREADS
-    } else {
-        MOST_CITIES
-    };
-    enough(costs, limit, TIME_PER_CITY, most)
-}
-
-/// Whether [`Search::kick_and_combine`] is the better choice for coordinates if [`combine_tours`] alone is not.
-/// Needs more than one thread.
-pub(crate) fn pays_off_with_kicks<C: Costs>(costs: &C, limit: Limit) -> bool {
-    enough(costs, limit, TIME_PER_CITY_WITH_KICKS, MOST_CITIES)
-}
-
-/// The same as [`pays_off`] for [`combine_asymmetric_tours`].
-pub(crate) fn pays_off_asymmetric<C: Costs>(costs: &C, limit: Limit) -> bool {
-    enough(
-        costs,
-        limit,
-        TIME_PER_CITY_ASYMMETRIC,
-        MOST_CITIES_OF_MATRICES,
-    )
-}
-
-fn enough<C: Costs>(costs: &C, limit: Limit, per_city: Duration, most: usize) -> bool {
-    let Limit::Time { budget, .. } = limit else {
-        return false;
-    };
-    let cities = costs.real_cities();
-    (5..=most).contains(&cities) && budget >= per_city.saturating_mul(cities as u32)
-}
-
-/// Builds many different tours and combines them, again and again until the time is up. Returns the best
-/// one, which is never worse than the tour `first`. Needs symmetric costs and at least 5
-/// cities.
+/// Combines the tour `first` with as many different ones as there is time for, until they are all alike or the
+/// time is up. `new_tour` makes them. Returns the best one, which is never worse than `first`.
+///
+/// If the costs are [skewed](Costs::SKEWED), only the mean of both directions counts. So stretches that two tours
+/// visit in opposite directions are no difference between them, but `first` can be better after all.
+///
+/// With a fixed number of kicks there is no time to share, so there is nothing to combine.
 pub(crate) fn combine_tours<C: Costs>(
-    costs: &C,
-    candidates: &Candidates,
-    first: Vec<usize>,
-    threads: usize,
-    watch: &mut Watch,
-    random: &mut Random,
-) -> Result<Vec<usize>, Error> {
-    let new_tour = |watch: &mut Watch, random: &mut Random| {
-        let order = random_order(costs, random);
-        Ok(Search::improved(costs, candidates, order, watch)?.0.order())
-    };
-    combine(costs, candidates, first, new_tour, threads, watch, random)
-}
-
-/// The same for asymmetric costs. The local search sees the cities, and only the crossover their
-/// [halves](Halves).
-pub(crate) fn combine_asymmetric_tours<C: Costs>(
-    costs: &C,
-    candidates: &Candidates,
-    first: Vec<usize>,
-    threads: usize,
-    watch: &mut Watch,
-    random: &mut Random,
-) -> Result<Vec<usize>, Error> {
-    let halves = &Halves::new(costs);
-    let new_tour = |watch: &mut Watch, random: &mut Random| {
-        let order = random_order(costs, random);
-        let (search, _) = Search::improved(costs, candidates, order, watch)?;
-        Ok(halves.split(&search.order()))
-    };
-    let first = halves.split(&first);
-    let best = combine(
-        halves,
-        &halves.candidates(candidates),
-        first,
-        new_tour,
-        threads,
-        watch,
-        random,
-    )?;
-    Ok(halves.join(&best))
-}
-
-pub(crate) fn combine<C: Costs>(
     costs: &C,
     candidates: &Candidates,
     first: Vec<usize>,
@@ -156,108 +63,93 @@ pub(crate) fn combine<C: Costs>(
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
-    #[cfg(test)]
-    {
-        watch.combined_on = threads;
+    if !C::SYMMETRIC {
+        let halves = &Halves::new(costs);
+        let candidates = &halves.candidates(candidates);
+        let new_tour =
+            |watch: &mut Watch, random: &mut Random| Ok(halves.split(&new_tour(watch, random)?));
+        let first = halves.split(&first);
+        let best = combine(halves, candidates, first, new_tour, threads, watch, random)?;
+        Ok(halves.join(&best))
+    } else {
+        combine(costs, candidates, first, new_tour, threads, watch, random)
     }
-    let mut best = Member::new(costs, first);
-    while !watch.time_is_up_now()? {
-        let mut members = different_tours(costs, best, &new_tour, threads, watch, random)?;
-        let mut population = Population::new(costs, candidates, &mut members, threads);
-        let say = |what: &str, watch: &Watch, members: &[Member]| {
-            if std::env::var("DS_VERBOSE").is_ok() {
-                let costs = members.iter().map(|member| member.cost);
-                let (best, sum) = costs.fold((f64::INFINITY, 0.0), |(best, sum), cost| {
-                    (best.min(cost), sum + cost)
-                });
-                let mean = sum / members.len() as f64;
-                eprintln!(
-                    "{what}: {:.2?}, {} tours, best {best:.0}, mean {mean:.0}",
-                    watch.now(),
-                    members.len()
-                );
-            }
-        };
-        say("made", watch, population.members);
-        // First all loops that gain are exchanged at once, which is fast. When that slows down, one after the other,
-        // which finds more.
-        let sum = |members: &[Member]| members.iter().map(|member| member.cost).sum::<f64>();
-        let mut joint = knob("DS_JOINT", 0.0) > 0.0;
-        let mut first_gain = None;
-        loop {
-            say(
-                if joint { "  joint" } else { "  all" },
-                watch,
-                population.members,
-            );
-            let before = sum(population.members);
-            let changed = population.take_over_all(joint, watch, random)?;
-            let gain = before - sum(population.members);
-            if joint {
-                joint = gain > knob("DS_SLOW", 0.25) * *first_gain.get_or_insert(gain);
-            } else if !changed {
-                break;
-            }
-            if watch.time_is_up_now()? {
-                break;
-            }
-        }
-        if !watch.time_is_up_now()? {
-            population.counts = EdgeCounts::new(population.members);
-        }
-        for stage in [Stage::SingleLoops, Stage::Blocks] {
-            population.evolve(stage, watch, random)?;
-            say(&format!("{stage:?}"), watch, population.members);
-        }
-        best = members
-            .into_iter()
-            .min_by(|a, b| a.cost.total_cmp(&b.cost))
-            .expect("there is at least the best tour so far");
-        if knob("DS_ONCE", 0.0) > 0.0 {
-            break;
-        }
-    }
-    Ok(best.order())
 }
 
 /// Crosses a few tours that began as the same one, and returns the result. It is never worse than the best of them.
 ///
-/// They were changed in different places, so most of their loops have nothing to do with each other. A child of
-/// [`Population`] takes one of them, which is right for many tours that shall stay different. Here only the
-/// best tour counts, so it takes every loop that makes it cheaper. That adds up what the tours gained.
-pub(crate) fn cross<C: Costs>(
+/// They were changed in different places, so most of their loops have nothing to do with each other. Taking over
+/// every loop that makes the best tour cheaper adds up what all of them gained.
+pub(crate) fn cross_tours<C: Costs>(
     costs: &C,
     candidates: &Candidates,
-    mut tours: Vec<Member>,
+    tours: Vec<Vec<usize>>,
     watch: &mut Watch,
     random: &mut Random,
-) -> Result<Member, Error> {
-    tours.sort_by(|a, b| a.cost.total_cmp(&b.cost));
-    let mut others = tours.into_iter();
-    let mut best = others.next().expect("there is a tour to cross");
-    let others: Vec<_> = others.collect();
+) -> Result<Vec<usize>, Error> {
+    if C::DIRECTED {
+        let halves = &Halves::new(costs);
+        let candidates = &halves.candidates(candidates);
+        let tours = tours.iter().map(|tour| halves.split(tour)).collect();
+        Ok(halves.join(&cross(halves, candidates, tours, watch, random)?))
+    } else {
+        cross(costs, candidates, tours, watch, random)
+    }
+}
+
+fn combine<C: Costs>(
+    costs: &C,
+    candidates: &Candidates,
+    first: Vec<usize>,
+    new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
+    threads: usize,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<Vec<usize>, Error> {
+    let first = Member::new(costs, first);
+    let mut members = different_tours(costs, first, new_tour, threads, watch, random)?;
+    let mut population = Population::new(costs, candidates, &mut members, threads);
+    population.take_over(watch, random)?;
+    for stage in [Stage::SingleLoops, Stage::Blocks] {
+        population.evolve(stage, watch, random)?;
+    }
+    let best = (members.into_iter()).min_by(|a, b| a.cost.total_cmp(&b.cost));
+    Ok(best.expect("the first tour is there").order())
+}
+
+fn cross<C: Costs>(
+    costs: &C,
+    candidates: &Candidates,
+    tours: Vec<Vec<usize>>,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<Vec<usize>, Error> {
+    let mut tours: Vec<_> = (tours.into_iter())
+        .map(|tour| Member::new(costs, tour))
+        .collect();
+    tours.sort_by(|a, b| b.cost.total_cmp(&a.cost));
+    let mut best = tours.pop().expect("there is a tour to cross");
     let mut crossover = Crossover::new(costs, candidates, best.cost);
     // The edges can be split into loops in many ways, so another try may find more.
     let mut tries = 0;
     while tries < TRIES_TO_CROSS {
         tries += 1;
-        for other in &others {
+        for other in tours.iter().rev() {
             if watch.time_is_up_now()? {
-                return Ok(best);
+                return Ok(best.order());
             }
             let before = best.cost;
-            best = crossover.take_over(best, other, false, watch, random)?;
+            best = crossover.take_over_one_by_one(best, other, watch, random)?;
             if best.cost < before - crossover.tolerance {
                 tries = 0;
             }
         }
     }
-    Ok(best)
+    Ok(best.order())
 }
 
-/// `first`, and tours that `new_tour` makes with the local search from random orders, in at most half of the
-/// time that is left. From one start alone, the tours would have too many edges in common. A tour that is not
-/// finished by then is dropped.
+/// `first`, and as many tours of `new_tour` as [fit into their time](TIME_FOR_TOURS). A tour that is not finished
+/// by then is dropped.
 pub(crate) fn different_tours<C: Costs>(
     costs: &C,
     first: Member,
@@ -266,67 +158,30 @@ pub(crate) fn different_tours<C: Costs>(
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<Member>, Error> {
+    watch.look()?;
     let mut members = vec![first];
-    let limit = watch.limit;
-    let Limit::Time { began, budget } = limit else {
+    let Limit::Time { began, budget } = watch.limit else {
         return Ok(members);
     };
     let left = budget.saturating_sub(watch.elapsed);
-    watch.limit = Limit::Time {
-        began,
-        budget: watch.elapsed + left.mul_f64(knob("DS_MAKE", 0.5)),
-    };
-    let count = if knob("DS_MAKE", 0.0) > 0.0 {
-        knob("DS_MOST", 300.0) as usize
-    } else {
-        planned_tours(left, costs.real_cities(), threads)
-    };
-    if threads == 1 {
-        while members.len() < count {
-            let order = new_tour(watch, random)?;
-            if watch.time_is_up_now()? {
-                break;
-            }
-            members.push(Member::new(costs, order));
+    let budget = watch.elapsed + left.mul_f64(TIME_FOR_TOURS);
+    let (limit, stop, seed) = (Limit::Time { began, budget }, watch.stop, random.next());
+    let made = share_out(&mut vec![(); threads], MOST_TOURS - 1, |(), number| {
+        let watch = &mut Watch::new(limit, stop);
+        if watch.time_is_up_now()? {
+            return Ok(None);
         }
-    } else {
-        let (seed, half, stop) = (random.next(), watch.limit, watch.stop);
-        let made = share_out(&mut vec![(); threads], count - 1, |(), number| {
-            let watch = &mut Watch::new(half, stop);
-            let order = new_tour(watch, &mut Random(seed.wrapping_add(number as u64)))?;
-            // A tour that is not finished in time is dropped.
-            Ok((!watch.time_is_up_now()?).then(|| Member::new(costs, order)))
-        })?;
-        members.extend(made.into_iter().map(|(_, member)| member));
-    }
-    watch.limit = limit;
+        let order = new_tour(watch, &mut Random(seed.wrapping_add(number as u64)))?;
+        Ok((!watch.time_is_up_now()?).then(|| Member::new(costs, order)))
+    })?;
+    members.extend(made.into_iter().map(|(_, member)| member));
     Ok(members)
-}
-
-/// How many tours there should be if this much time is left.
-fn planned_tours(left: Duration, cities: usize, threads: usize) -> usize {
-    tours_in(left, cities, threads).clamp(knob("DS_FEW", FEWEST_TOURS as f64) as usize, MOST_TOURS)
-}
-
-/// PROTOTYPE: whether there is time for the fewest tours that are worth combining.
-pub(crate) fn time_for_tours(left: Duration, cities: usize, threads: usize) -> bool {
-    tours_in(left, cities, threads) >= knob("DS_FEW", FEWEST_TOURS as f64) as usize
-}
-
-fn tours_in(left: Duration, cities: usize, threads: usize) -> usize {
-    let mut per_tour = Duration::from_secs_f64(knob("DS_TOUR", 50.0) * 1e-6 * cities as f64);
-    if threads > 1 {
-        // The threads share the work. Above 10,000 cities a tour takes longer per city, so there are fewer.
-        let longer = cities as f64 / MOST_CITIES as f64;
-        per_tour = per_tour.mul_f64(longer.max(1.0) / threads as f64);
-    }
-    left.div_duration_f64(per_tour) as usize
 }
 
 /// Gives the jobs from 0 to `jobs` to the workers, one thread each, always the next one to whoever is free.
 /// The first worker runs on this thread, so there is always one, even if the system has no more threads.
 /// A worker that gets `None` stops. Returns the results in the order of the jobs, with their numbers.
-fn share_out<W: Send, T: Send>(
+pub(crate) fn share_out<W: Send, T: Send>(
     workers: &mut [W],
     jobs: usize,
     work: impl Fn(&mut W, usize) -> Result<Option<T>, Error> + Sync,
@@ -354,24 +209,13 @@ fn share_out<W: Send, T: Send>(
             })
             .collect();
         let first = run(first);
-        let others = (threads.into_iter()).map(|thread| thread.join().expect("no worker panics"));
+        let others = (threads.into_iter())
+            .map(|thread| thread.join().unwrap_or_else(|panic| resume_unwind(panic)));
         iter::once(first).chain(others).collect()
     });
     let mut done: Vec<_> = done?.into_iter().flatten().collect();
     done.sort_unstable_by_key(|&(job, _)| job);
     Ok(done)
-}
-
-/// All cities in a random order, but with the locked edge.
-pub(crate) fn random_order<C: Costs>(costs: &C, random: &mut Random) -> Vec<usize> {
-    let mut order: Vec<_> = (0..costs.cities()).collect();
-    random.shuffle(&mut order);
-    if let Some([from, to]) = costs.locked_edge() {
-        order.retain(|&city| city != to);
-        let place = order.iter().position(|&city| city == from);
-        order.insert(place.expect("an order visits every city") + 1, to);
-    }
-    order
 }
 
 /// An asymmetric instance as a symmetric one with twice as many cities. Each city becomes two halves, one that
@@ -481,6 +325,13 @@ impl Member {
         Self { tour, cost }
     }
 
+    fn copy(other: &Self) -> Self {
+        Self {
+            tour: Tour::new(other.tour.order().to_vec()),
+            cost: other.cost,
+        }
+    }
+
     pub(crate) fn order(&self) -> Vec<usize> {
         self.tour
             .order()
@@ -539,7 +390,6 @@ struct Child {
 /// Tours that get combined with each other.
 pub(crate) struct Population<'a, C> {
     members: &'a mut Vec<Member>,
-    counts: EdgeCounts,
     /// One per thread.
     crossovers: Vec<Crossover<'a, C>>,
 }
@@ -552,12 +402,51 @@ impl<'a, C: Costs> Population<'a, C> {
         threads: usize,
     ) -> Self {
         Self {
-            counts: EdgeCounts::new(members),
             crossovers: (0..threads)
                 .map(|_| Crossover::new(costs, candidates, members[0].cost))
                 .collect(),
             members,
         }
+    }
+
+    /// Lets every tour take over all loops of a random other one that make it cheaper, again and again. This is
+    /// much faster than [`evolve`](Self::evolve), but the tours soon become alike.
+    ///
+    /// First each tour exchanges its loops all at once. When that slows down, it takes one after the other, which
+    /// finds more.
+    pub(crate) fn take_over(
+        &mut self,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<(), Error> {
+        let sum = |members: &[Member]| members.iter().map(|member| member.cost).sum::<f64>();
+        let mut first_gain = None;
+        let mut at_once = true;
+        while !watch.time_is_up_now()? {
+            random.shuffle(self.members);
+            let before = sum(self.members);
+            let (_, born) =
+                self.for_each_pair(watch, random, |crossover, [a, b], watch, random| {
+                    if at_once {
+                        crossover.take_over_at_once(a, b, random)
+                    } else {
+                        let first = Member::copy(a);
+                        crossover
+                            .take_over_one_by_one(first, b, watch, random)
+                            .map(Some)
+                    }
+                })?;
+            for (i, member) in born {
+                self.members[i] = member;
+            }
+            let gain = before - sum(self.members);
+            if at_once {
+                at_once = gain > LEAST_GAIN * *first_gain.get_or_insert(gain);
+            } else if gain <= self.crossovers[0].tolerance {
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// Makes one generation after the other, until the tours no longer get better or are all the same, or
@@ -568,10 +457,14 @@ impl<'a, C: Costs> Population<'a, C> {
         watch: &mut Watch,
         random: &mut Random,
     ) -> Result<(), Error> {
+        if watch.time_is_up_now()? {
+            return Ok(());
+        }
+        let counts = &mut EdgeCounts::new(self.members);
         let (mut best, mut last_gain) = (f64::INFINITY, 0);
         for generation in 0.. {
             if generation - last_gain > PATIENCE.max(generation / 10)
-                || !self.next_generation(stage, watch, random)?
+                || !self.next_generation(stage, counts, watch, random)?
             {
                 break;
             }
@@ -584,104 +477,63 @@ impl<'a, C: Costs> Population<'a, C> {
         Ok(())
     }
 
-    /// PROTOTYPE: every tour takes over all loops from a random other one that make it cheaper. Returns `false` if
-    /// none did.
-    fn take_over_all(
-        &mut self,
-        joint: bool,
-        watch: &mut Watch,
-        random: &mut Random,
-    ) -> Result<bool, Error> {
-        random.shuffle(self.members);
-        let (seed, members) = (random.next(), &*self.members);
-        let (limit, stop) = (watch.limit, watch.stop);
-        let born = share_out(&mut self.crossovers, members.len(), |crossover, i| {
-            let watch = &mut Watch::new(limit, stop);
-            if watch.time_is_up_now()? {
-                return Ok(None);
-            }
-            let random = &mut Random(seed.wrapping_add(i as u64));
-            let first = Member {
-                tour: Tour::new(members[i].tour.order().to_vec()),
-                cost: members[i].cost,
-            };
-            let second = &members[(i + 1) % members.len()];
-            Ok(Some(
-                crossover.take_over(first, second, joint, watch, random)?,
-            ))
-        })?;
-        let mut changed = false;
-        for (i, member) in born {
-            changed |= member.cost < self.members[i].cost;
-            self.members[i] = member;
-        }
-        Ok(changed)
-    }
-
     /// Combines every tour with a random other one. Returns `false` if there is nothing left to combine, or
     /// no time.
     fn next_generation(
         &mut self,
         stage: Stage,
-        watch: &mut Watch,
-        random: &mut Random,
-    ) -> Result<bool, Error> {
-        random.shuffle(self.members);
-        if self.crossovers.len() > 1 {
-            return self.next_generation_on_threads(stage, watch, random);
-        }
-        let crossover = &mut self.crossovers[0];
-        let mut differ = false;
-        for i in 0..self.members.len() {
-            if watch.time_is_up_now()? {
-                return Ok(false);
-            }
-            let parents = [i, (i + 1) % self.members.len()].map(|i| &self.members[i]);
-            let loops = crossover.loops(parents, random);
-            differ |= !loops.is_empty();
-            let child =
-                crossover.best_child(parents, &loops, &self.counts, stage, watch, random)?;
-            if let Some(child) = child {
-                self.counts.update(&child);
-                self.members[i] = crossover.born(&self.members[i], &child);
-            }
-        }
-        Ok(differ)
-    }
-
-    /// The same on several threads. All pairs see the tours and edge counts from the start of the
-    /// generation, and the children take their places at its end.
-    fn next_generation_on_threads(
-        &mut self,
-        stage: Stage,
+        counts: &mut EdgeCounts,
         watch: &Watch,
         random: &mut Random,
     ) -> Result<bool, Error> {
-        let seed = random.next();
-        let (members, counts) = (&*self.members, &self.counts);
+        random.shuffle(self.members);
+        let seen = &*counts;
+        let (in_time, pairs) =
+            self.for_each_pair(watch, random, |crossover, parents, watch, random| {
+                let loops = crossover.loops(parents, random);
+                let child = crossover.best_child(parents, &loops, seen, stage, watch, random)?;
+                let born = child.map(|child| (crossover.born(parents[0], &child), child));
+                Ok(Some((!loops.is_empty(), born)))
+            })?;
+        let mut differ = false;
+        for (i, (parents_differ, born)) in pairs {
+            differ |= parents_differ;
+            if let Some((member, child)) = born {
+                counts.update(&child);
+                self.members[i] = member;
+            }
+        }
+        Ok(in_time && differ)
+    }
+
+    /// Runs `work` for every tour and the one after it, on all threads. All of them see the tours as they are
+    /// now. Returns whether there was time for all pairs, and the results with the number of the first tour.
+    fn for_each_pair<T: Send>(
+        &mut self,
+        watch: &Watch,
+        random: &mut Random,
+        work: impl Fn(
+            &mut Crossover<'a, C>,
+            [&Member; 2],
+            &mut Watch,
+            &mut Random,
+        ) -> Result<Option<T>, Error>
+        + Sync,
+    ) -> Result<(bool, Vec<(usize, T)>), Error> {
+        let (seed, members) = (random.next(), &*self.members);
         let (limit, stop) = (watch.limit, watch.stop);
-        let pairs = share_out(&mut self.crossovers, members.len(), |crossover, i| {
+        let done = share_out(&mut self.crossovers, members.len(), |crossover, i| {
             let watch = &mut Watch::new(limit, stop);
             if watch.time_is_up_now()? {
                 return Ok(None);
             }
             let random = &mut Random(seed.wrapping_add(i as u64));
-            let parents = [&members[i], &members[(i + 1) % members.len()]];
-            let loops = crossover.loops(parents, random);
-            let child = crossover.best_child(parents, &loops, counts, stage, watch, random)?;
-            let born = child.map(|child| (crossover.born(parents[0], &child), child));
-            Ok(Some((!loops.is_empty(), born)))
+            let pair = [&members[i], &members[(i + 1) % members.len()]];
+            Ok(Some(work(crossover, pair, watch, random)?))
         })?;
-        let in_time = pairs.len() == self.members.len();
-        let mut differ = false;
-        for (i, (parents_differ, born)) in pairs {
-            differ |= parents_differ;
-            if let Some((member, child)) = born {
-                self.counts.update(&child);
-                self.members[i] = member;
-            }
-        }
-        Ok(in_time && differ)
+        let in_time = done.len() == members.len();
+        let done = (done.into_iter()).filter_map(|(i, result)| Some((i, result?)));
+        Ok((in_time, done.collect()))
     }
 }
 
@@ -939,45 +791,51 @@ impl<'a, C: Costs> Crossover<'a, C> {
         Ok(children)
     }
 
-    /// The first tour after taking over every loop from the second one that makes it cheaper.
-    fn take_over(
+    /// The first tour after exchanging all loops that gain something by themselves, if that makes it cheaper. The
+    /// subtours they leave are only merged once, so this is fast.
+    fn take_over_at_once(
+        &mut self,
+        first: &Member,
+        second: &Member,
+        random: &mut Random,
+    ) -> Result<Option<Member>, Error> {
+        let loops = self.loops([first, second], random);
+        let gain = |found: &Loop| -> f64 {
+            let gain = |i: usize| {
+                let [a, b, c] = [i, i + 1, (i + 2) % found.len()].map(|i| found[i]);
+                self.cost(a, b) - self.cost(b, c)
+            };
+            (0..found.len()).step_by(2).map(gain).sum()
+        };
+        let chosen: Vec<_> = (0..loops.len())
+            .filter(|&number| gain(&loops[number]) > self.tolerance)
+            .collect();
+        if chosen.is_empty() {
+            return Ok(None);
+        }
+        self.start_from(first);
+        let child = self.child(first, &loops, &chosen);
+        Ok(child.map(|child| self.born(first, &child)))
+    }
+
+    /// The first tour after taking over one loop after the other that makes it cheaper, merged subtours included.
+    fn take_over_one_by_one(
         &mut self,
         mut first: Member,
         second: &Member,
-        joint: bool,
         watch: &mut Watch,
         random: &mut Random,
     ) -> Result<Member, Error> {
         let loops = self.loops([&first, second], random);
         self.start_from(&first);
-        if joint {
-            let gains = |found: &Loop| {
-                let gain = |i: usize| {
-                    let [a, b, c] = [i, i + 1, (i + 2) % found.len()].map(|i| found[i]);
-                    self.cost(a, b) - self.cost(b, c)
-                };
-                (0..found.len()).step_by(2).map(gain).sum::<f64>() > self.tolerance
-            };
-            let chosen: Vec<_> = (0..loops.len())
-                .filter(|&number| gains(&loops[number]))
-                .collect();
-            if chosen.is_empty() {
-                return Ok(first);
-            }
-            return Ok(match self.child(&first, &loops, &chosen) {
-                Some(child) => self.born(&first, &child),
-                None => first,
-            });
-        }
-        for number in 0..loops.len() {
+        for (number, found) in loops.iter().enumerate() {
             if watch.time_is_up()? {
                 break;
             }
             // Merging the subtours of an earlier loop may have changed edges of this one.
-            let found = &loops[number];
-            let fits = (0..found.len())
-                .all(|i| first.has([found[i], found[(i + 1) % found.len()]]) == (i % 2 == 0));
-            if !fits {
+            let next = found.iter().cycle().skip(1);
+            let mut edges = found.iter().zip(next).enumerate();
+            if !edges.all(|(i, (&a, &b))| first.has([a, b]) == (i % 2 == 0)) {
                 continue;
             }
             if let Some(child) = self.child(&first, &loops, &[number]) {

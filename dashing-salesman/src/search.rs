@@ -2,8 +2,6 @@
 //! changes it at random places, repairs it, and keeps or undoes the result, until the time is up.
 
 use std::collections::VecDeque;
-use std::iter;
-use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
@@ -11,16 +9,12 @@ use std::time::Duration;
 use crate::candidates::Candidates;
 use crate::city_prices::city_prices;
 use crate::costs::{Costs, Priced};
-use crate::crossover::{
-    Member, combine, combine_tours, cross, pays_off, pays_off_with_kicks, random_order,
-    time_for_tours,
-};
+use crate::crossover::{combine_tours, cross_tours, share_out};
 use crate::error::Error;
 use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::instance::EndpointMode;
 use crate::long_edges::LongEdges;
 use crate::path::with_round_trip;
-use crate::pieces::{AbandonOnPanic, cost_of, search_in_pieces};
 use crate::random::Random;
 use crate::running_sums::RunningSums;
 use crate::tour::{Exchange, MAX_EDGES, Tour};
@@ -60,25 +54,22 @@ const TEMPERATURE_PER_MILLISECOND: f64 = 0.1;
 const ROUTE_TEMPERATURE: f64 = 4.0;
 /// The temperature without reversals, but in the [unit](Costs::temperature_unit) of their costs.
 const ASYMMETRIC_TEMPERATURE: f64 = 0.1;
+
+/// The greedy tours to combine come from distances that are up to this share too long. With less, they would be too
+/// much alike, and with more, too long.
+const LARGEST_ERROR: f64 = 0.4;
+/// How often the threads put together what their kicks gained.
+const ROUNDS: usize = 3;
+/// The share of the last round that this may take.
+const TIME_TO_CROSS: f64 = 0.03;
+
 /// Stands in for the clock if the number of kicks is fixed.
 const KICKS_PER_MILLISECOND: f64 = 20.0;
-
-/// With coordinates and at least this many cities, several threads search pieces of one tour. Otherwise
-/// each one kicks a whole tour.
-pub(crate) const CITIES_FOR_PIECES: usize = 10_000;
-
-/// PROTOTYPE, not for main: a number from the environment.
-pub(crate) fn knob(name: &str, default: f64) -> f64 {
-    let value = std::env::var(name).ok();
-    value.map_or(default, |value| value.parse().expect("a number"))
-}
 
 /// Finds a very good tour or path for a symmetric instance. Paths need at least 6 cities,
 /// because a kick would not find four places to cut in shorter ones.
 ///
-/// Where [combining tours](combine_tours) is the better choice, all `threads` share that. With less time
-/// and coordinates, one of them [kicks](Search::kick_and_combine) meanwhile. With even less, each one
-/// kicks a tour of its own, or a [piece](search_in_pieces) of a large one.
+/// The search itself is in [`improve`].
 pub(crate) fn find_order<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,
@@ -111,21 +102,13 @@ fn find_tour<C: Costs>(
         Ok(order)
     };
     let first = start(&[], watch)?;
-    let random = &mut Random(seed);
     // Up to 3 cities, all tours cost the same.
     if costs.cities() <= 3 {
         return Ok(first);
     }
     let Some(xy) = costs.coordinates() else {
         return match Candidates::new(costs, watch)? {
-            Some(candidates) => {
-                let (search, cooling) = Search::improved(costs, &candidates, first, watch)?;
-                if pays_off(costs, watch.limit, threads) {
-                    let first = search.order();
-                    return combine_tours(costs, &candidates, first, threads, watch, random);
-                }
-                search.finish(cooling, threads, watch, random)
-            }
+            Some(candidates) => from_candidates(costs, &candidates, start, threads, watch, seed),
             None => Ok(first),
         };
     };
@@ -134,160 +117,90 @@ fn find_tour<C: Costs>(
     };
     let priced = &Priced::new(costs, prices);
     let closest = move |city| closest.of(city).collect();
-    let Some(candidates) = Candidates::starting_with(priced, closest, watch)? else {
-        return Ok(first);
-    };
-    // Prices make a much better start than distances alone. The first one was only for the case that
-    // the time runs out.
+    match Candidates::starting_with(priced, closest, watch)? {
+        Some(candidates) => from_candidates(priced, &candidates, start, threads, watch, seed),
+        None => Ok(first),
+    }
+}
+
+/// Starts [`improve`] from the greedy tour for the edges of the `candidates`. With prices, that is much better than
+/// the one for distances alone.
+fn from_candidates<C: Costs>(
+    costs: &C,
+    candidates: &Candidates,
+    start: impl Fn(&[[u32; 2]], &Watch) -> Result<Vec<usize>, Error> + Sync,
+    threads: usize,
+    watch: &mut Watch,
+    seed: u64,
+) -> Result<Vec<usize>, Error> {
     let mut edges = candidates.edges();
     if let Some(dummy) = costs.dummy_city() {
         edges.retain(|edge| !edge.contains(&(dummy as u32)));
     }
-    let begin = start(&edges, watch)?;
-    let (search, cooling) = Search::improved(priced, &candidates, begin, watch)?;
-    // PROTOTYPE, not for main. DS_WAY=crossN kicks on all threads and crosses their tours N times. feedN does
-    // that three times in N percent of the time, and then combines the result with new tours. mix and combine
-    // are what `solve` does, but without its limits.
-    let way = std::env::var("DS_WAY").unwrap_or_default();
-    if let Some(rounds) = way.strip_prefix("cross") {
-        let rounds = rounds.parse().expect("a number of rounds");
-        return search.kick_and_cross(cooling, threads, rounds, watch, random);
+    let first = start(&edges, watch)?;
+    let other =
+        |watch: &mut Watch, random: &mut Random| start(&with_errors(costs, &edges, random), watch);
+    let random = &mut Random(seed);
+    improve(costs, candidates, first, other, threads, watch, random)
+}
+
+/// The edges in the order they would have if each was [a little longer](LARGEST_ERROR).
+pub(crate) fn with_errors<C: Costs>(
+    costs: &C,
+    edges: &[[u32; 2]],
+    random: &mut Random,
+) -> Vec<[u32; 2]> {
+    let mut edges: Vec<_> = (edges.iter())
+        .map(|&edge| {
+            let [from, to] = edge.map(|city| city as usize);
+            let scale = (costs.temperature_unit())
+                .unwrap_or_else(|| costs.cost_without_prices(from, to).abs());
+            let error = LARGEST_ERROR * random.unit() * scale;
+            (costs.cost(from, to) + error, edge)
+        })
+        .collect();
+    edges.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    edges.into_iter().map(|(_, edge)| edge).collect()
+}
+
+/// The search for all kinds of costs, from the tour `first` on:
+///
+/// 1. The local search improves `first`, and as many tours of `other` as there is time for.
+/// 2. [Combining](combine_tours) them gives one that is better than all of them.
+/// 3. [Kicks](Search::kick_and_cross) improve that one until the time is up.
+pub(crate) fn improve<C: Costs>(
+    costs: &C,
+    candidates: &Candidates,
+    first: Vec<usize>,
+    other: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
+    threads: usize,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<Vec<usize>, Error> {
+    let improved = |start, watch: &mut Watch| Search::improved(costs, candidates, start, watch);
+    let (first, _) = improved(first, watch)?;
+    let (cost, first) = (first.cost, first.order());
+    let new_tour = |watch: &mut Watch, random: &mut Random| {
+        Ok(improved(other(watch, random)?, watch)?.0.order())
+    };
+    let start = first.clone();
+    let best = combine_tours(costs, candidates, start, new_tour, threads, watch, random)?;
+    let (mut search, cooling) = improved(best, watch)?;
+    if search.cost > cost {
+        search = Search::new(costs, candidates, first);
     }
-    if let Some(percent) = way.strip_prefix("feed") {
-        let share: f64 = percent.parse().expect("percent");
-        let Limit::Time { began, budget } = watch.limit else {
-            panic!("combining needs a time limit");
-        };
-        watch.look()?;
-        let kicking = budget.saturating_sub(watch.elapsed).mul_f64(share / 100.0);
-        let budget = watch.elapsed + kicking;
-        let part = &mut Watch::new(Limit::Time { began, budget }, watch.stop);
-        let first = search.kick_and_cross(cooling, threads, 3, part, random)?;
-        return combine_tours(priced, &candidates, first, threads, watch, random);
-    }
-    if way == "flow" {
-        // Kicks for DS_KICK milliseconds per city, then combines tours if there is time for enough of them. With
-        // DS_NOISE, those start from greedy tours for slightly wrong distances, and otherwise from random orders.
-        let Limit::Time { began, budget } = watch.limit else {
-            panic!("combining needs a time limit");
-        };
-        let noise = knob("DS_NOISE", 0.0);
-        let new_tour = |watch: &mut Watch, random: &mut Random| {
-            let order = if noise > 0.0 {
-                let mut costly: Vec<_> = (edges.iter())
-                    .map(|&edge| {
-                        let [a, b] = edge.map(|city| city as usize);
-                        let wrong = noise * random.unit() * priced.cost_without_prices(a, b);
-                        (priced.cost(a, b) + wrong, edge)
-                    })
-                    .collect();
-                costly.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-                let edges: Vec<_> = costly.into_iter().map(|(_, edge)| edge).collect();
-                start(&edges, watch)?
-            } else {
-                random_order(priced, random)
-            };
-            Ok(Search::improved(priced, &candidates, order, watch)?
-                .0
-                .order())
-        };
-        let merge = knob("DS_MERGE", 0.0) as usize;
-        let mut search = search;
-        if merge > 0 {
-            // Every thread merges some new tours into the first one, and then they merge their results.
-            let first = &search.order();
-            let (limit, stop) = (watch.limit, watch.stop);
-            let merged = thread::scope(|scope| {
-                let threads: Vec<_> = (0..threads)
-                    .map(|_| {
-                        let mut random = Random(random.next());
-                        let candidates = &candidates;
-                        let new_tour = &new_tour;
-                        scope.spawn(move || {
-                            let watch = &mut Watch::new(limit, stop);
-                            let mut best = Member::new(priced, first.clone());
-                            for _ in 0..merge {
-                                let other = Member::new(priced, new_tour(watch, &mut random)?);
-                                best = cross(
-                                    priced,
-                                    candidates,
-                                    vec![best, other],
-                                    watch,
-                                    &mut random,
-                                )?;
-                            }
-                            Ok(best)
-                        })
-                    })
-                    .collect();
-                let merged = threads.into_iter().map(|thread| thread.join().unwrap());
-                merged.collect::<Result<Vec<_>, Error>>()
-            })?;
-            let before = search.cost;
-            let best = cross(priced, &candidates, merged, watch, random)?;
-            if std::env::var("DS_VERBOSE").is_ok() {
-                eprintln!(
-                    "merged {before:.0} to {:.0} by {:?}",
-                    best.cost,
-                    watch.now()
-                );
-            }
-            search = Search::improved(priced, &candidates, best.order(), watch)?.0;
+    search.kick_and_cross(cooling, threads, watch, random)
+}
+
+/// Tells the other threads to end when this one panics. Otherwise the call would only end when their time is up.
+struct AbandonOnPanic<'a>(&'a AtomicBool);
+
+impl Drop for AbandonOnPanic<'_> {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            self.0.store(true, Ordering::Relaxed);
         }
-        watch.look()?;
-        let kicking =
-            Duration::from_secs_f64(knob("DS_KICK", 0.2) * costs.real_cities() as f64 / 1000.0);
-        if knob("DS_ONCE", 0.0) > 0.0 {
-            // The unified flow: one population of as many tours as there is time for, then kicks until the end.
-            let first = search.order();
-            let threads = threads.max(1);
-            let order = combine(priced, &candidates, first, new_tour, threads, watch, random)?;
-            if std::env::var("DS_VERBOSE").is_ok() {
-                let cost = Member::new(priced, order.clone()).cost;
-                eprintln!("combined to {cost:.0} by {:?}", watch.now());
-            }
-            let (search, cooling) = Search::improved(priced, &candidates, order, watch)?;
-            let rounds = knob("DS_ROUNDS", 3.0) as usize;
-            return search.kick_and_cross(cooling, threads, rounds, watch, random);
-        }
-        let until = watch.elapsed + kicking;
-        let rest = budget.saturating_sub(until);
-        let rounds = knob("DS_ROUNDS", 3.0) as usize;
-        if !time_for_tours(rest, costs.real_cities(), threads) {
-            return search.kick_and_cross(cooling, threads, rounds, watch, random);
-        }
-        let part = &mut Watch::new(
-            Limit::Time {
-                began,
-                budget: until,
-            },
-            watch.stop,
-        );
-        let first = search.kick_and_cross(cooling, threads, rounds, part, random)?;
-        return combine(priced, &candidates, first, new_tour, threads, watch, random);
     }
-    if way == "mix" {
-        return search.kick_and_combine(cooling, threads, watch, random);
-    }
-    if way == "combine" {
-        return combine_tours(priced, &candidates, search.order(), threads, watch, random);
-    }
-    if way == "kick" {
-        return search.finish(cooling, threads, watch, random);
-    }
-    assert!(way.is_empty(), "unknown DS_WAY {way}");
-    if pays_off(priced, watch.limit, threads) {
-        return combine_tours(priced, &candidates, search.order(), threads, watch, random);
-    }
-    if threads > 1 && pays_off_with_kicks(priced, watch.limit) {
-        return search.kick_and_combine(cooling, threads, watch, random);
-    }
-    if threads == 1 || costs.real_cities() < CITIES_FOR_PIECES {
-        return search.finish(cooling, threads, watch, random);
-    }
-    let order = search.order();
-    drop(search);
-    search_in_pieces(priced, &candidates, order, threads, cooling, watch, random)
 }
 
 /// How the temperature falls: evenly from the first kick to the last one.
@@ -313,19 +226,12 @@ pub(crate) struct Search<'a, C> {
     /// The cities where a move may help, because something changed there. Each at most once.
     queue: VecDeque<u32>,
     queued: Vec<bool>,
-    /// PROTOTYPE: DS_B1 to DS_B3 instead of BREADTH.
-    breadth: [usize; 3],
-    stretch: usize,
-    route_share: f64,
     /// The edges that the move being tried takes out, in the order it does so.
     removed: [Removed; MAX_EDGES],
     /// What the tour cost at the last [`keep`](Self::keep), without the locked edge, and apart from
-    /// rounding errors. Prices only count if [`Costs::cost_without_prices`] does not know them. For a
-    /// piece of a tour, this is the cost of the whole one. If the costs are [skewed](Costs::SKEWED), the
+    /// rounding errors. Prices only count if [`Costs::cost_without_prices`] does not know them. If the costs are [skewed](Costs::SKEWED), the
     /// [direction](Self::goes_backwards) of the tour counts.
     cost: f64,
-    /// How many edges cost that much.
-    edges: usize,
     /// What it costs more now.
     change: f64,
     /// A move has to gain more than this, so that rounding errors never look like a gain.
@@ -363,20 +269,9 @@ impl<'a, C: Costs> Search<'a, C> {
             queue: tour.order().iter().copied().collect(),
             queued: vec![true; cities],
             cost: tour.order().iter().map(cost).sum(),
-            edges: cities,
             tour,
             long_edges: None,
             skews: RunningSums::default(),
-            stretch: knob("DS_SEG", 0.0) as usize,
-            route_share: knob("DS_ROUTE", ROUTE_KICK_SHARE),
-            breadth: ["DS_B1", "DS_B2", "DS_B3"]
-                .map(|name| knob(name, 0.0) as usize)
-                .iter()
-                .zip(BREADTH)
-                .map(|(&own, usual)| if own > 0 { own } else { usual })
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap(),
             removed: Default::default(),
             change: 0.0,
             tolerance: 0.0,
@@ -407,150 +302,51 @@ impl<'a, C: Costs> Search<'a, C> {
         Ok((search, cooling))
     }
 
-    /// Kicks the tour until the time is up, and returns it. Each thread does that with a copy of its own,
-    /// and the best tour wins. The first one makes the same kicks as one thread alone.
-    pub(crate) fn finish(
-        mut self,
-        cooling: Cooling,
-        threads: usize,
-        watch: &mut Watch,
-        random: &mut Random,
-    ) -> Result<Vec<usize>, Error> {
-        let (costs, candidates) = (self.costs, self.candidates);
-        let (limit, stop) = (watch.limit, watch.stop);
-        let abandoned = &AtomicBool::new(false);
-        let done = |left| left <= 0.0 || abandoned.load(Ordering::Relaxed);
-        // From another source, so that the first thread gets the same numbers as alone.
-        let mut seeds = Random(!random.0);
-        let others: Vec<_> = (1..threads)
-            .map(|_| (self.order(), Random(seeds.next())))
-            .collect();
-        let (_, order) = thread::scope(|scope| {
-            let others: Vec<_> = (others.into_iter())
-                .filter_map(|(order, mut random)| {
-                    let search = move || {
-                        let _guard = AbandonOnPanic(abandoned);
-                        let mut search = Self::new(costs, candidates, order);
-                        search.skip_local_search();
-                        let watch = &mut Watch::new(limit, stop);
-                        search.run(cooling, 0, done, watch, &mut random)?;
-                        Ok((search.cost, search.order()))
-                    };
-                    // If the system has no thread left, there is one tour less.
-                    thread::Builder::new().spawn_scoped(scope, search).ok()
-                })
-                .collect();
-            let _guard = AbandonOnPanic(abandoned);
-            self.run(cooling, 0, done, watch, random)?;
-            let mut best = (self.cost, self.order());
-            for thread in others {
-                let found: Result<_, Error> =
-                    thread.join().unwrap_or_else(|panic| resume_unwind(panic));
-                let found = found?;
-                if found.0 < best.0 {
-                    best = found;
-                }
-            }
-            Ok(best)
-        })?;
-        Ok(order)
-    }
-
-    /// Kicks the tour on one thread and combines tours on all others, until the time is up. Returns the better
-    /// result. Needs at least 2 threads and symmetric costs.
-    pub(crate) fn kick_and_combine(
-        self,
-        cooling: Cooling,
-        threads: usize,
-        watch: &mut Watch,
-        random: &mut Random,
-    ) -> Result<Vec<usize>, Error> {
-        let (costs, candidates, first) = (self.costs, self.candidates, self.order());
-        let (limit, stop) = (watch.limit, watch.stop);
-        let mut own = Random(random.next());
-        thread::scope(|scope| {
-            let kick = move || self.finish(cooling, 1, &mut Watch::new(limit, stop), &mut own);
-            // If the system has no thread left, combining has to do.
-            let kicked = thread::Builder::new().spawn_scoped(scope, kick).ok();
-            let combined = combine_tours(costs, candidates, first, threads - 1, watch, random)?;
-            let Some(kicked) = kicked else {
-                return Ok(combined);
-            };
-            let kicked = kicked.join().unwrap_or_else(|panic| resume_unwind(panic))?;
-            let kicks_win = cost_of(costs, &kicked) < cost_of(costs, &combined);
-            Ok(if kicks_win { kicked } else { combined })
-        })
-    }
-
-    /// PROTOTYPE: all threads kick the same tour in their own way. After each round their tours are
-    /// [crossed](cross), which adds up what they gained, and all go on with the result.
+    /// Kicks the tour until the time is up. Each thread does that with a copy of its own. After every round, all go
+    /// on with the tour that [has the gains of all of them](cross_tours).
     pub(crate) fn kick_and_cross(
         self,
         cooling: Cooling,
         threads: usize,
-        rounds: usize,
         watch: &mut Watch,
         random: &mut Random,
     ) -> Result<Vec<usize>, Error> {
-        /// The share of each round that crossing may take. Only the last one needs it to be kept free.
-        const FOR_CROSSING: f64 = 0.03;
         let (costs, candidates) = (self.costs, self.candidates);
         let (limit, stop) = (watch.limit, watch.stop);
         let reserve = match limit {
-            Limit::Time { .. } => FOR_CROSSING / rounds as f64,
+            Limit::Time { .. } => TIME_TO_CROSS / ROUNDS as f64,
             Limit::Kicks(_) => 0.0,
         };
-        let mut best = Member::new(costs, self.order());
+        let abandoned = &AtomicBool::new(false);
+        let mut best = self.order();
         let mut kicks = 0;
-        for round in 1..=rounds {
-            let until = reserve + (1.0 - reserve) * (1.0 - round as f64 / rounds as f64);
-            let order = best.order();
-            let kicked = thread::scope(|scope| {
-                let threads: Vec<_> = (0..threads)
-                    .map(|_| {
-                        let (order, mut random) = (order.clone(), Random(random.next()));
-                        scope.spawn(move || {
-                            let mut search = Self::new(costs, candidates, order);
-                            search.skip_local_search();
-                            let watch = &mut Watch::new(limit, stop);
-                            let done = |left| left <= until;
-                            let kicks = search.run(cooling, kicks, done, watch, &mut random)?;
-                            Ok((kicks, Member::new(costs, search.order())))
-                        })
-                    })
-                    .collect();
-                let kicked = (threads.into_iter())
-                    .map(|thread| thread.join().unwrap_or_else(|panic| resume_unwind(panic)));
-                kicked.collect::<Result<Vec<_>, Error>>()
+        for round in 1..=ROUNDS {
+            let until = reserve + (1.0 - reserve) * (1.0 - round as f64 / ROUNDS as f64);
+            let done = |left| left <= until || abandoned.load(Ordering::Relaxed);
+            let seed = random.next();
+            let kicked = share_out(&mut vec![(); threads], threads, |(), number| {
+                let _guard = AbandonOnPanic(abandoned);
+                let mut search = Self::new(costs, candidates, best.clone());
+                search.skip_local_search();
+                let watch = &mut Watch::new(limit, stop);
+                let random = &mut Random(seed.wrapping_add(number as u64));
+                let kicks = search.run(cooling, kicks, done, watch, random)?;
+                Ok(Some((kicks, search.order())))
             })?;
-            let made = kicked.iter().map(|&(kicks, _)| kicks);
-            kicks = made.max().expect("there is at least one thread");
-            let costs_before: Vec<_> = kicked.iter().map(|(_, tour)| tour.cost).collect();
-            let began = watch.now();
-            let tours = iter::once(best).chain(kicked.into_iter().map(|(_, tour)| tour));
-            best = cross(costs, candidates, tours.collect(), watch, random)?;
-            if std::env::var("DS_VERBOSE").is_ok() {
-                let took = watch.now() - began;
-                eprintln!(
-                    "round {round}: {kicks} kicks, {costs_before:.0?} to {:.0}, {took:?}",
-                    best.cost
-                );
+            let mut tours = vec![best];
+            for (_, (made, tour)) in kicked {
+                kicks = kicks.max(made);
+                tours.push(tour);
             }
+            best = cross_tours(costs, candidates, tours, watch, random)?;
         }
-        Ok(best.order())
+        Ok(best)
     }
 
     /// For a tour that is locally optimal already.
     pub(crate) fn skip_local_search(&mut self) {
         self.queue.clear();
         self.queued.fill(false);
-    }
-
-    /// Makes this tour a piece of one with `edges` edges that cost `cost`. All pieces measure in
-    /// mean edges of the whole one.
-    pub(crate) fn belongs_to(&mut self, cost: f64, edges: usize) {
-        (self.cost, self.edges) = (cost, edges);
-        self.keep();
     }
 
     /// The tour, in its [direction](Self::goes_backwards) if the costs are [skewed](Costs::SKEWED).
@@ -583,7 +379,7 @@ impl<'a, C: Costs> Search<'a, C> {
 
     /// What an edge of the tour cost on average at the last [`keep`](Self::keep). Prices count as in `cost`.
     pub(crate) fn mean_edge(&self) -> f64 {
-        self.cost / self.edges as f64
+        self.cost / self.queued.len() as f64
     }
 
     pub(crate) fn tour(&self) -> impl Iterator<Item = u32> {
@@ -594,14 +390,7 @@ impl<'a, C: Costs> Search<'a, C> {
     pub(crate) fn find_long_edges(&mut self) {
         if self.costs.coordinates().is_some() {
             let order = self.tour.order();
-            let piece = self.edges != order.len();
-            let mean_edge = piece.then(|| self.mean_edge());
-            self.long_edges = Some(LongEdges::new(
-                self.costs,
-                self.candidates,
-                order,
-                mean_edge,
-            ));
+            self.long_edges = Some(LongEdges::new(self.costs, self.candidates, order));
         }
     }
 
@@ -641,7 +430,7 @@ impl<'a, C: Costs> Search<'a, C> {
             // With a fixed number of kicks this clock stands still, so every local kick follows a
             // route kick.
             let now = watch.now();
-            if route_kicks <= (now - began).mul_f64(self.route_share) && self.route_kick(random) {
+            if route_kicks <= (now - began).mul_f64(ROUTE_KICK_SHARE) && self.route_kick(random) {
                 self.finish_kick(cooling.route_start * left, watch, random)?;
                 route_kicks += watch.now() - now;
             }
@@ -761,7 +550,7 @@ impl<'a, C: Costs> Search<'a, C> {
         let from = self.removed[count - 1].far;
         let neighbours = [self.tour.next(from), self.tour.prev(from)];
         let candidates = self.candidates;
-        for &(cost, to) in candidates.of(from).iter().take(self.breadth[count - 1]) {
+        for &(cost, to) in candidates.of(from).iter().take(BREADTH[count - 1]) {
             let gain = gain - cost;
             if gain <= self.tolerance {
                 break;
@@ -1000,22 +789,6 @@ impl<'a, C: Costs> Search<'a, C> {
         }
         let first = self.place_to_kick(random);
         let mut positions = [self.place_to_cut(first); 4];
-        if self.stretch > 0 {
-            // PROTOTYPE: three neighbouring stretches with at most this many cities each change places.
-            let cities = self.queued.len();
-            let most = self.stretch.min((cities - 1) / 3);
-            loop {
-                for i in 1..positions.len() {
-                    let next = (positions[i - 1] as usize + 1 + random.below(most)) % cities;
-                    positions[i] = self.place_to_cut(self.tour.city_at(next as u32));
-                }
-                let mut sorted = positions;
-                sorted.sort_unstable();
-                if sorted.windows(2).all(|two| two[0] < two[1]) {
-                    return self.apply(&Exchange::new(&sorted, &DOUBLE_BRIDGE));
-                }
-            }
-        }
         for i in 1..positions.len() {
             let mut city = first;
             let mut steps = 0;

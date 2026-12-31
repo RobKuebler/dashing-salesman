@@ -1,7 +1,9 @@
 //! Calls the search directly, because `solve` uses dynamic programming for so few cities.
 
 use std::cell::Cell;
-use std::sync::atomic::AtomicBool;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use super::cases::{Case, for_each_case};
@@ -11,11 +13,11 @@ use crate::asymmetric::{
     AveragedArcs, Ends, Guide, GuidingPrices, PricedArcs, add_prices, prices_for_path, working_copy,
 };
 use crate::candidates::Candidates;
-use crate::costs::{AnyCosts, Coordinates, Costs, Matrix, Priced, Unrounded, with_costs};
+use crate::costs::{AnyCosts, Coordinates, Costs, Matrix, Priced, Rounding, Unrounded, with_costs};
 use crate::greedy_edge_matching::greedy_edge_matching;
 use crate::path::{Path, with_round_trip};
 use crate::random::Random;
-use crate::search::{Cooling, Search};
+use crate::search::{Cooling, Search, find_order, with_errors};
 use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Error, Instance, Metric, Trip};
 
@@ -552,4 +554,58 @@ fn stops_when_told_to_during_setup_and_search() {
             assert_eq!(search.improve_all(&mut stopped, false), Err(Error::Stopped));
         });
     });
+}
+
+/// Each edge gets at most 40% longer, so it never comes after one that is longer than that.
+#[test]
+fn wrong_distances_only_change_the_order_of_similar_edges() {
+    with_clusters(0, |costs, candidates| {
+        let edges = candidates.edges();
+        let random = &mut Random(1);
+        let [one, other] = [(); 2].map(|()| with_errors(costs, &edges, random));
+        assert_ne!(one, other);
+        let mut longest: f64 = 0.0;
+        for [a, b] in &one {
+            let length = costs.cost(*a as usize, *b as usize);
+            assert!(longest <= 1.4 * length, "{longest} before {length}");
+            longest = longest.max(length);
+        }
+        let sorted = |mut edges: Vec<[u32; 2]>| {
+            edges.sort_unstable();
+            edges
+        };
+        assert_eq!(sorted(one), sorted(edges));
+    });
+}
+
+/// Panics once in the middle of the search, on one of the threads.
+struct Panics;
+
+static CALLS_BEFORE_PANIC: AtomicUsize = AtomicUsize::new(100_000);
+
+impl Rounding for Panics {
+    fn round(distance: f64) -> f64 {
+        // Only the threads of the search have no name.
+        if thread::current().name().is_none()
+            && CALLS_BEFORE_PANIC.fetch_sub(1, Ordering::Relaxed) == 1
+        {
+            panic!("this panic belongs to the test");
+        }
+        distance
+    }
+}
+
+/// The other threads would go on forever.
+#[test]
+fn a_panic_on_one_thread_ends_the_call() {
+    let costs = Coordinates::<Panics>::new(random_places(300, 0), 2e6);
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let watch = &mut Watch::new(Limit::Kicks(u64::MAX), &GO);
+        find_order(&costs, EndpointMode::RoundTrip, 3, watch, 1)
+    }));
+    let message = result.unwrap_err();
+    assert_eq!(
+        message.downcast_ref(),
+        Some(&"this panic belongs to the test")
+    );
 }

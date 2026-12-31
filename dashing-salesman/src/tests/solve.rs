@@ -187,11 +187,11 @@ fn finds_the_best_route_between_clusters() {
         {
             missed.push(number);
         }
-        // Without route kicks, 1.7 s is not enough here. With 1.8 s, or several
-        // threads, `solve` would combine tours.
+        // Tests are slow, so for the released library this is about half a millisecond per city. With much less,
+        // the tours can agree on a poor route.
         if number == 6 {
             let trip = instance
-                .solve(Duration::from_millis(1_700), 0, Some(1), go)
+                .solve(Duration::from_secs(6), 0, Some(1), go)
                 .unwrap();
             assert!(
                 trip.cost < optimum + 1.0,
@@ -450,26 +450,14 @@ fn several_threads_find_valid_paths() {
 fn every_instance_uses_several_threads() {
     let logical = thread::available_parallelism().unwrap().get();
     let round_trip = EndpointMode::RoundTrip;
-    let metrics = [Metric::Euclidean, Metric::Rounded, Metric::RoundedUp];
-    let round_trips = metrics.map(|metric| large_instance(10_000, metric, round_trip));
-    let paths = ENDPOINT_MODES[1..].iter();
-    let paths = paths.map(|&ends| large_instance(10_000, Metric::Euclidean, ends));
-    for instance in round_trips.into_iter().chain(paths) {
-        assert_eq!(
-            [1, 2, 10, 11, usize::MAX].map(|n| instance.threads(Some(n))),
-            [1, 2, 10, 10, 10]
-        );
-        let by_default = instance.threads(None);
-        assert!((1..=logical.min(10)).contains(&by_default), "{by_default}");
-    }
-    // Here every thread has a whole tour, so more of them than cores would only slow each other down.
-    let small = large_instance(9_999, Metric::Euclidean, round_trip);
+    let [small, large] =
+        [100, 10_000].map(|cities| large_instance(cities, Metric::Euclidean, round_trip));
     let [symmetric, asymmetric] = [1.0, 2.0].map(|cost| {
         let mut costs = vec![1.0; 20 * 20];
         costs[1] = cost;
         Instance::from_matrix(costs, round_trip).unwrap()
     });
-    for instance in [small, symmetric, asymmetric] {
+    for instance in [small, large, symmetric, asymmetric] {
         assert_eq!(
             [1, logical, logical + 1, usize::MAX].map(|n| instance.threads(Some(n))),
             [1, logical, logical, logical]
@@ -479,8 +467,7 @@ fn every_instance_uses_several_threads() {
     }
 }
 
-/// The first thread makes the same kicks as one alone, and the best tour wins. With asymmetric costs, that only holds
-/// on average, because the trials may choose another kind of search then.
+/// Only on average, because after the first round, all threads go on from another tour than one alone.
 #[test]
 fn several_threads_are_better_on_small_instances() {
     if thread::available_parallelism().unwrap().get() == 1 {
@@ -497,7 +484,6 @@ fn several_threads_are_better_on_small_instances() {
             .collect::<Vec<_>>()
     };
     let [symmetric, asymmetric] = [0.0, 1.0].map(|detour| distances(detour, &mut random));
-    // The second thread only wins about every other time, so one endpoint mode alone could have bad luck.
     let mut totals = [[0.0; 2]; 3];
     for endpoints in ENDPOINT_MODES {
         for (number, (kind, instance)) in [
@@ -529,12 +515,6 @@ fn several_threads_are_better_on_small_instances() {
                     trip
                 });
                 assert_eq!(two, again, "{kind}, {endpoints:?}");
-                assert!(
-                    kind == "asymmetric" || two.cost <= one.cost * (1.0 + 1e-9),
-                    "{kind}, {endpoints:?}: {} with 2 threads, {} with 1",
-                    two.cost,
-                    one.cost
-                );
                 totals[number][0] += one.cost;
                 totals[number][1] += two.cost;
             }

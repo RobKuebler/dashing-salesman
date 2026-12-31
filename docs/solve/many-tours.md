@@ -1,6 +1,6 @@
 # Many tours
 
-So far, `solve` was a loner: it had a single tour and kicked it around until the time was up. (With several cores, there are several loners.) But if there is enough time, it does something smarter. It raises **a whole population of tours and lets them have children.**
+So far, we only had a single tour. But `solve` does something smarter before it starts to kick. It raises **a whole population of tours and lets them have children.**
 
 This is called **edge assembly crossover**, or **EAX** for short, and was invented by [Nagata and Kobayashi](https://doi.org/10.1287/ijoc.1120.0506). It is one of the best ideas for the traveling salesman problem that anybody has had so far. And the core of it fits into a picture with eight cities.
 
@@ -77,7 +77,7 @@ The child is shorter than both parents. And except for the two violet edges, it 
 
 One pair of parents is not enough, because their child can only be as good as what the two know. So `solve` goes big:
 
-1. **Raise a population.** Start from up to 300 random orders and improve each of them with the local search. No kicks here, this has to be fast. (The greedy tour from [step 4](index.md#the-steps) may join as well.)
+1. **Raise a population.** Build up to 300 different greedy tours and improve each of them with the local search. No kicks here, this has to be fast.
 2. **Form pairs.** Put all tours in a circle in random order. Each one is combined with the next.
 3. **Have children.** Each pair gets up to 30, each of them with another loop.
 4. **Choose one.** The best child replaces its *first* parent, but only if it is shorter. Then go to step 2. One such round is called a **generation**.
@@ -92,9 +92,19 @@ Let us watch 30 tours through 200 cities. All of them are drawn on top of each o
 
 In the beginning, it is a mess. But then good edges spread, bad ones die out, and the tours **agree on more and more of the map**. After a few generations, the *average* tour is better than the best one was at the start. And here is the best part: *all* 200 edges of the final tour were already there at the start, just never in the same tour! (We checked this on two more maps, and it was the same there.)
 
-### Random starts, on purpose
+### Wrong distances, on purpose
 
-Did we not say that a [greedy start](edges.md#why-not-nearest-neighbor-or-regret) is much better than a random one? Yes, for a single tour. But 300 greedy tours would all be the same, and if parents do not differ, there are no loops and no children. Here, **variety is worth more than quality**. With random starts and thousands of cities, two tours have about 75% of their edges in common, which leaves plenty to play with.
+A [greedy start](edges.md#why-not-nearest-neighbor-or-regret) is much better than a random one. But there is only one greedy tour, and 300 copies of it would be useless: if parents do not differ, there are no loops and no children.
+
+So `solve` **lies about the distances**. For each new tour, it makes every edge longer by a random amount of 0 to 40%, and only then sorts the edges. A short edge still comes before a much longer one, but similar ones change places. So we get a different greedy tour each time, and each of them is nearly as good as the real one. The lie is only there for the start: the local search sees the true distances again.
+
+The original paper starts from random orders. That gives more variety, but the local search has to work much longer, so there are fewer tours in the same time.
+
+### Be greedy first
+
+The careful way of having children, one loop at a time, takes a lot of generations. If there is little time, it would not get anywhere. So `solve` starts with a much ruder version: **each tour takes over all loops of its partner at once that make it shorter**, and joins the circles only once in the end. A single generation of this makes the tours better than hundreds of careful ones.
+
+The gains get smaller from generation to generation. As soon as one gains less than a quarter of what the first one did, the tours take over one loop after the other, each with its circles joined, which finds some more. When that does not help either, the careful version takes over.
 
 ### Do not become boring too fast
 
@@ -117,63 +127,17 @@ So there is a **second stage**, which starts when the best tour has not improved
 
 The trick is to look at the **borders**, the cities where an edge of parent 1 meets an edge of parent 2. Each separate circle needs at least two of them. So few borders mean few circles. `solve` starts with one large loop and some of its neighbors, and then adds and drops single loops to get as few borders as possible. You can think of it as taking over one connected region from parent 2, instead of many crumbs.
 
-When that does not help anymore either and there is time left, `solve` keeps the best tour, raises new ones, and starts all over again.
+When that does not help anymore either, all tours are nearly the same. `solve` takes the best one and [kicks](kicks.md) it until the time is up.
 
 ## When does `solve` do this?
 
-It decides on its own, there is nothing to switch on. It only depends on the number of cities and your time budget:
+Always. (Only with up to 14 cities, there is [something better](variants.md#up-to-14-cities).) The time only decides *how many* tours there are: making them gets a third of the time that is left after the first one, and there are never more than 300.
 
-| Input | Up to | At least | For example |
-|---|---|---|---|
-| Coordinates | 10,000 cities | 3 ms per city | 3 s for 1,000 cities |
-| Coordinates, more than one core | 31,623 cities | 3 ms per city | 60 s for 20,000 cities |
-| Coordinates, more than one core, [with a safety net](#a-safety-net) | 10,000 cities | 0.4 ms per city | 0.4 s for 1,000 cities |
-| Symmetric matrix | 1,500 cities | 3 ms per city | 3 s for 1,000 cities |
-| Asymmetric matrix | 1,500 cities | 5 ms per city | 5 s for 1,000 cities |
-
-In all other cases, it [kicks](kicks.md) a single tour, or [one per core](variants.md#several-cores). (With up to 14 cities, it does [neither](variants.md#up-to-14-cities).)
-
-**A tip:** if you have 1,000 cities, a single core and a budget of 2 seconds, consider making it 3.
-
-### Why not always?
-
-Because raising a population takes time. A single tour gets better from the first kick on. A population first needs dozens of tours, and then dozens of generations until they agree. If the time runs out before that, you have many mediocre tours instead of a good one.
-
-How bad is that? With 2,000 cities and random costs in a matrix, the tours of an early test version were **2 to 6% longer** than with kicks. And when we tried 1 ms per city instead of 3, `solve` sometimes missed the best way to connect a few tiny clusters that are far apart, by up to 8%. Hence the limits.
-
-The number of tours depends on the time as well: one for each 50 microseconds per city, but at least 20 and at most 300. For 1,000 cities and 3 seconds, that makes about 60 tours. And raising them may take at most half of the time.
-
-### Why not both?
-
-Kicks *or* many tours: `solve` decides once, right after the first local search, and then each core sticks to it. The two share the local search, which repairs the tour after a kick and also raises the tours of a population. But a population never gets kicked. Why not? Because the two want different things:
-
-- **Kicks want all the time for a single tour.** The [temperature](kicks.md#keep-or-undo) falls slowly over the whole time budget. With only a part of the time, there is less to explore.
-- **A population wants many different tours, and quickly.** Kicking each of them would make them better, but there would be fewer of them in the same time.
-
-This is only the intuition, we have not measured kicking the tours of a population. But there is not much left to gain, as you will see in a moment.
-
-With several cores, *different* cores can do different things, and that is a good idea if time is short. More on this [below](#a-safety-net).
-
-There is one exception: asymmetric matrices that look nearly symmetric. There, two searches [compete](variants.md#asymmetric-matrices) first, and they do so with kicks. If there is enough time, the winner then continues with many tours.
+This was not always so. Raising a population takes time, and if the time runs out before the tours agree, you have many mediocre tours instead of a good one. So earlier versions only did it with at least 3 ms per city, and had more and more rules for all the cases below that. Two things made the rules unnecessary: the [greedy starts](#wrong-distances-on-purpose), because a tour now takes a fraction of the time, and the [rude beginning](#be-greedy-first), because the tours agree after a few generations.
 
 ### What is it worth?
 
-This is how far the tours were above the best ones we found, on one core and on average over nine instances per size (uniform, clustered, and similar to circuit boards):
-
-| Cities | Time | Kicks | Many tours |
-|---|---|---|---|
-| 3,000 | 10 s | 0.050% | **0.027%** |
-| 3,000 | 20 s | 0.053% | **0.009%** |
-| 3,000 | 60 s | 0.050% | **0.002%** |
-| 10,000 | 30 s | 0.185% | **0.061%** |
-| 10,000 | 60 s | 0.082% | **0.007%** |
-| 10,000 | 300 s | 0.043% | **0.001%** |
-
-Look at the kicks with 3,000 cities: they are *stuck*. Six times as much time gives nothing. The population does make use of the time.
-
-But let us be honest: we are fighting over hundredths of a percent here. If your distances are only estimates, you will never notice. The gain is largest where kicks struggle, for example up to 5% for matrices with random costs. For round trips with up to 100 cities, there was no difference at all.
-
-**Note:** These numbers come from a prototype, with one run per instance, and an older second stage. "The best ones we found" are our own tours again, so they look a bit too good. The [performance page](../performance.md) compares `solve` with the shortest known tours.
+@@WORTH@@
 
 ## Paths and one-way streets
 
@@ -191,17 +155,11 @@ Edges only exist between a leaving half and an entering half, and going from A t
 
 If you walk along such a tour, you go: enter, rope, leave, enter, rope, leave, and so on. So all arcs automatically point in the same direction. We have twice as many cities now, but they are symmetric, and the crossover from above works without changing anything.
 
+There is one catch. Take a road map where the way back costs nearly the same as the way there, and two tours that visit a quarter in opposite directions. To us, they are nearly the same tour. To the halves, *every* arc in this quarter is different. So if the search [may turn parts around](variants.md#asymmetric-matrices), `solve` combines the tours without any halves, by the average cost of both directions. The kicks afterwards see the real costs again.
+
 ## Several cores
 
 A population is easy to share: every core raises its own tours, and later takes the next pair whenever it is free. To keep the cores out of each other's way, all of them look at the tours **from the start of the generation**. The children only take their places when everybody is done.
-
-`solve` always does this if it may use more than one core. Do not expect too much for small instances: up to 3,000 cities, one core is already so good that four of them made the tours at most 0.01% shorter in our tests.
-
-### A safety net
-
-What if there is less than 3 ms per city? Then combining is a gamble. Usually, it still gives much better tours than kicks. But if the cities form tiny clusters that are far apart, a population that was raised in a hurry may agree on a poor order of the clusters. In our tests, one core that combined 2,000 such cities within 1 or 2 seconds did that in 3 of 16 runs.
-
-With several cores, we do not have to choose. **One core plays it safe and [kicks](kicks.md) a single tour, all others combine, and the better result wins.** `solve` does this from 0.4 ms per city on. With even less time, there is not enough left to raise a population, and every core kicks its own tour.
 
 ## What is different from the paper?
 
@@ -209,4 +167,5 @@ The loops, the 30 children, the variety and the second stage follow the paper. T
 
 - **Better first tours.** The paper uses 2-opt, `solve` its local search with up to 4 edges. In our tests, 2-opt was clearly worse from 3,000 cities on.
 - **Giving up early.** If a child is not shorter even *before* its circles are joined, we do not bother joining them, because joining nearly always makes it longer.
-- **A time budget.** The paper runs until the tours stop getting better. `solve` adapts the number of tours to your time, and starts again if there is some left.
+- **A greedy beginning.** The paper starts with single loops from random orders. `solve` starts from [greedy tours](#wrong-distances-on-purpose) and [swaps all good loops at once](#be-greedy-first), so it gets somewhere even with very little time.
+- **A time budget.** The paper runs until the tours stop getting better. `solve` adapts the number of tours to your time, and kicks the best one if there is some left.

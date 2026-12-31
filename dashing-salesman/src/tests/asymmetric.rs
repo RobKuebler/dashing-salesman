@@ -15,7 +15,8 @@ use crate::asymmetric::{
 use crate::candidates::Candidates;
 use crate::city_prices::SparseGraph;
 use crate::costs::{AnyCosts, Costs, Matrix};
-use crate::search::Search;
+use crate::greedy_edge_matching::greedy_edge_matching_after;
+use crate::search::{Search, improve, with_errors};
 use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Error, Instance, random};
 
@@ -737,12 +738,6 @@ fn a_search_that_combines_finds_proven_optima() {
             let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
             let trip = case.instance.search_with(watch, 1, Some(2)).unwrap();
             case.check(&trip);
-            assert_eq!(
-                watch.combined_on,
-                case.instance.threads(Some(2)),
-                "{}",
-                case.name
-            );
             assert!(began.elapsed() < 2 * budget, "{}", case.name);
             let exact = case.instance.solve_exact(None, &GO).unwrap();
             assert!(exact.proven_optimal);
@@ -753,5 +748,45 @@ fn a_search_that_combines_finds_proven_optima() {
                 trip.cost
             );
         }
+    }
+}
+
+/// Combining only sees the mean cost of both directions, so its best tour can be a worse one than the first.
+#[test]
+fn a_good_first_tour_survives_combining_by_mean_costs() {
+    let case = case("nearly symmetric", 200, 0);
+    let original = matrix(&case);
+    let good = case.instance.search(Limit::Kicks(20_000), 1, Some(1), &GO);
+    let good = good.unwrap();
+    let ends = Ends::new(original, EndpointMode::RoundTrip);
+    let matrix = working_copy(original, &ends, Vec::new());
+    let costs = &AveragedArcs::<false>::new(matrix, ends, &GO).unwrap();
+    let candidates = Candidates::new(costs, &mut Watch::new(Limit::Kicks(0), &GO));
+    let candidates = &candidates.unwrap().unwrap();
+    let edges = candidates.edges();
+    let other = |watch: &mut Watch, random: &mut random::Random| {
+        let edges = with_errors(costs, &edges, random);
+        greedy_edge_matching_after(costs, EndpointMode::RoundTrip, &edges, watch.stop)
+    };
+    for seed in 0..5 {
+        let (began, budget) = (Instant::now(), Duration::from_millis(100));
+        let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
+        let first = good.order.clone();
+        let order = improve(
+            costs,
+            candidates,
+            first,
+            other,
+            1,
+            watch,
+            &mut random::Random(seed),
+        )
+        .unwrap();
+        let cost = case.instance.trip(order).cost;
+        assert!(
+            cost <= good.cost * (1.0 + 1e-9),
+            "{cost} instead of {}",
+            good.cost
+        );
     }
 }

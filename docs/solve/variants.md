@@ -4,32 +4,13 @@ So far, we have looked at round trips through points on a map, with one core. Th
 
 ## Several cores
 
-Your computer has several cores, so none of them should be idle. If there is enough time, they [combine many tours](many-tours.md#several-cores) together. This is easy, because there is plenty of work to share. But what if there is only one tour? Every kick changes it. If four threads kicked the same tour at the same time, they would constantly step on each other's toes. There are two ways out.
+Your computer has several cores, so none of them should be idle. As long as there are [many tours](many-tours.md#several-cores), this is easy: every core makes its own ones, and later combines the next pair whenever it is free.
 
-If there is a bit less time, [one core kicks and the others combine](many-tours.md#a-safety-net). The two ways below are for even less.
+But then there is only one tour left, and every kick changes it. If four threads kicked the same tour at the same time, they would constantly step on each other's toes. So each one gets **its own copy** and kicks that one. In the end, we have four different tours. Which one do we take?
 
-### Small instances: everybody for themselves
+You could take the best one and throw away the other three. That works, but it is a waste: every thread has found improvements, and most of them are at *different places* of the map. So `solve` takes **all of them**. It puts two copies on top of each other, and wherever they differ, there is a [loop](many-tours.md#take-the-best-of-both). The best tour takes over every loop from the others that makes it shorter. Since the copies were the same tour a moment ago, most loops are small and far away from each other, so this hardly takes any time.
 
-Give each thread **its own copy** of the tour and its own random numbers, let all of them kick until the time is up, and take the best tour. Computer scientists call this **embarrassingly parallel**, because there is nothing clever about it: the threads do not even talk to each other.
-
-Why does this help at all, if all of them do the same? Because kicks are a lottery. Say four threads end up with tours that are 0.1%, 0.2%, 0.3% and 0.4% above the best one. A single thread would have given you any one of these, so 0.25% on average. Now you get all four and keep the one with 0.1%.
-
-`solve` does this for matrices, and for coordinates with fewer than 10,000 cities.
-
-### Large instances: divide and conquer
-
-With 100,000 cities, all threads would have far too few kicks for their whole tour, and four half-finished tours are not better than one. So we **divide the work**: cut the tour into four pieces and give one to each thread. The rule is that the first and the last city of each piece must stay where they are. This way, everybody can work in peace, and in the end the pieces still fit together.
-
-```{image} ../_static/pieces.svg
-:alt: The same tour cut into four coloured pieces, then cut at other places, then as a whole
-```
-
-The catch: nobody can improve anything **across the borders**. `solve` has two remedies for that:
-
-- **Move the borders.** The tour is cut 5 times, each time at other places.
-- **Let one thread look at everything.** This happens in the last quarter of each of these 5 rounds. It is important for clusters, because a [route kick](kicks.md#route-kicks) can only exchange ferries that are in the same piece. Without it, four cores were *worse* than one there.
-
-`solve` does this for coordinates and from 10,000 cities on. Do not expect miracles: with 100,000 cities and 10 seconds, four cores gave tours that were [0.1 to 0.27% shorter](../performance.md#cores).
+This happens three times: kick, put everything together, and go on with the result.
 
 ## Paths
 
@@ -52,8 +33,7 @@ If you pass a matrix, `solve` does not know where the cities are. It only knows 
 | Prices | yes | no |
 | Candidates | from the tree and by quadrant | spread out, see below |
 | Route kicks | yes | no |
-| Several cores | yes | yes, but no pieces |
-| [Many tours](many-tours.md) | up to 10,000 cities, or 31,623 with several cores | up to 1,500 cities |
+| [Many tours](many-tours.md) | yes | yes |
 
 Why twice "no"? A spanning tree and long edges only need costs, and a matrix has those. So we tried both, but prices and route kicks gave no reliable gain for matrices. (As you will see below, there *are* prices for asymmetric matrices.)
 
@@ -136,7 +116,7 @@ The second stage sounds slow, because a part that is turned around can have thou
 
 For each arc, we write down how much more it costs to go back than to go there. Then we add up these numbers from left to right. Now assume that we want to turn around the shaded part. We could add up its arcs: they cost 3 + 5 + 2 = 10 there and 4 + 4 + 6 = 14 back, so turning around costs 4 more. But it is also just the **difference of the two circled numbers**: 5 − 1 = 4. Two look-ups and one subtraction, no matter how long the part is! (After each move, some of the running sums have to be updated. But most ideas are never carried out, so this happens much less often than the look-ups.)
 
-Which one is better? If the directions differ a lot, the first one. If they are nearly the same, it is often the second one, because it has more moves to choose from. But we cannot be sure in advance. So if the costs look nearly symmetric, `solve` lets both **compete**: each gets a tenth of the time, and the better one continues. If there is enough time, it does so with [many tours](many-tours.md#paths-and-one-way-streets).
+Which one is better? If the directions differ a lot, the first one. If they are nearly the same, it is often the second one, because it has more moves to choose from. But we cannot be sure in advance. So if the costs look nearly symmetric, `solve` lets both **compete**: each gets a tenth of the time, and the better one continues.
 
 **Note:** Some matrices only pretend to be asymmetric. Take a distance plus 10 minutes of unloading at the destination. If you subtract the unloading time, everything is symmetric again. Since you have to unload everywhere exactly once anyway, this changes nothing about which tour is best. `solve` checks for this first.
 

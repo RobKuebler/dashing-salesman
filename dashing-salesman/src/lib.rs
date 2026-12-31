@@ -43,7 +43,6 @@ mod matrix_lower_bound;
 mod nearest_city;
 mod one_tree;
 mod path;
-mod pieces;
 mod random;
 mod running_sums;
 mod search;

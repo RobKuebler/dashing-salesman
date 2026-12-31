@@ -88,54 +88,6 @@ impl Candidates {
         Ok(Some(Self { all, per_city }))
     }
 
-    /// The candidates of a piece of the tour that is searched on its own as the path `costs`. Its
-    /// city `i` is the one that was `cities[i]`, and `number` is the reverse, for all of its cities.
-    /// `order` visits them from start to end.
-    ///
-    /// Instead of candidates outside of the piece, a city gets the ones that the path visits right
-    /// before or after it. So the random walks of the kicks always find a way on.
-    pub(crate) fn within<C: Costs>(
-        &self,
-        costs: &C,
-        cities: &[u32],
-        number: impl Fn(u32) -> Option<usize>,
-        order: &[usize],
-    ) -> Self {
-        // Neither the city itself nor the other end of the path can be a candidate. With a row too
-        // short, `of` would return those of other cities, and the search would never end.
-        assert!(
-            cities.len() >= self.per_city + 2,
-            "a piece needs at least {} cities",
-            self.per_city + 2
-        );
-        let mut places = vec![0; order.len()];
-        for (place, &city) in order.iter().enumerate() {
-            places[city] = place;
-        }
-        let mut all = Vec::with_capacity(cities.len() * self.per_city);
-        for (city, &old) in cities.iter().enumerate() {
-            let inside = self.of(old).iter().filter_map(|&(_, other)| number(other));
-            let mut chosen: Vec<_> = inside
-                .filter(|&other| !costs.is_locked(city, other))
-                .collect();
-            if chosen.len() < self.per_city {
-                let place = places[city];
-                let close = (1..order.len()).flat_map(|steps| {
-                    let before = place.checked_sub(steps);
-                    [before, Some(place + steps)].into_iter().flatten()
-                });
-                // The other end of the path is farther away than the first 8.
-                let close = close.filter_map(|place| order.get(place).copied());
-                fill_up(&mut chosen, close.take(self.per_city), self.per_city);
-            }
-            add_row(costs, city, chosen, &mut all);
-        }
-        Self {
-            all,
-            per_city: self.per_city,
-        }
-    }
-
     /// The cheapest arcs out of and into each city of an asymmetric instance.
     pub(crate) fn from_arcs(arcs: &CheapestArcs) -> Self {
         Self {

@@ -298,16 +298,8 @@ mod python {
         /// returns at once, otherwise it uses all the time. If that is too short to build any
         /// tour, it takes longer.
         ///
-        /// threads is the number of threads to use, by default one per physical core. There are
-        /// never more than logical cores, or than one per 1,000 cities for at least 10,000 cities
-        /// given as coordinates. Pass 1 if you run several searches at the same time.
-        ///
-        /// With enough time, all threads combine many tours together instead of each improving a
-        /// single one: at least 3 ms per city for up to 10,000 cities given as coordinates, the same
-        /// for up to 1,500 cities given as a symmetric matrix, and 5 ms for up to 1,500 with an
-        /// asymmetric one. With coordinates and more than one thread, this goes up to 31,623 cities,
-        /// and for up to 10,000 cities it begins at 0.4 ms per city: one thread improves a single tour
-        /// then, and the others combine.
+        /// threads is the number of threads to use, by default one per physical core, and never more
+        /// than logical cores. Pass 1 if you run several searches at the same time.
         ///
         /// The same seed need not give the same result twice, because the search depends on the
         /// clock. seed is a whole number from 0.

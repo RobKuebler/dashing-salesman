@@ -647,33 +647,6 @@ def route():
     save(figure, "route-kick")
 
 
-def pieces():
-    xy = uniform(400, 9)
-    d = model.distances(xy)
-    rows = [[o for o in d[c].argsort().tolist() if o != c][:8] for c in range(len(xy))]
-    search = model.Search(xy, d, np.zeros(len(xy)), rows, model.order_of(model.greedy(d, d)))
-    finish(search)
-    order = search.order
-    figure, axes = plt.subplots(1, 3, figsize=(12.5, 4.5))
-    colors = [BLUE, ORANGE, AQUA, VIOLET]
-    for ax, shift, title in zip(axes, [0, 57, None], ["One round: four threads, four pieces", "Next round: cut at other places", "In between: one thread, the whole tour"]):
-        map_axes(ax, xy)
-        ax.set_title(title)
-        if shift is None:
-            lines(ax, xy, search.edges(), MUTED, 1.8)
-        else:
-            turned = order[shift:] + order[:shift]
-            for piece, color in enumerate(colors):
-                part = turned[piece * 100 : (piece + 1) * 100]
-                lines(ax, xy, zip(part, part[1:]), color, 2)
-                dots(ax, xy[[part[0], part[-1]]], 34, color)
-                if piece < 4:
-                    after = turned[((piece + 1) * 100) % 400]
-                    lines(ax, xy, [(part[-1], after)], FAINT, 1.4)
-        dots(ax, xy, 4)
-    save(figure, "pieces")
-
-
 def hilbert():
     xy = uniform(400, 9)
 
@@ -1065,43 +1038,29 @@ def stretches():
 
 
 def flow():
-    """What `solve` does, step by step, and the two ways to spend the rest of the time."""
-    figure, ax = plt.subplots(figsize=(10, 5.6))
-    ax.set(xlim=(0, 10), ylim=(0, 5.6))
+    """What `solve` does, step by step."""
+    figure, ax = plt.subplots(figsize=(10, 3.5))
+    ax.set(xlim=(0, 10), ylim=(0, 3.5))
     ax.axis("off")
 
-    def box(x, y, width, text, color=MUTED, height=0.74, fill="white"):
-        ax.add_patch(matplotlib.patches.FancyBboxPatch((x - width / 2, y - height / 2), width, height, boxstyle="round,pad=0,rounding_size=0.1", fc=fill, ec=color, lw=1.8))
+    def box(x, y, width, text, color=MUTED):
+        ax.add_patch(matplotlib.patches.FancyBboxPatch((x - width / 2, y - 0.45), width, 0.9, boxstyle="round,pad=0,rounding_size=0.1", fc="white", ec=color, lw=1.8))
         ax.text(x, y, text, ha="center", va="center", linespacing=1.4)
 
-    def arrow(*points, color=MUTED):
-        ax.plot(*np.array(points[:-1]).T, color=color, lw=1.8) if len(points) > 2 else None
-        ax.annotate("", points[-1], points[-2], arrowprops=dict(arrowstyle="-|>", color=color, lw=1.8, shrinkA=0, shrinkB=0, mutation_scale=15))
+    def arrow(*points):
+        ax.plot(*np.array(points[:-1]).T, color=MUTED, lw=1.8) if len(points) > 2 else None
+        ax.annotate("", points[-1], points[-2], arrowprops=dict(arrowstyle="-|>", color=MUTED, lw=1.8, shrinkA=0, shrinkB=0, mutation_scale=15))
 
-    ax.text(0.15, 5.4, "Preparation", color=MUTED)
-    for x, text in [(1.15, "1. Renumber\nthe cities"), (3.1, "2. Prices"), (4.95, "3. Candidates")]:
-        box(x, 4.8, 1.6, text)
-    ax.text(6.0, 5.4, "One good tour", color=MUTED)
-    box(6.9, 4.8, 1.6, "4. Greedy tour", INK)
-    box(8.9, 4.8, 1.6, "5. Local\nsearch", INK)
-    for one, two in [(1.95, 2.3), (3.9, 4.15), (5.75, 6.1), (7.7, 8.1)]:
-        arrow((one, 4.8), (two, 4.8))
-    arrow((8.9, 4.43), (8.9, 3.95), (5, 3.95), (5, 3.62))
-    box(5, 3.25, 3.9, "Enough time for this many cities?", INK, fill="#f3f3f3")
-    arrow((3.05, 3.25), (2.3, 3.25), (2.3, 2.62), color=BLUE)
-    arrow((6.95, 3.25), (7.7, 3.25), (7.7, 2.62), color=ORANGE)
-    ax.text(2.6, 3.36, "no", ha="center")
-    ax.text(7.4, 3.36, "yes", ha="center")
-    box(2.3, 2.1, 3.9, "6a. Kick one tour per core\nbreak, repair, keep or undo", BLUE, 1.04)
-    box(7.7, 2.1, 3.9, "6b. Combine many tours\nup to 300 tours have children", ORANGE, 1.04)
-    for x, color in [(2.3, BLUE), (7.7, ORANGE)]:
-        side = -1 if x < 5 else 1
-        edge = x + side * 1.95
-        arrow((edge, 1.85), (edge + side * 0.25, 1.85), (edge + side * 0.25, 2.35), (edge, 2.35), color=color)
-        arrow((x, 1.58), (x, 0.55), (5 + side * 1.0, 0.55), color=color)
-        ax.text(x + side * 0.12, 1.05, "time is up", ha="right" if side < 0 else "left", va="center", color=MUTED)
-    ax.text(5, 2.1, "almost, and\nseveral cores:\nboth", ha="center", va="center", linespacing=1.4, color=MUTED)
-    box(5, 0.55, 2.0, "The tour", INK)
+    ax.text(0.2, 3.25, "On one core", color=MUTED)
+    ax.text(0.2, 1.4, "On all cores", color=MUTED)
+    above = [(1.2, 2.0, "1. Renumber\nthe cities"), (3.7, 2.0, "2. Prices"), (6.2, 2.0, "3. Candidates"), (8.7, 2.2, "4. Greedy tour,\nlocal search")]
+    below = [(1.6, 2.8, "5. Many more tours\nthe same way"), (5.0, 2.8, "6. Combine them\nuntil they are alike"), (8.4, 2.8, "7. Kick the best one\nuntil the time is up")]
+    for (x, width, text), color in zip(above + below, [MUTED] * 3 + [INK, ORANGE, ORANGE, BLUE]):
+        box(x, 2.6 if (x, width, text) in above else 0.75, width, text, color)
+    for row, y in [(above, 2.6), (below, 0.75)]:
+        for (one, width, _), (two, other, _) in zip(row, row[1:]):
+            arrow((one + width / 2, y), (two - other / 2, y))
+    arrow((8.7, 2.15), (8.7, 1.7), (1.6, 1.7), (1.6, 1.2))
     save(figure, "flow")
 
 
@@ -1255,7 +1214,7 @@ def halves():
     save(figure, "halves")
 
 
-PICTURES = [pipeline, bounds, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, pieces, hilbert, one_way, tour_apart, two_edges, two_worlds, paths, spread_out, assignment, running_sums, score, circles, account, boxes, auction, stretches, flow, best_of_both, birth, population, halves]
+PICTURES = [pipeline, bounds, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, hilbert, one_way, tour_apart, two_edges, two_worlds, paths, spread_out, assignment, running_sums, score, circles, account, boxes, auction, stretches, flow, best_of_both, birth, population, halves]
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)

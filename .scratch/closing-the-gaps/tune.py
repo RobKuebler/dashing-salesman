@@ -3,11 +3,12 @@
 usage: PYTHON tune.py RESULTS.jsonl STEPS SEEDS VARIANT ... [-- INSTANCE ...]
 
 STEPS are milliseconds per city, as 0.1,0.3, or with SECONDS_=1 in the environment seconds. A VARIANT is NAME:KEY=VALUE,... with keys DS_... from search.rs without DS_,
-or fast-tsp. T=1 sets the number of threads. The first variant is the base. Goes on after a stop; prints only the variants named.
+or fast-tsp. T=1 sets the number of threads, BIN=clean1 takes work/clean1 instead of LIB_RUN, and MODE=free finds a path as in lib-run. The first variant is the base. Goes on after a stop; prints only the variants named.
 """
 import fcntl
 import json
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -29,8 +30,10 @@ LIB_RUN = os.environ.get("LIB_RUN", crossing.LIB_RUN)
 def path(name):
     if name in crossing.OPTIMA:
         return crossing.WORK / "inst" / f"{name}.tsp"
-    own = HERE / "work" / f"{name}.tsp"
-    return own if own.exists() else crossing.file_of(name, HERE / "work")
+    for file in [HERE / "work" / f"{name}.tsp", HERE / "work" / f"{name}.mat", crossing.WORK / "tune" / f"{name}.mat"]:
+        if file.exists():
+            return file
+    return crossing.file_of(name, HERE / "work")
 
 
 def measure(variant, name, step, seed):
@@ -40,18 +43,21 @@ def measure(variant, name, step, seed):
     label, _, settings = variant.partition(":")
     settings = dict(part.split("=") for part in settings.split(",") if part)
     threads = settings.pop("T", "4")
+    program, mode = settings.pop("BIN", None), settings.pop("MODE", "tour")
+    program = HERE / "work" / program if program else LIB_RUN
     out = HERE / "work/tune.tour"
     out.unlink(missing_ok=True)
     if label.startswith("fast-tsp"):
         command = [sys.executable, HERE / "fast_tsp_cores.py", path(name), str(budget), str(seed), out, threads]
     else:
-        command = [LIB_RUN, path(name), "tour", str(budget), str(seed), out, threads]
+        command = [program, path(name), mode, str(budget), str(seed), out, threads]
     limit = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=3G", "-p", "MemorySwapMax=0", "taskset", "-c", "0-3"]
     env = os.environ | {f"DS_{key}": value for key, value in settings.items()}
     done = subprocess.run([*limit, *command], env=env, capture_output=True, text=True)
     if done.returncode or not out.exists():
         sys.exit(f"{variant} {name}: {done.stderr[-500:]}")
-    crossing.bench.INST = path(name).parent
+    if mode != "tour":
+        return float(re.search(r"cost=(\S+)", done.stderr)[1])
     order = [int(city) for city in out.read_text().split()]
     assert len(set(order)) == cities == len(order)
     return crossing.bench.score(*crossing.bench.load(name), order)

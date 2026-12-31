@@ -66,7 +66,7 @@ _Avoid_: Initializer, tour builder
 A method that takes an existing tour and makes it cheaper through small changes.
 
 **Crossover**:
-Combining two tours into a new one that has nearly only edges that one of them has. With enough time, the heuristic solve does this with a whole population of tours.
+Combining two tours into a new one that has nearly only edges that one of them has. The heuristic solve does this with a whole population of tours, and later with the copies that the threads have kicked.
 _Avoid_: Merge, recombination
 
 **Initial city**:

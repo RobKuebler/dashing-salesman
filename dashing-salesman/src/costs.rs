@@ -17,6 +17,9 @@ pub(crate) trait Costs: Sync {
     /// wrap others have to pass both on.
     const SKEWED: bool = false;
 
+    /// Whether the direction of a tour can change what it costs.
+    const DIRECTED: bool = !Self::SYMMETRIC || Self::SKEWED;
+
     fn cities(&self) -> usize;
 
     /// The cost of travelling from one city to a different one, or the mean of both directions if the
@@ -232,16 +235,6 @@ impl<'a, C: Costs> Priced<'a, C> {
             prices,
             largest: costs.largest() + 2.0 * largest_price,
         }
-    }
-
-    /// The costs and prices of some real cities. City `i` is the one that was `cities[i]`. Only for
-    /// coordinates.
-    pub(crate) fn part(&self, cities: &[u32]) -> (Coordinates<C::Rounding>, Vec<f64>) {
-        let xy = self.costs.coordinates().expect("there are coordinates");
-        let xy = cities.iter().map(|&city| xy[city as usize]).collect();
-        let prices = cities.iter().map(|&city| self.prices[city as usize]);
-        let costs = Coordinates::new(xy, self.costs.largest());
-        (costs, prices.collect())
     }
 }
 

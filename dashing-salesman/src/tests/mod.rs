@@ -20,7 +20,6 @@ mod measure;
 mod memory;
 mod nearest_city;
 mod one_tree;
-mod pieces;
 mod running_sums;
 mod search;
 mod solve;
