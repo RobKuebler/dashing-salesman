@@ -4,11 +4,15 @@
 
 **Blocked by:** 19
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] For each solver, either it takes paths itself or the instance is converted to a round trip. The conversion is checked on small instances against the optimum.
-- [ ] Fixed and free ends, several sizes, uniform and clustered cities.
-- [ ] Measured at night, one benchmark at a time, every command with a memory limit.
+- [x] For each solver, either it takes paths itself or the instance is converted to a round trip. The conversion is checked on small instances against the optimum.
+- [x] Fixed and free ends, several sizes, uniform and clustered cities.
+- [x] Measured at night, one benchmark at a time, every command with a memory limit.
+
+## Answer
+
+[Results](../results/2026-12-31-paths.md): on 28 cells (two modes, two kinds, three sizes, their times), `solve` was as short as the best solver or shorter in 25. LKH was 0.02 points ahead in one and fast-tsp 0.03 and 0.01 points ahead in two, all with fixed ends.
 
 ## Comments
 
