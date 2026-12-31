@@ -1,4 +1,4 @@
-"""Ticket 22. Needs the programs in bench/work, lib-run built, `paths.py prepare` run and a free GPU.
+"""Ticket 22. Needs the programs in bench/work, lib-run built.
 
 PYTHONPATH=$W/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q test_paths.py
 """
@@ -45,18 +45,19 @@ def instance(folder, cities):
     return file
 
 
-# GA-EAX needs more than 50 cities, too many to try every path. On a line, the best one just walks along it.
-LINE = [(0, 0), *((int(x), 0) for x in np.random.default_rng(60).permutation(np.arange(1, 59)) * 1000), (59000, 0)]
-
-
-@pytest.mark.parametrize("solver", ["eax 30/10", "cuopt"])
-@pytest.mark.parametrize("mode", paths.MODES)
-def test_solvers_that_need_more_cities_walk_along_a_line(solver, mode, tmp_path):
-    assert paths.measure(solver, instance(tmp_path, LINE), mode, 2, 1)["cost"] == 59000
-
-
-@pytest.mark.parametrize("solver", ["solve", "fast-tsp", "linkern", "lkh", "lkh-large", "ortools"])
+@pytest.mark.parametrize("solver", paths.SOLVERS)
 @pytest.mark.parametrize("mode", paths.MODES)
 def test_every_solver_finds_the_optimal_path_of_a_small_instance(solver, mode, tmp_path):
     file = instance(tmp_path, CITIES)
-    assert paths.measure(solver, file, mode, 1, 1)["cost"] == optimum(mode)
+    assert paths.measure(solver, file, mode, 1, 1, paths.LKH_MATRIX["ALPHA prices=NO WALK"])["cost"] == optimum(mode)
+
+
+@pytest.mark.parametrize("setting", paths.LKH_MATRIX)
+def test_every_lkh_setting_for_matrices_is_accepted(setting, tmp_path):
+    assert paths.measure("lkh", instance(tmp_path, CITIES), "free", 1, 1, paths.LKH_MATRIX[setting])["cost"] == optimum("free")
+
+
+def test_the_lkh_setting_with_the_fewest_missing_paths_then_the_shortest_is_taken():
+    run = lambda setting, kind, cost: dict(setting=setting, n=200, seconds=1, kind=kind, cost=cost)
+    runs = [run("a", "E", 100), run("a", "C", None), run("b", "E", 110), run("b", "C", 200), run("c", "E", 105), run("c", "C", 200)]
+    assert paths.best_settings(runs) == {(200, 1): "c"}
