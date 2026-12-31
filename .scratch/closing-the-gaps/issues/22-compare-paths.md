@@ -19,9 +19,9 @@
 - Uniform and clustered, 200 / 1,000 / 5,000 cities (0.2 and 1 s; 1 and 10 s; 1, 10 and 60 s), 3 seeds, fixed and free ends. No start-only.
 - linkern: four copies; fast-tsp, solve: four threads; OR-Tools once on one core.
 - LKH: ticket 19's setup (3.0.15, `THREADS = 4`, `RUNS = 4`, 90% of the time, no prices). Matrices (free ends) cannot have its Delaunay candidates: the script first tries `ALPHA` and `POPMUSIC`, with and without prices, two initial tours, on instances of another seed, and takes the best per size and time (`results/paths22-lkh-settings.jsonl`).
-- Nobody gets extra time: a solver without a path in time is `no path` in the table. In time as in ticket 19: 1.1 times the limit plus 1 s.
+- Nobody gets extra time: a solver without a path in time is `no path` in the table. In time as in ticket 19: 1.1 times the limit plus 1 s. Reading the converted matrix counts for linkern and LKH, which matters most with 5,000 cities and short times; linkern gets `-t` at 90% of the limit, like LKH.
 
-**Verified:** an earlier version passed its 20 tests and a smoke run. **The version after removing GA-EAX and cuOpt and switching LKH has not been built, tested or run** (ticket 21 was measuring), and has had no review.
+**Verified:** an earlier version passed its 20 tests and a smoke run. The version without GA-EAX and cuOpt and with ticket 19's LKH: 23 tests pass and it was reviewed before the measurement.
 
 Phase 2, from this folder, after rebasing on `main`. Build and test, then the measurement (about 2 hours, estimated from the time limits, choosing LKH's settings included):
 

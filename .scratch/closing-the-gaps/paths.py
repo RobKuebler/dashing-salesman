@@ -154,7 +154,7 @@ def measure(solver, file, mode, seconds, seed, matrix_settings=()):
                 outs, commands = [out], [("0-3", command)]
             else:
                 outs = [folder / f"{copy}.tour" for copy in range(4)]
-                commands = [(str(copy), [LINKERN, "-Q", "-s", 10 * seed + copy, "-t", seconds, "-R", 2_000_000_000, "-o", out, problem])
+                commands = [(str(copy), [LINKERN, "-Q", "-s", 10 * seed + copy, "-t", round(0.9 * seconds, 3), "-R", 2_000_000_000, "-o", out, problem])
                             for copy, out in enumerate(outs)]
         began = time.monotonic()
         failures = at_once(commands, folder, timeout)
@@ -271,7 +271,8 @@ def tune(smoke):
                 one |= measure("lkh", instance(kind, n, 862), "free", seconds, 1, extra)
                 with open(file, "a") as results:
                     print(json.dumps(one), file=results, flush=True)
-    chosen = best_settings(read(file))
+    runs = {(r["setting"], r["n"], r["seconds"], r["kind"]): r for r in read(file)}  # a repeat replaces a failure
+    chosen = best_settings(runs.values())
     print("LKH for matrices:", chosen)
     return chosen
 
@@ -310,6 +311,7 @@ def report(file):
             best[cell] = min(best.get(cell, r["cost"]), r["cost"])
     print("Median percent above the best path of any run. no path: at least one seed had none in time.")
     print("In time: 1.1 times the limit plus 1 s. failed: the program broke down.")
+    print("linkern (both ends) and LKH (free ends) read the path as a text matrix, and that counts as their time.")
     for mode in MODES:
         print(f"\n{mode} ends\n| Cities | Time | {' | '.join(SOLVERS)} |\n|---|---|{'---|' * len(SOLVERS)}")
         for kind in "EC":
