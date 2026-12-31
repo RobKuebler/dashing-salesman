@@ -40,6 +40,7 @@ def test_report_counts_no_late_tour_and_lists_the_sizes_that_failed(tmp_path, ca
     report(file)
     text = capsys.readouterr().out
     assert "| berlin52 | 52 | 1 | 0.00 (0.00) | 10.00 (10.00), 1 without tour |" in text
+    assert "| pla85900 | 85,900 | 1 | - | no tour (host RAM) |" in text
     assert "- pla85900 (85,900 cities): host RAM" in text
     assert "- d18512 (18,512 cities): time" in text
     assert "- berlin52" not in text

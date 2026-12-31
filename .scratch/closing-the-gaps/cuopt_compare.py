@@ -122,7 +122,7 @@ def run(file, smoke):
     if used > 200:
         sys.exit(f"Others hold {used} MiB of GPU memory (voxtype?), which cuOpt would miss. Stop them first.")
     finished = libraries.read(file)
-    done = {(r["solver"], r["name"], r["budget"], r["seed"]) for r in finished if not r.get("failed", "").startswith("other")}
+    done = {(r["solver"], r["name"], r["budget"], r["seed"]) for r in finished}  # also those without a tour
     too_large = {r["name"] for r in finished if r["solver"] == "cuopt" and r.get("failed") in TOO_LARGE}
     hung = {(r["name"], r["budget"]) for r in finished if r["solver"] == "cuopt" and r.get("failed") == "time"}
     for name in NAMES[:1] if smoke else NAMES:
@@ -157,7 +157,8 @@ def report(file):
             repeats = solvers.get(solver, {}).values()
             good = [100 * (r["cost"] / BEST[name] - 1) for r in repeats if "cost" in r and r["wall"] <= 2 * budget]
             late = f", {len(repeats) - len(good)} without tour" if good and len(good) < len(repeats) else ""
-            row.append(f"{statistics.median(good):.2f} ({max(good):.2f}){late}" if good else "no tour" if repeats else "-")
+            why = "".join(sorted({f" ({r['failed']})" for r in repeats if r.get("failed") in TOO_LARGE}))
+            row.append(f"{statistics.median(good):.2f} ({max(good):.2f}){late}" if good else f"no tour{why}" if repeats else "-")
         print(f"| {name} | {cities:,} | {budget:g} |", " | ".join(row), "|")
     # A size fails if a memory ran out, or if cuOpt never had a tour in time.
     cuopt = [r for r in runs if r["solver"] == "cuopt"]
