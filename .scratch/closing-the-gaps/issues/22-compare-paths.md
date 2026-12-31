@@ -12,7 +12,7 @@
 
 ## Comments
 
-**2026-12-31, phase 1:** Harness written and reviewed: `paths.py`, `test_paths.py`. **Nothing has been run** (ticket 18 benchmark), only Python's syntax check.
+**2026-12-31, phase 1:** Harness written and reviewed: `paths.py`, `test_paths.py`. Verified the same day under the build lock: the 20 tests pass, the conversion tests fail if the conversion is broken on purpose, and a smoke run (200 cities, 0.2 s, 44 runs) gave a path in every run. Runs with 1,000 and 5,000 cities have never been tried.
 
 - `solve` (fixed, free) and OR-Tools (fixed) take paths themselves. Everyone else gets an added city; LKH with fixed ends gets coordinates with a locked edge.
 - Uniform and clustered, 200 / 1,000 / 5,000 cities (0.2 and 1 s; 1 and 10 s; 1, 10 and 60 s), 3 seeds, fixed and free ends. No start-only.
