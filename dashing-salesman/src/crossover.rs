@@ -16,7 +16,7 @@ use crate::candidates::Candidates;
 use crate::costs::Costs;
 use crate::error::Error;
 use crate::random::Random;
-use crate::search::Search;
+use crate::search::{Search, knob};
 use crate::tour::Tour;
 use crate::watch::{Limit, Watch};
 
@@ -37,6 +37,7 @@ const MOST_CITIES_ON_SEVERAL_THREADS: usize = 31_623;
 /// Asymmetric instances need more time per city, because their local search does.
 const TIME_PER_CITY_ASYMMETRIC: Duration = Duration::from_millis(5);
 /// How long a population takes per tour and city until it stops getting better.
+#[expect(dead_code)]
 const TIME_PER_TOUR_AND_CITY: Duration = Duration::from_micros(50);
 /// How many tours there should be, depending on the time. There are fewer if making them takes too long.
 const FEWEST_TOURS: usize = 20;
@@ -146,7 +147,7 @@ pub(crate) fn combine_asymmetric_tours<C: Costs>(
     Ok(halves.join(&best))
 }
 
-fn combine<C: Costs>(
+pub(crate) fn combine<C: Costs>(
     costs: &C,
     candidates: &Candidates,
     first: Vec<usize>,
@@ -163,6 +164,14 @@ fn combine<C: Costs>(
     while !watch.time_is_up_now()? {
         let mut members = different_tours(costs, best, &new_tour, threads, watch, random)?;
         let mut population = Population::new(costs, candidates, &mut members, threads);
+        for _ in 0..knob("DS_ALL", 0.0) as usize {
+            if !population.take_over_all(watch, random)? {
+                break;
+            }
+        }
+        if !watch.time_is_up_now()? {
+            population.counts = EdgeCounts::new(population.members);
+        }
         for stage in [Stage::SingleLoops, Stage::Blocks] {
             population.evolve(stage, watch, random)?;
         }
@@ -170,6 +179,9 @@ fn combine<C: Costs>(
             .into_iter()
             .min_by(|a, b| a.cost.total_cmp(&b.cost))
             .expect("there is at least the best tour so far");
+        if knob("DS_ONCE", 0.0) > 0.0 {
+            break;
+        }
     }
     Ok(best.order())
 }
@@ -228,9 +240,13 @@ pub(crate) fn different_tours<C: Costs>(
     let left = budget.saturating_sub(watch.elapsed);
     watch.limit = Limit::Time {
         began,
-        budget: watch.elapsed + left / 2,
+        budget: watch.elapsed + left.mul_f64(knob("DS_MAKE", 0.5)),
     };
-    let count = planned_tours(left, costs.real_cities(), threads);
+    let count = if knob("DS_MAKE", 0.0) > 0.0 {
+        knob("DS_MOST", 300.0) as usize
+    } else {
+        planned_tours(left, costs.real_cities(), threads)
+    };
     if threads == 1 {
         while members.len() < count {
             let order = new_tour(watch, random)?;
@@ -255,13 +271,22 @@ pub(crate) fn different_tours<C: Costs>(
 
 /// How many tours there should be if this much time is left.
 fn planned_tours(left: Duration, cities: usize, threads: usize) -> usize {
-    let mut per_tour = TIME_PER_TOUR_AND_CITY.saturating_mul(cities as u32);
+    tours_in(left, cities, threads).clamp(knob("DS_FEW", FEWEST_TOURS as f64) as usize, MOST_TOURS)
+}
+
+/// PROTOTYPE: whether there is time for the fewest tours that are worth combining.
+pub(crate) fn time_for_tours(left: Duration, cities: usize, threads: usize) -> bool {
+    tours_in(left, cities, threads) >= knob("DS_FEW", FEWEST_TOURS as f64) as usize
+}
+
+fn tours_in(left: Duration, cities: usize, threads: usize) -> usize {
+    let mut per_tour = Duration::from_secs_f64(knob("DS_TOUR", 50.0) * 1e-6 * cities as f64);
     if threads > 1 {
         // The threads share the work. Above 10,000 cities a tour takes longer per city, so there are fewer.
         let longer = cities as f64 / MOST_CITIES as f64;
         per_tour = per_tour.mul_f64(longer.max(1.0) / threads as f64);
     }
-    (left.div_duration_f64(per_tour) as usize).clamp(FEWEST_TOURS, MOST_TOURS)
+    left.div_duration_f64(per_tour) as usize
 }
 
 /// Gives the jobs from 0 to `jobs` to the workers, one thread each, always the next one to whoever is free.
@@ -523,6 +548,33 @@ impl<'a, C: Costs> Population<'a, C> {
             }
         }
         Ok(())
+    }
+
+    /// PROTOTYPE: every tour takes over all loops from a random other one that make it cheaper. Returns `false` if
+    /// none did.
+    fn take_over_all(&mut self, watch: &mut Watch, random: &mut Random) -> Result<bool, Error> {
+        random.shuffle(self.members);
+        let (seed, members) = (random.next(), &*self.members);
+        let (limit, stop) = (watch.limit, watch.stop);
+        let born = share_out(&mut self.crossovers, members.len(), |crossover, i| {
+            let watch = &mut Watch::new(limit, stop);
+            if watch.time_is_up_now()? {
+                return Ok(None);
+            }
+            let random = &mut Random(seed.wrapping_add(i as u64));
+            let first = Member {
+                tour: Tour::new(members[i].tour.order().to_vec()),
+                cost: members[i].cost,
+            };
+            let second = &members[(i + 1) % members.len()];
+            Ok(Some(crossover.take_over(first, second, watch, random)?))
+        })?;
+        let mut changed = false;
+        for (i, member) in born {
+            changed |= member.cost < self.members[i].cost;
+            self.members[i] = member;
+        }
+        Ok(changed)
     }
 
     /// Combines every tour with a random other one. Returns `false` if there is nothing left to combine, or
