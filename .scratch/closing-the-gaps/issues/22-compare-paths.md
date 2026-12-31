@@ -14,6 +14,19 @@
 
 [Results](../results/2026-12-31-paths.md): on 28 cells (two modes, two kinds, three sizes, their times), `solve` was as short as the best solver or shorter in 25. LKH was 0.02 points ahead in one and fast-tsp 0.03 and 0.01 points ahead in two, all with fixed ends.
 
+**2027-01-01, rerun pending:** the user decided to make the 5,000-city rows fair ("Yeah make it fair"): reading the converted text matrix had counted as solver time, so some `no path` entries came from our conversion. The results linked above are from before this change and stay until the rerun.
+
+- linkern: its own `-t` starts after reading, so only the kill cutoff gets the reading time on top. LKH on free ends: limit and cutoff get it on top.
+- The time is that of a run of the program itself that hardly searches (linkern `-R 0`, LKH without prices with a 1 ms limit), the longest over the 5,000-city matrices, kept in `results/paths22-read-times.json`. It includes the start and first tour or candidates, in the solver's favour.
+- Also affected: OR-Tools (its clock now starts after it has taken in the matrix) and the choice of LKH's matrix settings at 5,000 cities, which was made under the same handicap.
+- Rerun, only those rows (the old ones stay in the `.jsonl`, the report takes the later ones), from this folder, about 1 hour. Then update the results file and this ticket:
+
+```bash
+systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 -p OOMPolicy=continue /home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/venv/bin/python paths.py run results/paths22.jsonl
+```
+
+Before it, run `test_paths.py` under the build lock: the change has not been run yet.
+
 ## Comments
 
 **2026-12-31, phase 1:** harness `paths.py`, `test_paths.py`.

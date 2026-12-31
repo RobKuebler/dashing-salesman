@@ -16,7 +16,11 @@ between the two ends instead.
 LKH is ticket 19's setup: 3.0.15, four threads and runs, without prices. Its Delaunay candidates need coordinates, so for
 matrices (free ends) `run` first tries the candidates that work there on other generated instances and takes, for every
 size and time, the setting that was best. linkern uses one core, so four copies run at once and the best path counts.
-A solver without a path in time is a result, "no path" in the table: nobody gets extra time or another try. As in ticket
+A solver without a path in time is a result, "no path" in the table: nobody gets extra time or another try. Only reading
+the converted matrix is not charged with 5,000 cities: linkern's cutoff, and LKH's limit and cutoff, are longer by the
+longest time the program itself needed on these matrices for a run that hardly searches (linkern without kicks, LKH
+without prices and a limit of 1 ms), which also covers its start and first candidates or tour, in its favour. OR-Tools'
+clock starts after it has taken in the matrix. As in ticket
 19, linkern and LKH are killed at 1.1 times the limit plus 1 s, and so is solve. A path from fast-tsp or OR-Tools does
 not count if the call took longer than that.
 """
@@ -46,6 +50,8 @@ LKH_COORDINATES = ["CANDIDATE_SET_TYPE = DELAUNAY PURE", "EXTRA_CANDIDATES = 4",
 LKH_MATRIX = {f"{candidates} prices={prices} {start}": [f"CANDIDATE_SET_TYPE = {candidates}", f"SUBGRADIENT = {prices}", f"INITIAL_TOUR_ALGORITHM = {start}"]
               for candidates in ("ALPHA", "POPMUSIC") for prices in ("NO", "YES") for start in ("WALK", "GREEDY")}
 TUNING = HERE / "results/paths22-lkh-settings.jsonl"
+READ_TIMES = HERE / "results/paths22-read-times.json"
+LARGE = 5000  # here reading the matrix is not charged
 SOLVERS = ["solve", "fast-tsp", "linkern", "lkh", "ortools"]
 BUDGETS, SEEDS = {200: [0.2, 1], 1000: [1, 10], 5000: [1, 10, 60]}, [1, 2, 3]  # seconds by number of cities
 
@@ -93,11 +99,11 @@ def late(seconds):
     return 1.1 * seconds + 1
 
 
-def lkh_parameters(folder, problem, seconds, seed, extra):
+def lkh_parameters(folder, problem, seconds, seed, extra, reading=0):
     out, par = folder / "lkh.tour", folder / "lkh.par"
     # The last tenth of the time is for merging the four tours.
     lines = [f"PROBLEM_FILE = {problem}", f"TOUR_FILE = {out}", "THREADS = 4", "RUNS = 4", f"SEED = {seed}",
-             "MAX_TRIALS = 1000000000", f"TOTAL_TIME_LIMIT = {round(0.9 * seconds, 3)}", "TRACE_LEVEL = 0", *extra]
+             "MAX_TRIALS = 1000000000", f"TOTAL_TIME_LIMIT = {round(0.9 * seconds + reading, 3)}", "TRACE_LEVEL = 0", *extra]
     par.write_text("\n".join(lines) + "\n")
     return out, [LKH, par]
 
@@ -125,9 +131,51 @@ def at_once(commands, folder, timeout):
     return failures
 
 
-def measure(solver, file, mode, seconds, seed, matrix_settings=()):
+def affected(solver, mode, n):
+    """Whether reading or taking in the matrix used to eat into this solver's time."""
+    return n == LARGE and (solver in ("linkern", "ortools") or solver == "lkh" and mode == "free")
+
+
+def time_to_read(solver, matrix, folder):
+    """Seconds of a run of linkern or LKH on this matrix file that hardly searches."""
+    if solver == "linkern":
+        command = [LINKERN, "-Q", "-R", 0, "-o", folder / "read.tour", matrix]
+    else:
+        par = folder / "read.par"
+        par.write_text(f"PROBLEM_FILE = {matrix}\nRUNS = 1\nSUBGRADIENT = NO\nTOTAL_TIME_LIMIT = 0.001\nTRACE_LEVEL = 0\n")
+        command = [LKH, par]
+    began = time.monotonic()
+    failures = at_once([("0", command)], folder, 120)
+    taken = time.monotonic() - began
+    if failures or taken >= 120:
+        sys.exit(f"measuring the reading time of {solver} failed: {failures}")
+    return round(taken, 2)
+
+
+def read_times():
+    """{solver: the longest time to read one of the LARGE matrices}, measured once and kept in READ_TIMES."""
+    if not READ_TIMES.exists():
+        times = {"linkern": {}, "lkh": {}}
+        (WORK / "paths22").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=WORK / "paths22") as folder:
+            folder = Path(folder)
+            for kind in "EC":
+                file = instance(kind, LARGE)
+                bench.INST = file.parent
+                distances = bench.full_matrix(*bench.load(file.stem), np.int64)
+                for mode in MODES:
+                    write_matrix(folder / "dummy.tsp", add_city(distances, mode))
+                    for solver in times:
+                        if affected(solver, mode, LARGE):
+                            times[solver][f"{kind} {mode}"] = time_to_read(solver, folder / "dummy.tsp", folder)
+        READ_TIMES.write_text(json.dumps(times, indent=1) + "\n")
+    return {solver: max(of.values()) for solver, of in json.loads(READ_TIMES.read_text()).items()}
+
+
+def measure(solver, file, mode, seconds, seed, matrix_settings=(), reading=None):
     """{"cost": of the best path, "wall": seconds until all had ended}. The cost is None if there is no path in time,
-    and then "error" says so if a program failed instead. matrix_settings are for LKH, if it gets a matrix."""
+    and then "error" says so if a program failed instead. matrix_settings are for LKH, if it gets a matrix. reading is the
+    time to read the matrix, which comes on top for linkern and LKH; it is kept as "read" in the result."""
     bench.INST = file.parent
     data, metric = bench.load(file.stem)
     n = len(data)
@@ -135,7 +183,7 @@ def measure(solver, file, mode, seconds, seed, matrix_settings=()):
     with tempfile.TemporaryDirectory(dir=WORK / "paths22") as folder:  # not /tmp, which is memory
         folder = Path(folder)
         out = folder / "tour"
-        outs, timeout = [out], late(seconds)
+        outs, timeout = [out], late(seconds) + (reading or 0)
         if solver == "solve":
             commands = [("0-3", [LIB_RUN, file, mode, seconds, seed, out, 4])]
         elif solver in ("fast-tsp", "ortools"):
@@ -150,7 +198,7 @@ def measure(solver, file, mode, seconds, seed, matrix_settings=()):
             problem = folder / "dummy.tsp"
             write_matrix(problem, add_city(bench.full_matrix(data, metric, np.int64), mode))
             if solver == "lkh":
-                out, command = lkh_parameters(folder, problem, seconds, seed, list(matrix_settings))
+                out, command = lkh_parameters(folder, problem, seconds, seed, list(matrix_settings), reading or 0)
                 outs, commands = [out], [("0-3", command)]
             else:
                 outs = [folder / f"{copy}.tour" for copy in range(4)]
@@ -170,7 +218,8 @@ def measure(solver, file, mode, seconds, seed, matrix_settings=()):
             except (OSError, ValueError, IndexError):  # no tour, a half written one, or wrong ends
                 pass
         error = {"error": failures[0]} if failures and not costs else {}
-        return {"cost": min(costs, default=None), "wall": wall, **error}
+        read = {} if reading is None else {"read": reading}
+        return {"cost": min(costs, default=None), "wall": wall, **read, **error}
 
 
 def child(solver, file, mode, seconds, seed, out):
@@ -195,11 +244,11 @@ def child(solver, file, mode, seconds, seed, out):
         if mode == "free":
             matrix = add_city(matrix, mode)
         matrix = matrix.tolist()
-        began = time.perf_counter()
         ends = ([0], [n - 1]) if mode == "fixed" else ([n], [n])
         manager = pywrapcp.RoutingIndexManager(len(matrix), 1, *ends)
         routing = pywrapcp.RoutingModel(manager)
         routing.SetArcCostEvaluatorOfAllVehicles(routing.RegisterTransitMatrix(matrix))
+        began = time.perf_counter()  # taking in the matrix is not charged
         search = pywrapcp.DefaultRoutingSearchParameters()
         search.first_solution_strategy = e.FirstSolutionStrategy.PATH_CHEAPEST_ARC
         search.local_search_metaheuristic = e.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
@@ -260,15 +309,15 @@ def best_settings(runs):
     return {cell: min(of, key=of.get) for cell, of in scores.items()}
 
 
-def tune(smoke):
+def tune(smoke, reading):
     """LKH's settings for matrices, chosen on instances that are not measured (cities of another seed), free ends."""
     file = TUNING.with_stem(TUNING.stem + "-smoke") if smoke else TUNING
-    finished = {(r["setting"], r["n"], r["seconds"], r["kind"]) for r in read(file) if "error" not in r}
+    finished = {(r["setting"], r["n"], r["seconds"], r["kind"]) for r in read(file) if "error" not in r and (r["n"] != LARGE or "read" in r)}
     for n, seconds, kind in cells(smoke):
         for setting, extra in LKH_MATRIX.items():
             if (setting, n, seconds, kind) not in finished:
                 one = dict(setting=setting, n=n, seconds=seconds, kind=kind)
-                one |= measure("lkh", instance(kind, n, 862), "free", seconds, 1, extra)
+                one |= measure("lkh", instance(kind, n, 862), "free", seconds, 1, extra, reading["lkh"] if n == LARGE else None)
                 with open(file, "a") as results:
                     print(json.dumps(one), file=results, flush=True)
     runs = {(r["setting"], r["n"], r["seconds"], r["kind"]): r for r in read(file)}  # a repeat replaces a failure
@@ -284,8 +333,9 @@ def run(file, smoke):
     held = [open(lock, "a") for lock in LOCKS]
     for lock in held:
         fcntl.flock(lock, fcntl.LOCK_EX)  # nothing else may measure or build meanwhile
-    chosen = tune(smoke)
-    finished = {key(one) for one in read(file) if "error" not in one}
+    reading = read_times() | {"ortools": 0}
+    chosen = tune(smoke, reading)
+    finished = {key(r) for r in read(file) if "error" not in r and (not affected(r["solver"], r["mode"], r["n"]) or "read" in r)}
     turn = 0
     for seed in SEEDS[:1] if smoke else SEEDS:
         for n, seconds, kind in cells(smoke):
@@ -296,7 +346,8 @@ def run(file, smoke):
                     if solver == "ortools" and seed > 1:  # it takes no seed
                         continue
                     if key(one) not in finished:
-                        one |= measure(solver, instance(kind, n), mode, seconds, seed, LKH_MATRIX[chosen[n, seconds]])
+                        one |= measure(solver, instance(kind, n), mode, seconds, seed, LKH_MATRIX[chosen[n, seconds]],
+                                       reading[solver] if affected(solver, mode, n) else None)
                         with open(file, "a") as results:
                             print(json.dumps(one), file=results, flush=True)
     report(file)
@@ -311,7 +362,7 @@ def report(file):
             best[cell] = min(best.get(cell, r["cost"]), r["cost"])
     print("Median percent above the best path of any run. no path: at least one seed had none in time.")
     print("In time: 1.1 times the limit plus 1 s. failed: the program broke down.")
-    print("linkern (both ends) and LKH (free ends) read the path as a text matrix, and that counts as their time.")
+    print(f"With {LARGE:,} cities, reading the matrix is not charged: linkern and LKH (free ends) had that much longer:", read_times() if READ_TIMES.exists() else "")
     for mode in MODES:
         print(f"\n{mode} ends\n| Cities | Time | {' | '.join(SOLVERS)} |\n|---|---|{'---|' * len(SOLVERS)}")
         for kind in "EC":

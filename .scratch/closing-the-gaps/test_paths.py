@@ -61,3 +61,14 @@ def test_the_lkh_setting_with_the_fewest_missing_paths_then_the_shortest_is_take
     run = lambda setting, kind, cost: dict(setting=setting, n=200, seconds=1, kind=kind, cost=cost)
     runs = [run("a", "E", 100), run("a", "C", None), run("b", "E", 110), run("b", "C", 200), run("c", "E", 105), run("c", "C", 200)]
     assert paths.best_settings(runs) == {(200, 1): "c"}
+
+
+@pytest.mark.parametrize("solver", ["linkern", "lkh"])
+def test_the_time_to_read_a_matrix_is_measured_with_the_solver_itself(solver, tmp_path):
+    paths.write_matrix(tmp_path / "dummy.tsp", paths.add_city(MATRIX, "free"))
+    assert 0 < paths.time_to_read(solver, tmp_path / "dummy.tsp", tmp_path) < 30
+
+
+def test_only_large_matrix_runs_count_as_affected_by_reading():
+    assert paths.affected("linkern", "fixed", 5000) and paths.affected("lkh", "free", 5000) and paths.affected("ortools", "fixed", 5000)
+    assert not paths.affected("lkh", "fixed", 5000) and not paths.affected("linkern", "free", 1000) and not paths.affected("solve", "free", 5000)
