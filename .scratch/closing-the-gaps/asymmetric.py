@@ -2,8 +2,7 @@
 
     PYTHON asymmetric.py RESULTS.jsonl [SEEDS SECONDS,... INSTANCE,... SOLVER,...]      (goes on after a stop)
 
-PYTHON needs numpy, fast-tsp and ortools (work/venv); cuOpt has its own. lib-run has to be built (cargo build
---release). Takes the three benchmark locks itself. linkern and fast-tsp only do symmetric matrices, so they get the
+PYTHON needs numpy, fast-tsp and ortools (work/venv). lib-run has to be built (cargo build --release). Takes the three benchmark locks itself. linkern and fast-tsp only do symmetric matrices, so they get the
 usual conversion to twice as many cities. Prints percent above the best tour anyone found, median over the seeds.
 """
 import fcntl
@@ -24,9 +23,8 @@ from crossing import bench
 
 HERE = Path(__file__).resolve().parent
 FILES = crossing.WORK / "t23"
-CUOPT_PYTHON = Path.home() / ".cache/dashing-salesman-cuopt-venv/bin/python"
 INSTANCES = bench.ASYM + ["stilt1000.20"]  # stilt is the crane of the performance page
-SOLVERS = ["solve", "lkh", "linkern", "fast-tsp", "or-tools", "cuopt"]
+SOLVERS = ["solve", "lkh", "linkern", "fast-tsp", "or-tools"]
 # Ticket 19 picks LKH's setup: change it in rivals.command and here how many copies run at once.
 LKH_COPIES = 4
 COPIES = {"lkh": LKH_COPIES, "linkern": 4}  # one core each, the best tour counts
@@ -111,8 +109,7 @@ def command(solver, name, seconds, seed, folder):
         return out, [crossing.LIB_RUN, crossing.WORK / "inst" / f"{name}.mat", "tour", seconds, seed, out, 4]
     if solver in ("lkh", "linkern"):
         return rivals.command(solver, native if solver == "lkh" else doubled, seconds, seed, folder, 4)
-    python = CUOPT_PYTHON if solver == "cuopt" else sys.executable
-    return out, [python, Path(__file__).resolve(), "child", solver, name, seconds, seed, out]
+    return out, [sys.executable, Path(__file__).resolve(), "child", solver, name, seconds, seed, out]
 
 
 def child(solver, name, seconds, seed, out):
@@ -125,22 +122,10 @@ def child(solver, name, seconds, seed, out):
             Path(out).write_text(" ".join(map(str, result["tour"])))
         return
     costs, _ = bench.load(name)
-    if solver == "fast-tsp":
-        import fast_tsp
-        matrix = convert(costs).astype(np.uint16)
-        began = time.perf_counter()
-        tour = back(fast_tsp.find_tour(matrix, duration_seconds=seconds, max_threads=4, seed=seed))
-    else:
-        import cudf
-        from cuopt import routing
-        model = routing.DataModel(len(costs), 1)
-        model.add_cost_matrix(cudf.DataFrame(costs.astype(np.float32)))
-        began = time.perf_counter()
-        settings = routing.SolverSettings()
-        settings.set_time_limit(seconds)
-        solution = routing.Solve(model, settings)
-        assert solution.get_status() == 0, solution.get_message()
-        tour = list(dict.fromkeys(solution.get_route()["location"].to_arrow().to_pylist()))
+    import fast_tsp
+    matrix = convert(costs).astype(np.uint16)
+    began = time.perf_counter()
+    tour = back(fast_tsp.find_tour(matrix, duration_seconds=seconds, max_threads=4, seed=seed))
     if time.perf_counter() - began <= late(seconds):
         Path(out).write_text(" ".join(map(str, tour)))
 
@@ -192,7 +177,7 @@ def main():
     names, solvers = names.split(","), solvers.split(",")
     # A missing tool must stop here, not fill a night with "no tour".
     needed = {"solve": [crossing.LIB_RUN], "linkern": [crossing.WORK / "concorde/concorde/LINKERN/linkern"],
-              "lkh": [crossing.WORK / "lkh/LKH-2.0.11/LKH"], "cuopt": [CUOPT_PYTHON]}
+              "lkh": [crossing.WORK / "lkh/LKH-2.0.11/LKH"]}
     missing = [str(path) for solver in solvers for path in needed.get(solver, []) if not path.exists()]
     missing += [m for s, m in [("fast-tsp", "fast_tsp"), ("or-tools", "ortools")] if s in solvers and not find_spec(m)]
     if missing:
