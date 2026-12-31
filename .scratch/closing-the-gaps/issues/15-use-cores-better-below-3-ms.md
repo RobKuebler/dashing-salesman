@@ -6,6 +6,8 @@
 
 **Status:** resolved
 
+**Outdated since 2026-12-31:** [ticket 17](17-cross-the-kicked-tours.md) replaced the ways described here with one search for all instances.
+
 - [x] **Mix:** one thread kicks, the others combine tours, and the better result wins. The kicking one is the safety net for the clusters.
 - [x] **Sharing:** all threads kick and take over the best tour 10 or 100 times per run.
 - [x] For comparison: today's way, pieces, and combining on all four threads without a safety net.

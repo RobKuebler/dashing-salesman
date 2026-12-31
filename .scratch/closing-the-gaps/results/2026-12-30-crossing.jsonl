@@ -1,0 +1,508 @@
+{"group": "TSPLIB", "way": "today", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 260594, "wall": 0.2, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "cross3", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 259045, "wall": 0.199, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "cross10", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 259844, "wall": 0.2, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 259045, "wall": 0.201, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 138307, "wall": 0.199, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 138078, "wall": 0.2, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 138118, "wall": 0.201, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 138246, "wall": 0.2, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 1, "budget": 1, "seed": 1, "cost": 138072, "wall": 0.998, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 1, "budget": 1, "seed": 1, "cost": 137909, "wall": 1.001, "load": 0.01806640625}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 1, "budget": 1, "seed": 1, "cost": 138168, "wall": 1.0, "load": 0.41748046875}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 1, "budget": 1, "seed": 1, "cost": 138095, "wall": 0.993, "load": 0.41748046875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 2, "budget": 2, "seed": 1, "cost": 137790, "wall": 2.002, "load": 0.41748046875}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 2, "budget": 2, "seed": 1, "cost": 137730, "wall": 2.0, "load": 0.41748046875}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 2, "budget": 2, "seed": 1, "cost": 137900, "wall": 1.982, "load": 0.46435546875}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 2, "budget": 2, "seed": 1, "cost": 138027, "wall": 1.995, "load": 0.46435546875}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 183330, "wall": 0.2, "load": 0.74755859375}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 183180, "wall": 0.2, "load": 0.74755859375}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 183273, "wall": 0.2, "load": 0.74755859375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 1, "cost": 183720, "wall": 0.202, "load": 0.74755859375}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 2, "budget": 2, "seed": 1, "cost": 182872, "wall": 1.983, "load": 0.74755859375}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 2, "budget": 2, "seed": 1, "cost": 182933, "wall": 1.995, "load": 0.74755859375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 2, "budget": 2, "seed": 1, "cost": 182673, "wall": 2.003, "load": 1.00830078125}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 2, "budget": 2, "seed": 1, "cost": 182703, "wall": 2.0, "load": 1.00830078125}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 10, "budget": 10, "seed": 1, "cost": 182752, "wall": 9.971, "load": 1.248046875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 10, "budget": 10, "seed": 1, "cost": 182668, "wall": 10.004, "load": 1.671875}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 10, "budget": 10, "seed": 1, "cost": 182571, "wall": 10.001, "load": 2.0302734375}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 10, "budget": 10, "seed": 1, "cost": 182665, "wall": 9.904, "load": 2.333984375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 1, "budget": 1, "seed": 1, "cost": 28498, "wall": 1.01, "load": 2.66455078125}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 1, "budget": 1, "seed": 1, "cost": 28590, "wall": 1.0, "load": 2.77197265625}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 1, "budget": 1, "seed": 1, "cost": 28544, "wall": 0.998, "load": 2.77197265625}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 1, "budget": 1, "seed": 1, "cost": 28522, "wall": 1.0, "load": 2.77197265625}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 10, "budget": 10, "seed": 1, "cost": 28542, "wall": 10.001, "load": 2.77197265625}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 10, "budget": 10, "seed": 1, "cost": 28478, "wall": 9.908, "load": 2.96142578125}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 10, "budget": 10, "seed": 1, "cost": 28455, "wall": 9.974, "load": 3.12158203125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 10, "budget": 10, "seed": 1, "cost": 28412, "wall": 10.01, "load": 3.109375}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 2, "budget": 2, "seed": 1, "cost": 646723, "wall": 1.994, "load": 3.17724609375}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 2, "budget": 2, "seed": 1, "cost": 646642, "wall": 1.998, "load": 3.17724609375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 2, "budget": 2, "seed": 1, "cost": 649554, "wall": 2.032, "load": 3.17724609375}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 2, "budget": 2, "seed": 1, "cost": 646904, "wall": 2.0, "load": 2.91552734375}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 10, "budget": 10, "seed": 1, "cost": 646122, "wall": 9.976, "load": 2.76171875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 10, "budget": 10, "seed": 1, "cost": 646861, "wall": 10.032, "load": 2.95263671875}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 10, "budget": 10, "seed": 1, "cost": 646031, "wall": 10.0, "load": 2.9814453125}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 10, "budget": 10, "seed": 1, "cost": 645874, "wall": 9.913, "load": 2.91748046875}
+{"group": "uniform", "way": "cross10", "name": "E3000.11", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 39722476, "wall": 0.599, "load": 2.86279296875}
+{"group": "uniform", "way": "today", "name": "E3000.11", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 39754965, "wall": 0.6, "load": 2.9541015625}
+{"group": "uniform", "way": "cross3", "name": "E3000.11", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 39705349, "wall": 0.596, "load": 2.9541015625}
+{"group": "uniform", "way": "today", "name": "E3000.11", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 39679371, "wall": 1.5, "load": 2.9541015625}
+{"group": "uniform", "way": "cross3", "name": "E3000.11", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 39723412, "wall": 1.487, "load": 2.9541015625}
+{"group": "uniform", "way": "cross10", "name": "E3000.11", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 39743041, "wall": 1.496, "load": 2.9541015625}
+{"group": "uniform", "way": "cross3", "name": "E3000.11", "step": 1, "budget": 3.0, "seed": 1, "cost": 39736270, "wall": 2.973, "load": 3.0380859375}
+{"group": "uniform", "way": "cross10", "name": "E3000.11", "step": 1, "budget": 3.0, "seed": 1, "cost": 39733733, "wall": 2.992, "load": 3.0380859375}
+{"group": "uniform", "way": "today", "name": "E3000.11", "step": 1, "budget": 3.0, "seed": 1, "cost": 39675638, "wall": 3.001, "load": 3.115234375}
+{"group": "uniform", "way": "cross10", "name": "E3000.11", "step": 2, "budget": 6.0, "seed": 1, "cost": 39705091, "wall": 5.983, "load": 3.115234375}
+{"group": "uniform", "way": "today", "name": "E3000.11", "step": 2, "budget": 6.0, "seed": 1, "cost": 39665581, "wall": 6.0, "load": 3.0302734375}
+{"group": "uniform", "way": "cross3", "name": "E3000.11", "step": 2, "budget": 6.0, "seed": 1, "cost": 39706344, "wall": 5.942, "load": 3.1083984375}
+{"group": "uniform", "way": "today", "name": "E3000.12", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 39655981, "wall": 0.6, "load": 3.18017578125}
+{"group": "uniform", "way": "cross3", "name": "E3000.12", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 39634543, "wall": 0.596, "load": 3.18017578125}
+{"group": "uniform", "way": "cross10", "name": "E3000.12", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 39657522, "wall": 0.599, "load": 3.18017578125}
+{"group": "uniform", "way": "cross3", "name": "E3000.12", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 39618136, "wall": 1.487, "load": 3.18017578125}
+{"group": "uniform", "way": "cross10", "name": "E3000.12", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 39608953, "wall": 1.496, "load": 3.24609375}
+{"group": "uniform", "way": "today", "name": "E3000.12", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 39585466, "wall": 1.5, "load": 3.24609375}
+{"group": "uniform", "way": "cross10", "name": "E3000.12", "step": 1, "budget": 3.0, "seed": 1, "cost": 39616268, "wall": 2.992, "load": 3.24609375}
+{"group": "uniform", "way": "today", "name": "E3000.12", "step": 1, "budget": 3.0, "seed": 1, "cost": 39574412, "wall": 3.001, "load": 3.306640625}
+{"group": "uniform", "way": "cross3", "name": "E3000.12", "step": 1, "budget": 3.0, "seed": 1, "cost": 39603641, "wall": 2.972, "load": 3.3623046875}
+{"group": "uniform", "way": "today", "name": "E3000.12", "step": 2, "budget": 6.0, "seed": 1, "cost": 39570824, "wall": 6.0, "load": 3.3623046875}
+{"group": "uniform", "way": "cross3", "name": "E3000.12", "step": 2, "budget": 6.0, "seed": 1, "cost": 39599475, "wall": 5.942, "load": 3.41357421875}
+{"group": "uniform", "way": "cross10", "name": "E3000.12", "step": 2, "budget": 6.0, "seed": 1, "cost": 39597323, "wall": 5.983, "load": 3.50439453125}
+{"group": "uniform", "way": "cross3", "name": "E10000.11", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 72098017, "wall": 1.986, "load": 3.54443359375}
+{"group": "uniform", "way": "cross10", "name": "E10000.11", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 72110788, "wall": 1.997, "load": 3.54443359375}
+{"group": "uniform", "way": "today", "name": "E10000.11", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 72148754, "wall": 2.0, "load": 3.5810546875}
+{"group": "uniform", "way": "cross10", "name": "E10000.11", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 72109222, "wall": 4.988, "load": 3.5810546875}
+{"group": "uniform", "way": "today", "name": "E10000.11", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 72026322, "wall": 5.001, "load": 3.61474609375}
+{"group": "uniform", "way": "cross3", "name": "E10000.11", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 72095574, "wall": 4.958, "load": 3.64599609375}
+{"group": "uniform", "way": "today", "name": "E10000.11", "step": 1, "budget": 10.0, "seed": 1, "cost": 71971270, "wall": 10.001, "load": 3.6748046875}
+{"group": "uniform", "way": "cross3", "name": "E10000.11", "step": 1, "budget": 10.0, "seed": 1, "cost": 72059645, "wall": 9.906, "load": 3.56494140625}
+{"group": "uniform", "way": "cross10", "name": "E10000.11", "step": 1, "budget": 10.0, "seed": 1, "cost": 72072314, "wall": 9.973, "load": 3.63232421875}
+{"group": "uniform", "way": "cross3", "name": "E10000.11", "step": 2, "budget": 20.0, "seed": 1, "cost": 72037972, "wall": 19.807, "load": 3.689453125}
+{"group": "uniform", "way": "cross10", "name": "E10000.11", "step": 2, "budget": 20.0, "seed": 1, "cost": 72050722, "wall": 19.943, "load": 3.7783203125}
+{"group": "uniform", "way": "today", "name": "E10000.11", "step": 2, "budget": 20.0, "seed": 1, "cost": 71966205, "wall": 20.001, "load": 3.84228515625}
+{"group": "uniform", "way": "cross10", "name": "E10000.12", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 72051704, "wall": 1.996, "load": 3.8134765625}
+{"group": "uniform", "way": "today", "name": "E10000.12", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 72076688, "wall": 2.0, "load": 3.8134765625}
+{"group": "uniform", "way": "cross3", "name": "E10000.12", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 72080379, "wall": 1.986, "load": 3.587890625}
+{"group": "uniform", "way": "today", "name": "E10000.12", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 71973743, "wall": 5.001, "load": 3.587890625}
+{"group": "uniform", "way": "cross3", "name": "E10000.12", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 72016243, "wall": 4.957, "load": 3.62109375}
+{"group": "uniform", "way": "cross10", "name": "E10000.12", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 72038405, "wall": 4.988, "load": 3.65185546875}
+{"group": "uniform", "way": "cross3", "name": "E10000.12", "step": 1, "budget": 10.0, "seed": 1, "cost": 72015175, "wall": 9.907, "load": 3.68017578125}
+{"group": "uniform", "way": "cross10", "name": "E10000.12", "step": 1, "budget": 10.0, "seed": 1, "cost": 72031888, "wall": 9.973, "load": 3.72998046875}
+{"group": "uniform", "way": "today", "name": "E10000.12", "step": 1, "budget": 10.0, "seed": 1, "cost": 71944413, "wall": 10.001, "load": 3.77197265625}
+{"group": "uniform", "way": "cross10", "name": "E10000.12", "step": 2, "budget": 20.0, "seed": 1, "cost": 72005148, "wall": 19.942, "load": 3.8076171875}
+{"group": "uniform", "way": "today", "name": "E10000.12", "step": 2, "budget": 20.0, "seed": 1, "cost": 71924841, "wall": 20.001, "load": 3.86279296875}
+{"group": "uniform", "way": "cross3", "name": "E10000.12", "step": 2, "budget": 20.0, "seed": 1, "cost": 71993796, "wall": 19.809, "load": 3.90234375}
+{"group": "clustered", "way": "today", "name": "C3000.11", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 18754632, "wall": 0.6, "load": 3.93115234375}
+{"group": "clustered", "way": "cross3", "name": "C3000.11", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 18749383, "wall": 0.598, "load": 3.93115234375}
+{"group": "clustered", "way": "cross10", "name": "C3000.11", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 18745539, "wall": 0.599, "load": 3.93115234375}
+{"group": "clustered", "way": "cross3", "name": "C3000.11", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 18741922, "wall": 1.489, "load": 3.93115234375}
+{"group": "clustered", "way": "cross10", "name": "C3000.11", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 18745992, "wall": 1.497, "load": 3.6962890625}
+{"group": "clustered", "way": "today", "name": "C3000.11", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 18739020, "wall": 1.5, "load": 3.6962890625}
+{"group": "clustered", "way": "cross10", "name": "C3000.11", "step": 1, "budget": 3.0, "seed": 1, "cost": 18743089, "wall": 2.992, "load": 3.6962890625}
+{"group": "clustered", "way": "today", "name": "C3000.11", "step": 1, "budget": 3.0, "seed": 1, "cost": 18740569, "wall": 3.0, "load": 3.720703125}
+{"group": "clustered", "way": "cross3", "name": "C3000.11", "step": 1, "budget": 3.0, "seed": 1, "cost": 18742687, "wall": 2.973, "load": 3.7431640625}
+{"group": "clustered", "way": "today", "name": "C3000.11", "step": 2, "budget": 6.0, "seed": 1, "cost": 18738862, "wall": 6.0, "load": 3.7431640625}
+{"group": "clustered", "way": "cross3", "name": "C3000.11", "step": 2, "budget": 6.0, "seed": 1, "cost": 18742920, "wall": 5.943, "load": 3.76416015625}
+{"group": "clustered", "way": "cross10", "name": "C3000.11", "step": 2, "budget": 6.0, "seed": 1, "cost": 18742839, "wall": 5.984, "load": 3.80078125}
+{"group": "clustered", "way": "cross3", "name": "C3000.12", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 19349961, "wall": 0.596, "load": 3.81689453125}
+{"group": "clustered", "way": "cross10", "name": "C3000.12", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 19364744, "wall": 0.599, "load": 3.81689453125}
+{"group": "clustered", "way": "today", "name": "C3000.12", "step": 0.2, "budget": 0.6, "seed": 1, "cost": 19389907, "wall": 0.6, "load": 3.81689453125}
+{"group": "clustered", "way": "cross10", "name": "C3000.12", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 19342686, "wall": 1.497, "load": 3.81689453125}
+{"group": "clustered", "way": "today", "name": "C3000.12", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 19334093, "wall": 1.5, "load": 3.81689453125}
+{"group": "clustered", "way": "cross3", "name": "C3000.12", "step": 0.5, "budget": 1.5, "seed": 1, "cost": 19341126, "wall": 1.488, "load": 3.83203125}
+{"group": "clustered", "way": "today", "name": "C3000.12", "step": 1, "budget": 3.0, "seed": 1, "cost": 19332574, "wall": 3.0, "load": 3.83203125}
+{"group": "clustered", "way": "cross3", "name": "C3000.12", "step": 1, "budget": 3.0, "seed": 1, "cost": 19336998, "wall": 2.973, "load": 3.845703125}
+{"group": "clustered", "way": "cross10", "name": "C3000.12", "step": 1, "budget": 3.0, "seed": 1, "cost": 19337937, "wall": 2.993, "load": 3.845703125}
+{"group": "clustered", "way": "cross3", "name": "C3000.12", "step": 2, "budget": 6.0, "seed": 1, "cost": 19339078, "wall": 5.943, "load": 3.8583984375}
+{"group": "clustered", "way": "cross10", "name": "C3000.12", "step": 2, "budget": 6.0, "seed": 1, "cost": 19373021, "wall": 5.983, "load": 3.8701171875}
+{"group": "clustered", "way": "today", "name": "C3000.12", "step": 2, "budget": 6.0, "seed": 1, "cost": 19331650, "wall": 6.0, "load": 3.880859375}
+{"group": "clustered", "way": "cross10", "name": "C10000.11", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 33401734, "wall": 1.997, "load": 3.890625}
+{"group": "clustered", "way": "today", "name": "C10000.11", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 33305348, "wall": 2.0, "load": 3.65869140625}
+{"group": "clustered", "way": "cross3", "name": "C10000.11", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 33407826, "wall": 1.987, "load": 3.65869140625}
+{"group": "clustered", "way": "today", "name": "C10000.11", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 33437822, "wall": 5.001, "load": 3.68603515625}
+{"group": "clustered", "way": "cross3", "name": "C10000.11", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 33415165, "wall": 4.959, "load": 3.630859375}
+{"group": "clustered", "way": "cross10", "name": "C10000.11", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 33446666, "wall": 4.989, "load": 3.74072265625}
+{"group": "clustered", "way": "cross3", "name": "C10000.11", "step": 1, "budget": 10.0, "seed": 1, "cost": 33422074, "wall": 9.91, "load": 3.76171875}
+{"group": "clustered", "way": "cross10", "name": "C10000.11", "step": 1, "budget": 10.0, "seed": 1, "cost": 33262335, "wall": 9.974, "load": 3.798828125}
+{"group": "clustered", "way": "today", "name": "C10000.11", "step": 1, "budget": 10.0, "seed": 1, "cost": 33262769, "wall": 10.001, "load": 3.830078125}
+{"group": "clustered", "way": "cross10", "name": "C10000.11", "step": 2, "budget": 20.0, "seed": 1, "cost": 33269530, "wall": 19.946, "load": 3.8564453125}
+{"group": "clustered", "way": "today", "name": "C10000.11", "step": 2, "budget": 20.0, "seed": 1, "cost": 33255415, "wall": 20.0, "load": 3.89794921875}
+{"group": "clustered", "way": "cross3", "name": "C10000.11", "step": 2, "budget": 20.0, "seed": 1, "cost": 33280263, "wall": 19.811, "load": 3.7919921875}
+{"group": "clustered", "way": "today", "name": "C10000.12", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 34447143, "wall": 2.0, "load": 3.85205078125}
+{"group": "clustered", "way": "cross3", "name": "C10000.12", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 34298589, "wall": 1.988, "load": 3.85205078125}
+{"group": "clustered", "way": "cross10", "name": "C10000.12", "step": 0.2, "budget": 2.0, "seed": 1, "cost": 34296330, "wall": 1.997, "load": 3.85205078125}
+{"group": "clustered", "way": "cross3", "name": "C10000.12", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 34288006, "wall": 4.959, "load": 3.62353515625}
+{"group": "clustered", "way": "cross10", "name": "C10000.12", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 34323996, "wall": 4.989, "load": 3.65380859375}
+{"group": "clustered", "way": "today", "name": "C10000.12", "step": 0.5, "budget": 5.0, "seed": 1, "cost": 34341830, "wall": 5.001, "load": 3.681640625}
+{"group": "clustered", "way": "cross10", "name": "C10000.12", "step": 1, "budget": 10.0, "seed": 1, "cost": 34303387, "wall": 9.974, "load": 3.70751953125}
+{"group": "clustered", "way": "today", "name": "C10000.12", "step": 1, "budget": 10.0, "seed": 1, "cost": 34277959, "wall": 10.001, "load": 3.7529296875}
+{"group": "clustered", "way": "cross3", "name": "C10000.12", "step": 1, "budget": 10.0, "seed": 1, "cost": 34338257, "wall": 9.909, "load": 3.79150390625}
+{"group": "clustered", "way": "today", "name": "C10000.12", "step": 2, "budget": 20.0, "seed": 1, "cost": 34274186, "wall": 20.0, "load": 3.82421875}
+{"group": "clustered", "way": "cross3", "name": "C10000.12", "step": 2, "budget": 20.0, "seed": 1, "cost": 34314939, "wall": 19.811, "load": 3.875}
+{"group": "clustered", "way": "cross10", "name": "C10000.12", "step": 2, "budget": 20.0, "seed": 1, "cost": 34311054, "wall": 19.945, "load": 3.9111328125}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.1", "step": 0.2, "budget": 0.12, "seed": 1, "cost": 3101060, "wall": 0.12, "load": 3.9375}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.1", "step": 0.2, "budget": 0.12, "seed": 1, "cost": 3101060, "wall": 0.12, "load": 3.9375}
+{"group": "tiny clusters", "way": "today", "name": "X600.1", "step": 0.2, "budget": 0.12, "seed": 1, "cost": 3101274, "wall": 0.12, "load": 3.9375}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.1", "step": 0.5, "budget": 0.3, "seed": 1, "cost": 3101135, "wall": 0.3, "load": 3.9375}
+{"group": "tiny clusters", "way": "today", "name": "X600.1", "step": 0.5, "budget": 0.3, "seed": 1, "cost": 3101060, "wall": 0.3, "load": 3.9375}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.1", "step": 0.5, "budget": 0.3, "seed": 1, "cost": 3101060, "wall": 0.298, "load": 3.9375}
+{"group": "tiny clusters", "way": "today", "name": "X600.1", "step": 1, "budget": 0.6, "seed": 1, "cost": 3101060, "wall": 0.6, "load": 3.9375}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.1", "step": 1, "budget": 0.6, "seed": 1, "cost": 3101060, "wall": 0.595, "load": 3.9375}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.1", "step": 1, "budget": 0.6, "seed": 1, "cost": 3101060, "wall": 0.599, "load": 3.9375}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.1", "step": 2, "budget": 1.2, "seed": 1, "cost": 3101077, "wall": 1.189, "load": 3.9375}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.1", "step": 2, "budget": 1.2, "seed": 1, "cost": 3101060, "wall": 1.197, "load": 3.94287109375}
+{"group": "tiny clusters", "way": "today", "name": "X600.1", "step": 2, "budget": 1.2, "seed": 1, "cost": 3101060, "wall": 1.2, "load": 3.94287109375}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.2", "step": 0.2, "budget": 0.12, "seed": 1, "cost": 3459417, "wall": 0.12, "load": 3.94287109375}
+{"group": "tiny clusters", "way": "today", "name": "X600.2", "step": 0.2, "budget": 0.12, "seed": 1, "cost": 3459638, "wall": 0.12, "load": 3.94287109375}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.2", "step": 0.2, "budget": 0.12, "seed": 1, "cost": 3459435, "wall": 0.12, "load": 3.94287109375}
+{"group": "tiny clusters", "way": "today", "name": "X600.2", "step": 0.5, "budget": 0.3, "seed": 1, "cost": 3459417, "wall": 0.3, "load": 3.94287109375}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.2", "step": 0.5, "budget": 0.3, "seed": 1, "cost": 3459417, "wall": 0.298, "load": 3.94287109375}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.2", "step": 0.5, "budget": 0.3, "seed": 1, "cost": 3459417, "wall": 0.3, "load": 3.94287109375}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.2", "step": 1, "budget": 0.6, "seed": 1, "cost": 3459498, "wall": 0.595, "load": 3.94287109375}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.2", "step": 1, "budget": 0.6, "seed": 1, "cost": 3459418, "wall": 0.599, "load": 3.94775390625}
+{"group": "tiny clusters", "way": "today", "name": "X600.2", "step": 1, "budget": 0.6, "seed": 1, "cost": 3459417, "wall": 0.6, "load": 3.94775390625}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.2", "step": 2, "budget": 1.2, "seed": 1, "cost": 3459418, "wall": 1.197, "load": 3.94775390625}
+{"group": "tiny clusters", "way": "today", "name": "X600.2", "step": 2, "budget": 1.2, "seed": 1, "cost": 3459417, "wall": 1.2, "load": 3.94775390625}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.2", "step": 2, "budget": 1.2, "seed": 1, "cost": 3459419, "wall": 1.189, "load": 3.94775390625}
+{"group": "tiny clusters", "way": "today", "name": "X2000.1", "step": 0.2, "budget": 0.4, "seed": 1, "cost": 3339352, "wall": 0.4, "load": 3.9521484375}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.1", "step": 0.2, "budget": 0.4, "seed": 1, "cost": 3339077, "wall": 0.399, "load": 3.9521484375}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.1", "step": 0.2, "budget": 0.4, "seed": 1, "cost": 3339036, "wall": 0.4, "load": 3.9521484375}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.1", "step": 0.5, "budget": 1.0, "seed": 1, "cost": 3338921, "wall": 0.992, "load": 3.9521484375}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.1", "step": 0.5, "budget": 1.0, "seed": 1, "cost": 3339056, "wall": 0.999, "load": 3.9521484375}
+{"group": "tiny clusters", "way": "today", "name": "X2000.1", "step": 0.5, "budget": 1.0, "seed": 1, "cost": 3338938, "wall": 1.0, "load": 3.9521484375}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.1", "step": 1, "budget": 2.0, "seed": 1, "cost": 3338966, "wall": 1.996, "load": 3.9521484375}
+{"group": "tiny clusters", "way": "today", "name": "X2000.1", "step": 1, "budget": 2.0, "seed": 1, "cost": 3338884, "wall": 2.0, "load": 3.9560546875}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.1", "step": 1, "budget": 2.0, "seed": 1, "cost": 3339079, "wall": 1.982, "load": 3.9560546875}
+{"group": "tiny clusters", "way": "today", "name": "X2000.1", "step": 2, "budget": 4.0, "seed": 1, "cost": 3338884, "wall": 4.0, "load": 3.9599609375}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.1", "step": 2, "budget": 4.0, "seed": 1, "cost": 3338957, "wall": 3.962, "load": 3.9599609375}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.1", "step": 2, "budget": 4.0, "seed": 1, "cost": 3338963, "wall": 3.99, "load": 3.96337890625}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.2", "step": 0.2, "budget": 0.4, "seed": 1, "cost": 3303852, "wall": 0.398, "load": 3.966796875}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.2", "step": 0.2, "budget": 0.4, "seed": 1, "cost": 3303850, "wall": 0.4, "load": 3.966796875}
+{"group": "tiny clusters", "way": "today", "name": "X2000.2", "step": 0.2, "budget": 0.4, "seed": 1, "cost": 3304276, "wall": 0.4, "load": 3.966796875}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.2", "step": 0.5, "budget": 1.0, "seed": 1, "cost": 3303790, "wall": 0.999, "load": 3.966796875}
+{"group": "tiny clusters", "way": "today", "name": "X2000.2", "step": 0.5, "budget": 1.0, "seed": 1, "cost": 3303686, "wall": 1.0, "load": 3.966796875}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.2", "step": 0.5, "budget": 1.0, "seed": 1, "cost": 3303804, "wall": 0.993, "load": 3.80908203125}
+{"group": "tiny clusters", "way": "today", "name": "X2000.2", "step": 1, "budget": 2.0, "seed": 1, "cost": 3303686, "wall": 2.0, "load": 3.80908203125}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.2", "step": 1, "budget": 2.0, "seed": 1, "cost": 3303792, "wall": 1.982, "load": 3.80908203125}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.2", "step": 1, "budget": 2.0, "seed": 1, "cost": 3303769, "wall": 1.996, "load": 3.82470703125}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.2", "step": 2, "budget": 4.0, "seed": 1, "cost": 3303828, "wall": 3.962, "load": 3.82470703125}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.2", "step": 2, "budget": 4.0, "seed": 1, "cost": 3303830, "wall": 3.99, "load": 3.8388671875}
+{"group": "tiny clusters", "way": "today", "name": "X2000.2", "step": 2, "budget": 4.0, "seed": 1, "cost": 3303686, "wall": 4.0, "load": 3.85205078125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 259774, "wall": 0.201, "load": 3.85205078125}
+{"group": "TSPLIB", "way": "today", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 259703, "wall": 0.2, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "cross3", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 259045, "wall": 0.199, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "cross10", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 260002, "wall": 0.2, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 138534, "wall": 0.2, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 138110, "wall": 0.199, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 138228, "wall": 0.2, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 137981, "wall": 0.202, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 1, "budget": 1, "seed": 2, "cost": 137996, "wall": 0.992, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 1, "budget": 1, "seed": 2, "cost": 138151, "wall": 0.998, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 1, "budget": 1, "seed": 2, "cost": 137879, "wall": 1.002, "load": 3.8642578125}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 1, "budget": 1, "seed": 2, "cost": 138110, "wall": 1.0, "load": 3.87548828125}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 2, "budget": 2, "seed": 2, "cost": 138079, "wall": 1.995, "load": 3.87548828125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 2, "budget": 2, "seed": 2, "cost": 137967, "wall": 2.003, "load": 3.87548828125}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 2, "budget": 2, "seed": 2, "cost": 137741, "wall": 2.0, "load": 3.8857421875}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 2, "budget": 2, "seed": 2, "cost": 138029, "wall": 1.982, "load": 3.8857421875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 183605, "wall": 0.204, "load": 3.89501953125}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 183536, "wall": 0.2, "load": 3.89501953125}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 183100, "wall": 0.2, "load": 3.89501953125}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 2, "cost": 183008, "wall": 0.2, "load": 3.89501953125}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 2, "budget": 2, "seed": 2, "cost": 182629, "wall": 2.0, "load": 3.89501953125}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 2, "budget": 2, "seed": 2, "cost": 182874, "wall": 1.983, "load": 3.89501953125}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 2, "budget": 2, "seed": 2, "cost": 182838, "wall": 1.995, "load": 3.90380859375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 2, "budget": 2, "seed": 2, "cost": 182838, "wall": 2.004, "load": 3.90380859375}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 10, "budget": 10, "seed": 2, "cost": 182736, "wall": 9.903, "load": 3.91162109375}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 10, "budget": 10, "seed": 2, "cost": 182695, "wall": 9.972, "load": 3.92578125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 10, "budget": 10, "seed": 2, "cost": 182689, "wall": 10.003, "load": 4.01806640625}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 10, "budget": 10, "seed": 2, "cost": 182568, "wall": 10.0, "load": 4.01513671875}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 1, "budget": 1, "seed": 2, "cost": 28580, "wall": 1.0, "load": 4.01220703125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 1, "budget": 1, "seed": 2, "cost": 28514, "wall": 1.01, "load": 4.01220703125}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 1, "budget": 1, "seed": 2, "cost": 28525, "wall": 1.0, "load": 3.7705078125}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 1, "budget": 1, "seed": 2, "cost": 28581, "wall": 0.997, "load": 3.7705078125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 10, "budget": 10, "seed": 2, "cost": 28446, "wall": 10.011, "load": 3.7705078125}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 10, "budget": 10, "seed": 2, "cost": 28500, "wall": 10.0, "load": 3.69873046875}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 10, "budget": 10, "seed": 2, "cost": 28473, "wall": 9.909, "load": 3.5048828125}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 10, "budget": 10, "seed": 2, "cost": 28475, "wall": 9.974, "load": 3.58154296875}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 2, "budget": 2, "seed": 2, "cost": 646829, "wall": 2.0, "load": 3.646484375}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 2, "budget": 2, "seed": 2, "cost": 646641, "wall": 1.995, "load": 3.646484375}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 2, "budget": 2, "seed": 2, "cost": 647033, "wall": 1.998, "load": 3.646484375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 2, "budget": 2, "seed": 2, "cost": 649470, "wall": 2.032, "load": 3.6748046875}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 10, "budget": 10, "seed": 2, "cost": 646015, "wall": 9.921, "load": 3.583984375}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 10, "budget": 10, "seed": 2, "cost": 646123, "wall": 9.975, "load": 3.72216796875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 10, "budget": 10, "seed": 2, "cost": 647273, "wall": 10.032, "load": 3.76513671875}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 10, "budget": 10, "seed": 2, "cost": 646145, "wall": 10.0, "load": 3.61376953125}
+{"group": "uniform", "way": "cross3", "name": "E3000.11", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 39740858, "wall": 0.596, "load": 3.5068359375}
+{"group": "uniform", "way": "cross10", "name": "E3000.11", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 39752554, "wall": 0.599, "load": 3.5068359375}
+{"group": "uniform", "way": "today", "name": "E3000.11", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 39760706, "wall": 0.6, "load": 3.54638671875}
+{"group": "uniform", "way": "cross10", "name": "E3000.11", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 39734481, "wall": 1.496, "load": 3.54638671875}
+{"group": "uniform", "way": "today", "name": "E3000.11", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 39685747, "wall": 1.501, "load": 3.54638671875}
+{"group": "uniform", "way": "cross3", "name": "E3000.11", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 39721628, "wall": 1.487, "load": 3.54638671875}
+{"group": "uniform", "way": "today", "name": "E3000.11", "step": 1, "budget": 3.0, "seed": 2, "cost": 39673199, "wall": 3.001, "load": 3.5830078125}
+{"group": "uniform", "way": "cross3", "name": "E3000.11", "step": 1, "budget": 3.0, "seed": 2, "cost": 39725153, "wall": 2.972, "load": 3.5830078125}
+{"group": "uniform", "way": "cross10", "name": "E3000.11", "step": 1, "budget": 3.0, "seed": 2, "cost": 39719870, "wall": 2.992, "load": 3.61669921875}
+{"group": "uniform", "way": "cross3", "name": "E3000.11", "step": 2, "budget": 6.0, "seed": 2, "cost": 39694376, "wall": 5.942, "load": 3.61669921875}
+{"group": "uniform", "way": "cross10", "name": "E3000.11", "step": 2, "budget": 6.0, "seed": 2, "cost": 39711661, "wall": 5.983, "load": 3.755859375}
+{"group": "uniform", "way": "today", "name": "E3000.11", "step": 2, "budget": 6.0, "seed": 2, "cost": 39672844, "wall": 6.001, "load": 3.77587890625}
+{"group": "uniform", "way": "cross10", "name": "E3000.12", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 39644511, "wall": 0.599, "load": 3.7939453125}
+{"group": "uniform", "way": "today", "name": "E3000.12", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 39629026, "wall": 0.6, "load": 3.7939453125}
+{"group": "uniform", "way": "cross3", "name": "E3000.12", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 39595565, "wall": 0.596, "load": 3.7939453125}
+{"group": "uniform", "way": "today", "name": "E3000.12", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 39581940, "wall": 1.501, "load": 3.7939453125}
+{"group": "uniform", "way": "cross3", "name": "E3000.12", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 39597968, "wall": 1.487, "load": 3.810546875}
+{"group": "uniform", "way": "cross10", "name": "E3000.12", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 39622866, "wall": 1.496, "load": 3.810546875}
+{"group": "uniform", "way": "cross3", "name": "E3000.12", "step": 1, "budget": 3.0, "seed": 2, "cost": 39599020, "wall": 2.972, "load": 3.810546875}
+{"group": "uniform", "way": "cross10", "name": "E3000.12", "step": 1, "budget": 3.0, "seed": 2, "cost": 39597323, "wall": 2.992, "load": 3.826171875}
+{"group": "uniform", "way": "today", "name": "E3000.12", "step": 1, "budget": 3.0, "seed": 2, "cost": 39574201, "wall": 3.001, "load": 3.826171875}
+{"group": "uniform", "way": "cross10", "name": "E3000.12", "step": 2, "budget": 6.0, "seed": 2, "cost": 39597968, "wall": 5.983, "load": 3.759765625}
+{"group": "uniform", "way": "today", "name": "E3000.12", "step": 2, "budget": 6.0, "seed": 2, "cost": 39574201, "wall": 6.0, "load": 3.779296875}
+{"group": "uniform", "way": "cross3", "name": "E3000.12", "step": 2, "budget": 6.0, "seed": 2, "cost": 39598385, "wall": 5.942, "load": 3.79736328125}
+{"group": "uniform", "way": "today", "name": "E10000.11", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 72125412, "wall": 2.0, "load": 3.8291015625}
+{"group": "uniform", "way": "cross3", "name": "E10000.11", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 72136312, "wall": 1.986, "load": 3.8291015625}
+{"group": "uniform", "way": "cross10", "name": "E10000.11", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 72118637, "wall": 1.997, "load": 3.8291015625}
+{"group": "uniform", "way": "cross3", "name": "E10000.11", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 72083719, "wall": 4.957, "load": 3.6025390625}
+{"group": "uniform", "way": "cross10", "name": "E10000.11", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 72086985, "wall": 4.987, "load": 3.634765625}
+{"group": "uniform", "way": "today", "name": "E10000.11", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 72023868, "wall": 5.003, "load": 3.6640625}
+{"group": "uniform", "way": "cross10", "name": "E10000.11", "step": 1, "budget": 10.0, "seed": 2, "cost": 72065637, "wall": 9.972, "load": 3.69140625}
+{"group": "uniform", "way": "today", "name": "E10000.11", "step": 1, "budget": 10.0, "seed": 2, "cost": 71968220, "wall": 10.002, "load": 3.7392578125}
+{"group": "uniform", "way": "cross3", "name": "E10000.11", "step": 1, "budget": 10.0, "seed": 2, "cost": 72067108, "wall": 9.907, "load": 3.77978515625}
+{"group": "uniform", "way": "today", "name": "E10000.11", "step": 2, "budget": 20.0, "seed": 2, "cost": 71969470, "wall": 20.003, "load": 3.814453125}
+{"group": "uniform", "way": "cross3", "name": "E10000.11", "step": 2, "budget": 20.0, "seed": 2, "cost": 72040731, "wall": 19.809, "load": 3.86767578125}
+{"group": "uniform", "way": "cross10", "name": "E10000.11", "step": 2, "budget": 20.0, "seed": 2, "cost": 72045247, "wall": 19.943, "load": 3.90576171875}
+{"group": "uniform", "way": "cross3", "name": "E10000.12", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 72093751, "wall": 1.988, "load": 3.93310546875}
+{"group": "uniform", "way": "cross10", "name": "E10000.12", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 72044009, "wall": 1.997, "load": 3.93310546875}
+{"group": "uniform", "way": "today", "name": "E10000.12", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 72097187, "wall": 2.0, "load": 3.9384765625}
+{"group": "uniform", "way": "cross10", "name": "E10000.12", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 72047578, "wall": 4.988, "load": 3.9384765625}
+{"group": "uniform", "way": "today", "name": "E10000.12", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 71977819, "wall": 5.001, "load": 3.94384765625}
+{"group": "uniform", "way": "cross3", "name": "E10000.12", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 72055557, "wall": 4.958, "load": 4.02880859375}
+{"group": "uniform", "way": "today", "name": "E10000.12", "step": 1, "budget": 10.0, "seed": 2, "cost": 71933549, "wall": 10.002, "load": 4.0263671875}
+{"group": "uniform", "way": "cross3", "name": "E10000.12", "step": 1, "budget": 10.0, "seed": 2, "cost": 72034774, "wall": 9.907, "load": 3.935546875}
+{"group": "uniform", "way": "cross10", "name": "E10000.12", "step": 1, "budget": 10.0, "seed": 2, "cost": 72017828, "wall": 9.973, "load": 3.94580078125}
+{"group": "uniform", "way": "cross3", "name": "E10000.12", "step": 2, "budget": 20.0, "seed": 2, "cost": 71992693, "wall": 19.807, "load": 3.95458984375}
+{"group": "uniform", "way": "cross10", "name": "E10000.12", "step": 2, "budget": 20.0, "seed": 2, "cost": 71993650, "wall": 19.943, "load": 4.04150390625}
+{"group": "uniform", "way": "today", "name": "E10000.12", "step": 2, "budget": 20.0, "seed": 2, "cost": 71926581, "wall": 20.001, "load": 4.02880859375}
+{"group": "clustered", "way": "cross10", "name": "C3000.11", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 18747217, "wall": 0.599, "load": 4.02001953125}
+{"group": "clustered", "way": "today", "name": "C3000.11", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 18774392, "wall": 0.6, "load": 4.02001953125}
+{"group": "clustered", "way": "cross3", "name": "C3000.11", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 18819849, "wall": 0.597, "load": 4.02001953125}
+{"group": "clustered", "way": "today", "name": "C3000.11", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 18743073, "wall": 1.5, "load": 4.02001953125}
+{"group": "clustered", "way": "cross3", "name": "C3000.11", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 18745126, "wall": 1.487, "load": 4.01806640625}
+{"group": "clustered", "way": "cross10", "name": "C3000.11", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 18742065, "wall": 1.497, "load": 4.01806640625}
+{"group": "clustered", "way": "cross3", "name": "C3000.11", "step": 1, "budget": 3.0, "seed": 2, "cost": 18744561, "wall": 2.973, "load": 4.01806640625}
+{"group": "clustered", "way": "cross10", "name": "C3000.11", "step": 1, "budget": 3.0, "seed": 2, "cost": 18741799, "wall": 2.993, "load": 4.0166015625}
+{"group": "clustered", "way": "today", "name": "C3000.11", "step": 1, "budget": 3.0, "seed": 2, "cost": 18738916, "wall": 3.0, "load": 4.0166015625}
+{"group": "clustered", "way": "cross10", "name": "C3000.11", "step": 2, "budget": 6.0, "seed": 2, "cost": 18742234, "wall": 5.983, "load": 4.01513671875}
+{"group": "clustered", "way": "today", "name": "C3000.11", "step": 2, "budget": 6.0, "seed": 2, "cost": 18738862, "wall": 6.0, "load": 4.013671875}
+{"group": "clustered", "way": "cross3", "name": "C3000.11", "step": 2, "budget": 6.0, "seed": 2, "cost": 18743210, "wall": 5.943, "load": 4.01220703125}
+{"group": "clustered", "way": "today", "name": "C3000.12", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 19385109, "wall": 0.6, "load": 3.7890625}
+{"group": "clustered", "way": "cross3", "name": "C3000.12", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 19343993, "wall": 0.597, "load": 3.7890625}
+{"group": "clustered", "way": "cross10", "name": "C3000.12", "step": 0.2, "budget": 0.6, "seed": 2, "cost": 19379092, "wall": 0.599, "load": 3.7890625}
+{"group": "clustered", "way": "cross3", "name": "C3000.12", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 19336694, "wall": 1.489, "load": 3.7890625}
+{"group": "clustered", "way": "cross10", "name": "C3000.12", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 19342791, "wall": 1.497, "load": 3.7890625}
+{"group": "clustered", "way": "today", "name": "C3000.12", "step": 0.5, "budget": 1.5, "seed": 2, "cost": 19339769, "wall": 1.5, "load": 3.88623046875}
+{"group": "clustered", "way": "cross10", "name": "C3000.12", "step": 1, "budget": 3.0, "seed": 2, "cost": 19369539, "wall": 2.992, "load": 3.88623046875}
+{"group": "clustered", "way": "today", "name": "C3000.12", "step": 1, "budget": 3.0, "seed": 2, "cost": 19332094, "wall": 3.0, "load": 3.8955078125}
+{"group": "clustered", "way": "cross3", "name": "C3000.12", "step": 1, "budget": 3.0, "seed": 2, "cost": 19368860, "wall": 2.973, "load": 3.8955078125}
+{"group": "clustered", "way": "today", "name": "C3000.12", "step": 2, "budget": 6.0, "seed": 2, "cost": 19331650, "wall": 6.0, "load": 3.904296875}
+{"group": "clustered", "way": "cross3", "name": "C3000.12", "step": 2, "budget": 6.0, "seed": 2, "cost": 19343399, "wall": 5.943, "load": 3.912109375}
+{"group": "clustered", "way": "cross10", "name": "C3000.12", "step": 2, "budget": 6.0, "seed": 2, "cost": 19340071, "wall": 5.984, "load": 3.91943359375}
+{"group": "clustered", "way": "cross3", "name": "C10000.11", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 33396764, "wall": 1.988, "load": 3.92626953125}
+{"group": "clustered", "way": "cross10", "name": "C10000.11", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 33391508, "wall": 1.998, "load": 3.9326171875}
+{"group": "clustered", "way": "today", "name": "C10000.11", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 33355559, "wall": 2.0, "load": 3.9326171875}
+{"group": "clustered", "way": "cross10", "name": "C10000.11", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 33269623, "wall": 4.989, "load": 3.9384765625}
+{"group": "clustered", "way": "today", "name": "C10000.11", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 33330462, "wall": 5.001, "load": 3.94384765625}
+{"group": "clustered", "way": "cross3", "name": "C10000.11", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 33280593, "wall": 4.959, "load": 4.02880859375}
+{"group": "clustered", "way": "today", "name": "C10000.11", "step": 1, "budget": 10.0, "seed": 2, "cost": 33255623, "wall": 10.001, "load": 4.0263671875}
+{"group": "clustered", "way": "cross3", "name": "C10000.11", "step": 1, "budget": 10.0, "seed": 2, "cost": 33385435, "wall": 9.91, "load": 4.02197265625}
+{"group": "clustered", "way": "cross10", "name": "C10000.11", "step": 1, "budget": 10.0, "seed": 2, "cost": 33387804, "wall": 9.974, "load": 4.01806640625}
+{"group": "clustered", "way": "cross3", "name": "C10000.11", "step": 2, "budget": 20.0, "seed": 2, "cost": 33261417, "wall": 19.811, "load": 4.01513671875}
+{"group": "clustered", "way": "cross10", "name": "C10000.11", "step": 2, "budget": 20.0, "seed": 2, "cost": 33394559, "wall": 19.944, "load": 4.009765625}
+{"group": "clustered", "way": "today", "name": "C10000.11", "step": 2, "budget": 20.0, "seed": 2, "cost": 33251273, "wall": 20.001, "load": 4.005859375}
+{"group": "clustered", "way": "cross10", "name": "C10000.12", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 34383166, "wall": 1.997, "load": 4.00390625}
+{"group": "clustered", "way": "today", "name": "C10000.12", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 34322782, "wall": 2.0, "load": 4.00390625}
+{"group": "clustered", "way": "cross3", "name": "C10000.12", "step": 0.2, "budget": 2.0, "seed": 2, "cost": 34450506, "wall": 1.988, "load": 4.00390625}
+{"group": "clustered", "way": "today", "name": "C10000.12", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 34327969, "wall": 5.001, "load": 4.00341796875}
+{"group": "clustered", "way": "cross3", "name": "C10000.12", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 34343778, "wall": 4.959, "load": 4.0029296875}
+{"group": "clustered", "way": "cross10", "name": "C10000.12", "step": 0.5, "budget": 5.0, "seed": 2, "cost": 34340916, "wall": 4.989, "load": 4.00244140625}
+{"group": "clustered", "way": "cross3", "name": "C10000.12", "step": 1, "budget": 10.0, "seed": 2, "cost": 34326354, "wall": 9.911, "load": 4.08251953125}
+{"group": "clustered", "way": "cross10", "name": "C10000.12", "step": 1, "budget": 10.0, "seed": 2, "cost": 34321916, "wall": 9.974, "load": 4.0693359375}
+{"group": "clustered", "way": "today", "name": "C10000.12", "step": 1, "budget": 10.0, "seed": 2, "cost": 34298641, "wall": 10.001, "load": 4.05810546875}
+{"group": "clustered", "way": "cross10", "name": "C10000.12", "step": 2, "budget": 20.0, "seed": 2, "cost": 34316303, "wall": 19.946, "load": 4.048828125}
+{"group": "clustered", "way": "today", "name": "C10000.12", "step": 2, "budget": 20.0, "seed": 2, "cost": 34276548, "wall": 20.001, "load": 4.10791015625}
+{"group": "clustered", "way": "cross3", "name": "C10000.12", "step": 2, "budget": 20.0, "seed": 2, "cost": 34334360, "wall": 19.809, "load": 4.07666015625}
+{"group": "tiny clusters", "way": "today", "name": "X600.1", "step": 0.2, "budget": 0.12, "seed": 2, "cost": 3101221, "wall": 0.12, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.1", "step": 0.2, "budget": 0.12, "seed": 2, "cost": 3101065, "wall": 0.12, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.1", "step": 0.2, "budget": 0.12, "seed": 2, "cost": 3101060, "wall": 0.12, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.1", "step": 0.5, "budget": 0.3, "seed": 2, "cost": 3101088, "wall": 0.298, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.1", "step": 0.5, "budget": 0.3, "seed": 2, "cost": 3101060, "wall": 0.3, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "today", "name": "X600.1", "step": 0.5, "budget": 0.3, "seed": 2, "cost": 3101060, "wall": 0.3, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.1", "step": 1, "budget": 0.6, "seed": 2, "cost": 3101060, "wall": 0.599, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "today", "name": "X600.1", "step": 1, "budget": 0.6, "seed": 2, "cost": 3101060, "wall": 0.6, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.1", "step": 1, "budget": 0.6, "seed": 2, "cost": 3101060, "wall": 0.595, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "today", "name": "X600.1", "step": 2, "budget": 1.2, "seed": 2, "cost": 3101060, "wall": 1.2, "load": 4.05419921875}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.1", "step": 2, "budget": 1.2, "seed": 2, "cost": 3101065, "wall": 1.189, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.1", "step": 2, "budget": 1.2, "seed": 2, "cost": 3101060, "wall": 1.197, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.2", "step": 0.2, "budget": 0.12, "seed": 2, "cost": 3459418, "wall": 0.12, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.2", "step": 0.2, "budget": 0.12, "seed": 2, "cost": 3459443, "wall": 0.12, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "today", "name": "X600.2", "step": 0.2, "budget": 0.12, "seed": 2, "cost": 3459900, "wall": 0.12, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.2", "step": 0.5, "budget": 0.3, "seed": 2, "cost": 3459418, "wall": 0.3, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "today", "name": "X600.2", "step": 0.5, "budget": 0.3, "seed": 2, "cost": 3459417, "wall": 0.3, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.2", "step": 0.5, "budget": 0.3, "seed": 2, "cost": 3459495, "wall": 0.298, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "today", "name": "X600.2", "step": 1, "budget": 0.6, "seed": 2, "cost": 3459417, "wall": 0.6, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.2", "step": 1, "budget": 0.6, "seed": 2, "cost": 3459418, "wall": 0.595, "load": 4.0498046875}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.2", "step": 1, "budget": 0.6, "seed": 2, "cost": 3459417, "wall": 0.599, "load": 4.04541015625}
+{"group": "tiny clusters", "way": "cross3", "name": "X600.2", "step": 2, "budget": 1.2, "seed": 2, "cost": 3459419, "wall": 1.189, "load": 4.04541015625}
+{"group": "tiny clusters", "way": "cross10", "name": "X600.2", "step": 2, "budget": 1.2, "seed": 2, "cost": 3459417, "wall": 1.197, "load": 4.04541015625}
+{"group": "tiny clusters", "way": "today", "name": "X600.2", "step": 2, "budget": 1.2, "seed": 2, "cost": 3459417, "wall": 1.2, "load": 4.04541015625}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.1", "step": 0.2, "budget": 0.4, "seed": 2, "cost": 3339091, "wall": 0.4, "load": 4.04541015625}
+{"group": "tiny clusters", "way": "today", "name": "X2000.1", "step": 0.2, "budget": 0.4, "seed": 2, "cost": 3339553, "wall": 0.4, "load": 4.1220703125}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.1", "step": 0.2, "budget": 0.4, "seed": 2, "cost": 3338989, "wall": 0.398, "load": 4.1220703125}
+{"group": "tiny clusters", "way": "today", "name": "X2000.1", "step": 0.5, "budget": 1.0, "seed": 2, "cost": 3338951, "wall": 1.0, "load": 4.1220703125}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.1", "step": 0.5, "budget": 1.0, "seed": 2, "cost": 3339121, "wall": 0.993, "load": 4.1220703125}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.1", "step": 0.5, "budget": 1.0, "seed": 2, "cost": 3338888, "wall": 0.998, "load": 4.1220703125}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.1", "step": 1, "budget": 2.0, "seed": 2, "cost": 3339099, "wall": 1.983, "load": 4.1220703125}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.1", "step": 1, "budget": 2.0, "seed": 2, "cost": 3339028, "wall": 1.995, "load": 4.11181640625}
+{"group": "tiny clusters", "way": "today", "name": "X2000.1", "step": 1, "budget": 2.0, "seed": 2, "cost": 3338884, "wall": 2.0, "load": 4.11181640625}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.1", "step": 2, "budget": 4.0, "seed": 2, "cost": 3338998, "wall": 3.989, "load": 4.11181640625}
+{"group": "tiny clusters", "way": "today", "name": "X2000.1", "step": 2, "budget": 4.0, "seed": 2, "cost": 3338884, "wall": 4.0, "load": 3.8623046875}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.1", "step": 2, "budget": 4.0, "seed": 2, "cost": 3338995, "wall": 3.964, "load": 3.87353515625}
+{"group": "tiny clusters", "way": "today", "name": "X2000.2", "step": 0.2, "budget": 0.4, "seed": 2, "cost": 3304285, "wall": 0.4, "load": 3.8837890625}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.2", "step": 0.2, "budget": 0.4, "seed": 2, "cost": 3303838, "wall": 0.398, "load": 3.8837890625}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.2", "step": 0.2, "budget": 0.4, "seed": 2, "cost": 3303773, "wall": 0.4, "load": 3.8837890625}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.2", "step": 0.5, "budget": 1.0, "seed": 2, "cost": 3303786, "wall": 0.992, "load": 3.8837890625}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.2", "step": 0.5, "budget": 1.0, "seed": 2, "cost": 3303702, "wall": 0.998, "load": 3.8837890625}
+{"group": "tiny clusters", "way": "today", "name": "X2000.2", "step": 0.5, "budget": 1.0, "seed": 2, "cost": 3303689, "wall": 1.0, "load": 3.8935546875}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.2", "step": 1, "budget": 2.0, "seed": 2, "cost": 3303761, "wall": 1.995, "load": 3.8935546875}
+{"group": "tiny clusters", "way": "today", "name": "X2000.2", "step": 1, "budget": 2.0, "seed": 2, "cost": 3303686, "wall": 2.0, "load": 3.8935546875}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.2", "step": 1, "budget": 2.0, "seed": 2, "cost": 3303846, "wall": 1.983, "load": 3.90234375}
+{"group": "tiny clusters", "way": "today", "name": "X2000.2", "step": 2, "budget": 4.0, "seed": 2, "cost": 3303686, "wall": 4.0, "load": 3.90234375}
+{"group": "tiny clusters", "way": "cross3", "name": "X2000.2", "step": 2, "budget": 4.0, "seed": 2, "cost": 3303759, "wall": 3.963, "load": 3.91064453125}
+{"group": "tiny clusters", "way": "cross10", "name": "X2000.2", "step": 2, "budget": 4.0, "seed": 2, "cost": 3303786, "wall": 3.989, "load": 3.91796875}
+{"group": "TSPLIB", "way": "cross10", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 259045, "wall": 0.2, "load": 3.91796875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 259461, "wall": 0.201, "load": 3.91796875}
+{"group": "TSPLIB", "way": "today", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 259438, "wall": 0.2, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "cross3", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 259048, "wall": 0.199, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 138136, "wall": 0.203, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 138009, "wall": 0.2, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 138380, "wall": 0.199, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 138235, "wall": 0.2, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 1, "budget": 1, "seed": 3, "cost": 138121, "wall": 1.0, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 1, "budget": 1, "seed": 3, "cost": 138110, "wall": 0.992, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 1, "budget": 1, "seed": 3, "cost": 138054, "wall": 0.998, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 1, "budget": 1, "seed": 3, "cost": 137923, "wall": 1.001, "load": 3.9248046875}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 2, "budget": 2, "seed": 3, "cost": 138069, "wall": 1.982, "load": 3.6904296875}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 2, "budget": 2, "seed": 3, "cost": 138034, "wall": 1.995, "load": 3.6904296875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 2, "budget": 2, "seed": 3, "cost": 137987, "wall": 2.003, "load": 3.79541015625}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 2, "budget": 2, "seed": 3, "cost": 137694, "wall": 2.001, "load": 3.79541015625}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 183113, "wall": 0.2, "load": 3.79541015625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 183563, "wall": 0.204, "load": 3.79541015625}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 183295, "wall": 0.2, "load": 3.89208984375}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 3, "cost": 183222, "wall": 0.2, "load": 3.89208984375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 2, "budget": 2, "seed": 3, "cost": 182707, "wall": 2.004, "load": 3.89208984375}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 2, "budget": 2, "seed": 3, "cost": 182675, "wall": 2.001, "load": 3.89208984375}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 2, "budget": 2, "seed": 3, "cost": 182911, "wall": 1.983, "load": 3.90087890625}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 2, "budget": 2, "seed": 3, "cost": 182904, "wall": 1.995, "load": 3.90087890625}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 10, "budget": 10, "seed": 3, "cost": 182567, "wall": 10.001, "load": 3.9091796875}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 10, "budget": 10, "seed": 3, "cost": 182683, "wall": 9.903, "load": 3.9970703125}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 10, "budget": 10, "seed": 3, "cost": 182709, "wall": 9.971, "load": 3.998046875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 10, "budget": 10, "seed": 3, "cost": 182665, "wall": 10.003, "load": 3.9990234375}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 1, "budget": 1, "seed": 3, "cost": 28532, "wall": 0.996, "load": 4.0}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 1, "budget": 1, "seed": 3, "cost": 28572, "wall": 1.0, "load": 4.0}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 1, "budget": 1, "seed": 3, "cost": 28517, "wall": 1.011, "load": 4.0}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 1, "budget": 1, "seed": 3, "cost": 28545, "wall": 1.0, "load": 3.759765625}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 10, "budget": 10, "seed": 3, "cost": 28468, "wall": 9.976, "load": 3.759765625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 10, "budget": 10, "seed": 3, "cost": 28430, "wall": 10.011, "load": 3.79736328125}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 10, "budget": 10, "seed": 3, "cost": 28486, "wall": 10.0, "load": 3.607421875}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 10, "budget": 10, "seed": 3, "cost": 28444, "wall": 9.909, "load": 3.5205078125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 2, "budget": 2, "seed": 3, "cost": 649159, "wall": 2.03, "load": 3.44677734375}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 2, "budget": 2, "seed": 3, "cost": 646632, "wall": 2.0, "load": 3.14990234375}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 2, "budget": 2, "seed": 3, "cost": 646602, "wall": 1.992, "load": 3.0576171875}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 2, "budget": 2, "seed": 3, "cost": 646461, "wall": 1.998, "load": 3.0576171875}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 10, "budget": 10, "seed": 3, "cost": 646224, "wall": 10.0, "load": 3.21337890625}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 10, "budget": 10, "seed": 3, "cost": 645913, "wall": 9.914, "load": 3.11376953125}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 10, "budget": 10, "seed": 3, "cost": 646039, "wall": 9.976, "load": 3.25048828125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 10, "budget": 10, "seed": 3, "cost": 647338, "wall": 10.032, "load": 3.3662109375}
+{"group": "TSPLIB", "way": "cross3", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 259984, "wall": 0.199, "load": 3.37744140625}
+{"group": "TSPLIB", "way": "cross10", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 259045, "wall": 0.2, "load": 3.37744140625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 259743, "wall": 0.201, "load": 3.37744140625}
+{"group": "TSPLIB", "way": "today", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 259048, "wall": 0.2, "load": 3.37744140625}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 138400, "wall": 0.2, "load": 3.37744140625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 138241, "wall": 0.203, "load": 3.37744140625}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 138226, "wall": 0.2, "load": 3.26708984375}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 138084, "wall": 0.199, "load": 3.26708984375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 1, "budget": 1, "seed": 4, "cost": 137907, "wall": 1.002, "load": 3.26708984375}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 1, "budget": 1, "seed": 4, "cost": 138069, "wall": 1.0, "load": 3.26708984375}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 1, "budget": 1, "seed": 4, "cost": 138062, "wall": 0.992, "load": 3.26708984375}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 1, "budget": 1, "seed": 4, "cost": 138028, "wall": 0.998, "load": 3.26708984375}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 2, "budget": 2, "seed": 4, "cost": 137694, "wall": 2.0, "load": 3.326171875}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 2, "budget": 2, "seed": 4, "cost": 137995, "wall": 1.982, "load": 3.326171875}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 2, "budget": 2, "seed": 4, "cost": 138006, "wall": 1.995, "load": 3.326171875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 2, "budget": 2, "seed": 4, "cost": 137864, "wall": 2.003, "load": 3.38037109375}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 183199, "wall": 0.2, "load": 3.38037109375}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 183273, "wall": 0.2, "load": 3.38037109375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 183509, "wall": 0.204, "load": 3.38037109375}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 4, "cost": 183401, "wall": 0.2, "load": 3.189453125}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 2, "budget": 2, "seed": 4, "cost": 182924, "wall": 1.995, "load": 3.189453125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 2, "budget": 2, "seed": 4, "cost": 182735, "wall": 2.003, "load": 3.189453125}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 2, "budget": 2, "seed": 4, "cost": 182636, "wall": 2.001, "load": 3.25439453125}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 2, "budget": 2, "seed": 4, "cost": 182911, "wall": 1.983, "load": 3.25439453125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 10, "budget": 10, "seed": 4, "cost": 182668, "wall": 10.004, "load": 3.25439453125}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 10, "budget": 10, "seed": 4, "cost": 182566, "wall": 10.001, "load": 3.21630859375}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 10, "budget": 10, "seed": 4, "cost": 182712, "wall": 9.903, "load": 3.1767578125}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 10, "budget": 10, "seed": 4, "cost": 182701, "wall": 9.971, "load": 3.30419921875}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 1, "budget": 1, "seed": 4, "cost": 28663, "wall": 1.0, "load": 3.41162109375}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 1, "budget": 1, "seed": 4, "cost": 28598, "wall": 0.996, "load": 3.41162109375}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 1, "budget": 1, "seed": 4, "cost": 28553, "wall": 1.0, "load": 3.41162109375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 1, "budget": 1, "seed": 4, "cost": 28547, "wall": 1.011, "load": 3.41162109375}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 10, "budget": 10, "seed": 4, "cost": 28443, "wall": 9.908, "load": 3.21826171875}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 10, "budget": 10, "seed": 4, "cost": 28443, "wall": 9.973, "load": 3.49267578125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 10, "budget": 10, "seed": 4, "cost": 28470, "wall": 10.01, "load": 3.5712890625}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 10, "budget": 10, "seed": 4, "cost": 28493, "wall": 10.0, "load": 3.6376953125}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 2, "budget": 2, "seed": 4, "cost": 646562, "wall": 1.998, "load": 3.453125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 2, "budget": 2, "seed": 4, "cost": 649298, "wall": 2.032, "load": 3.4970703125}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 2, "budget": 2, "seed": 4, "cost": 646803, "wall": 2.0, "load": 3.42724609375}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 2, "budget": 2, "seed": 4, "cost": 646622, "wall": 1.99, "load": 3.42724609375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 10, "budget": 10, "seed": 4, "cost": 646924, "wall": 10.032, "load": 3.42724609375}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 10, "budget": 10, "seed": 4, "cost": 646116, "wall": 10.0, "load": 3.38671875}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 10, "budget": 10, "seed": 4, "cost": 646099, "wall": 9.913, "load": 3.4814453125}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 10, "budget": 10, "seed": 4, "cost": 645992, "wall": 9.975, "load": 3.7890625}
+{"group": "TSPLIB", "way": "today", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 259045, "wall": 0.2, "load": 3.8955078125}
+{"group": "TSPLIB", "way": "cross3", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 259045, "wall": 0.199, "load": 3.8955078125}
+{"group": "TSPLIB", "way": "cross10", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 259415, "wall": 0.2, "load": 3.8955078125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pr1002", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 259615, "wall": 0.201, "load": 3.8955078125}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 138094, "wall": 0.2, "load": 3.8955078125}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 137914, "wall": 0.2, "load": 3.8955078125}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 138022, "wall": 0.203, "load": 3.8955078125}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 138462, "wall": 0.2, "load": 3.904296875}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 1, "budget": 1, "seed": 5, "cost": 138091, "wall": 0.998, "load": 3.904296875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 1, "budget": 1, "seed": 5, "cost": 138019, "wall": 1.003, "load": 3.904296875}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 1, "budget": 1, "seed": 5, "cost": 138105, "wall": 1.0, "load": 3.904296875}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 1, "budget": 1, "seed": 5, "cost": 138027, "wall": 0.992, "load": 3.904296875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "pcb3038", "step": 2, "budget": 2, "seed": 5, "cost": 137938, "wall": 2.003, "load": 3.904296875}
+{"group": "TSPLIB", "way": "today", "name": "pcb3038", "step": 2, "budget": 2, "seed": 5, "cost": 137698, "wall": 2.001, "load": 3.67138671875}
+{"group": "TSPLIB", "way": "cross3", "name": "pcb3038", "step": 2, "budget": 2, "seed": 5, "cost": 138036, "wall": 1.982, "load": 3.67138671875}
+{"group": "TSPLIB", "way": "cross10", "name": "pcb3038", "step": 2, "budget": 2, "seed": 5, "cost": 138070, "wall": 1.995, "load": 3.69775390625}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 183415, "wall": 0.2, "load": 3.69775390625}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 183125, "wall": 0.2, "load": 3.69775390625}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 183193, "wall": 0.2, "load": 3.69775390625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 0.2, "budget": 0.2, "seed": 5, "cost": 183510, "wall": 0.204, "load": 3.69775390625}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 2, "budget": 2, "seed": 5, "cost": 182905, "wall": 1.983, "load": 3.69775390625}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 2, "budget": 2, "seed": 5, "cost": 182867, "wall": 1.995, "load": 3.6416015625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 2, "budget": 2, "seed": 5, "cost": 182709, "wall": 2.004, "load": 3.6416015625}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 2, "budget": 2, "seed": 5, "cost": 182679, "wall": 2.001, "load": 3.67041015625}
+{"group": "TSPLIB", "way": "cross10", "name": "fnl4461", "step": 10, "budget": 10, "seed": 5, "cost": 182718, "wall": 9.971, "load": 3.67041015625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "fnl4461", "step": 10, "budget": 10, "seed": 5, "cost": 182667, "wall": 10.003, "load": 3.8017578125}
+{"group": "TSPLIB", "way": "today", "name": "fnl4461", "step": 10, "budget": 10, "seed": 5, "cost": 182567, "wall": 10.001, "load": 3.611328125}
+{"group": "TSPLIB", "way": "cross3", "name": "fnl4461", "step": 10, "budget": 10, "seed": 5, "cost": 182757, "wall": 9.903, "load": 3.67138671875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 1, "budget": 1, "seed": 5, "cost": 28529, "wall": 1.011, "load": 3.72216796875}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 1, "budget": 1, "seed": 5, "cost": 28549, "wall": 1.0, "load": 3.50390625}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 1, "budget": 1, "seed": 5, "cost": 28531, "wall": 0.996, "load": 3.50390625}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 1, "budget": 1, "seed": 5, "cost": 28533, "wall": 1.0, "load": 3.5439453125}
+{"group": "TSPLIB", "way": "today", "name": "xmc10150", "step": 10, "budget": 10, "seed": 5, "cost": 28509, "wall": 10.0, "load": 3.5439453125}
+{"group": "TSPLIB", "way": "cross3", "name": "xmc10150", "step": 10, "budget": 10, "seed": 5, "cost": 28455, "wall": 9.909, "load": 3.39306640625}
+{"group": "TSPLIB", "way": "cross10", "name": "xmc10150", "step": 10, "budget": 10, "seed": 5, "cost": 28463, "wall": 9.974, "load": 3.48681640625}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "xmc10150", "step": 10, "budget": 10, "seed": 5, "cost": 28404, "wall": 10.011, "load": 3.56640625}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 2, "budget": 2, "seed": 5, "cost": 646738, "wall": 1.992, "load": 3.6337890625}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 2, "budget": 2, "seed": 5, "cost": 646363, "wall": 1.997, "load": 3.66357421875}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 2, "budget": 2, "seed": 5, "cost": 649208, "wall": 2.03, "load": 3.66357421875}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 2, "budget": 2, "seed": 5, "cost": 646798, "wall": 2.0, "load": 3.40771484375}
+{"group": "TSPLIB", "way": "cross10", "name": "d18512", "step": 10, "budget": 10, "seed": 5, "cost": 646070, "wall": 9.975, "load": 3.40771484375}
+{"group": "TSPLIB", "way": "fast-tsp", "name": "d18512", "step": 10, "budget": 10, "seed": 5, "cost": 646846, "wall": 10.032, "load": 3.35791015625}
+{"group": "TSPLIB", "way": "today", "name": "d18512", "step": 10, "budget": 10, "seed": 5, "cost": 646201, "wall": 10.0, "load": 3.2177734375}
+{"group": "TSPLIB", "way": "cross3", "name": "d18512", "step": 10, "budget": 10, "seed": 5, "cost": 645920, "wall": 9.914, "load": 3.197265625}

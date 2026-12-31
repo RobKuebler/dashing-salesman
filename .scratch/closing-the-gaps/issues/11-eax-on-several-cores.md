@@ -6,6 +6,8 @@
 
 **Status:** resolved
 
+**Outdated since 2026-12-31:** [ticket 17](17-cross-the-kicked-tours.md) replaced the ways described here with one search for all instances.
+
 - [x] **Memory first, on one core.** Find out what needs more than 9 GB at 100,000 cities, and fix it. See below for the main suspect. Peak memory before and after at 10,000, 31,623 and 100,000 cities.
 - [x] A prototype, outside the library, that spreads one EAX run over several threads:
   - **First tours:** every thread makes its own from random orders.

@@ -4,7 +4,7 @@
 
 **Blocked by:** nothing
 
-**Status:** claimed
+**Status:** resolved
 
 - [x] Build it on the branch `cross-kicked-tours`, switched by `DS_WAY`.
 - [x] Compare it for the same number of kicks, without the clock.
@@ -12,7 +12,7 @@
 - [x] It only wins without EAX. Try EAX earlier, with more cities, and with the crossed tour to begin with.
 - [x] One search for all instances, without limits on cities or time per city. It replaces kicks per thread, the mix, the pieces and the limits of EAX. The user asked for that on 2026-12-31: better results on as many instances as possible, simpler code, and if one size does not fit all, those below 10,000 cities come first.
 - [x] It has to work for paths, symmetric and asymmetric matrices, on one core and on four.
-- [ ] Final comparison with fast-tsp, linkern and LKH on the public instances, then the performance page.
+- [x] Final comparison with fast-tsp, linkern and LKH on the public instances, then the performance page.
 
 ## The idea
 
@@ -88,7 +88,7 @@ Median percent against today (worst), 2 seeds on 4 instances, below 0 is shorter
 1. The first tour as before: prices, candidates, greedy, local search.
 2. In a third of the time that is left, all threads make other tours the same way, at most 300. Each greedy tour comes from distances that are up to 40% too long at random, so they differ.
 3. Combine them. First every tour takes over all gaining loops of a random other one at once, until a generation gains less than a quarter of what the first one did. Then one loop after the other until nothing changes, then the two stages of EAX as before.
-4. All threads kick the best tour for the rest of the time, and cross their tours three times.
+4. All threads kick the best tour for the rest of the time, and cross their tours after each third of it. The last time comes a bit early, and kicks use what is left.
 
 Tours that the search [with reversals](../../../dashing-salesman/src/asymmetric.rs) makes for asymmetric costs are combined by the mean cost of both directions. With halves, a stretch that two tours visit in opposite directions counts as completely different, and nearly symmetric matrices got up to 0.7% worse than before.
 
@@ -111,6 +111,17 @@ Percent against the new search, mean over instances, four cores; above 0 means t
 **1 million cities, below 0.1 ms per city, is worse than before** (one seed, four cores): E1000000.11 by 0.16% after 20 s and 0.91% after 60 s, C1000000.11 by 1.89% and 1.60%. The search in pieces used all cores from the start, and now one core does the first local search alone. Accepted: the user put instances below 10,000 cities first, and there is no speed target at this size.
 
 After the review: a thread begins no tour that cannot be finished in time, all tours together have at most 30 million cities because of the memory, every slow step looks at the clock, and merging subtours no longer takes quadratic time. The overrun at 1 million cities fell from up to 1.6 s to 0.07 s. Exchanging all loops at once before crossing kicked tours was tried as well, without a reliable gain (-0.022 and +0.016 against the version without it, 4 instances from 30,000 cities, 0.1 and 0.3 ms per city).
+
+### Public instances, 04:50 to 07:40
+
+[rivals.py](../rivals.py), four cores, nothing else running, no failed run except for LKH with its default settings. The tables are on the [performance page](../../../docs/performance.md), the raw numbers in [results](../results/2026-12-31-rivals.jsonl).
+
+- **fast-tsp: longer median in all 23 cases** (up to 18,512 cities, 0.2 to 60 s, 3 or 5 seeds).
+- linkern: longer in 22 of 23. Only E100k.0 at 60 s was better, 0.284 against 0.312.
+- LKH without prices: longer in 17 of 23, equal on pcb3038 at 60 s, better on fnl4461 (by 0.004 to 0.008), on C10k.0 at 60 s (0.028 against 0.045) and on E100k.0 at 60 s (0.209 against 0.312).
+- `solve` before this ticket: E100k.0 at 60 s was better before, 0.216 against 0.312, and level at 10 s. All other cases that were measured with both are better or level.
+
+The generated instances above ran before the changes after the review, the public ones and 1 million cities after them.
 
 Tried and dropped: kicking every tour of the population for the rest of its slot, at most 50, 100 or 1,000 tours, no exchange of one loop after the other (up to 1.7% worse on matrices and large instances), only one greedy generation, tours from random orders, merging tours into one per thread.
 

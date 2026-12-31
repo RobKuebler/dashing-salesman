@@ -102,7 +102,7 @@ The original paper starts from random orders. That gives more variety, but the l
 
 ### Be greedy first
 
-The careful way of having children, one loop at a time, takes a lot of generations. If there is little time, it would not get anywhere. So `solve` starts with a much ruder version: **each tour takes over all loops of its partner at once that make it shorter**, and joins the circles only once in the end. A single generation of this makes the tours better than hundreds of careful ones.
+The careful way of having children, one loop at a time, takes a lot of generations. If there is little time, it would not get anywhere. So `solve` starts with a much ruder version: **each tour takes over all loops of its partner at once that make it shorter**, and joins the circles only once in the end. A single generation of this gets much further than a careful one.
 
 The gains get smaller from generation to generation. As soon as one gains less than a quarter of what the first one did, the tours take over one loop after the other, each with its circles joined, which finds some more. When that does not help either, the careful version takes over.
 
@@ -131,13 +131,23 @@ When that does not help anymore either, all tours are nearly the same. `solve` t
 
 ## When does `solve` do this?
 
-Always. (Only with up to 14 cities, there is [something better](variants.md#up-to-14-cities).) The time only decides *how many* tours there are: making them gets a third of the time that is left after the first one, and there are never more than 300.
+Always. (Only with up to 14 cities, there is [something better](variants.md#up-to-14-cities).) The time only decides *how many* tours there are: making them gets a third of the time that is left after the first one, and there are never more than 300. (Above 100,000 cities it is fewer, so that they fit into memory.)
 
 This was not always so. Raising a population takes time, and if the time runs out before the tours agree, you have many mediocre tours instead of a good one. So earlier versions only did it with at least 3 ms per city, and had more and more rules for all the cases below that. Two things made the rules unnecessary: the [greedy starts](#wrong-distances-on-purpose), because a tour now takes a fraction of the time, and the [rude beginning](#be-greedy-first), because the tours agree after a few generations.
 
 ### What is it worth?
 
-@@WORTH@@
+Here is how much longer the tours of the previous version were, which had all those rules. These are averages over seven generated maps with 1,000 to 10,000 cities, on four cores:
+
+| Time per city | Excess of the previous version |
+|---|---|
+| 0.05 ms | 0.23% |
+| 0.1 ms | 0.37% |
+| 0.3 ms | 0.22% |
+| 1 ms | 0.01% |
+| 3 ms | 0.00% |
+
+So with a lot of time it makes no difference, because the previous version combined tours then as well. With little time, it does. (Part of the gain comes from [putting the kicks of all cores together](variants.md#several-cores).)
 
 ## Paths and one-way streets
 

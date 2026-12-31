@@ -6,6 +6,8 @@
 
 **Status:** resolved
 
+**Outdated since 2026-12-31:** [ticket 17](17-cross-the-kicked-tours.md) replaced the ways described here with one search for all instances.
+
 - [x] **Too little time to combine tours:** every thread kicks a copy of the tour after the first local search, with its own random numbers and the full time budget. The best tour wins. The threads share nothing ("independent" in ticket 10).
 - [x] **Enough time to combine tours:** the threads combine them together, as from 10,000 cities on today.
 - [x] Both also for paths, and for symmetric and asymmetric matrices.
