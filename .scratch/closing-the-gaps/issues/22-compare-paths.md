@@ -22,7 +22,7 @@
 - **Needs `eax_compare.py` (ticket 20) and `cuopt_compare.py` (ticket 21) in this folder**, from `main` or from their branches.
 - Before measuring: rebase on `main` and take ticket 19's LKH choice (`LKH`, `lkh_settings` in `paths.py`; it runs four copies of 2.0.11 now).
 
-Phase 2, from this folder, after rebasing on `main`. The GPU has to be free: `systemctl --user stop voxtype` before (the user agreed to this for the cuOpt runs of ticket 21, so ask again or confirm that it covers this run), `systemctl --user start voxtype` after, also on failure.
+Phase 2, from this folder, after rebasing on `main`. The GPU has to be free: `systemctl --user stop voxtype` before (the user agreed on 2026-12-31 to this for this run too), `systemctl --user start voxtype` after, also on failure.
 
 Build, then the tests and a short smoke run (about 10 minutes), then the measurement (about 4 hours, estimated from the time limits):
 
