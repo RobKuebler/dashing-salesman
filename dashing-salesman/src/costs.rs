@@ -17,9 +17,6 @@ pub(crate) trait Costs: Sync {
     /// wrap others have to pass both on.
     const SKEWED: bool = false;
 
-    /// Whether the direction of a tour can change what it costs.
-    const DIRECTED: bool = !Self::SYMMETRIC || Self::SKEWED;
-
     fn cities(&self) -> usize;
 
     /// The cost of travelling from one city to a different one, or the mean of both directions if the

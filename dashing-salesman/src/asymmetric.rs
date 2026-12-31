@@ -19,7 +19,7 @@ use crate::instance::EndpointMode;
 use crate::lower_bound::add_all;
 use crate::matrix_lower_bound::equalizing_prices;
 use crate::random::Random;
-use crate::search::{find_order, improve, with_errors};
+use crate::search::{find_order, full_search, with_errors};
 use crate::trip::order_cost;
 use crate::watch::Watch;
 
@@ -357,7 +357,7 @@ fn start_both_ways<const PATH: bool>(
     Ok(order)
 }
 
-/// [Improves](improve) the tour `start` with reversals.
+/// The [search](full_search) from the tour `start` on, with reversals.
 fn search_both_ways<const PATH: bool>(
     start: Vec<usize>,
     costs: &AveragedArcs<PATH>,
@@ -372,7 +372,7 @@ fn search_both_ways<const PATH: bool>(
         edge.iter()
             .all(|&city| (city as usize) < costs.real_cities())
     });
-    let other = |watch: &mut Watch, random: &mut Random| {
+    let new_start = |watch: &mut Watch, random: &mut Random| {
         start_both_ways(
             costs,
             endpoints,
@@ -380,7 +380,7 @@ fn search_both_ways<const PATH: bool>(
             watch.stop,
         )
     };
-    improve(costs, candidates, start, other, threads, watch, random)
+    full_search(costs, candidates, start, new_start, threads, watch, random)
 }
 
 /// The same without reversals. `arcs` are those for the greedy tours.
@@ -393,11 +393,11 @@ fn search_one_way(
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
-    let other = |watch: &mut Watch, random: &mut Random| {
+    let new_start = |watch: &mut Watch, random: &mut Random| {
         let arcs = with_errors(costs, arcs, random);
         greedy_edge_matching_after(costs, EndpointMode::RoundTrip, &arcs, watch.stop)
     };
-    improve(costs, candidates, start, other, threads, watch, random)
+    full_search(costs, candidates, start, new_start, threads, watch, random)
 }
 
 /// Which searches a matrix gets.

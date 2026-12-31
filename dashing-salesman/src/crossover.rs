@@ -1,4 +1,4 @@
-//! Combines many different tours into better ones, if there is enough time (edge assembly
+//! Combines many different tours into better ones (edge assembly
 //! crossover, EAX, after Nagata and Kobayashi).
 //!
 //! Two tours of the same cities differ in some edges. Those split into loops that take turns between an
@@ -7,10 +7,12 @@
 //! has nearly only edges that one of its parents has, and those are mostly good ones.
 
 use std::cmp::Reverse;
+use std::collections::BinaryHeap;
 use std::iter;
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
+use std::time::Duration;
 
 use crate::candidates::Candidates;
 use crate::costs::Costs;
@@ -19,15 +21,19 @@ use crate::random::Random;
 use crate::tour::Tour;
 use crate::watch::{Limit, Watch};
 
-/// The share of the time after the first tour that making the others may take.
+/// The share of the time after the first tour that making the others may take. With half of it, too little was left
+/// to combine 10,000 cities, and with a quarter, there were too few tours at 0.05 ms per city (ticket 17).
 const TIME_FOR_TOURS: f64 = 1.0 / 3.0;
 /// With more tours, those that are made last would hardly add anything new.
 const MOST_TOURS: usize = 300;
+/// All tours together visit at most this many cities, so that they and their children fit into half a gigabyte.
+const MOST_CITIES: usize = 30_000_000;
 
 /// [Taking over all loops at once](Population::take_over) ends once a generation gains less than this share of
-/// what the first one did.
+/// what the first one did. With half, the tours were not better (ticket 17).
 const LEAST_GAIN: f64 = 0.25;
-/// [`cross`] ends after this many tries in a row without a better tour.
+/// [`cross`] ends after this many tries in a row without a better tour. Loops are random, so the second one can still
+/// find something.
 const TRIES_TO_CROSS: usize = 2;
 
 /// How many children a pair of tours gets. The best one replaces its first parent.
@@ -48,7 +54,8 @@ const NONE: u32 = u32::MAX;
 type Edge = [u32; 2];
 
 /// Combines the tour `first` with as many different ones as there is time for, until they are all alike or the
-/// time is up. `new_tour` makes them. Returns the best one, which is never worse than `first`.
+/// time is up. `new_tour` makes them, and probably takes at least as long as `first` took. Returns the best one, which
+/// is never worse than `first`.
 ///
 /// If the costs are [skewed](Costs::SKEWED), only the mean of both directions counts. So stretches that two tours
 /// visit in opposite directions are no difference between them, but `first` can be better after all.
@@ -57,7 +64,7 @@ type Edge = [u32; 2];
 pub(crate) fn combine_tours<C: Costs>(
     costs: &C,
     candidates: &Candidates,
-    first: Vec<usize>,
+    (first, took): (Vec<usize>, Duration),
     new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
     threads: usize,
     watch: &mut Watch,
@@ -68,11 +75,19 @@ pub(crate) fn combine_tours<C: Costs>(
         let candidates = &halves.candidates(candidates);
         let new_tour =
             |watch: &mut Watch, random: &mut Random| Ok(halves.split(&new_tour(watch, random)?));
-        let first = halves.split(&first);
+        let first = (halves.split(&first), took);
         let best = combine(halves, candidates, first, new_tour, threads, watch, random)?;
         Ok(halves.join(&best))
     } else {
-        combine(costs, candidates, first, new_tour, threads, watch, random)
+        combine(
+            costs,
+            candidates,
+            (first, took),
+            new_tour,
+            threads,
+            watch,
+            random,
+        )
     }
 }
 
@@ -87,7 +102,7 @@ pub(crate) fn cross_tours<C: Costs>(
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
-    if C::DIRECTED {
+    if !C::SYMMETRIC || C::SKEWED {
         let halves = &Halves::new(costs);
         let candidates = &halves.candidates(candidates);
         let tours = tours.iter().map(|tour| halves.split(tour)).collect();
@@ -100,13 +115,13 @@ pub(crate) fn cross_tours<C: Costs>(
 fn combine<C: Costs>(
     costs: &C,
     candidates: &Candidates,
-    first: Vec<usize>,
+    (first, took): (Vec<usize>, Duration),
     new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
     threads: usize,
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
-    let first = Member::new(costs, first);
+    let first = (Member::new(costs, first), took);
     let mut members = different_tours(costs, first, new_tour, threads, watch, random)?;
     let mut population = Population::new(costs, candidates, &mut members, threads);
     population.take_over(watch, random)?;
@@ -152,7 +167,7 @@ fn cross<C: Costs>(
 /// by then is dropped.
 pub(crate) fn different_tours<C: Costs>(
     costs: &C,
-    first: Member,
+    (first, took): (Member, Duration),
     new_tour: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
     threads: usize,
     watch: &mut Watch,
@@ -166,13 +181,20 @@ pub(crate) fn different_tours<C: Costs>(
     let left = budget.saturating_sub(watch.elapsed);
     let budget = watch.elapsed + left.mul_f64(TIME_FOR_TOURS);
     let (limit, stop, seed) = (Limit::Time { began, budget }, watch.stop, random.next());
-    let made = share_out(&mut vec![(); threads], MOST_TOURS - 1, |(), number| {
+    let most = MOST_TOURS.min(MOST_CITIES / costs.cities());
+    // Each thread remembers how long its last tour took, and does not begin one that would come too late.
+    let mut workers = vec![took; threads];
+    let made = share_out(&mut workers, most.saturating_sub(1), |last, number| {
         let watch = &mut Watch::new(limit, stop);
-        if watch.time_is_up_now()? {
+        watch.look()?;
+        let began = watch.elapsed;
+        if began + *last >= budget {
             return Ok(None);
         }
         let order = new_tour(watch, &mut Random(seed.wrapping_add(number as u64)))?;
-        Ok((!watch.time_is_up_now()?).then(|| Member::new(costs, order)))
+        let in_time = !watch.time_is_up_now()?;
+        *last = watch.elapsed - began;
+        Ok(in_time.then(|| Member::new(costs, order)))
     })?;
     members.extend(made.into_iter().map(|(_, member)| member));
     Ok(members)
@@ -428,7 +450,7 @@ impl<'a, C: Costs> Population<'a, C> {
             let (_, born) =
                 self.for_each_pair(watch, random, |crossover, [a, b], watch, random| {
                     if at_once {
-                        crossover.take_over_at_once(a, b, random)
+                        crossover.take_over_at_once(a, b, watch, random)
                     } else {
                         let first = Member::copy(a);
                         crossover
@@ -797,9 +819,13 @@ impl<'a, C: Costs> Crossover<'a, C> {
         &mut self,
         first: &Member,
         second: &Member,
+        watch: &mut Watch,
         random: &mut Random,
     ) -> Result<Option<Member>, Error> {
         let loops = self.loops([first, second], random);
+        if watch.time_is_up_now()? {
+            return Ok(None);
+        }
         let gain = |found: &Loop| -> f64 {
             let gain = |i: usize| {
                 let [a, b, c] = [i, i + 1, (i + 2) % found.len()].map(|i| found[i]);
@@ -829,7 +855,7 @@ impl<'a, C: Costs> Crossover<'a, C> {
         let loops = self.loops([&first, second], random);
         self.start_from(&first);
         for (number, found) in loops.iter().enumerate() {
-            if watch.time_is_up()? {
+            if watch.time_is_up_now()? {
                 break;
             }
             // Merging the subtours of an earlier loop may have changed edges of this one.
@@ -985,13 +1011,17 @@ impl<'a, C: Costs> Crossover<'a, C> {
     /// Returns `false` if the child then is no longer cheaper than its parent, or if a subtour has only
     /// itself around.
     fn merge(&mut self, parent: &Member, child: &mut Child) -> bool {
-        // The subtour that each one is part of by now, and those that are left.
+        // The subtour that each one was merged into, or itself.
         let mut merged_into: Vec<_> = (0..self.subtours.len()).collect();
-        let mut left = merged_into.clone();
-        while left.len() > 1 {
-            let size = |&place: &usize| self.subtours[left[place]].cities;
-            let smallest = (0..left.len()).min_by_key(size).expect("there are some");
-            let smallest = left.swap_remove(smallest);
+        let sizes = self.subtours.iter().map(|subtour| subtour.cities);
+        let mut queue: BinaryHeap<_> = sizes.zip(0..).map(Reverse).collect();
+        let mut left = self.subtours.len();
+        while left > 1 {
+            let Reverse((size, smallest)) = queue.pop().expect("there are some");
+            // Subtours that grew are in the queue again with their new size.
+            if size != self.subtours[smallest].cities {
+                continue;
+            }
             let Some((loss, [a, b, c, d])) = self.cheapest_merge(parent, smallest, &merged_into)
             else {
                 return false;
@@ -1004,14 +1034,11 @@ impl<'a, C: Costs> Crossover<'a, C> {
             rewire(&mut self.neighbours, &removed, &added);
             child.removed.extend(removed);
             child.added.extend(added);
-            let into = merged_into[self.subtour_of(parent, c)];
-            for subtour in merged_into
-                .iter_mut()
-                .filter(|subtour| **subtour == smallest)
-            {
-                *subtour = into;
-            }
-            self.subtours[into].cities += self.subtours[smallest].cities;
+            let into = last_of(&merged_into, self.subtour_of(parent, c));
+            merged_into[smallest] = into;
+            self.subtours[into].cities += size;
+            queue.push(Reverse((self.subtours[into].cities, into)));
+            left -= 1;
         }
         true
     }
@@ -1028,7 +1055,7 @@ impl<'a, C: Costs> Crossover<'a, C> {
         let start = self.subtours[subtour].city;
         for a in walk_along(&self.neighbours, start) {
             for &(joins, c) in self.candidates.of(a) {
-                if merged_into[self.subtour_of(parent, c)] == subtour {
+                if last_of(merged_into, self.subtour_of(parent, c)) == subtour {
                     continue;
                 }
                 // Both parents have the locked edge, so only a merge could take it out.
@@ -1095,6 +1122,14 @@ impl Child {
             }
         }
     }
+}
+
+/// The subtour that `subtour` is part of by now. Small ones are merged into larger ones, so there are few steps.
+fn last_of(merged_into: &[usize], mut subtour: usize) -> usize {
+    while merged_into[subtour] != subtour {
+        subtour = merged_into[subtour];
+    }
+    subtour
 }
 
 /// Whether a child is only a copy of its second parent: it costs the same, and took over at least half of the

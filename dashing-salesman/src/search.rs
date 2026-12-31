@@ -58,10 +58,10 @@ const ASYMMETRIC_TEMPERATURE: f64 = 0.1;
 /// The greedy tours to combine come from distances that are up to this share too long. With less, they would be too
 /// much alike, and with more, too long.
 const LARGEST_ERROR: f64 = 0.4;
-/// How often the threads put together what their kicks gained.
-const ROUNDS: usize = 3;
-/// The share of the last round that this may take.
-const TIME_TO_CROSS: f64 = 0.03;
+/// How much of the time for kicks is left each time the threads put together what theirs gained. For the same number of
+/// kicks, once and ten times were no better than three times (ticket 17). The third time comes a bit before the end,
+/// because it needs time itself. Kicks use what is left of that.
+const LEFT_WHEN_CROSSING: [f64; 4] = [2.0 / 3.0, 1.0 / 3.0, 0.01, 0.0];
 
 /// Stands in for the clock if the number of kicks is fixed.
 const KICKS_PER_MILLISECOND: f64 = 20.0;
@@ -69,7 +69,7 @@ const KICKS_PER_MILLISECOND: f64 = 20.0;
 /// Finds a very good tour or path for a symmetric instance. Paths need at least 6 cities,
 /// because a kick would not find four places to cut in shorter ones.
 ///
-/// The search itself is in [`improve`].
+/// The search itself is in [`full_search`].
 pub(crate) fn find_order<C: Costs>(
     costs: &C,
     endpoints: EndpointMode,
@@ -123,7 +123,7 @@ fn find_tour<C: Costs>(
     }
 }
 
-/// Starts [`improve`] from the greedy tour for the edges of the `candidates`. With prices, that is much better than
+/// Starts [`full_search`] from the greedy tour for the edges of the `candidates`. With prices, that is much better than
 /// the one for distances alone.
 fn from_candidates<C: Costs>(
     costs: &C,
@@ -138,10 +138,10 @@ fn from_candidates<C: Costs>(
         edges.retain(|edge| !edge.contains(&(dummy as u32)));
     }
     let first = start(&edges, watch)?;
-    let other =
+    let new_start =
         |watch: &mut Watch, random: &mut Random| start(&with_errors(costs, &edges, random), watch);
     let random = &mut Random(seed);
-    improve(costs, candidates, first, other, threads, watch, random)
+    full_search(costs, candidates, first, new_start, threads, watch, random)
 }
 
 /// The edges in the order they would have if each was [a little longer](LARGEST_ERROR).
@@ -165,25 +165,30 @@ pub(crate) fn with_errors<C: Costs>(
 
 /// The search for all kinds of costs, from the tour `first` on:
 ///
-/// 1. The local search improves `first`, and as many tours of `other` as there is time for.
+/// 1. The local search improves `first`, and as many tours from a `new_start` as there is time for.
 /// 2. [Combining](combine_tours) them gives one that is better than all of them.
 /// 3. [Kicks](Search::kick_and_cross) improve that one until the time is up.
-pub(crate) fn improve<C: Costs>(
+pub(crate) fn full_search<C: Costs>(
     costs: &C,
     candidates: &Candidates,
     first: Vec<usize>,
-    other: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
+    new_start: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
     threads: usize,
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
     let improved = |start, watch: &mut Watch| Search::improved(costs, candidates, start, watch);
+    let began = watch.now();
     let (first, _) = improved(first, watch)?;
     let (cost, first) = (first.cost, first.order());
+    if watch.time_is_up_now()? {
+        return Ok(first);
+    }
+    let took = watch.now() - began;
     let new_tour = |watch: &mut Watch, random: &mut Random| {
-        Ok(improved(other(watch, random)?, watch)?.0.order())
+        Ok(improved(new_start(watch, random)?, watch)?.0.order())
     };
-    let start = first.clone();
+    let start = (first.clone(), took);
     let best = combine_tours(costs, candidates, start, new_tour, threads, watch, random)?;
     let (mut search, cooling) = improved(best, watch)?;
     if search.cost > cost {
@@ -229,8 +234,8 @@ pub(crate) struct Search<'a, C> {
     /// The edges that the move being tried takes out, in the order it does so.
     removed: [Removed; MAX_EDGES],
     /// What the tour cost at the last [`keep`](Self::keep), without the locked edge, and apart from
-    /// rounding errors. Prices only count if [`Costs::cost_without_prices`] does not know them. If the costs are [skewed](Costs::SKEWED), the
-    /// [direction](Self::goes_backwards) of the tour counts.
+    /// rounding errors. Prices only count if [`Costs::cost_without_prices`] does not know them. If the
+    /// costs are [skewed](Costs::SKEWED), the [direction](Self::goes_backwards) of the tour counts.
     cost: f64,
     /// What it costs more now.
     change: f64,
@@ -313,15 +318,13 @@ impl<'a, C: Costs> Search<'a, C> {
     ) -> Result<Vec<usize>, Error> {
         let (costs, candidates) = (self.costs, self.candidates);
         let (limit, stop) = (watch.limit, watch.stop);
-        let reserve = match limit {
-            Limit::Time { .. } => TIME_TO_CROSS / ROUNDS as f64,
-            Limit::Kicks(_) => 0.0,
-        };
         let abandoned = &AtomicBool::new(false);
         let mut best = self.order();
         let mut kicks = 0;
-        for round in 1..=ROUNDS {
-            let until = reserve + (1.0 - reserve) * (1.0 - round as f64 / ROUNDS as f64);
+        for until in LEFT_WHEN_CROSSING {
+            if watch.time_is_up_now()? {
+                break;
+            }
             let done = |left| left <= until || abandoned.load(Ordering::Relaxed);
             let seed = random.next();
             let kicked = share_out(&mut vec![(); threads], threads, |(), number| {

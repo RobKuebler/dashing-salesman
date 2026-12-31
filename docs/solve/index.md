@@ -139,7 +139,7 @@ A few ideas sounded great, but did not survive a test with a prototype:
 
 ## About the pictures
 
-All pictures and animations come from a [small Python model](https://github.com/RobKuebler/dashing-salesman/blob/main/docs/figures/model.py), not from the Rust code. It plays by the same rules (only the second stage of combining tours is missing), but it is made for a few hundred cities and much easier to read. If you want to see the whole algorithm in a single file, start there!
+All pictures and animations come from a [small Python model](https://github.com/RobKuebler/dashing-salesman/blob/main/docs/figures/model.py), not from the Rust code. It plays by the same rules, but it is made for a few hundred cities and much easier to read. When it combines tours, a few things are missing: it starts from random orders, and it only knows how to swap one loop at a time. If you want to see the whole algorithm in a single file, start there!
 
 ```{toctree}
 :hidden:

@@ -84,7 +84,7 @@ One pair of parents is not enough, because their child can only be as good as wh
 
 Why the first parent, and not the longer one? Because the child is nearly the same tour as the first parent, just with one loop swapped. If it replaced the second one, we would have the first one nearly twice, and everything that only the second one knew would be lost.
 
-Let us watch 30 tours through 200 cities. All of them are drawn on top of each other. Blue edges are in all tours, orange ones only in some, and the paler they are, the fewer:
+Let us watch 30 tours through 200 cities. (They start from random orders and swap one loop at a time, so that there is more to see.) All of them are drawn on top of each other. Blue edges are in all tours, orange ones only in some, and the paler they are, the fewer:
 
 ```{raw} html
 <video class="wide" controls loop muted playsinline preload="metadata" poster="../_static/population.jpg" src="../_static/population.mp4" aria-label="Animation: thirty tours on top of each other. At first, most edges are orange, so only some of the tours have them. From generation to generation, more of them turn blue, and the average and the best tour get shorter"></video>

@@ -108,7 +108,19 @@ Percent against the new search, mean over instances, four cores; above 0 means t
 - Matrices, 9 instances with random, nearly symmetric and practical costs, 2 seeds: today +1.6 at 0.3 ms per city, +1.4 at 1, +0.3 at 3. Largest loss 0.044 on a mean.
 - **Tiny clusters far apart** (20 instances with 600 cities): from 0.2 ms per city on four cores and 0.5 on one, the best route every time, where today still missed 1 or 2. **With 0.05 ms it is worse than before:** 7 of 20 missed instead of 2 on four cores and 4 on one.
 
+**1 million cities, below 0.1 ms per city, is worse than before** (one seed, four cores): E1000000.11 by 0.16% after 20 s and 0.91% after 60 s, C1000000.11 by 1.89% and 1.60%. The search in pieces used all cores from the start, and now one core does the first local search alone. Accepted: the user put instances below 10,000 cities first, and there is no speed target at this size.
+
+After the review: a thread begins no tour that cannot be finished in time, all tours together have at most 30 million cities because of the memory, every slow step looks at the clock, and merging subtours no longer takes quadratic time. The overrun at 1 million cities fell from up to 1.6 s to 0.07 s. Exchanging all loops at once before crossing kicked tours was tried as well, without a reliable gain (-0.022 and +0.016 against the version without it, 4 instances from 30,000 cities, 0.1 and 0.3 ms per city).
+
 Tried and dropped: kicking every tour of the population for the rest of its slot, at most 50, 100 or 1,000 tours, no exchange of one loop after the other (up to 1.7% worse on matrices and large instances), only one greedy generation, tours from random orders, merging tours into one per thread.
+
+How the constants were chosen, mean percent on E, C, G and R instances with 3,000 and 10,000 cities, at 0.05 / 0.1 / 0.3 ms per city, four cores; above 0 is worse than the chosen value. Single seeds or few, so differences below about 0.1 mean little:
+
+| Instead of | Tried | Difference |
+|---|---|---|
+| a third of the time for tours | half (before all loops were exchanged at once) | -0.076 / +0.048 / +0.071, but E10000.11 +0.42 / +0.37 / +0.36 |
+| a third of the time for tours | a quarter (up to 100,000 cities) | +0.138 / +0.039 / -0.026 |
+| a quarter of the first gain | half | +0.049 / -0.003 / 0.000 |
 
 The scripts are [tune.py](../tune.py) and [rivals.py](../rivals.py). The switches `DS_...` of the prototype are in commit 188aee9.
 

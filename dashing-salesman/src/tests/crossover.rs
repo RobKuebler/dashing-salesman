@@ -1,4 +1,4 @@
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use super::cases::{assert_close, for_each_case};
@@ -57,7 +57,40 @@ fn combine_random_tours<C: Costs>(
         Ok(Search::improved(costs, candidates, order, watch)?.0.order())
     };
     let random = &mut Random(1);
-    combine_tours(costs, candidates, first, new_tour, threads, watch, random)
+    combine_tours(
+        costs,
+        candidates,
+        (first, Duration::ZERO),
+        new_tour,
+        threads,
+        watch,
+        random,
+    )
+}
+
+#[test]
+fn makes_no_tours_that_cannot_be_finished_or_do_not_fit_into_memory() {
+    let made = AtomicUsize::new(0);
+    let count = |cities: usize, seconds: f64, took: f64| {
+        let costs = &Coordinates::<Unrounded>::new(random_places(cities, 0), 2e6);
+        let order: Vec<_> = (0..cities).collect();
+        let new_tour = |_: &mut Watch, _: &mut Random| {
+            made.fetch_add(1, Ordering::Relaxed);
+            Ok(order.clone())
+        };
+        let first = (
+            Member::new(costs, order.clone()),
+            Duration::from_secs_f64(took),
+        );
+        let watch = &mut seconds_from_now(seconds);
+        let tours = different_tours(costs, first, new_tour, 1, watch, &mut Random(1)).unwrap();
+        assert_eq!(tours.len(), 1 + made.swap(0, Ordering::Relaxed));
+        tours.len()
+    };
+    // A third of the time is for tours, and the first one took longer than that.
+    assert_eq!(count(20, 3_600.0, 1_300.0), 1);
+    assert_eq!(count(20, 3_600.0, 1_100.0), 300);
+    assert_eq!(count(300_000, 3_600.0, 0.0), 100);
 }
 
 /// Tours in random orders, after the local search if `improved`.
@@ -342,7 +375,15 @@ fn the_first_tours_leave_time_to_combine_them() {
         let order = random_order(costs, random);
         Ok(Search::improved(costs, candidates, order, watch)?.0.order())
     };
-    let tours = different_tours(costs, first, new_tour, 1, watch, &mut Random(1)).unwrap();
+    let tours = different_tours(
+        costs,
+        (first, Duration::ZERO),
+        new_tour,
+        1,
+        watch,
+        &mut Random(1),
+    )
+    .unwrap();
     assert!(
         watch.now() < Duration::from_millis(800),
         "{:?}",
@@ -358,11 +399,25 @@ fn makes_no_more_tours_than_are_of_use() {
     let first = || Member::new(costs, (0..20).collect());
     for threads in [1, 3] {
         let watch = &mut seconds_from_now(3_600.0);
-        let tours = different_tours(costs, first(), new_tour, threads, watch, &mut Random(1));
+        let tours = different_tours(
+            costs,
+            (first(), Duration::ZERO),
+            new_tour,
+            threads,
+            watch,
+            &mut Random(1),
+        );
         assert_eq!(tours.unwrap().len(), 300);
         // Kicks are no measure for how long tours take.
         let watch = &mut Watch::new(Limit::Kicks(u64::MAX), &GO);
-        let tours = different_tours(costs, first(), new_tour, threads, watch, &mut Random(1));
+        let tours = different_tours(
+            costs,
+            (first(), Duration::ZERO),
+            new_tour,
+            threads,
+            watch,
+            &mut Random(1),
+        );
         assert_eq!(tours.unwrap().len(), 1);
     }
 }
@@ -390,7 +445,7 @@ fn stops_at_once_if_the_stop_flag_is_set() {
     assert_eq!(result, Err(Error::Stopped));
 }
 
-/// The whole search with enough time to combine tours, against the proven optimum. The instances are too large for kicks
+/// The whole search, against the proven optimum. The instances are too large for kicks
 /// to be unnecessary, and small enough for the exact solve.
 #[test]
 fn a_search_that_combines_finds_proven_optima_in_every_endpoint_mode() {

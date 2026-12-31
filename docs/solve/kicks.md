@@ -2,7 +2,7 @@
 
 The local search has given up: no small change makes the tour shorter. What now?
 
-Kicks are the answer, at least if there is not enough time to raise [many tours](many-tours.md). And [they are worth more](index.md#what-is-each-trick-worth) than all the other tricks that come after the local search. In one sentence: **break a small part of the tour on purpose, repair it, and keep the result if you like it.** Why on earth should breaking something help?
+Kicks are one answer, and [many tours](many-tours.md) are the other one. `solve` uses both. Kicks are easier to understand, so let us start with them. And [they are worth more](index.md#what-is-each-trick-worth) than all the other tricks that come after the local search. In one sentence: **break a small part of the tour on purpose, repair it, and keep the result if you like it.** Why on earth should breaking something help?
 
 ## The idea
 

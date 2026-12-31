@@ -16,7 +16,7 @@ use crate::candidates::Candidates;
 use crate::city_prices::SparseGraph;
 use crate::costs::{AnyCosts, Costs, Matrix};
 use crate::greedy_edge_matching::greedy_edge_matching_after;
-use crate::search::{Search, improve, with_errors};
+use crate::search::{Search, full_search, with_errors};
 use crate::watch::{Limit, Watch};
 use crate::{EndpointMode, Error, Instance, random};
 
@@ -764,7 +764,7 @@ fn a_good_first_tour_survives_combining_by_mean_costs() {
     let candidates = Candidates::new(costs, &mut Watch::new(Limit::Kicks(0), &GO));
     let candidates = &candidates.unwrap().unwrap();
     let edges = candidates.edges();
-    let other = |watch: &mut Watch, random: &mut random::Random| {
+    let new_start = |watch: &mut Watch, random: &mut random::Random| {
         let edges = with_errors(costs, &edges, random);
         greedy_edge_matching_after(costs, EndpointMode::RoundTrip, &edges, watch.stop)
     };
@@ -772,11 +772,11 @@ fn a_good_first_tour_survives_combining_by_mean_costs() {
         let (began, budget) = (Instant::now(), Duration::from_millis(100));
         let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
         let first = good.order.clone();
-        let order = improve(
+        let order = full_search(
             costs,
             candidates,
             first,
-            other,
+            new_start,
             1,
             watch,
             &mut random::Random(seed),

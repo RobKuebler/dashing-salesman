@@ -18,7 +18,7 @@ import crossing
 from crossing import bench
 
 HERE = Path(__file__).resolve().parent
-PROGRAMS = {"solve": HERE / "work/final", "today": HERE / "work/proto"}
+PROGRAMS = {"solve": HERE / "work/fast3", "today": HERE / "work/proto"}
 BEST = bench.REF | crossing.OPTIMA
 
 
