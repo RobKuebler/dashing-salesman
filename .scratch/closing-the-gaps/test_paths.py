@@ -1,0 +1,46 @@
+"""Ticket 22. Needs the programs in bench/work and lib-run built.
+
+PYTHONPATH=$W/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q test_paths.py
+"""
+from itertools import permutations
+
+import numpy as np
+import pytest
+
+import paths
+
+CITIES = np.random.default_rng(22).integers(0, 1_000_000, (9, 2)).astype(float)  # large, so that fast-tsp has to scale them down
+MATRIX = paths.bench.full_matrix(CITIES, "EUC_2D", np.int64)
+
+
+def optimum(mode):
+    """By trying every path."""
+    fits = (p for p in permutations(range(9)) if mode == "free" or (p[0], p[-1]) == (0, 8))
+    return min(sum(MATRIX[a, b] for a, b in zip(p, p[1:])) for p in fits)
+
+
+@pytest.mark.parametrize("mode", paths.MODES)
+def test_the_best_round_trip_with_the_added_city_is_the_best_path(mode):
+    converted = paths.add_city(MATRIX, mode)
+    tours = ([0, *p] for p in permutations(range(1, 10)))
+    best = min(tours, key=lambda t: converted[t, t[1:] + t[:1]].sum())
+    assert paths.cost_of(CITIES, best, mode) == optimum(mode)
+
+
+def test_a_round_trip_over_the_locked_edge_is_cut_there_in_both_directions():
+    for tour in ([3, 8, 0, 1, 2, 4, 5, 6, 7], [7, 6, 5, 4, 2, 1, 0, 8, 3]):
+        assert paths.decode(tour, 9, "fixed") == [0, 1, 2, 4, 5, 6, 7, 3, 8]
+
+
+def test_a_tour_that_does_not_join_the_two_ends_is_no_path():
+    with pytest.raises(ValueError):
+        paths.cost_of(CITIES, [0, 1, 8, 2, 3, 4, 5, 6, 7], "fixed")
+
+
+@pytest.mark.parametrize("solver", paths.SOLVERS)
+@pytest.mark.parametrize("mode", paths.MODES)
+def test_every_solver_finds_the_optimal_path_of_a_small_instance(solver, mode, tmp_path):
+    lines = [f"{i} {x:.0f} {y:.0f}" for i, (x, y) in enumerate(CITIES, 1)]
+    file = tmp_path / "S9.tsp"
+    file.write_text("\n".join(["NAME: S9", "TYPE: TSP", "DIMENSION: 9", "EDGE_WEIGHT_TYPE: EUC_2D", "NODE_COORD_SECTION", *lines, "EOF\n"]))
+    assert paths.measure(solver, file, mode, 1, 1)["cost"] == optimum(mode)
