@@ -1,0 +1,60 @@
+{"solver": "solve", "name": "pcb3038", "seed": 1, "load": 0.1162109375, "costs": {"1": 137699}, "wall": 1.001}
+{"solver": "solve", "name": "pcb3038", "seed": 1, "load": 0.1162109375, "costs": {"10": 137699}, "wall": 10.0}
+{"solver": "solve", "name": "pcb3038", "seed": 1, "load": 0.787109375, "costs": {"60": 137699}, "wall": 60.0}
+{"solver": "solve", "name": "pcb3038", "seed": 1, "load": 2.92431640625, "costs": {"300": 137699}, "wall": 300.0}
+{"solver": "eax 10/10", "name": "pcb3038", "seed": 1, "load": 4.02099609375, "costs": {"1": 141845, "10": 138173, "60": 138167}, "version": "normal", "died": []}
+{"solver": "eax 30/10", "name": "pcb3038", "seed": 1, "load": 4.00537109375, "costs": {"1": 145661, "10": 137740, "60": 137717, "300": 137713}, "version": "normal", "died": []}
+{"solver": "eax 100/30", "name": "pcb3038", "seed": 1, "load": 4.0, "costs": {"1": 145661, "10": 139945, "60": 137694, "300": 137694}, "version": "normal", "died": []}
+{"solver": "eax 300/30", "name": "pcb3038", "seed": 1, "load": 4.21142578125, "costs": {"1": 145661, "10": 144036, "60": 137694, "300": 137694}, "version": "normal", "died": []}
+{"solver": "solve", "name": "fnl4461", "seed": 1, "load": 4.044921875, "costs": {"1": 182651}, "wall": 1.001}
+{"solver": "solve", "name": "fnl4461", "seed": 1, "load": 4.041015625, "costs": {"10": 182571}, "wall": 10.0}
+{"solver": "solve", "name": "fnl4461", "seed": 1, "load": 4.0341796875, "costs": {"60": 182573}, "wall": 60.0}
+{"solver": "solve", "name": "fnl4461", "seed": 1, "load": 4.0107421875, "costs": {"300": 182570}, "wall": 300.0}
+{"solver": "eax 10/10", "name": "fnl4461", "seed": 1, "load": 4.0048828125, "costs": {"1": null, "10": 183400, "60": 183253}, "version": "normal", "died": []}
+{"solver": "eax 30/10", "name": "fnl4461", "seed": 1, "load": 4.16259765625, "costs": {"1": null, "10": 182951, "60": 182682, "300": 182634}, "version": "normal", "died": []}
+{"solver": "eax 100/30", "name": "fnl4461", "seed": 1, "load": 4.0673828125, "costs": {"1": null, "10": 190947, "60": 182888, "300": 182566}, "version": "normal", "died": []}
+{"solver": "eax 300/30", "name": "fnl4461", "seed": 1, "load": 4.11376953125, "costs": {"1": null, "10": 192018, "60": 188540, "300": 182566}, "version": "normal", "died": []}
+{"solver": "solve", "name": "xmc10150", "seed": 1, "load": 4.22216796875, "costs": {"1": 28426}, "wall": 1.001}
+{"solver": "solve", "name": "xmc10150", "seed": 1, "load": 4.22216796875, "costs": {"10": 28394}, "wall": 10.001}
+{"solver": "solve", "name": "xmc10150", "seed": 1, "load": 4.26806640625, "costs": {"60": 28390}, "wall": 60.001}
+{"solver": "solve", "name": "xmc10150", "seed": 1, "load": 4.43115234375, "costs": {"300": 28389}, "wall": 300.001}
+{"solver": "eax 10/10", "name": "xmc10150", "seed": 1, "load": 4.02734375, "costs": {"1": null, "10": 29340, "60": 28567}, "version": "normal", "died": []}
+{"solver": "eax 30/10", "name": "xmc10150", "seed": 1, "load": 4.08740234375, "costs": {"1": null, "10": 30472, "60": 28422, "300": 28408}, "version": "normal", "died": []}
+{"solver": "eax 100/30", "name": "xmc10150", "seed": 1, "load": 4.2265625, "costs": {"1": null, "10": 30472, "60": 28976, "300": 28388}, "version": "normal", "died": []}
+{"solver": "eax 300/30", "name": "xmc10150", "seed": 1, "load": 4.2451171875, "costs": {"1": null, "10": 30472, "60": 30149, "300": 28391}, "version": "normal", "died": []}
+{"solver": "solve", "name": "E10k.0", "seed": 1, "load": 4.70068359375, "costs": {"1": 71971232}, "wall": 1.001}
+{"solver": "solve", "name": "E10k.0", "seed": 1, "load": 4.70068359375, "costs": {"10": 71878586}, "wall": 10.003}
+{"solver": "solve", "name": "E10k.0", "seed": 1, "load": 4.5927734375, "costs": {"60": 71871515}, "wall": 60.001}
+{"solver": "solve", "name": "E10k.0", "seed": 1, "load": 4.388671875, "costs": {"300": 71870103}, "wall": 300.001}
+{"solver": "eax 10/10", "name": "E10k.0", "seed": 1, "load": 4.052734375, "costs": {"1": null, "10": 75810681, "60": 72261560}, "version": "normal", "died": []}
+{"solver": "eax 30/10", "name": "E10k.0", "seed": 1, "load": 4.05029296875, "costs": {"1": null, "10": 76499632, "60": 72006025, "300": 71916142}, "version": "normal", "died": []}
+{"solver": "eax 100/30", "name": "E10k.0", "seed": 1, "load": 4.02880859375, "costs": {"1": null, "10": 76499632, "60": 75617536, "300": 71914140}, "version": "normal", "died": []}
+{"solver": "eax 300/30", "name": "E10k.0", "seed": 1, "load": 4.015625, "costs": {"1": null, "10": 76499632, "60": 76312087, "300": 74489045}, "version": "normal", "died": []}
+{"solver": "solve", "name": "C10k.0", "seed": 1, "load": 5.16943359375, "costs": {"1": 33090620}, "wall": 1.001}
+{"solver": "solve", "name": "C10k.0", "seed": 1, "load": 5.07568359375, "costs": {"10": 33006951}, "wall": 10.001}
+{"solver": "solve", "name": "C10k.0", "seed": 1, "load": 5.14404296875, "costs": {"60": 33006123}, "wall": 60.001}
+{"solver": "solve", "name": "C10k.0", "seed": 1, "load": 4.58984375, "costs": {"300": 33002068}, "wall": 300.001}
+{"solver": "eax 10/10", "name": "C10k.0", "seed": 1, "load": 4.09130859375, "costs": {"1": null, "10": 48330340, "60": 37035216}, "version": "normal", "died": []}
+{"solver": "eax 30/10", "name": "C10k.0", "seed": 1, "load": 4.06689453125, "costs": {"1": null, "10": 49036502, "60": 34143815, "300": 33443652}, "version": "normal", "died": []}
+{"solver": "eax 100/30", "name": "C10k.0", "seed": 1, "load": 4.1513671875, "costs": {"1": null, "10": 49036502, "60": 41065307, "300": 33023270}, "version": "normal", "died": []}
+{"solver": "eax 300/30", "name": "C10k.0", "seed": 1, "load": 4.05029296875, "costs": {"1": null, "10": 49036502, "60": 47702588, "300": 36253027}, "version": "normal", "died": []}
+{"solver": "solve", "name": "d18512", "seed": 1, "load": 4.09033203125, "costs": {"1": 646906}, "wall": 1.001}
+{"solver": "solve", "name": "d18512", "seed": 1, "load": 4.09033203125, "costs": {"10": 645598}, "wall": 10.009}
+{"solver": "solve", "name": "d18512", "seed": 1, "load": 4.15673828125, "costs": {"60": 645292}, "wall": 60.001}
+{"solver": "solve", "name": "d18512", "seed": 1, "load": 4.52099609375, "costs": {"300": 645282}, "wall": 300.001}
+{"solver": "eax 10/10", "name": "d18512", "seed": 1, "load": 4.09912109375, "costs": {"1": null, "10": null, "60": 666073}, "version": "large", "died": []}
+{"solver": "eax 30/10", "name": "d18512", "seed": 1, "load": 4.29541015625, "costs": {"1": null, "10": null, "60": 680894, "300": 645708}, "version": "large", "died": []}
+{"solver": "eax 100/30", "name": "d18512", "seed": 1, "load": 4.08544921875, "costs": {"1": null, "10": null, "60": 682146, "300": 669894}, "version": "large", "died": []}
+{"solver": "eax 300/30", "name": "d18512", "seed": 1, "load": 4.05078125, "costs": {"1": null, "10": null, "60": 682146, "300": 679106}, "version": "large", "died": []}
+{"solver": "solve", "name": "pla85900", "seed": 1, "load": 4.18115234375, "costs": {"10": 142560386}, "wall": 10.008}
+{"solver": "solve", "name": "pla85900", "seed": 1, "load": 4.0126953125, "costs": {"60": 142486819}, "wall": 60.039}
+{"solver": "solve", "name": "pla85900", "seed": 1, "load": 3.91796875, "costs": {"300": 142389313}, "wall": 300.006}
+{"solver": "eax 30/10", "name": "pla85900", "seed": 1, "load": 4.052734375, "costs": {"10": null, "60": null, "300": null}, "version": "large-ceil", "died": []}
+{"solver": "solve", "name": "E100k.0", "seed": 1, "load": 4.04541015625, "costs": {"10": 226516194}, "wall": 10.003}
+{"solver": "solve", "name": "E100k.0", "seed": 1, "load": 3.8173828125, "costs": {"60": 226502638}, "wall": 60.028}
+{"solver": "solve", "name": "E100k.0", "seed": 1, "load": 3.8916015625, "costs": {"300": 225943324}, "wall": 300.032}
+{"solver": "eax 30/10", "name": "E100k.0", "seed": 1, "load": 4.03955078125, "costs": {"10": null, "60": null, "300": null}, "version": "large", "died": []}
+{"solver": "solve", "name": "C100k.0", "seed": 1, "load": 4.0615234375, "costs": {"10": 105161576}, "wall": 10.004}
+{"solver": "solve", "name": "C100k.0", "seed": 1, "load": 3.8310546875, "costs": {"60": 105143723}, "wall": 60.024}
+{"solver": "solve", "name": "C100k.0", "seed": 1, "load": 3.7392578125, "costs": {"300": 104653229}, "wall": 300.007}
+{"solver": "eax 30/10", "name": "C100k.0", "seed": 1, "load": 4.0498046875, "costs": {"10": null, "60": null, "300": null}, "version": "large", "died": []}

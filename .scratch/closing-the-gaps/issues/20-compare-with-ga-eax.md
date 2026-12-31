@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Population and offspring settings are chosen in favour of GA-EAX for each time limit, not only its recommended 300 and 30, which may be too large to finish in time.
-- [ ] The best tour found so far counts when the time is up. If the program only writes it at the end, change that and record the change.
-- [ ] Short and long time limits, including longer than 60 s, where GA-EAX should be strong.
-- [ ] The version for little memory is used where the normal one does not fit (about 5.3 GB at 25,000 cities).
-- [ ] Measured at night, one benchmark at a time, every command with a memory limit.
+- [x] Population and offspring settings are chosen in favour of GA-EAX for each time limit, not only its recommended 300 and 30, which may be too large to finish in time.
+- [x] The best tour found so far counts when the time is up. If the program only writes it at the end, change that and record the change.
+- [x] Short and long time limits, including longer than 60 s, where GA-EAX should be strong.
+- [x] The version for little memory is used where the normal one does not fit (about 5.3 GB at 25,000 cities).
+- [x] Measured at night, one benchmark at a time, every command with a memory limit.
 
 ## Comments
 
@@ -48,3 +48,5 @@ systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 uv run --no-pro
 ```bash
 systemd-run --user --scope -q -p MemoryMax=1G -p MemorySwapMax=0 -p OOMPolicy=continue uv run --no-project --with numpy python eax_compare.py run results/eax_compare.jsonl
 ```
+
+**2026-12-31, measured:** [results](../results/2026-12-31-ga-eax.md). `solve` is ahead at 1 and 10 s everywhere, GA-EAX is ahead at 300 s on the three instances up to 10,150 cities (by at most 0.004 points). The run went from about 17:15 to 20:03 on the coordinator's go, so in the evening rather than at night, with no other session building or measuring.
