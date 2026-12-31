@@ -26,7 +26,7 @@
 - Each thread holds its own copy of the problem.
 - Merging starts after the runs stop, so it comes on top of `TOTAL_TIME_LIMIT`. "merged" and "threads" therefore get 90% of the time, and the wall time of every run is recorded.
 
-**Measuring** ([lkh_cores.py](../lkh_cores.py), about 3 hours): first 12 setups (2.0.12 and 3.0.15; four copies, four copies merged, `THREADS = 4`; with and without prices) on 7 cells with 3 seeds, then all public instances and times against the strongest setup of the newest LKH (3.0.15) and `solve`. If a 2.0.12 setup ranks higher, decide then. The strongest is the one with the fewest runs without a tour, then the shortest mean. Run from the worktree of this ticket, rebased on `origin/main`, first the tests, which have **not run yet**:
+**Measuring** ([lkh_cores.py](../lkh_cores.py), about 3 hours): first 12 setups (2.0.12 and 3.0.15; four copies, four copies merged, `THREADS = 4`; with and without prices) on 7 cells with 3 seeds, then all public instances and times against the strongest setup of the newest LKH (3.0.15) and `solve`. If a 2.0.12 setup ranks higher, decide then. The strongest is the one with the fewest runs without a tour, then the shortest mean. Run from the worktree of this ticket, rebased on `origin/main`, first build `lib-run` and run the tests (passed on 2026-12-31, as did a shrunken run of the whole script):
 
 ```bash
 cd .scratch/closing-the-gaps && flock /home/robert/.cache/dashing-salesman-build.lock nice -n 19 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 sh -c 'cargo build --release --manifest-path lib-run/Cargo.toml && uv run --no-project --python 3.14 --with numpy --with pytest pytest -q -p no:cacheprovider test_lkh_cores.py'

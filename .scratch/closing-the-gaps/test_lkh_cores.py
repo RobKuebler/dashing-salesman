@@ -21,5 +21,5 @@ def test_fewer_runs_without_a_tour_beat_shorter_tours_and_then_the_shortest_mean
 
 def test_a_tour_that_a_kill_cut_off_is_no_tour(tmp_path):
     (tmp_path / "cut").write_text("TYPE : TOUR\nTOUR_SECTION\n1\n2\n")
-    assert cost_of(None, "lkh", tmp_path / "cut") is None
-    assert cost_of(None, "lkh", tmp_path / "never written") is None
+    assert cost_of((), "lkh", tmp_path / "cut") is None
+    assert cost_of((), "lkh", tmp_path / "never written") is None
