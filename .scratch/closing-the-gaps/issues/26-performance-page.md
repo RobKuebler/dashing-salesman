@@ -16,3 +16,5 @@
 **2026-12-31, from ticket 19:** the page says that LKH only uses one core. It has a threaded build, and four threads in one LKH beat four copies ([results](../results/2026-12-31-lkh-cores.md)). linkern has no parallel mode.
 
 **2026-12-31, user:** cuOpt and GA-EAX are left out of the other comparisons (paths, asymmetric matrices and on). The page still mentions them and says what the problems were (tickets 20 and 21).
+
+**2026-12-31, user:** the page should say that `solve` ran with its defaults (nothing to tune: cities and a time limit), while several other solvers needed settings picked for them, and that the built-in values of `solve` were tuned during development on generated instances.
