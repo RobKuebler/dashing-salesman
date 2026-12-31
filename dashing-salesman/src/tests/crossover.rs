@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use super::cases::{assert_close, for_each_case};
@@ -87,9 +88,9 @@ fn makes_no_tours_that_cannot_be_finished_or_do_not_fit_into_memory() {
         assert_eq!(tours.len(), 1 + made.swap(0, Ordering::Relaxed));
         tours.len()
     };
-    // A third of the time is for tours, and the first one took longer than that.
-    assert_eq!(count(20, 3_600.0, 1_300.0), 1);
-    assert_eq!(count(20, 3_600.0, 1_100.0), 300);
+    // Another tour that takes as long as the first one has to fit into the whole time.
+    assert_eq!(count(20, 3_600.0, 3_700.0), 1);
+    assert_eq!(count(20, 3_600.0, 3_500.0), 300);
     assert_eq!(count(300_000, 3_600.0, 0.0), 100);
 }
 
@@ -365,12 +366,12 @@ fn cities_in_one_place_end_in_time() {
 }
 
 #[test]
-fn the_first_tours_leave_time_to_combine_them() {
+fn a_tour_that_is_not_finished_when_the_time_is_up_is_dropped() {
     // So many cities that a single tour takes longer than the whole budget, on fast computers too.
     let costs = &Coordinates::<Unrounded>::new(random_places(60_000, 0), 2e6);
     let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
     let first = Member::new(costs, (0..60_000).collect());
-    let watch = &mut seconds_from_now(1.0);
+    let watch = &mut seconds_from_now(0.5);
     let new_tour = |watch: &mut Watch, random: &mut Random| {
         let order = random_order(costs, random);
         Ok(Search::improved(costs, candidates, order, watch)?.0.order())
@@ -384,12 +385,25 @@ fn the_first_tours_leave_time_to_combine_them() {
         &mut Random(1),
     )
     .unwrap();
-    assert!(
-        watch.now() < Duration::from_millis(800),
-        "{:?}",
-        watch.now()
-    );
+    assert!(watch.now() < Duration::from_secs(1), "{:?}", watch.now());
     assert_eq!(tours.len(), 1, "a tour is only half improved");
+}
+
+#[test]
+fn a_tour_that_began_in_time_is_finished_and_used() {
+    let costs = &Coordinates::<Unrounded>::new(random_places(20, 0), 2e6);
+    let new_tour = |watch: &mut Watch, random: &mut Random| {
+        let end = watch.now() + Duration::from_millis(400);
+        while watch.now() < end && !watch.time_is_up_now()? {
+            sleep(Duration::from_millis(5));
+        }
+        Ok(random_order(costs, random))
+    };
+    let first = (Member::new(costs, (0..20).collect()), Duration::ZERO);
+    // Tours may begin in the first 0.6 s. The second one begins after 0.4 s and is ready after 0.8 s.
+    let watch = &mut seconds_from_now(1.8);
+    let tours = different_tours(costs, first, new_tour, 1, watch, &mut Random(1)).unwrap();
+    assert_eq!(tours.len(), 3);
 }
 
 #[test]

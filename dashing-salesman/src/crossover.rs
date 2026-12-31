@@ -21,7 +21,7 @@ use crate::random::Random;
 use crate::tour::Tour;
 use crate::watch::{Limit, Watch};
 
-/// The share of the time after the first tour that making the others may take. With half of it, too little was left
+/// The share of the time after the first tour in which the others may begin. With half of it, too little was left
 /// to combine 10,000 cities, and with a quarter, there were too few tours at 0.05 ms per city (ticket 17).
 const TIME_FOR_TOURS: f64 = 1.0 / 3.0;
 /// With more tours, those that are made last would hardly add anything new.
@@ -163,8 +163,8 @@ fn cross<C: Costs>(
     Ok(best.order())
 }
 
-/// `first`, and as many tours of `new_tour` as [fit into their time](TIME_FOR_TOURS). A tour that is not finished
-/// by then is dropped.
+/// `first`, and all tours of `new_tour` that [begin early enough](TIME_FOR_TOURS). Only the end of the whole time
+/// stops a tour that has begun, and then it is dropped.
 pub(crate) fn different_tours<C: Costs>(
     costs: &C,
     (first, took): (Member, Duration),
@@ -175,12 +175,12 @@ pub(crate) fn different_tours<C: Costs>(
 ) -> Result<Vec<Member>, Error> {
     watch.look()?;
     let mut members = vec![first];
-    let Limit::Time { began, budget } = watch.limit else {
+    let Limit::Time { budget, .. } = watch.limit else {
         return Ok(members);
     };
     let left = budget.saturating_sub(watch.elapsed);
-    let budget = watch.elapsed + left.mul_f64(TIME_FOR_TOURS);
-    let (limit, stop, seed) = (Limit::Time { began, budget }, watch.stop, random.next());
+    let last_begin = watch.elapsed + left.mul_f64(TIME_FOR_TOURS);
+    let (limit, stop, seed) = (watch.limit, watch.stop, random.next());
     let most = MOST_TOURS.min(MOST_CITIES / costs.cities());
     // Each thread remembers how long its last tour took, and does not begin one that would come too late.
     let mut workers = vec![took; threads];
@@ -188,7 +188,7 @@ pub(crate) fn different_tours<C: Costs>(
         let watch = &mut Watch::new(limit, stop);
         watch.look()?;
         let began = watch.elapsed;
-        if began + *last >= budget {
+        if began >= last_begin || began + *last >= budget {
             return Ok(None);
         }
         let order = new_tour(watch, &mut Random(seed.wrapping_add(number as u64)))?;
