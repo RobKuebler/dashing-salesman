@@ -12,11 +12,11 @@
 
 ## Comments
 
-**2026-12-31, prepared, not measured yet:** `million.py` (tests: `test_million.py`, 5 passed; smoke run on pr1002: all three solvers found the optimum).
+**2026-12-31, prepared, not measured yet:** `million.py` (tests: `test_million.py`, 7 passed; smoke run on pr1002: all three solvers found the optimum).
 
 Runs: E1000000.11 and C1000000.11, 20, 50, 100, 200 and 500 s (0.02 to 0.5 ms per city), 3 seeds, `solve` on four threads, linkern and LKH as four copies. Each run has 8 GB for all its copies together, and the script waits while less than that is free (6 GB was available while preparing, so close what is not needed). Peak memory is that of the whole run.
 
-As in the earlier public comparison, a run is killed after twice the time plus 5 s; a tour by then counts, and the report shows the longest wall time. linkern's `-t` and LKH's limit do not count all of their preparation.
+As in the earlier public comparison, a run is killed after twice the time plus 5 s; a tour by then counts, and the report shows the longest wall time. A solver without a tour is a result, not run again: the table says `no tour`, with the reason if it was memory or a crash. linkern's `-t` and LKH's limit do not count all of their preparation.
 
 Before measuring: rebase on `main`, and put ticket 19's LKH into `LKH`, `LKH_COPIES` and `LKH_LINES`. A threaded build needs its time limit checked (CPU or wall time). If 19 picks copies with merged tours (`MERGE_TOUR_FILE`), `measure` needs a second step.
 

@@ -75,7 +75,7 @@ def measure(solver, name, seconds, seed):
         data = bench.load(name)
         costs = []
         for (out, _), code in zip(copies, result["exits"]):
-            if code not in (0, 137):  # 137 is killed, by the deadline or for memory
+            if code in (126, 127):  # not found or not runnable: our mistake, not the solver's result
                 sys.exit(f"{solver} {name} {seconds} s seed {seed}: exit {code}")
             # A killed copy may have left half a tour. LKH writes none if the time ends before its first trial.
             if code == 0 and out.exists():
@@ -101,7 +101,13 @@ def report(records):
                 row.append("-")
                 continue
             excess = [None if r["cost"] is None else 100 * (r["cost"] / best[name] - 1) for r in runs]
-            median = "no tour" if None in excess else f"{statistics.median(excess):.3f}"
+            if None not in excess:
+                median = f"{statistics.median(excess):.3f}"
+            else:  # why, from the runs without a tour; exit 137 is killed, at the deadline or for memory
+                lost = [r for r in runs if r["cost"] is None]
+                codes = sorted({code for r in lost for code in r["exits"]} - {0, 137})
+                median = "no tour" + (f", over {LIMIT} GB" if any(r["oom"] for r in lost) else "")
+                median += f", exit {', '.join(map(str, codes))}" if codes else ""
             row.append(f"{median} ({max(r['peak_mb'] for r in runs)} MB, {max(r['wall'] for r in runs):.0f} s)")
         lines.append(f"| {name} | {seconds:g} s | {' | '.join(row)} |")
     full = [f"{r['solver']} {r['name']} {r['seconds']:g} s seed {r['seed']}" for r in records if r["oom"]]

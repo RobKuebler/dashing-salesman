@@ -1,21 +1,23 @@
 """uv run --no-project --with numpy --with pytest pytest -q test_million.py"""
 import sys
 
+import pytest
+
 import million
 
 from million import commands, report, run
 
 
-def record(solver, seed, cost, peak_mb=100, oom=0, wall=1.0):
-    return dict(solver=solver, name="E1", seconds=20, seed=seed, cost=cost, wall=wall, peak_mb=peak_mb, oom=oom, commit="abc")
+def record(solver, seed, cost, peak_mb=100, oom=0, wall=1.0, exits=(0,)):
+    return dict(solver=solver, name="E1", seconds=20, seed=seed, cost=cost, wall=wall, peak_mb=peak_mb, oom=oom, exits=list(exits), commit="abc")
 
 
 def test_report_gives_percent_above_the_best_tour_and_the_peak_memory():
     records = [record("solve", 1, 101, peak_mb=900), record("solve", 2, 103, peak_mb=700), record("linkern", 1, 100),
-               record("linkern", 2, None), record("lkh", 1, None, oom=1, peak_mb=6000), record("lkh", 2, 100)]
+               record("linkern", 2, None), record("lkh", 1, None, oom=1, peak_mb=6000, exits=[137]), record("lkh", 2, 100)]
     lines = report(records).splitlines()
     # By hand: the best tour is 100, so solve is 1 and 3 percent above it. One seed without a tour means no tour.
-    assert "| E1 | 20 s | 2.000 (900 MB, 1 s) | no tour (100 MB, 1 s) | no tour (6000 MB, 1 s) |" in lines
+    assert "| E1 | 20 s | 2.000 (900 MB, 1 s) | no tour (100 MB, 1 s) | no tour, over 8 GB (6000 MB, 1 s) |" in lines
     assert "Did not fit into the 8 GB limit: lkh E1 20 s seed 1" in lines
 
 
@@ -49,3 +51,18 @@ def test_a_solver_that_ends_without_writing_a_tour_has_no_tour(monkeypatch, tmp_
     monkeypatch.setattr(million, "commands", lambda *_: [(tmp_path / "none", script("pass"))])
     monkeypatch.setattr(million.bench, "load", lambda name: None)
     assert million.measure("lkh", "E1000000.11", 1, 1)["cost"] is None
+
+
+def test_a_solver_that_crashes_has_no_tour_and_the_night_goes_on(monkeypatch, tmp_path):
+    monkeypatch.setattr(million, "commands", lambda *_: [(tmp_path / "none", script("raise SystemExit(1)"))])
+    monkeypatch.setattr(million.bench, "load", lambda name: None)
+    result = million.measure("lkh", "E1000000.11", 1, 1)
+    assert result["cost"] is None and result["exits"] == [1]
+    assert "| E1 | 20 s | - | - | no tour, exit 1 (100 MB, 1 s) |" in report([record("lkh", 1, None, exits=[1])])
+
+
+def test_a_missing_program_stops_instead_of_filling_the_table(monkeypatch, tmp_path):
+    monkeypatch.setattr(million, "commands", lambda *_: [(tmp_path / "none", [tmp_path / "no-such-solver"])])
+    monkeypatch.setattr(million.bench, "load", lambda name: None)
+    with pytest.raises(SystemExit):
+        million.measure("lkh", "E1000000.11", 1, 1)
