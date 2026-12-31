@@ -59,9 +59,9 @@ def reason(code, text):
 def child(name, budget, out):
     from cuopt import routing
 
-    def solve(distances, seconds):
-        model = routing.DataModel(len(distances), 1)
-        model.add_cost_matrix(distances)
+    def solve(data, metric, seconds):
+        model = routing.DataModel(len(data), 1)
+        model.add_cost_matrix(matrix(data, metric))  # it keeps a copy: ours is freed at once
         settings = routing.SolverSettings()
         settings.set_time_limit(seconds)
         began = time.perf_counter()
@@ -71,8 +71,8 @@ def child(name, budget, out):
             sys.exit(f"{answer.get_message()} {answer.get_error_message()}")
         return answer.get_route()["location"].to_arrow().to_pylist(), wall
 
-    solve(matrix(np.random.default_rng(1).random((20, 2)) * 1000, "EUC_2D"), 1)
-    route, wall = solve(matrix(*bench.load(name)), budget)
+    solve(np.random.default_rng(1).random((20, 2)) * 1000, "EUC_2D", 1)
+    route, wall = solve(*bench.load(name), budget)
     Path(out).write_text(json.dumps({"wall": wall, "tour": tour(route)}))
 
 
@@ -90,7 +90,7 @@ def measure(solver, name, budget, seed, folder):
         result["gpu"] = gpu("name,memory.total")
     try:
         # The slack is for what does not count: imports, the matrix and the GPU's start.
-        done = subprocess.run([*limit, *command], capture_output=True, text=True, timeout=2 * budget + 180)
+        done = subprocess.run([*limit, "choom", "-n", "1000", "--", *command], capture_output=True, text=True, timeout=2 * budget + 180)
     except subprocess.TimeoutExpired:
         return result | {"failed": "time"}
     if done.returncode or not out.exists():
@@ -111,11 +111,9 @@ def gpu(query):
     return subprocess.run(["nvidia-smi", f"--query-gpu={query}", "--format=csv,noheader,nounits"], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def read(file):
-    return [json.loads(line) for line in open(file)] if Path(file).exists() else []
-
-
 def run(file, smoke):
+    if not crossing.LIB_RUN.exists():
+        sys.exit(f"Build lib-run first: {crossing.LIB_RUN} is missing.")
     held = []
     for lock in crossing.LOCKS:  # in this order, waiting for whoever holds them
         held.append(open(lock, "a"))
@@ -123,14 +121,16 @@ def run(file, smoke):
     used = int(gpu("memory.used"))
     if used > 200:
         sys.exit(f"Others hold {used} MiB of GPU memory (voxtype?), which cuOpt would miss. Stop them first.")
-    finished = read(file)
+    finished = libraries.read(file)
     done = {(r["solver"], r["name"], r["budget"], r["seed"]) for r in finished if not r.get("failed", "").startswith("other")}
     too_large = {r["name"] for r in finished if r["solver"] == "cuopt" and r.get("failed") in TOO_LARGE}
+    hung = {(r["name"], r["budget"]) for r in finished if r["solver"] == "cuopt" and r.get("failed") == "time"}
     for name in NAMES[:1] if smoke else NAMES:
         for budget in BUDGETS[:1] if smoke else BUDGETS:
             for seed in SEEDS[:1] if smoke or budget == 300 else SEEDS:
                 for solver in ("cuopt", "solve"):
-                    if name in too_large or (solver, name, budget, seed) in done:
+                    # A hang costs minutes each time, so one repeat is enough to know.
+                    if name in too_large or (solver, name, budget, seed) in done or (solver == "cuopt" and (name, budget) in hung):
                         continue
                     with tempfile.TemporaryDirectory() as folder:
                         result = measure(solver, name, budget, seed, Path(folder))
@@ -138,31 +138,35 @@ def run(file, smoke):
                         print(json.dumps(result), file=results, flush=True)
                     if solver == "cuopt" and result.get("failed") in TOO_LARGE:
                         too_large.add(name)
+                    if solver == "cuopt" and result.get("failed") == "time":
+                        hung.add((name, budget))
     report(file)
 
 
 def report(file):
-    runs = read(file)
+    runs = libraries.read(file)
     print("GPU (name, MiB):", *sorted({r["gpu"] for r in runs if "gpu" in r}))
     print("\nMedian percent above the best known tour (worst). No tour: none by twice the time.\n")
     print("| Instance | Cities | Seconds | solve | cuOpt |\n|---|---|---|---|---|")
-    failed = {r["name"]: r for r in runs if r["solver"] == "cuopt" and r.get("failed") in TOO_LARGE}
     cells = {}
     for r in runs:
         cells.setdefault((r["cities"], r["name"], r["budget"]), {}).setdefault(r["solver"], {})[r["seed"]] = r  # a repeat replaces a failure
     for (cities, name, budget), solvers in sorted(cells.items()):
-        if name in failed:
-            continue
         row = []
         for solver in ("solve", "cuopt"):
-            of = solvers.get(solver, {}).values()
-            good = [100 * (r["cost"] / BEST[name] - 1) for r in of if "cost" in r and r["wall"] <= 2 * budget]
-            late = f", {len(of) - len(good)} without tour" if good and len(good) < len(of) else ""
-            row.append(f"{statistics.median(good):.2f} ({max(good):.2f}){late}" if good else "no tour" if of else "-")
+            repeats = solvers.get(solver, {}).values()
+            good = [100 * (r["cost"] / BEST[name] - 1) for r in repeats if "cost" in r and r["wall"] <= 2 * budget]
+            late = f", {len(repeats) - len(good)} without tour" if good and len(good) < len(repeats) else ""
+            row.append(f"{statistics.median(good):.2f} ({max(good):.2f}){late}" if good else "no tour" if repeats else "-")
         print(f"| {name} | {cities:,} | {budget:g} |", " | ".join(row), "|")
+    # A size fails if a memory ran out, or if cuOpt never had a tour in time.
+    cuopt = [r for r in runs if r["solver"] == "cuopt"]
+    in_time = {r["name"] for r in cuopt if "cost" in r and r["wall"] <= 2 * r["budget"]}
+    failed = {r["name"]: (r["cities"], "time") for r in cuopt if r["name"] not in in_time and not r.get("failed", "").startswith("other")}
+    failed |= {r["name"]: (r["cities"], r["failed"]) for r in cuopt if r.get("failed") in TOO_LARGE}
     print("\nSizes that failed:")
-    for name, r in sorted(failed.items(), key=lambda item: item[1]["cities"]):
-        print(f"- {name} ({r['cities']:,} cities): {r['failed']}")
+    for name, (cities, why) in sorted(failed.items(), key=lambda item: item[1]):
+        print(f"- {name} ({cities:,} cities): {why}")
     print("\nLongest time over the budget:", {s: round(max((r["wall"] - r["budget"] for r in runs if r["solver"] == s and "wall" in r), default=0), 2) for s in ("solve", "cuopt")})
     print("Highest load before a run:", max((r["load"] for r in runs), default=None), "| other failures:", [r for r in runs if r.get("failed", "").startswith("other")])
 

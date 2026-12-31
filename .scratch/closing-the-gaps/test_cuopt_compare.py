@@ -33,6 +33,7 @@ def test_report_counts_no_late_tour_and_lists_the_sizes_that_failed(tmp_path, ca
         run | dict(solver="cuopt", seed=1, cost=8296, wall=1.5, gpu="GTX 1650, 4096"),  # 10 % above
         run | dict(solver="cuopt", seed=2, cost=7542, wall=2.5, gpu="GTX 1650, 4096"),  # later than 2 x 1 s
         dict(solver="cuopt", name="pla85900", cities=85900, budget=1, seed=1, load=0.5, failed="host RAM"),
+        dict(solver="cuopt", name="d18512", cities=18512, budget=1, seed=1, load=0.5, cost=700000, wall=30.0, gpu="GTX 1650, 4096"),
     ]
     file = tmp_path / "runs.jsonl"
     file.write_text("".join(json.dumps(line) + "\n" for line in lines))
@@ -40,4 +41,6 @@ def test_report_counts_no_late_tour_and_lists_the_sizes_that_failed(tmp_path, ca
     text = capsys.readouterr().out
     assert "| berlin52 | 52 | 1 | 0.00 (0.00) | 10.00 (10.00), 1 without tour |" in text
     assert "- pla85900 (85,900 cities): host RAM" in text
+    assert "- d18512 (18,512 cities): time" in text
+    assert "- berlin52" not in text
     assert "GTX 1650, 4096" in text
