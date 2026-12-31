@@ -17,9 +17,12 @@ any way between two cities from all others. LKH can also lock an edge, so it get
 between the two ends instead.
 linkern, LKH and GA-EAX use one core, so four copies run at once and the best path counts.
 GA-EAX only takes coordinates, so its copy here also reads a matrix. It runs with each of ticket 20's settings, and the
-report takes the best one for each instance and time. cuOpt as in ticket 21: the GPU, and no tour later than twice the
-time.
+report takes the best one for each instance and time. cuOpt runs on the GPU, so voxtype is stopped during the runs.
+A solver without a path in time is a result, "no path" in the table: nobody gets extra time or another try. GA-EAX's
+clock includes reading the matrix. linkern and LKH are killed at twice the time plus 5 s, and a path from fast-tsp,
+OR-Tools or cuOpt does not count if the call took more than twice the time.
 """
+import contextlib
 import fcntl
 import json
 import os
@@ -47,7 +50,6 @@ CUOPT_PYTHON = Path.home() / ".cache/dashing-salesman-cuopt-venv/bin/python"
 MODES = ["fixed", "free"]
 SOLVERS = ["solve", "fast-tsp", "linkern", "lkh", "lkh-large", "ortools", "cuopt", *eax_compare.NAMES]
 BUDGETS, SEEDS = {200: [0.2, 1], 1000: [1, 10], 5000: [1, 10, 60]}, [1, 2, 3]  # seconds by number of cities
-ORTOOLS_MOST = 1000  # above, it has no tour in time
 
 
 def add_city(matrix, mode):
@@ -161,14 +163,6 @@ def order_of(solver, out):
     return order_in(solver, out)
 
 
-def read_time(problem, folder):
-    """How long reading this matrix takes, with the start of a process and finding candidate edges, as LKH does it."""
-    _, command = lkh_parameters(folder, "read", problem, 0, 1, ["SUBGRADIENT = NO"])
-    began = time.monotonic()
-    at_once([("0", command)], folder, 60)
-    return time.monotonic() - began
-
-
 def eax_at_once(solver, problem, seconds, seed, folder):
     """Four copies of GA-EAX, killed when the time is up: the best tour of each is on disk by then."""
     population, kids = map(int, solver.split()[1].split("/"))
@@ -196,16 +190,15 @@ def measure(solver, file, mode, seconds, seed):
         if solver.startswith("eax"):
             problem = folder / "dummy.tsp"
             write_matrix(problem, add_city(bench.full_matrix(data, metric, np.int64), mode))
-            # Only the conversion brought the matrix, so reading it comes on top.
-            allowance = read_time(problem, folder)
             began = time.monotonic()
-            outs, failures = eax_at_once(solver, problem, seconds + allowance, seed, folder)
+            outs, failures = eax_at_once(solver, problem, seconds, seed, folder)
         elif solver in ("solve", "fast-tsp", "ortools", "cuopt"):
             out = folder / "tour"
             if solver == "solve":
                 commands = [("0-3", [LIB_RUN, file, mode, seconds, seed, out, 4])]
             elif solver == "cuopt":
-                command = [CUOPT_PYTHON, __file__, "child", solver, file, mode, seconds, seed, out]
+                # -E: a PYTHONPATH for the other venv would break it
+                command = [CUOPT_PYTHON, "-E", __file__, "child", solver, file, mode, seconds, seed, out]
                 commands = [(f"0-{os.cpu_count() - 1}", ["choom", "-n", "1000", "--", *command], cuopt_compare.MEMORY)]
             else:
                 commands = [("0-3" if solver == "fast-tsp" else str(bench.CORE), [sys.executable, __file__, "child", solver, file, mode, seconds, seed, out])]
@@ -219,18 +212,13 @@ def measure(solver, file, mode, seconds, seed):
             else:
                 problem = folder / "dummy.tsp"
                 write_matrix(problem, add_city(bench.full_matrix(data, metric, np.int64), mode))
-            # LKH counts reading the matrix, which only the conversion brought. That time comes on top, and with it
-            # the start of the process and finding candidate edges, both in LKH's favour.
-            allowance = read_time(problem, folder) if solver.startswith("lkh") and not native else 0
             outs, commands = [], []
             for copy in range(4):
                 if solver == "linkern":
                     out = folder / f"{copy}.tour"
                     command = [LINKERN, "-Q", "-s", 10 * seed + copy, "-t", seconds, "-R", 2_000_000_000, "-o", out, problem]
-                    timeout = 2 * seconds + 60  # it does not count reading the matrix either
                 else:
-                    out, command = lkh_parameters(folder, str(copy), problem, round(seconds + allowance, 2), 10 * seed + copy, lkh_settings(solver, not native))
-                    timeout = 2 * seconds + 2 * allowance + 5
+                    out, command = lkh_parameters(folder, str(copy), problem, seconds, 10 * seed + copy, lkh_settings(solver, not native))
                 outs.append(out)
                 commands.append((str(copy), command))
         if began is None:
@@ -268,13 +256,14 @@ def child(solver, file, mode, seconds, seed, out):
             answer = routing.Solve(model, settings)
             wall = time.perf_counter() - began
             if answer.get_status() not in (0, routing.SolutionStatus.SUCCESS):
-                sys.exit(f"{answer.get_message()} {answer.get_error_message()}")
+                print(answer.get_message(), answer.get_error_message(), file=sys.stderr)
+                return None, wall  # no route within the time
             return answer.get_route()["location"].to_arrow().to_pylist(), wall
 
         xy = np.random.default_rng(1).random((20, 2)) * 1000
         cuopt(cuopt_compare.matrix(xy, "EUC_2D"), 1)  # starts the GPU
         route, wall = cuopt(add_city(bench.full_matrix(data, metric, np.int64), mode).astype(np.float32), seconds)
-        if wall > 2 * seconds:  # as in ticket 21
+        if route is None or wall > 2 * seconds:
             return
         tour = cuopt_compare.tour(route)
     elif solver == "fast-tsp":
@@ -283,7 +272,10 @@ def child(solver, file, mode, seconds, seed, out):
         if mode == "fixed":  # It only takes distances up to 65,535, also to the added city, so half of that for the cities.
             fast_tsp_cores.LARGEST = np.iinfo(np.uint16).max // 2 - 2
         matrix = add_city(fast_tsp_cores.matrix(data, metric).astype(np.int64), mode).astype(np.uint16)
+        began = time.perf_counter()
         tour = fast_tsp.find_tour(matrix, duration_seconds=seconds, max_threads=4, seed=seed)
+        if time.perf_counter() - began > 2 * seconds:
+            return
     else:
         from ortools.constraint_solver import pywrapcp, routing_enums_pb2 as e
 
@@ -301,6 +293,8 @@ def child(solver, file, mode, seconds, seed, out):
         search.local_search_metaheuristic = e.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
         search.time_limit.FromMilliseconds(max(1, int(1000 * (seconds - time.perf_counter() + began))))
         found = routing.SolveWithParameters(search)
+        if time.perf_counter() - began > 2 * seconds:
+            return
         tour, i = [], routing.Start(0)
         while found and not routing.IsEnd(i):
             tour.append(manager.IndexToNode(i))
@@ -328,6 +322,19 @@ def read(file):
 key = lambda one: (one["solver"], one["kind"], one["n"], one["mode"], one["seconds"], one["seed"])
 
 
+@contextlib.contextmanager
+def without_voxtype():
+    """It holds 1.5 of the 4 GB of the GPU. The user agreed on 2026-12-31 to stopping it for this run."""
+    active = subprocess.run(["systemctl", "--user", "is-active", "-q", "voxtype"]).returncode == 0
+    if active:
+        subprocess.run(["systemctl", "--user", "stop", "voxtype"], check=True)
+    try:
+        yield
+    finally:
+        if active:
+            subprocess.run(["systemctl", "--user", "start", "voxtype"], check=True)
+
+
 def run(file, smoke):
     missing = [str(program) for program in (LIB_RUN, LINKERN, LKH, EAX / "normal/jikken", CUOPT_PYTHON) if not program.exists()]
     if missing:
@@ -335,24 +342,25 @@ def run(file, smoke):
     held = [open(lock, "a") for lock in LOCKS]
     for lock in held:
         fcntl.flock(lock, fcntl.LOCK_EX)  # nothing else may measure or build meanwhile
-    if (used := int(cuopt_compare.gpu("memory.used"))) > 200:
-        sys.exit(f"Others hold {used} MiB of GPU memory (voxtype?), which cuOpt would miss. Stop them first.")
-    finished = {key(one) for one in read(file) if "error" not in one}
-    turn = 0
-    for seed in SEEDS[:1] if smoke else SEEDS:
-        for n, budgets in BUDGETS.items():
-            for seconds in budgets[:1] if smoke else budgets:
-                for kind in "EC":
-                    for mode in MODES:
-                        turn += 1  # another solver begins each time, so that slow drifts hit all of them
-                        for solver in SOLVERS[turn % len(SOLVERS) :] + SOLVERS[: turn % len(SOLVERS)]:
-                            one = dict(solver=solver, kind=kind, n=n, mode=mode, seconds=seconds, seed=seed)
-                            if solver == "ortools" and (seed > 1 or n > ORTOOLS_MOST):  # it takes no seed
-                                continue
-                            if key(one) not in finished:
-                                one |= measure(solver, instance(kind, n), mode, seconds, seed)
-                                with open(file, "a") as results:
-                                    print(json.dumps(one), file=results, flush=True)
+    with without_voxtype():
+        if (used := int(cuopt_compare.gpu("memory.used"))) > 200:
+            sys.exit(f"Others hold {used} MiB of GPU memory (voxtype?), which cuOpt would miss. Stop them first.")
+        finished = {key(one) for one in read(file) if "error" not in one}
+        turn = 0
+        for seed in SEEDS[:1] if smoke else SEEDS:
+            for n, budgets in list(BUDGETS.items())[: 1 if smoke else None]:
+                for seconds in budgets[:1] if smoke else budgets:
+                    for kind in "EC":
+                        for mode in MODES:
+                            turn += 1  # another solver begins each time, so that slow drifts hit all of them
+                            for solver in SOLVERS[turn % len(SOLVERS) :] + SOLVERS[: turn % len(SOLVERS)]:
+                                one = dict(solver=solver, kind=kind, n=n, mode=mode, seconds=seconds, seed=seed)
+                                if solver == "ortools" and seed > 1:  # it takes no seed
+                                    continue
+                                if key(one) not in finished:
+                                    one |= measure(solver, instance(kind, n), mode, seconds, seed)
+                                    with open(file, "a") as results:
+                                        print(json.dumps(one), file=results, flush=True)
     report(file)
 
 
@@ -365,21 +373,24 @@ def report(file):
             best[cell] = min(best.get(cell, r["cost"]), r["cost"])
     columns = [s for s in SOLVERS if s not in eax_compare.NAMES] + ["GA-EAX, best setting"]
     print("Median percent above the best path of any run. no path: at least one seed had none in time.")
-    print("cuOpt, as in ticket 21, also has no path if its call took more than twice the time.")
+    print("In time: killed at twice the time plus 5 s, or a call of at most twice the time. failed: the program broke down.")
     for mode in MODES:
         print(f"\n{mode} ends\n| Cities | Time | {' | '.join(columns)} |\n|---|---|{'---|' * len(columns)}")
         for kind in "EC":
             for n, budgets in BUDGETS.items():
                 for seconds in budgets:
-                    medians = {}  # None: no path
+                    medians, broken = {}, set()  # None: no path
                     for solver in SOLVERS:
-                        costs = [r["cost"] for r in runs if (r["solver"], r["kind"], r["n"], r["mode"], r["seconds"]) == (solver, kind, n, mode, seconds)]
+                        cell = [r for r in runs if (r["solver"], r["kind"], r["n"], r["mode"], r["seconds"]) == (solver, kind, n, mode, seconds)]
+                        costs = [r["cost"] for r in cell]
                         if costs:
                             medians[solver] = None if None in costs else statistics.median(costs)
+                        if any("error" in r for r in cell):
+                            broken.add(solver)
                     eax = [s for s in eax_compare.NAMES if s in medians]
                     if eax:
                         medians[columns[-1]] = min((medians[s] for s in eax if medians[s] is not None), default=None)
-                    cells = ["-" if s not in medians else "no path" if medians[s] is None else f"{100 * (medians[s] / best[kind, n, mode] - 1):.2f}" for s in columns]
+                    cells = ["-" if s not in medians else "failed" if s in broken else "no path" if medians[s] is None else f"{100 * (medians[s] / best[kind, n, mode] - 1):.2f}" for s in columns]
                     print(f"| {kind}{n} | {seconds:g} s | {' | '.join(cells)} |")
     print("\nLongest wall time over the budget, all copies:", {s: max(round(r["wall"] - r["seconds"], 2) for r in runs if r["solver"] == s) for s in {r["solver"] for r in runs}})
     print("Failed runs:", [r for r in runs if "error" in r])

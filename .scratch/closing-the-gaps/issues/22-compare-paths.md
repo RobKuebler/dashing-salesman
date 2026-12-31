@@ -16,13 +16,13 @@
 
 - `solve` (fixed, free) and OR-Tools (fixed) take paths themselves. Everyone else gets an added city; LKH with fixed ends gets coordinates with a locked edge.
 - Uniform and clustered, 200 / 1,000 / 5,000 cities (0.2 and 1 s; 1 and 10 s; 1, 10 and 60 s), 3 seeds, fixed and free ends. No start-only.
-- linkern and LKH: four copies; fast-tsp, solve: four threads; OR-Tools once on one core, up to 1,000 cities. LKH on matrices gets the reading time on top.
-- GA-EAX and cuOpt too (added the same day at the user's request). GA-EAX's copy gets a matrix reader and runs with all four settings of ticket 20, the report takes the best; reading the matrix comes on top of its time. cuOpt runs as in ticket 21.
+- linkern and LKH: four copies; fast-tsp, solve: four threads; OR-Tools once on one core. Nobody gets extra time: a solver without a path in time is `no path` in the table.
+- GA-EAX and cuOpt too (added the same day at the user's request). GA-EAX's copy gets a matrix reader and runs with all four settings of ticket 20, the report takes the best; its clock includes reading the matrix. cuOpt as in ticket 21.
 - Known minor handicap: with free ends and over 500 cities, the added city overflows one of GA-EAX's neighbor lists, which only skips some cities in its first 2-opt.
 - **Needs `eax_compare.py` (ticket 20) and `cuopt_compare.py` (ticket 21) in this folder**, from `main` or from their branches.
 - Before measuring: rebase on `main` and take ticket 19's LKH choice (`LKH`, `lkh_settings` in `paths.py`; it runs four copies of 2.0.11 now).
 
-Phase 2, from this folder, after rebasing on `main`. The GPU has to be free: `systemctl --user stop voxtype` before (the user agreed on 2026-12-31 to this for this run too), `systemctl --user start voxtype` after, also on failure.
+Phase 2, from this folder, after rebasing on `main`. The user agreed on 2026-12-31 (also in the coordinator chat) to stopping voxtype for the cuOpt runs of this ticket. `paths.py run` stops it itself once it has the locks and starts it again, also after a failure.
 
 Build, then the tests and a short smoke run (about 10 minutes), then the measurement (about 4 hours, estimated from the time limits):
 
@@ -35,7 +35,7 @@ systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 /home/robert/Pr
 ```
 
 ```bash
-flock /home/robert/.cache/dashing-salesman-build.lock systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 env PYTHONPATH=/home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q test_paths.py
+flock /home/robert/.cache/dashing-salesman-build.lock nice -n 19 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 bash -c 'systemctl --user stop voxtype; trap "systemctl --user start voxtype" EXIT; PYTHONPATH=/home/robert/Projects/dashing-salesman/.scratch/tsp-solver/bench/work/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q -p no:cacheprovider test_paths.py'
 ```
 
 ```bash
