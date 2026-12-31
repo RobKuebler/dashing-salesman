@@ -1,6 +1,8 @@
 """uv run --no-project --with numpy --with pytest pytest -q test_million.py"""
 import sys
 
+import million
+
 from million import commands, report, run
 
 
@@ -14,7 +16,7 @@ def test_report_gives_percent_above_the_best_tour_and_the_peak_memory():
     lines = report(records).splitlines()
     # By hand: the best tour is 100, so solve is 1 and 3 percent above it. One seed without a tour means no tour.
     assert "| E1 | 20 s | 2.000 (900 MB, 1 s) | no tour (100 MB, 1 s) | no tour (6000 MB, 1 s) |" in lines
-    assert "Did not fit into the memory limit: lkh E1 20 s seed 1" in lines
+    assert "Did not fit into the 8 GB limit: lkh E1 20 s seed 1" in lines
 
 
 def script(code):
@@ -41,3 +43,9 @@ def test_commands_are_four_pinned_copies_with_their_own_seeds(tmp_path):
     assert {"SEED = 31", "TOTAL_TIME_LIMIT = 20", "SUBGRADIENT = NO"} <= set(par)
     assert len({out for out, _ in commands("linkern", "x.tsp", 20, 3, tmp_path)}) == 4
     assert commands("solve", "x.tsp", 20, 3, tmp_path)[0][1][-3:] == [3, tmp_path / "tour", 4]
+
+
+def test_a_solver_that_ends_without_writing_a_tour_has_no_tour(monkeypatch, tmp_path):
+    monkeypatch.setattr(million, "commands", lambda *_: [(tmp_path / "none", script("pass"))])
+    monkeypatch.setattr(million.bench, "load", lambda name: None)
+    assert million.measure("lkh", "E1000000.11", 1, 1)["cost"] is None

@@ -23,12 +23,12 @@ NAMES = ["E1000000.11", "C1000000.11"]
 SECONDS = [20, 50, 100, 200, 500]  # 0.02 to 0.5 ms per city
 SEEDS = 3
 SOLVERS = ["solve", "linkern", "lkh"]
-LIMIT, LIMIT_KB = "8G", 8 * 1024**2  # per run, all copies of a solver together
+LIMIT = 8  # GB per run, all copies of a solver together
 
 # LKH as ticket 19 finds it strongest goes here. For a threaded build: copies 1 and a "THREADS = 4" line.
 LKH = crossing.WORK / "lkh/LKH-2.0.11/LKH"
 LKH_COPIES = 4
-LKH_LINES = ["CANDIDATE_SET_TYPE = DELAUNAY PURE", "EXTRA_CANDIDATES = 4", "INITIAL_TOUR_ALGORITHM = QUICK-BORUVKA", "SUBGRADIENT = NO"]
+LKH_LINES = []  # on top of the settings for large instances in rivals.py
 
 
 def run(commands, deadline, limit, cwd=None):
@@ -56,10 +56,10 @@ def commands(solver, file, seconds, seed, folder):
     copies = 4 if solver == "linkern" else LKH_COPIES
     result = []
     for copy in range(copies):
-        out, command = rivals.command(solver, file, seconds, 10 * seed + copy, folder, 1)
+        out, command = rivals.command("lkh-large" if solver == "lkh" else solver, file, seconds, 10 * seed + copy, folder, 1)
         if solver == "lkh":
             par = command[1]
-            par.write_text(par.read_text() + "\n".join(LKH_LINES) + "\n")
+            par.write_text(par.read_text() + "".join(f"{line}\n" for line in LKH_LINES))
             command = [LKH, par]
         result.append((out, ["taskset", "-c", copy if copies > 1 else "0-3", *command]))
     return result
@@ -71,13 +71,14 @@ def measure(solver, name, seconds, seed):
     (HERE / "work").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=HERE / "work") as folder:
         copies = commands(solver, file, seconds, seed, Path(folder))
-        result = run([command for _, command in copies], 2 * seconds + 5, LIMIT, folder)
+        result = run([command for _, command in copies], 2 * seconds + 5, f"{LIMIT}G", folder)
         data = bench.load(name)
         costs = []
         for (out, _), code in zip(copies, result["exits"]):
             if code not in (0, 137):  # 137 is killed, by the deadline or for memory
                 sys.exit(f"{solver} {name} {seconds} s seed {seed}: exit {code}")
-            if code == 0:  # a killed copy may have left half a tour
+            # A killed copy may have left half a tour. LKH writes none if the time ends before its first trial.
+            if code == 0 and out.exists():
                 costs.append(bench.score(*data, rivals.order(solver, out)))
     return dict(cost=min(costs, default=None), **result)
 
@@ -99,14 +100,21 @@ def report(records):
             if not runs:
                 row.append("-")
                 continue
-            gaps = [None if r["cost"] is None else 100 * (r["cost"] / best[name] - 1) for r in runs]
-            gap = "no tour" if None in gaps else f"{statistics.median(gaps):.3f}"
-            row.append(f"{gap} ({max(r['peak_mb'] for r in runs)} MB, {max(r['wall'] for r in runs):.0f} s)")
+            excess = [None if r["cost"] is None else 100 * (r["cost"] / best[name] - 1) for r in runs]
+            median = "no tour" if None in excess else f"{statistics.median(excess):.3f}"
+            row.append(f"{median} ({max(r['peak_mb'] for r in runs)} MB, {max(r['wall'] for r in runs):.0f} s)")
         lines.append(f"| {name} | {seconds:g} s | {' | '.join(row)} |")
     full = [f"{r['solver']} {r['name']} {r['seconds']:g} s seed {r['seed']}" for r in records if r["oom"]]
-    lines += ["", f"Did not fit into the memory limit: {', '.join(full) or 'none'}",
+    lines += ["", f"Did not fit into the {LIMIT} GB limit: {', '.join(full) or 'none'}",
               f"Commits measured: {', '.join(sorted({r['commit'] for r in records}))}"]
     return "\n".join(lines)
+
+
+def wait_for_ram():
+    """The limit only protects the desktop if it fits into what is free."""
+    while (free := int(Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0])) < LIMIT * 1024**2:
+        print(f"only {free // 1024} MB of RAM available, waiting for {LIMIT} GB", flush=True)
+        time.sleep(60)
 
 
 def main():
@@ -128,9 +136,7 @@ def main():
                 for solver in SOLVERS:
                     if (solver, name, seconds, seed) in done:
                         continue
-                    free = int(Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0])
-                    if free < LIMIT_KB:  # the limit only protects the desktop if it fits
-                        sys.exit(f"only {free // 1024} MB of RAM available, a run may take {LIMIT}")
+                    wait_for_ram()
                     record = dict(solver=solver, name=name, seconds=seconds, seed=seed, commit=commit,
                                   **measure(solver, name, seconds, seed))
                     records.append(record)
