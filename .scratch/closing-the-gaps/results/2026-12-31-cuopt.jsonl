@@ -1,0 +1,182 @@
+{"solver": "cuopt", "name": "berlin52", "budget": 1, "seed": 1, "cities": 52, "load": 0.08544921875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 1.0231866569956765}
+{"solver": "solve", "name": "berlin52", "budget": 1, "seed": 1, "cities": 52, "load": 0.30615234375, "cost": 7542, "wall": 1.0}
+{"solver": "cuopt", "name": "berlin52", "budget": 1, "seed": 2, "cities": 52, "load": 0.30615234375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 1.0233305470319465}
+{"solver": "solve", "name": "berlin52", "budget": 1, "seed": 2, "cities": 52, "load": 0.36181640625, "cost": 7542, "wall": 1.0}
+{"solver": "cuopt", "name": "berlin52", "budget": 1, "seed": 3, "cities": 52, "load": 0.36181640625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 1.0239008580101654}
+{"solver": "solve", "name": "berlin52", "budget": 1, "seed": 3, "cities": 52, "load": 0.4130859375, "cost": 7542, "wall": 1.0}
+{"solver": "cuopt", "name": "berlin52", "budget": 10, "seed": 1, "cities": 52, "load": 0.4130859375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 10.028289435897022}
+{"solver": "solve", "name": "berlin52", "budget": 10, "seed": 1, "cities": 52, "load": 0.69775390625, "cost": 7542, "wall": 10.0}
+{"solver": "cuopt", "name": "berlin52", "budget": 10, "seed": 2, "cities": 52, "load": 1.35986328125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 10.027248788974248}
+{"solver": "solve", "name": "berlin52", "budget": 10, "seed": 2, "cities": 52, "load": 1.45849609375, "cost": 7542, "wall": 10.0}
+{"solver": "cuopt", "name": "berlin52", "budget": 10, "seed": 3, "cities": 52, "load": 2.00341796875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 10.028388320934027}
+{"solver": "solve", "name": "berlin52", "budget": 10, "seed": 3, "cities": 52, "load": 2.001953125, "cost": 7542, "wall": 10.0}
+{"solver": "cuopt", "name": "berlin52", "budget": 60, "seed": 1, "cities": 52, "load": 2.46337890625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 60.02083874400705}
+{"solver": "solve", "name": "berlin52", "budget": 60, "seed": 1, "cities": 52, "load": 1.748046875, "cost": 7542, "wall": 60.0}
+{"solver": "cuopt", "name": "berlin52", "budget": 60, "seed": 2, "cities": 52, "load": 3.1748046875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 60.02704528195318}
+{"solver": "solve", "name": "berlin52", "budget": 60, "seed": 2, "cities": 52, "load": 2.05810546875, "cost": 7542, "wall": 60.0}
+{"solver": "cuopt", "name": "berlin52", "budget": 60, "seed": 3, "cities": 52, "load": 3.42626953125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 60.02131839108188}
+{"solver": "solve", "name": "berlin52", "budget": 60, "seed": 3, "cities": 52, "load": 2.09228515625, "cost": 7542, "wall": 60.0}
+{"solver": "cuopt", "name": "berlin52", "budget": 300, "seed": 1, "cities": 52, "load": 3.37109375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 7542, "wall": 300.02695326390676}
+{"solver": "solve", "name": "berlin52", "budget": 300, "seed": 1, "cities": 52, "load": 1.1240234375, "cost": 7542, "wall": 300.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 1, "seed": 1, "cities": 200, "load": 4.03564453125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29429, "wall": 1.0301437199814245}
+{"solver": "solve", "name": "kroA200", "budget": 1, "seed": 1, "cities": 200, "load": 3.79248046875, "cost": 29368, "wall": 1.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 1, "seed": 2, "cities": 200, "load": 3.79248046875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29459, "wall": 1.0229324880056083}
+{"solver": "solve", "name": "kroA200", "budget": 1, "seed": 2, "cities": 200, "load": 3.8095703125, "cost": 29368, "wall": 1.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 1, "seed": 3, "cities": 200, "load": 3.8095703125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29429, "wall": 1.0270504540530965}
+{"solver": "solve", "name": "kroA200", "budget": 1, "seed": 3, "cities": 200, "load": 3.66455078125, "cost": 29368, "wall": 1.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 10, "seed": 1, "cities": 200, "load": 3.66455078125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29368, "wall": 10.03036243794486}
+{"solver": "solve", "name": "kroA200", "budget": 10, "seed": 1, "cities": 200, "load": 3.154296875, "cost": 29368, "wall": 10.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 10, "seed": 2, "cities": 200, "load": 3.3583984375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29368, "wall": 10.024776572012343}
+{"solver": "solve", "name": "kroA200", "budget": 10, "seed": 2, "cities": 200, "load": 3.296875, "cost": 29368, "wall": 10.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 10, "seed": 3, "cities": 200, "load": 3.48583984375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29368, "wall": 10.024336272967048}
+{"solver": "solve", "name": "kroA200", "budget": 10, "seed": 3, "cities": 200, "load": 3.0078125, "cost": 29368, "wall": 10.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 60, "seed": 1, "cities": 200, "load": 3.24072265625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29368, "wall": 60.023788986960426}
+{"solver": "solve", "name": "kroA200", "budget": 60, "seed": 1, "cities": 200, "load": 2.0576171875, "cost": 29368, "wall": 60.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 60, "seed": 2, "cities": 200, "load": 3.3232421875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29368, "wall": 60.02473872504197}
+{"solver": "solve", "name": "kroA200", "budget": 60, "seed": 2, "cities": 200, "load": 1.90283203125, "cost": 29368, "wall": 60.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 60, "seed": 3, "cities": 200, "load": 3.26953125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29368, "wall": 60.02412431000266}
+{"solver": "solve", "name": "kroA200", "budget": 60, "seed": 3, "cities": 200, "load": 2.1083984375, "cost": 29368, "wall": 60.0}
+{"solver": "cuopt", "name": "kroA200", "budget": 300, "seed": 1, "cities": 200, "load": 3.341796875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 29368, "wall": 300.02338054194115}
+{"solver": "solve", "name": "kroA200", "budget": 300, "seed": 1, "cities": 200, "load": 1.2978515625, "cost": 29368, "wall": 300.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 1, "seed": 1, "cities": 442, "load": 4.61767578125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 51654, "wall": 1.0232470909832045}
+{"solver": "solve", "name": "pcb442", "budget": 1, "seed": 1, "cities": 442, "load": 4.61767578125, "cost": 50778, "wall": 1.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 1, "seed": 2, "cities": 442, "load": 4.56787109375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 52185, "wall": 1.0247427580179647}
+{"solver": "solve", "name": "pcb442", "budget": 1, "seed": 2, "cities": 442, "load": 4.56787109375, "cost": 50778, "wall": 1.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 1, "seed": 3, "cities": 442, "load": 4.52197265625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 52910, "wall": 1.0229033729992807}
+{"solver": "solve", "name": "pcb442", "budget": 1, "seed": 3, "cities": 442, "load": 4.52197265625, "cost": 50778, "wall": 1.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 10, "seed": 1, "cities": 442, "load": 4.47998046875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 51038, "wall": 10.036960743949749}
+{"solver": "solve", "name": "pcb442", "budget": 10, "seed": 1, "cities": 442, "load": 3.94482421875, "cost": 50778, "wall": 10.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 10, "seed": 2, "cities": 442, "load": 4.02734375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 51409, "wall": 10.02567912498489}
+{"solver": "solve", "name": "pcb442", "budget": 10, "seed": 2, "cities": 442, "load": 3.423828125, "cost": 50778, "wall": 10.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 10, "seed": 3, "cities": 442, "load": 3.5126953125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 51317, "wall": 10.027481124037877}
+{"solver": "solve", "name": "pcb442", "budget": 10, "seed": 3, "cities": 442, "load": 3.12548828125, "cost": 50778, "wall": 10.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 60, "seed": 1, "cities": 442, "load": 3.26025390625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 50807, "wall": 60.03173631092068}
+{"solver": "solve", "name": "pcb442", "budget": 60, "seed": 1, "cities": 442, "load": 1.81494140625, "cost": 50778, "wall": 60.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 60, "seed": 2, "cities": 442, "load": 3.23681640625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 50847, "wall": 60.037751681986265}
+{"solver": "solve", "name": "pcb442", "budget": 60, "seed": 2, "cities": 442, "load": 1.9384765625, "cost": 50778, "wall": 60.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 60, "seed": 3, "cities": 442, "load": 3.80419921875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 50860, "wall": 60.03404302499257}
+{"solver": "solve", "name": "pcb442", "budget": 60, "seed": 3, "cities": 442, "load": 1.97509765625, "cost": 50778, "wall": 60.0}
+{"solver": "cuopt", "name": "pcb442", "budget": 300, "seed": 1, "cities": 442, "load": 3.3671875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 50778, "wall": 300.0400568640325}
+{"solver": "solve", "name": "pcb442", "budget": 300, "seed": 1, "cities": 442, "load": 1.1455078125, "cost": 50778, "wall": 300.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 1, "seed": 1, "cities": 1002, "load": 4.07080078125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 284588, "wall": 1.1251720250584185}
+{"solver": "solve", "name": "pr1002", "budget": 1, "seed": 1, "cities": 1002, "load": 3.82470703125, "cost": 259045, "wall": 1.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 1, "seed": 2, "cities": 1002, "load": 3.82470703125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 284588, "wall": 1.1330407140776515}
+{"solver": "solve", "name": "pr1002", "budget": 1, "seed": 2, "cities": 1002, "load": 3.59814453125, "cost": 259045, "wall": 1.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 1, "seed": 3, "cities": 1002, "load": 3.59814453125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 284588, "wall": 1.1112720050150529}
+{"solver": "solve", "name": "pr1002", "budget": 1, "seed": 3, "cities": 1002, "load": 3.3896484375, "cost": 259045, "wall": 1.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 10, "seed": 1, "cities": 1002, "load": 3.3896484375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 267797, "wall": 10.15908423194196}
+{"solver": "solve", "name": "pr1002", "budget": 10, "seed": 1, "cities": 1002, "load": 2.85986328125, "cost": 259045, "wall": 10.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 10, "seed": 2, "cities": 1002, "load": 3.40380859375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 267797, "wall": 10.133327479008585}
+{"solver": "solve", "name": "pr1002", "budget": 10, "seed": 2, "cities": 1002, "load": 3.03369140625, "cost": 259045, "wall": 10.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 10, "seed": 3, "cities": 1002, "load": 3.1826171875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 267797, "wall": 10.094783465960063}
+{"solver": "solve", "name": "pr1002", "budget": 10, "seed": 3, "cities": 1002, "load": 2.69873046875, "cost": 259045, "wall": 10.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 60, "seed": 1, "cities": 1002, "load": 2.8994140625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 262528, "wall": 60.09828360902611}
+{"solver": "solve", "name": "pr1002", "budget": 60, "seed": 1, "cities": 1002, "load": 1.73681640625, "cost": 259045, "wall": 60.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 60, "seed": 2, "cities": 1002, "load": 3.169921875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 262423, "wall": 60.094955699983984}
+{"solver": "solve", "name": "pr1002", "budget": 60, "seed": 2, "cities": 1002, "load": 1.919921875, "cost": 259045, "wall": 60.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 60, "seed": 3, "cities": 1002, "load": 3.2373046875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 262423, "wall": 60.09981829498429}
+{"solver": "solve", "name": "pr1002", "budget": 60, "seed": 3, "cities": 1002, "load": 1.81982421875, "cost": 259045, "wall": 60.0}
+{"solver": "cuopt", "name": "pr1002", "budget": 300, "seed": 1, "cities": 1002, "load": 3.201171875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 259672, "wall": 300.0655087319901}
+{"solver": "solve", "name": "pr1002", "budget": 300, "seed": 1, "cities": 1002, "load": 1.02001953125, "cost": 259045, "wall": 300.0}
+{"solver": "cuopt", "name": "pcb3038", "budget": 1, "seed": 1, "cities": 3038, "load": 4.0, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5379908, "wall": 1.8798884109128267}
+{"solver": "solve", "name": "pcb3038", "budget": 1, "seed": 1, "cities": 3038, "load": 3.83984375, "cost": 137702, "wall": 1.001}
+{"solver": "cuopt", "name": "pcb3038", "budget": 1, "seed": 2, "cities": 3038, "load": 3.83984375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5379908, "wall": 1.8684066788991913}
+{"solver": "solve", "name": "pcb3038", "budget": 1, "seed": 2, "cities": 3038, "load": 3.6123046875, "cost": 137700, "wall": 1.001}
+{"solver": "cuopt", "name": "pcb3038", "budget": 1, "seed": 3, "cities": 3038, "load": 3.6123046875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5379908, "wall": 1.8806173730408773}
+{"solver": "solve", "name": "pcb3038", "budget": 1, "seed": 3, "cities": 3038, "load": 3.40283203125, "cost": 137710, "wall": 1.001}
+{"solver": "cuopt", "name": "pcb3038", "budget": 10, "seed": 1, "cities": 3038, "load": 3.40283203125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5365341, "wall": 11.134563995990902}
+{"solver": "solve", "name": "pcb3038", "budget": 10, "seed": 1, "cities": 3038, "load": 3.5537109375, "cost": 137699, "wall": 10.0}
+{"solver": "cuopt", "name": "pcb3038", "budget": 10, "seed": 2, "cities": 3038, "load": 3.623046875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5365341, "wall": 11.110604504006915}
+{"solver": "solve", "name": "pcb3038", "budget": 10, "seed": 2, "cities": 3038, "load": 3.04150390625, "cost": 137698, "wall": 10.0}
+{"solver": "cuopt", "name": "pcb3038", "budget": 10, "seed": 3, "cities": 3038, "load": 3.189453125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5365341, "wall": 11.090150650008582}
+{"solver": "solve", "name": "pcb3038", "budget": 10, "seed": 3, "cities": 3038, "load": 2.70361328125, "cost": 137699, "wall": 10.0}
+{"solver": "cuopt", "name": "pcb3038", "budget": 60, "seed": 1, "cities": 3038, "load": 2.9033203125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5315728, "wall": 60.6235797109548}
+{"solver": "solve", "name": "pcb3038", "budget": 60, "seed": 1, "cities": 3038, "load": 1.640625, "cost": 137699, "wall": 60.0}
+{"solver": "cuopt", "name": "pcb3038", "budget": 60, "seed": 2, "cities": 3038, "load": 3.13525390625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5315728, "wall": 60.62018730805721}
+{"solver": "solve", "name": "pcb3038", "budget": 60, "seed": 2, "cities": 3038, "load": 1.8349609375, "cost": 137698, "wall": 60.0}
+{"solver": "cuopt", "name": "pcb3038", "budget": 60, "seed": 3, "cities": 3038, "load": 3.20654296875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5315728, "wall": 60.640095332986675}
+{"solver": "solve", "name": "pcb3038", "budget": 60, "seed": 3, "cities": 3038, "load": 1.7734375, "cost": 137699, "wall": 60.0}
+{"solver": "cuopt", "name": "pcb3038", "budget": 300, "seed": 1, "cities": 3038, "load": 3.1845703125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 5218501, "wall": 301.1814799399581}
+{"solver": "solve", "name": "pcb3038", "budget": 300, "seed": 1, "cities": 3038, "load": 1.06298828125, "cost": 137699, "wall": 300.0}
+{"solver": "cuopt", "name": "fnl4461", "budget": 1, "seed": 1, "cities": 4461, "load": 4.0244140625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 8269377, "wall": 2.539244353072718}
+{"solver": "solve", "name": "fnl4461", "budget": 1, "seed": 1, "cities": 4461, "load": 3.78173828125, "cost": 182647, "wall": 1.001}
+{"solver": "cuopt", "name": "fnl4461", "budget": 1, "seed": 2, "cities": 4461, "load": 3.78173828125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 8269377, "wall": 2.539376695989631}
+{"solver": "solve", "name": "fnl4461", "budget": 1, "seed": 2, "cities": 4461, "load": 3.55859375, "cost": 182639, "wall": 1.001}
+{"solver": "cuopt", "name": "fnl4461", "budget": 1, "seed": 3, "cities": 4461, "load": 3.353515625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 8269377, "wall": 2.516903182025999}
+{"solver": "solve", "name": "fnl4461", "budget": 1, "seed": 3, "cities": 4461, "load": 3.1650390625, "cost": 182630, "wall": 1.001}
+{"solver": "cuopt", "name": "fnl4461", "budget": 10, "seed": 1, "cities": 4461, "load": 3.1650390625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 8269377, "wall": 11.863340420997702}
+{"solver": "solve", "name": "fnl4461", "budget": 10, "seed": 1, "cities": 4461, "load": 2.75830078125, "cost": 182571, "wall": 10.0}
+{"solver": "cuopt", "name": "fnl4461", "budget": 10, "seed": 2, "cities": 4461, "load": 2.80810546875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 8269377, "wall": 11.866177962976508}
+{"solver": "solve", "name": "fnl4461", "budget": 10, "seed": 2, "cities": 4461, "load": 2.54833984375, "cost": 182571, "wall": 10.0}
+{"solver": "cuopt", "name": "fnl4461", "budget": 10, "seed": 3, "cities": 4461, "load": 2.77197265625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 8269377, "wall": 11.861962846945971}
+{"solver": "solve", "name": "fnl4461", "budget": 10, "seed": 3, "cities": 4461, "load": 2.53271484375, "cost": 182575, "wall": 10.0}
+{"solver": "cuopt", "name": "fnl4461", "budget": 60, "seed": 1, "cities": 4461, "load": 2.8388671875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 8262501, "wall": 62.41819122701418}
+{"solver": "solve", "name": "fnl4461", "budget": 60, "seed": 1, "cities": 4461, "load": 1.72998046875, "cost": 182573, "wall": 60.0}
+{"solver": "cuopt", "name": "fnl4461", "budget": 60, "seed": 2, "cities": 4461, "load": 3.20556640625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 8262501, "wall": 62.41069238004275}
+{"solver": "solve", "name": "fnl4461", "budget": 60, "seed": 2, "cities": 4461, "load": 1.81005859375, "cost": 182569, "wall": 60.0}
+{"solver": "cuopt", "name": "fnl4461", "budget": 60, "seed": 3, "cities": 4461, "load": 3.23681640625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "cost": 8262501, "wall": 62.405917942058295}
+{"solver": "solve", "name": "fnl4461", "budget": 60, "seed": 3, "cities": 4461, "load": 1.84228515625, "cost": 182570, "wall": 60.0}
+{"solver": "cuopt", "name": "fnl4461", "budget": 300, "seed": 1, "cities": 4461, "load": 1.21826171875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "fnl4461", "budget": 300, "seed": 1, "cities": 4461, "load": 1.66357421875, "cost": 182571, "wall": 300.001}
+{"solver": "cuopt", "name": "E10k.0", "budget": 1, "seed": 1, "cities": 10000, "load": 4.0087890625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 1, "seed": 1, "cities": 10000, "load": 3.15380859375, "cost": 71985575, "wall": 1.001}
+{"solver": "cuopt", "name": "E10k.0", "budget": 1, "seed": 2, "cities": 10000, "load": 3.15380859375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 1, "seed": 2, "cities": 10000, "load": 2.52392578125, "cost": 71977492, "wall": 1.001}
+{"solver": "cuopt", "name": "E10k.0", "budget": 1, "seed": 3, "cities": 10000, "load": 2.52392578125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 1, "seed": 3, "cities": 10000, "load": 2.0908203125, "cost": 71957467, "wall": 1.001}
+{"solver": "cuopt", "name": "E10k.0", "budget": 10, "seed": 1, "cities": 10000, "load": 2.0908203125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 10, "seed": 1, "cities": 10000, "load": 1.7802734375, "cost": 71878586, "wall": 10.004}
+{"solver": "cuopt", "name": "E10k.0", "budget": 10, "seed": 2, "cities": 10000, "load": 2.27587890625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 10, "seed": 2, "cities": 10000, "load": 2.04296875, "cost": 71873559, "wall": 10.001}
+{"solver": "cuopt", "name": "E10k.0", "budget": 10, "seed": 3, "cities": 10000, "load": 2.42431640625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 10, "seed": 3, "cities": 10000, "load": 2.1083984375, "cost": 71875059, "wall": 10.001}
+{"solver": "cuopt", "name": "E10k.0", "budget": 60, "seed": 1, "cities": 10000, "load": 2.4736328125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 60, "seed": 1, "cities": 10000, "load": 2.05419921875, "cost": 71870129, "wall": 60.001}
+{"solver": "cuopt", "name": "E10k.0", "budget": 60, "seed": 2, "cities": 10000, "load": 3.32470703125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 60, "seed": 2, "cities": 10000, "load": 2.6640625, "cost": 71873352, "wall": 60.001}
+{"solver": "cuopt", "name": "E10k.0", "budget": 60, "seed": 3, "cities": 10000, "load": 3.51171875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 60, "seed": 3, "cities": 10000, "load": 2.79833984375, "cost": 71873852, "wall": 60.001}
+{"solver": "cuopt", "name": "E10k.0", "budget": 300, "seed": 1, "cities": 10000, "load": 3.67529296875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "E10k.0", "budget": 300, "seed": 1, "cities": 10000, "load": 3.08203125, "cost": 71870468, "wall": 300.001}
+{"solver": "cuopt", "name": "C10k.0", "budget": 1, "seed": 1, "cities": 10000, "load": 4.03369140625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 1, "seed": 1, "cities": 10000, "load": 3.23388671875, "cost": 33085448, "wall": 1.002}
+{"solver": "cuopt", "name": "C10k.0", "budget": 1, "seed": 2, "cities": 10000, "load": 3.23388671875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 1, "seed": 2, "cities": 10000, "load": 3.0361328125, "cost": 33088468, "wall": 1.001}
+{"solver": "cuopt", "name": "C10k.0", "budget": 1, "seed": 3, "cities": 10000, "load": 3.0361328125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 1, "seed": 3, "cities": 10000, "load": 2.45751953125, "cost": 33097253, "wall": 1.001}
+{"solver": "cuopt", "name": "C10k.0", "budget": 10, "seed": 1, "cities": 10000, "load": 2.45751953125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 10, "seed": 1, "cities": 10000, "load": 2.1162109375, "cost": 33006785, "wall": 10.001}
+{"solver": "cuopt", "name": "C10k.0", "budget": 10, "seed": 2, "cities": 10000, "load": 2.40625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 10, "seed": 2, "cities": 10000, "load": 2.005859375, "cost": 33016476, "wall": 10.001}
+{"solver": "cuopt", "name": "C10k.0", "budget": 10, "seed": 3, "cities": 10000, "load": 2.31298828125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 10, "seed": 3, "cities": 10000, "load": 1.93896484375, "cost": 33017226, "wall": 10.001}
+{"solver": "cuopt", "name": "C10k.0", "budget": 60, "seed": 1, "cities": 10000, "load": 2.25634765625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 60, "seed": 1, "cities": 10000, "load": 1.8984375, "cost": 33006170, "wall": 60.001}
+{"solver": "cuopt", "name": "C10k.0", "budget": 60, "seed": 2, "cities": 10000, "load": 3.26220703125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 60, "seed": 2, "cities": 10000, "load": 2.76025390625, "cost": 33015513, "wall": 60.001}
+{"solver": "cuopt", "name": "C10k.0", "budget": 60, "seed": 3, "cities": 10000, "load": 3.45068359375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 60, "seed": 3, "cities": 10000, "load": 2.75439453125, "cost": 33015987, "wall": 60.001}
+{"solver": "cuopt", "name": "C10k.0", "budget": 300, "seed": 1, "cities": 10000, "load": 3.54443359375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "C10k.0", "budget": 300, "seed": 1, "cities": 10000, "load": 2.89501953125, "cost": 33003654, "wall": 300.001}
+{"solver": "solve", "name": "pla85900", "budget": 10, "seed": 1, "cities": 85900, "load": 4.18115234375, "cost": 142560386, "wall": 10.008, "from": "ticket 20"}
+{"solver": "solve", "name": "pla85900", "budget": 60, "seed": 1, "cities": 85900, "load": 4.0126953125, "cost": 142486819, "wall": 60.039, "from": "ticket 20"}
+{"solver": "solve", "name": "pla85900", "budget": 300, "seed": 1, "cities": 85900, "load": 3.91796875, "cost": 142389313, "wall": 300.006, "from": "ticket 20"}
+{"solver": "solve", "name": "E100k.0", "budget": 10, "seed": 1, "cities": 100000, "load": 4.04541015625, "cost": 226516194, "wall": 10.003, "from": "ticket 20"}
+{"solver": "solve", "name": "E100k.0", "budget": 60, "seed": 1, "cities": 100000, "load": 3.8173828125, "cost": 226502638, "wall": 60.028, "from": "ticket 20"}
+{"solver": "solve", "name": "E100k.0", "budget": 300, "seed": 1, "cities": 100000, "load": 3.8916015625, "cost": 225943324, "wall": 300.032, "from": "ticket 20"}
+{"solver": "solve", "name": "C100k.0", "budget": 10, "seed": 1, "cities": 100000, "load": 4.0615234375, "cost": 105161576, "wall": 10.004, "from": "ticket 20"}
+{"solver": "solve", "name": "C100k.0", "budget": 60, "seed": 1, "cities": 100000, "load": 3.8310546875, "cost": 105143723, "wall": 60.024, "from": "ticket 20"}
+{"solver": "solve", "name": "C100k.0", "budget": 300, "seed": 1, "cities": 100000, "load": 3.7392578125, "cost": 104653229, "wall": 300.007, "from": "ticket 20"}
+{"solver": "cuopt", "name": "xmc10150", "budget": 1, "seed": 1, "cities": 10150, "load": 0.31103515625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "xmc10150", "budget": 1, "seed": 1, "cities": 10150, "load": 0.4169921875, "cost": 28437, "wall": 1.0}
+{"solver": "cuopt", "name": "xmc10150", "budget": 1, "seed": 2, "cities": 10150, "load": 0.4169921875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "xmc10150", "budget": 1, "seed": 2, "cities": 10150, "load": 0.6669921875, "cost": 28434, "wall": 1.0}
+{"solver": "cuopt", "name": "xmc10150", "budget": 1, "seed": 3, "cities": 10150, "load": 0.6669921875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "xmc10150", "budget": 1, "seed": 3, "cities": 10150, "load": 0.77392578125, "cost": 28433, "wall": 1.001}
+{"solver": "cuopt", "name": "xmc10150", "budget": 10, "seed": 1, "cities": 10150, "load": 1.03271484375, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "xmc10150", "budget": 10, "seed": 1, "cities": 10150, "load": 1.02978515625, "cost": 28394, "wall": 10.001}
+{"solver": "cuopt", "name": "xmc10150", "budget": 10, "seed": 2, "cities": 10150, "load": 1.4873046875, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "xmc10150", "budget": 10, "seed": 2, "cities": 10150, "load": 1.486328125, "cost": 28394, "wall": 10.001}
+{"solver": "cuopt", "name": "xmc10150", "budget": 10, "seed": 3, "cities": 10150, "load": 1.87353515625, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}
+{"solver": "solve", "name": "xmc10150", "budget": 10, "seed": 3, "cities": 10150, "load": 1.81298828125, "cost": 28394, "wall": 10.001}
+{"solver": "cuopt", "name": "xmc10150", "budget": 60, "seed": 1, "cities": 10150, "load": 2.22314453125, "gpu": "NVIDIA GeForce GTX 1650, 4096", "failed": "other: An error occured while running the cuOpt solver. b'Memory allocation failed'"}

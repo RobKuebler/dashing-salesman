@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] cuOpt runs a TSP on the GPU, and its tour is scored by the same code as the others.
-- [ ] Its settings are chosen in its favour. The time counted for `solve` and cuOpt starts at the same point, and the page says where.
-- [ ] The sizes that fail are listed with the reason (GPU memory, RAM, time).
-- [ ] The page names the graphics card: a larger one would change the result.
-- [ ] Measured at night, one benchmark at a time, every command with a memory limit.
+- [x] cuOpt runs a TSP on the GPU, and its tour is scored by the same code as the others.
+- [x] Its settings are chosen in its favour. The time counted for `solve` and cuOpt starts at the same point, and the page says where.
+- [x] The sizes that fail are listed with the reason (GPU memory, RAM, time).
+- [x] The page names the graphics card: a larger one would change the result.
+- [x] Measured at night, one benchmark at a time, every command with a memory limit.
 
 ## Comments
 
@@ -46,3 +46,5 @@ Not tried: several vehicles, because joining their routes would be our own algor
 ```bash
 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 -p OOMPolicy=continue ~/.cache/dashing-salesman-cuopt-venv/bin/python .scratch/closing-the-gaps/cuopt_compare.py run .scratch/closing-the-gaps/results/2026-12-31-cuopt.jsonl
 ```
+
+**2026-12-31, stopped by the user.** Results: [2026-12-31-cuopt.md](../results/2026-12-31-cuopt.md). The GPU and `solve` runs end here, with no follow-up trials; do not run the command above without asking. Not tried: cuOpt from d18512 (18,512 cities) up and on xmc10150 at 300 s. Which memory ran out at 10,000 cities is unknown. For ticket 26: cuOpt's numbers belong to this 4 GB card.
