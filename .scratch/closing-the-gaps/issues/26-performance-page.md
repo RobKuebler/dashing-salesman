@@ -12,3 +12,5 @@
 ## Comments
 
 **2026-12-31, user:** show LKH from its best side: put its best numbers on the page, or several LKH columns, so that readers see that different setups were tried (ticket 19).
+
+**2026-12-31, from ticket 19:** the page says that LKH only uses one core. It has a threaded build, and four threads in one LKH beat four copies ([results](../results/2026-12-31-lkh-cores.md)). linkern has no parallel mode.

@@ -1,0 +1,405 @@
+{"setup": "2.0.12-copies-prices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": null, "wall": 2.102, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": 137758, "wall": 1.117, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": null, "wall": 2.102, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": 137758, "wall": 1.185, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": null, "wall": 2.101, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": 137726, "wall": 0.966, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": null, "wall": 2.102, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": 137762, "wall": 1.067, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": null, "wall": 2.103, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": 137767, "wall": 1.135, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": null, "wall": 2.101, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": 137731, "wall": 0.966, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137694, "wall": 11.037, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137723, "wall": 10.703, "failed": [], "merge": true}
+{"setup": "2.0.12-merged-noprices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137694, "wall": 11.052, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137709, "wall": 9.031, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137694, "wall": 9.031, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137709, "wall": 10.184, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137694, "wall": 10.547, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137726, "wall": 10.566, "failed": [], "merge": true}
+{"setup": "3.0.15-merged-noprices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137694, "wall": 10.618, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137707, "wall": 9.03, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137694, "wall": 9.029, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137709, "wall": 10.484, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": null, "wall": 12.004, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": 182571, "wall": 11.254, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": null, "wall": 12.001, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": 182566, "wall": 9.03, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": null, "wall": 12.004, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": 182581, "wall": 10.233, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": null, "wall": 12.003, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": 182573, "wall": 10.307, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": null, "wall": 12.002, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": 182566, "wall": 9.08, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": 182577, "wall": 11.185, "failed": []}
+{"setup": "2.0.12-merged-noprices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": 71891248, "wall": 10.716, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": 71877921, "wall": 9.13, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.007, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": 71894501, "wall": 10.334, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.007, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": 71891210, "wall": 10.412, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": 71877921, "wall": 9.13, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.007, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": 71893331, "wall": 10.785, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.007, "failed": [], "merge": false}
+{"setup": "2.0.12-threads-prices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.003, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": 71869155, "wall": 54.063, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.008, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": 71880349, "wall": 61.646, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.008, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": 71873840, "wall": 60.907, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.003, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": 71869155, "wall": 54.112, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.007, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": 71878401, "wall": 63.681, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.007, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": 71880035, "wall": 64.108, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-noprices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": 33033133, "wall": 9.079, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.007, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": 33031073, "wall": 10.384, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.007, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": 33023166, "wall": 10.415, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": 33033133, "wall": 9.13, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.007, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": 33022823, "wall": 10.484, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.007, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": 33020313, "wall": 10.51, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.018, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": 226236890, "wall": 60.924, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.019, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": 226223166, "wall": 61.726, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.015, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": 226174881, "wall": 63.025, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.014, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": 226236890, "wall": 61.826, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.016, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": 226173646, "wall": 62.524, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": null, "wall": 67.013, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": 226155217, "wall": 63.776, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": null, "wall": 2.103, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": 137712, "wall": 1.117, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": null, "wall": 2.103, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": 137729, "wall": 1.185, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": null, "wall": 2.101, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": 137723, "wall": 0.966, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": null, "wall": 2.103, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": 137712, "wall": 1.067, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": null, "wall": 2.103, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": 137731, "wall": 1.137, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": null, "wall": 2.101, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": 137723, "wall": 0.966, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137694, "wall": 10.884, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137694, "wall": 10.753, "failed": [], "merge": true}
+{"setup": "2.0.12-merged-noprices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137694, "wall": 10.902, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137722, "wall": 9.03, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137694, "wall": 9.029, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137703, "wall": 10.184, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137694, "wall": 10.182, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137694, "wall": 10.303, "failed": [], "merge": true}
+{"setup": "3.0.15-merged-noprices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137694, "wall": 10.252, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137731, "wall": 9.082, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137694, "wall": 9.03, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137700, "wall": 10.434, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": null, "wall": 12.004, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": 182573, "wall": 11.205, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": null, "wall": 12.002, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": 182571, "wall": 9.079, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": null, "wall": 12.004, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": 182578, "wall": 10.234, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": null, "wall": 12.004, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": 182576, "wall": 10.305, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": null, "wall": 12.002, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": 182571, "wall": 9.08, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": 182577, "wall": 11.185, "failed": []}
+{"setup": "2.0.12-merged-noprices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": 71886615, "wall": 10.661, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": 71892281, "wall": 9.08, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.007, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": 71891564, "wall": 10.334, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.009, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": 71889823, "wall": 10.36, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": 71890731, "wall": 9.131, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.006, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": 71890970, "wall": 10.685, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.008, "failed": [], "merge": false}
+{"setup": "2.0.12-threads-prices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.003, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": 71879978, "wall": 54.061, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.008, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": 71878306, "wall": 60.675, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.009, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": 71875206, "wall": 60.751, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.003, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": 71879978, "wall": 54.161, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.007, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": 71878306, "wall": 63.849, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.007, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": 71875206, "wall": 63.957, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-noprices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": 33060909, "wall": 9.08, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.007, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": 33058727, "wall": 10.333, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.008, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": 33048552, "wall": 10.36, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": 33052619, "wall": 9.129, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.006, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": 33053970, "wall": 10.483, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.006, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": 33044651, "wall": 10.611, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.018, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": 226258103, "wall": 60.974, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.019, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": 226230397, "wall": 62.191, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.016, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": 226213281, "wall": 63.425, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.016, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": 226258103, "wall": 61.823, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.016, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": 226208728, "wall": 62.631, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": null, "wall": 67.012, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": 226212672, "wall": 63.339, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": null, "wall": 2.103, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": 137735, "wall": 1.117, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": null, "wall": 2.103, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": 137721, "wall": 1.185, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": null, "wall": 2.101, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": 137734, "wall": 0.966, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": null, "wall": 2.103, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": 137759, "wall": 1.067, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": null, "wall": 2.103, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": 137760, "wall": 1.136, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": null, "wall": 2.102, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": 137734, "wall": 0.966, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137694, "wall": 10.983, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137755, "wall": 11.011, "failed": [], "merge": true}
+{"setup": "2.0.12-merged-noprices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137694, "wall": 11.353, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137749, "wall": 9.031, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137694, "wall": 9.029, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137768, "wall": 10.384, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137694, "wall": 10.382, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137797, "wall": 10.657, "failed": [], "merge": true}
+{"setup": "3.0.15-merged-noprices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137694, "wall": 10.201, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137749, "wall": 9.032, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137694, "wall": 9.029, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137753, "wall": 10.851, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": null, "wall": 12.004, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": 182569, "wall": 11.055, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": null, "wall": 12.002, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": 182567, "wall": 9.03, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": null, "wall": 12.004, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": 182573, "wall": 10.233, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": null, "wall": 12.004, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": 182569, "wall": 10.254, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": null, "wall": 12.002, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": 182567, "wall": 9.08, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": null, "wall": 12.004, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": 182572, "wall": 10.984, "failed": []}
+{"setup": "2.0.12-merged-noprices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": 71886666, "wall": 10.711, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": 71870649, "wall": 9.13, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.007, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": 71893707, "wall": 10.334, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.007, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": 71887448, "wall": 10.413, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": 71871788, "wall": 9.13, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.007, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": 71891764, "wall": 10.734, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.007, "failed": [], "merge": false}
+{"setup": "2.0.12-threads-prices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.003, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": 71876338, "wall": 54.061, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.008, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": 71875979, "wall": 60.829, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.008, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": 71875359, "wall": 60.854, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.003, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": 71876338, "wall": 54.114, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.008, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": 71874250, "wall": 63.879, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.007, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": 71875359, "wall": 64.461, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-noprices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": 33009673, "wall": 9.08, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.007, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": 33109125, "wall": 10.333, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.007, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": 33088992, "wall": 10.36, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": 33018771, "wall": 9.13, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.008, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": 33109125, "wall": 10.483, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.007, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": 33136043, "wall": 10.56, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": null, "wall": 12.003, "failed": []}
+{"setup": "3.0.15-copies-prices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.022, "failed": []}
+{"setup": "3.0.15-copies-noprices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": 226265600, "wall": 60.874, "failed": []}
+{"setup": "3.0.15-merged-prices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.019, "failed": [], "merge": false}
+{"setup": "3.0.15-merged-noprices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": 226230137, "wall": 61.223, "failed": [], "merge": true}
+{"setup": "3.0.15-threads-prices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.016, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": 226221590, "wall": 64.025, "failed": []}
+{"setup": "2.0.12-copies-prices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.015, "failed": []}
+{"setup": "2.0.12-copies-noprices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": 226239423, "wall": 62.125, "failed": []}
+{"setup": "2.0.12-merged-prices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.016, "failed": [], "merge": false}
+{"setup": "2.0.12-merged-noprices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": 226205894, "wall": 62.822, "failed": [], "merge": true}
+{"setup": "2.0.12-threads-prices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": null, "wall": 67.012, "failed": []}
+{"setup": "2.0.12-threads-noprices", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": 226159002, "wall": 64.275, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C100k.0", "seconds": 10, "seed": 1, "cost": 113004338, "wall": 12.018, "failed": []}
+{"setup": "solve", "name": "C100k.0", "seconds": 10, "seed": 1, "cost": 105430182, "wall": 10.083, "failed": []}
+{"setup": "solve", "name": "C100k.0", "seconds": 60, "seed": 1, "cost": 105136941, "wall": 60.081, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C100k.0", "seconds": 60, "seed": 1, "cost": 105601522, "wall": 57.864, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C10k.0", "seconds": 1, "seed": 1, "cost": 34210725, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "C10k.0", "seconds": 1, "seed": 1, "cost": 33083245, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "C10k.0", "seconds": 10, "seed": 1, "cost": 33015957, "wall": 10.03, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C10k.0", "seconds": 60, "seed": 1, "cost": 33004437, "wall": 54.107, "failed": []}
+{"setup": "solve", "name": "C10k.0", "seconds": 60, "seed": 1, "cost": 33015869, "wall": 60.049, "failed": []}
+{"setup": "solve", "name": "E100k.0", "seconds": 10, "seed": 1, "cost": 226537229, "wall": 10.083, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E100k.0", "seconds": 10, "seed": 1, "cost": 230188514, "wall": 12.018, "failed": []}
+{"setup": "solve", "name": "E100k.0", "seconds": 60, "seed": 1, "cost": 226541038, "wall": 60.079, "failed": []}
+{"setup": "solve", "name": "E10k.0", "seconds": 1, "seed": 1, "cost": 71958093, "wall": 1.066, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E10k.0", "seconds": 1, "seed": 1, "cost": 71965725, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "E10k.0", "seconds": 10, "seed": 1, "cost": 71869566, "wall": 10.031, "failed": []}
+{"setup": "solve", "name": "E10k.0", "seconds": 60, "seed": 1, "cost": 71873432, "wall": 60.055, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "d18512", "seconds": 2, "seed": 1, "cost": 647286, "wall": 2.218, "failed": []}
+{"setup": "solve", "name": "d18512", "seconds": 2, "seed": 1, "cost": 646120, "wall": 2.068, "failed": []}
+{"setup": "solve", "name": "d18512", "seconds": 10, "seed": 1, "cost": 645598, "wall": 10.032, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "d18512", "seconds": 10, "seed": 1, "cost": 645740, "wall": 9.281, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "d18512", "seconds": 60, "seed": 1, "cost": 645352, "wall": 54.162, "failed": []}
+{"setup": "solve", "name": "d18512", "seconds": 60, "seed": 1, "cost": 645278, "wall": 60.062, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 0.2, "seed": 1, "cost": 183486, "wall": 0.265, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 0.2, "seed": 1, "cost": 183314, "wall": 0.265, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 1, "seed": 1, "cost": 182603, "wall": 0.966, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 1, "seed": 1, "cost": 182629, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 2, "seed": 1, "cost": 182630, "wall": 2.068, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 2, "seed": 1, "cost": 182577, "wall": 1.868, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 10, "seed": 1, "cost": 182578, "wall": 10.029, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 60, "seed": 1, "cost": 182578, "wall": 60.046, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 60, "seed": 1, "cost": 182566, "wall": 54.063, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 0.2, "seed": 1, "cost": 138420, "wall": 0.265, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 0.2, "seed": 1, "cost": 137897, "wall": 0.265, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 1, "seed": 1, "cost": 137713, "wall": 1.066, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 2, "seed": 1, "cost": 137698, "wall": 1.868, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 2, "seed": 1, "cost": 137708, "wall": 2.068, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 10, "seed": 1, "cost": 137702, "wall": 10.028, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 60, "seed": 1, "cost": 137694, "wall": 54.056, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 60, "seed": 1, "cost": 137701, "wall": 60.045, "failed": []}
+{"setup": "solve", "name": "pla85900", "seconds": 10, "seed": 1, "cost": 142555161, "wall": 10.082, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pla85900", "seconds": 10, "seed": 1, "cost": 145046593, "wall": 12.021, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pla85900", "seconds": 60, "seed": 1, "cost": 142670010, "wall": 57.214, "failed": []}
+{"setup": "solve", "name": "pla85900", "seconds": 60, "seed": 1, "cost": 142512647, "wall": 60.072, "failed": []}
+{"setup": "solve", "name": "pr1002", "seconds": 0.2, "seed": 1, "cost": 259045, "wall": 0.265, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pr1002", "seconds": 0.2, "seed": 1, "cost": 259452, "wall": 0.214, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "xmc10150", "seconds": 1, "seed": 1, "cost": 28552, "wall": 1.016, "failed": []}
+{"setup": "solve", "name": "xmc10150", "seconds": 1, "seed": 1, "cost": 28423, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "xmc10150", "seconds": 10, "seed": 1, "cost": 28389, "wall": 10.031, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "xmc10150", "seconds": 10, "seed": 1, "cost": 28413, "wall": 9.08, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "xmc10150", "seconds": 60, "seed": 1, "cost": 28399, "wall": 54.111, "failed": []}
+{"setup": "solve", "name": "xmc10150", "seconds": 60, "seed": 1, "cost": 28389, "wall": 60.06, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C100k.0", "seconds": 10, "seed": 2, "cost": 112682120, "wall": 12.016, "failed": []}
+{"setup": "solve", "name": "C100k.0", "seconds": 10, "seed": 2, "cost": 105285985, "wall": 10.084, "failed": []}
+{"setup": "solve", "name": "C100k.0", "seconds": 60, "seed": 2, "cost": 105143436, "wall": 60.079, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C100k.0", "seconds": 60, "seed": 2, "cost": 105827134, "wall": 57.913, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C10k.0", "seconds": 1, "seed": 2, "cost": 34259335, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "C10k.0", "seconds": 1, "seed": 2, "cost": 33034914, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "C10k.0", "seconds": 10, "seed": 2, "cost": 33017017, "wall": 10.03, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C10k.0", "seconds": 60, "seed": 2, "cost": 33009673, "wall": 54.108, "failed": []}
+{"setup": "solve", "name": "C10k.0", "seconds": 60, "seed": 2, "cost": 33014841, "wall": 60.054, "failed": []}
+{"setup": "solve", "name": "E100k.0", "seconds": 10, "seed": 2, "cost": 226552418, "wall": 10.084, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E100k.0", "seconds": 10, "seed": 2, "cost": 230920412, "wall": 12.016, "failed": []}
+{"setup": "solve", "name": "E100k.0", "seconds": 60, "seed": 2, "cost": 226531904, "wall": 60.076, "failed": []}
+{"setup": "solve", "name": "E10k.0", "seconds": 1, "seed": 2, "cost": 71967677, "wall": 1.066, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E10k.0", "seconds": 1, "seed": 2, "cost": 72458628, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "E10k.0", "seconds": 10, "seed": 2, "cost": 71878383, "wall": 10.031, "failed": []}
+{"setup": "solve", "name": "E10k.0", "seconds": 60, "seed": 2, "cost": 71874279, "wall": 60.059, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "d18512", "seconds": 2, "seed": 2, "cost": 649156, "wall": 2.218, "failed": []}
+{"setup": "solve", "name": "d18512", "seconds": 2, "seed": 2, "cost": 646247, "wall": 2.068, "failed": []}
+{"setup": "solve", "name": "d18512", "seconds": 10, "seed": 2, "cost": 645627, "wall": 10.032, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "d18512", "seconds": 10, "seed": 2, "cost": 645683, "wall": 9.231, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "d18512", "seconds": 60, "seed": 2, "cost": 645329, "wall": 54.213, "failed": []}
+{"setup": "solve", "name": "d18512", "seconds": 60, "seed": 2, "cost": 645294, "wall": 60.069, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 0.2, "seed": 2, "cost": 183518, "wall": 0.265, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 0.2, "seed": 2, "cost": 183723, "wall": 0.265, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 1, "seed": 2, "cost": 182585, "wall": 0.966, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 1, "seed": 2, "cost": 182651, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 2, "seed": 2, "cost": 182622, "wall": 2.068, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 2, "seed": 2, "cost": 182578, "wall": 1.867, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 10, "seed": 2, "cost": 182575, "wall": 10.029, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 60, "seed": 2, "cost": 182576, "wall": 60.046, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 60, "seed": 2, "cost": 182566, "wall": 54.062, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 0.2, "seed": 2, "cost": 138243, "wall": 0.265, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 0.2, "seed": 2, "cost": 137792, "wall": 0.214, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 1, "seed": 2, "cost": 137702, "wall": 1.066, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 2, "seed": 2, "cost": 137708, "wall": 1.868, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 2, "seed": 2, "cost": 137694, "wall": 2.02, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 10, "seed": 2, "cost": 137694, "wall": 10.028, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 60, "seed": 2, "cost": 137694, "wall": 54.056, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 60, "seed": 2, "cost": 137694, "wall": 60.045, "failed": []}
+{"setup": "solve", "name": "pla85900", "seconds": 10, "seed": 2, "cost": 142574183, "wall": 10.085, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pla85900", "seconds": 10, "seed": 2, "cost": 145897730, "wall": 12.021, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pla85900", "seconds": 60, "seed": 2, "cost": 142673578, "wall": 56.612, "failed": []}
+{"setup": "solve", "name": "pla85900", "seconds": 60, "seed": 2, "cost": 142476110, "wall": 60.078, "failed": []}
+{"setup": "solve", "name": "pr1002", "seconds": 0.2, "seed": 2, "cost": 259045, "wall": 0.265, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pr1002", "seconds": 0.2, "seed": 2, "cost": 259256, "wall": 0.215, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "xmc10150", "seconds": 1, "seed": 2, "cost": 28526, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "xmc10150", "seconds": 1, "seed": 2, "cost": 28426, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "xmc10150", "seconds": 10, "seed": 2, "cost": 28394, "wall": 10.031, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "xmc10150", "seconds": 10, "seed": 2, "cost": 28409, "wall": 9.13, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "xmc10150", "seconds": 60, "seed": 2, "cost": 28389, "wall": 54.11, "failed": []}
+{"setup": "solve", "name": "xmc10150", "seconds": 60, "seed": 2, "cost": 28390, "wall": 60.061, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C100k.0", "seconds": 10, "seed": 3, "cost": 113942218, "wall": 12.016, "failed": []}
+{"setup": "solve", "name": "C100k.0", "seconds": 10, "seed": 3, "cost": 105294484, "wall": 10.084, "failed": []}
+{"setup": "solve", "name": "C100k.0", "seconds": 60, "seed": 3, "cost": 105133585, "wall": 60.081, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C100k.0", "seconds": 60, "seed": 3, "cost": 105911680, "wall": 57.163, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C10k.0", "seconds": 1, "seed": 3, "cost": 34385535, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "C10k.0", "seconds": 1, "seed": 3, "cost": 33137738, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "C10k.0", "seconds": 10, "seed": 3, "cost": 33016249, "wall": 10.031, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "C10k.0", "seconds": 60, "seed": 3, "cost": 33001632, "wall": 54.106, "failed": []}
+{"setup": "solve", "name": "C10k.0", "seconds": 60, "seed": 3, "cost": 33015425, "wall": 60.053, "failed": []}
+{"setup": "solve", "name": "E100k.0", "seconds": 10, "seed": 3, "cost": 226573945, "wall": 10.088, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E100k.0", "seconds": 10, "seed": 3, "cost": 230061810, "wall": 12.015, "failed": []}
+{"setup": "solve", "name": "E100k.0", "seconds": 60, "seed": 3, "cost": 226463727, "wall": 60.073, "failed": []}
+{"setup": "solve", "name": "E10k.0", "seconds": 1, "seed": 3, "cost": 71965859, "wall": 1.066, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "E10k.0", "seconds": 1, "seed": 3, "cost": 72021116, "wall": 1.116, "failed": []}
+{"setup": "solve", "name": "E10k.0", "seconds": 10, "seed": 3, "cost": 71880767, "wall": 10.032, "failed": []}
+{"setup": "solve", "name": "E10k.0", "seconds": 60, "seed": 3, "cost": 71878750, "wall": 60.055, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "d18512", "seconds": 2, "seed": 3, "cost": 647925, "wall": 2.218, "failed": []}
+{"setup": "solve", "name": "d18512", "seconds": 2, "seed": 3, "cost": 646047, "wall": 2.068, "failed": []}
+{"setup": "solve", "name": "d18512", "seconds": 10, "seed": 3, "cost": 645578, "wall": 10.031, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "d18512", "seconds": 10, "seed": 3, "cost": 645767, "wall": 9.23, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "d18512", "seconds": 60, "seed": 3, "cost": 645334, "wall": 54.161, "failed": []}
+{"setup": "solve", "name": "d18512", "seconds": 60, "seed": 3, "cost": 645286, "wall": 60.065, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 0.2, "seed": 3, "cost": 183233, "wall": 0.265, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 0.2, "seed": 3, "cost": 183560, "wall": 0.315, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 1, "seed": 3, "cost": 182594, "wall": 0.966, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 1, "seed": 3, "cost": 182637, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 2, "seed": 3, "cost": 182624, "wall": 2.068, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 2, "seed": 3, "cost": 182573, "wall": 1.868, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 10, "seed": 3, "cost": 182571, "wall": 10.029, "failed": []}
+{"setup": "solve", "name": "fnl4461", "seconds": 60, "seed": 3, "cost": 182573, "wall": 60.046, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "fnl4461", "seconds": 60, "seed": 3, "cost": 182566, "wall": 54.064, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 0.2, "seed": 3, "cost": 138338, "wall": 0.265, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 0.2, "seed": 3, "cost": 137817, "wall": 0.214, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 1, "seed": 3, "cost": 137699, "wall": 1.015, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 2, "seed": 3, "cost": 137699, "wall": 1.868, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 2, "seed": 3, "cost": 137694, "wall": 2.068, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 10, "seed": 3, "cost": 137694, "wall": 10.028, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pcb3038", "seconds": 60, "seed": 3, "cost": 137694, "wall": 54.057, "failed": []}
+{"setup": "solve", "name": "pcb3038", "seconds": 60, "seed": 3, "cost": 137694, "wall": 60.045, "failed": []}
+{"setup": "solve", "name": "pla85900", "seconds": 10, "seed": 3, "cost": 142543122, "wall": 10.084, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pla85900", "seconds": 10, "seed": 3, "cost": 146082385, "wall": 12.02, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pla85900", "seconds": 60, "seed": 3, "cost": 142685085, "wall": 58.314, "failed": []}
+{"setup": "solve", "name": "pla85900", "seconds": 60, "seed": 3, "cost": 142512736, "wall": 60.077, "failed": []}
+{"setup": "solve", "name": "pr1002", "seconds": 0.2, "seed": 3, "cost": 259078, "wall": 0.265, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "pr1002", "seconds": 0.2, "seed": 3, "cost": 259045, "wall": 0.214, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "xmc10150", "seconds": 1, "seed": 3, "cost": 28491, "wall": 1.017, "failed": []}
+{"setup": "solve", "name": "xmc10150", "seconds": 1, "seed": 3, "cost": 28432, "wall": 1.066, "failed": []}
+{"setup": "solve", "name": "xmc10150", "seconds": 10, "seed": 3, "cost": 28394, "wall": 10.031, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "xmc10150", "seconds": 10, "seed": 3, "cost": 28397, "wall": 9.08, "failed": []}
+{"setup": "3.0.15-threads-noprices", "name": "xmc10150", "seconds": 60, "seed": 3, "cost": 28393, "wall": 54.111, "failed": []}
+{"setup": "solve", "name": "xmc10150", "seconds": 60, "seed": 3, "cost": 28389, "wall": 60.059, "failed": []}
