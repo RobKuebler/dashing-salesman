@@ -2,7 +2,7 @@
 
 usage: PYTHON tune.py RESULTS.jsonl STEPS SEEDS VARIANT ... [-- INSTANCE ...]
 
-STEPS are milliseconds per city, as 0.1,0.3. A VARIANT is NAME:KEY=VALUE,... with keys DS_... from search.rs without DS_,
+STEPS are milliseconds per city, as 0.1,0.3, or with SECONDS_=1 in the environment seconds. A VARIANT is NAME:KEY=VALUE,... with keys DS_... from search.rs without DS_,
 or fast-tsp. T=1 sets the number of threads. The first variant is the base. Goes on after a stop; prints only the variants named.
 """
 import fcntl
@@ -27,13 +27,16 @@ LIB_RUN = os.environ.get("LIB_RUN", crossing.LIB_RUN)
 
 
 def path(name):
+    if name in crossing.OPTIMA:
+        return crossing.WORK / "inst" / f"{name}.tsp"
     own = HERE / "work" / f"{name}.tsp"
     return own if own.exists() else crossing.file_of(name, HERE / "work")
 
 
 def measure(variant, name, step, seed):
-    cities = int(name[1:].split(".")[0]) if name not in crossing.TSPLIB else len(crossing.bench.load(name)[0])
-    budget = step * cities / 1000
+    crossing.bench.INST = path(name).parent
+    cities = len(crossing.bench.load(name)[0])
+    budget = step if os.environ.get("SECONDS_") else step * cities / 1000
     label, _, settings = variant.partition(":")
     settings = dict(part.split("=") for part in settings.split(",") if part)
     threads = settings.pop("T", "4")
@@ -70,7 +73,7 @@ for seed in seeds:
                     with open(file, "a") as results:
                         print(json.dumps(dict(variant=variant, name=name, step=step, seed=seed, cost=found)), file=results)
 
-best = {}
+best = dict(crossing.OPTIMA)
 for (_, name, _, _), c in cost.items():
     best[name] = min(c, best.get(name, c))
 base = variants[0]

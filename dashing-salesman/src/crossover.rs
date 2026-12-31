@@ -164,8 +164,41 @@ pub(crate) fn combine<C: Costs>(
     while !watch.time_is_up_now()? {
         let mut members = different_tours(costs, best, &new_tour, threads, watch, random)?;
         let mut population = Population::new(costs, candidates, &mut members, threads);
-        for _ in 0..knob("DS_ALL", 0.0) as usize {
-            if !population.take_over_all(watch, random)? {
+        let say = |what: &str, watch: &Watch, members: &[Member]| {
+            if std::env::var("DS_VERBOSE").is_ok() {
+                let costs = members.iter().map(|member| member.cost);
+                let (best, sum) = costs.fold((f64::INFINITY, 0.0), |(best, sum), cost| {
+                    (best.min(cost), sum + cost)
+                });
+                let mean = sum / members.len() as f64;
+                eprintln!(
+                    "{what}: {:.2?}, {} tours, best {best:.0}, mean {mean:.0}",
+                    watch.now(),
+                    members.len()
+                );
+            }
+        };
+        say("made", watch, population.members);
+        // First all loops that gain are exchanged at once, which is fast. When that slows down, one after the other,
+        // which finds more.
+        let sum = |members: &[Member]| members.iter().map(|member| member.cost).sum::<f64>();
+        let mut joint = knob("DS_JOINT", 0.0) > 0.0;
+        let mut first_gain = None;
+        loop {
+            say(
+                if joint { "  joint" } else { "  all" },
+                watch,
+                population.members,
+            );
+            let before = sum(population.members);
+            let changed = population.take_over_all(joint, watch, random)?;
+            let gain = before - sum(population.members);
+            if joint {
+                joint = gain > knob("DS_SLOW", 0.25) * *first_gain.get_or_insert(gain);
+            } else if !changed {
+                break;
+            }
+            if watch.time_is_up_now()? {
                 break;
             }
         }
@@ -174,6 +207,7 @@ pub(crate) fn combine<C: Costs>(
         }
         for stage in [Stage::SingleLoops, Stage::Blocks] {
             population.evolve(stage, watch, random)?;
+            say(&format!("{stage:?}"), watch, population.members);
         }
         best = members
             .into_iter()
@@ -212,7 +246,7 @@ pub(crate) fn cross<C: Costs>(
                 return Ok(best);
             }
             let before = best.cost;
-            best = crossover.take_over(best, other, watch, random)?;
+            best = crossover.take_over(best, other, false, watch, random)?;
             if best.cost < before - crossover.tolerance {
                 tries = 0;
             }
@@ -552,7 +586,12 @@ impl<'a, C: Costs> Population<'a, C> {
 
     /// PROTOTYPE: every tour takes over all loops from a random other one that make it cheaper. Returns `false` if
     /// none did.
-    fn take_over_all(&mut self, watch: &mut Watch, random: &mut Random) -> Result<bool, Error> {
+    fn take_over_all(
+        &mut self,
+        joint: bool,
+        watch: &mut Watch,
+        random: &mut Random,
+    ) -> Result<bool, Error> {
         random.shuffle(self.members);
         let (seed, members) = (random.next(), &*self.members);
         let (limit, stop) = (watch.limit, watch.stop);
@@ -567,7 +606,9 @@ impl<'a, C: Costs> Population<'a, C> {
                 cost: members[i].cost,
             };
             let second = &members[(i + 1) % members.len()];
-            Ok(Some(crossover.take_over(first, second, watch, random)?))
+            Ok(Some(
+                crossover.take_over(first, second, joint, watch, random)?,
+            ))
         })?;
         let mut changed = false;
         for (i, member) in born {
@@ -903,11 +944,31 @@ impl<'a, C: Costs> Crossover<'a, C> {
         &mut self,
         mut first: Member,
         second: &Member,
+        joint: bool,
         watch: &mut Watch,
         random: &mut Random,
     ) -> Result<Member, Error> {
         let loops = self.loops([&first, second], random);
         self.start_from(&first);
+        if joint {
+            let gains = |found: &Loop| {
+                let gain = |i: usize| {
+                    let [a, b, c] = [i, i + 1, (i + 2) % found.len()].map(|i| found[i]);
+                    self.cost(a, b) - self.cost(b, c)
+                };
+                (0..found.len()).step_by(2).map(gain).sum::<f64>() > self.tolerance
+            };
+            let chosen: Vec<_> = (0..loops.len())
+                .filter(|&number| gains(&loops[number]))
+                .collect();
+            if chosen.is_empty() {
+                return Ok(first);
+            }
+            return Ok(match self.child(&first, &loops, &chosen) {
+                Some(child) => self.born(&first, &child),
+                None => first,
+            });
+        }
         for number in 0..loops.len() {
             if watch.time_is_up()? {
                 break;
