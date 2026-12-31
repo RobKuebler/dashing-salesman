@@ -2,7 +2,7 @@
 
 **What to build:** The performance page shows all new comparisons, including where `solve` loses, and states only the claim they support.
 
-**Blocked by:** 19, 20, 21, 22, 23, 24, 25
+**Blocked by:** 19, 20, 21, 22, 23, 24, 25, 27
 
 **Status:** ready-for-agent
 
