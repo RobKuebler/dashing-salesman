@@ -123,6 +123,7 @@ def run(file, smoke):
         sys.exit(f"Others hold {used} MiB of GPU memory (voxtype?), which cuOpt would miss. Stop them first.")
     finished = libraries.read(file)
     done = {(r["solver"], r["name"], r["budget"], r["seed"]) for r in finished}  # also those without a tour
+    reused = {(r["solver"], r["name"], r["budget"]) for r in finished if "from" in r}  # its one seed stands for all
     too_large = {r["name"] for r in finished if r["solver"] == "cuopt" and r.get("failed") in TOO_LARGE}
     hung = {(r["name"], r["budget"]) for r in finished if r["solver"] == "cuopt" and r.get("failed") == "time"}
     for name in NAMES[:1] if smoke else NAMES:
@@ -130,7 +131,9 @@ def run(file, smoke):
             for seed in SEEDS[:1] if smoke or budget == 300 else SEEDS:
                 for solver in ("cuopt", "solve"):
                     # A hang costs minutes each time, so one repeat is enough to know.
-                    if name in too_large or (solver, name, budget, seed) in done or (solver == "cuopt" and (name, budget) in hung):
+                    if (solver, name, budget, seed) in done or (solver, name, budget) in reused:
+                        continue
+                    if solver == "cuopt" and (name in too_large or (name, budget) in hung):
                         continue
                     with tempfile.TemporaryDirectory() as folder:
                         result = measure(solver, name, budget, seed, Path(folder))
@@ -158,8 +161,11 @@ def report(file):
             good = [100 * (r["cost"] / BEST[name] - 1) for r in repeats if "cost" in r and r["wall"] <= 2 * budget]
             late = f", {len(repeats) - len(good)} without tour" if good and len(good) < len(repeats) else ""
             why = "".join(sorted({f" ({r['failed']})" for r in repeats if r.get("failed") in TOO_LARGE}))
-            row.append(f"{statistics.median(good):.2f} ({max(good):.2f}){late}" if good else f"no tour{why}" if repeats else "-")
+            mark = "*" if any("from" in r for r in repeats) else ""
+            row.append(f"{statistics.median(good):.2f} ({max(good):.2f}){mark}{late}" if good else f"no tour{why}" if repeats else "-")
         print(f"| {name} | {cities:,} | {budget:g} |", " | ".join(row), "|")
+    if any("from" in r for r in runs):
+        print("\n* reused from ticket 20, one seed")
     # A size fails if a memory ran out, or if cuOpt never had a tour in time.
     cuopt = [r for r in runs if r["solver"] == "cuopt"]
     in_time = {r["name"] for r in cuopt if "cost" in r and r["wall"] <= 2 * r["budget"]}

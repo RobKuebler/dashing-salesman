@@ -29,6 +29,18 @@ Before the night:
 flock /home/robert/.cache/dashing-salesman-build.lock nice -n 19 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 cargo build --release -j1 --manifest-path .scratch/closing-the-gaps/lib-run/Cargo.toml
 ```
 
+**2026-12-31, why cuOpt's tours are nearly random from 3,038 cities** (run stopped after 118 results to look). Our matrix and indexing are right: cuOpt's own objective equals our score. In the installed commit (08234d62), a plain TSP starts from a shuffled order (`adapted_generator.cu`), and its only local search is the sliding move (`local_search.cu`). That move's GPU kernel needs shared memory that grows with the tour; if the card refuses it, the move is skipped without a message (`sliding_tsp.cu`, `set_shmem_of_kernel`). The GTX 1650 allows 64 KiB per block. On generated uniform cities it still works at 2,200 and no longer at 2,300, and 60 s instead of 10 s changes nothing at 2,500. That the refused memory is the cause is read from the code and fits the limit; it was not observed directly.
+
+Tried on generated instances (1,000 to 3,000 cities), nothing chosen:
+
+- Solver settings: Python offers the time limit and logging only, no seed, population or neighbourhood.
+- A nearest-neighbour start (`add_initial_solutions`): same objective as without, to the digit.
+- A capacity that never binds, which takes the routing code instead of the TSP code: worse at 1,000 (25.2 against 24.2 million at 10 s) and fails from 2,000.
+
+Not tried: several vehicles, because joining their routes would be our own algorithm, not cuOpt's. So the old runs stay.
+
+**2026-12-31, reused `solve` runs** (user's yes): for pla85900, E100k.0 and C100k.0 at 10, 60 and 300 s, the nine `solve` results come from [ticket 20's runs](../results/2026-12-31-ga-eax.jsonl) of the same day (same machine, call, cores and library code). They have **one seed**, not three, and are marked `*` in the tables.
+
 **Measuring command** (goes on after a stop). The runs themselves get 10 GB of the 15, because cuOpt needs the whole matrix in RAM:
 
 ```bash

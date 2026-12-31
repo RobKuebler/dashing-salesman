@@ -45,3 +45,30 @@ def test_report_counts_no_late_tour_and_lists_the_sizes_that_failed(tmp_path, ca
     assert "- d18512 (18,512 cities): time" in text
     assert "- berlin52" not in text
     assert "GTX 1650, 4096" in text
+
+
+def test_solve_runs_where_cuopt_does_not_fit_and_reused_runs_are_not_repeated(tmp_path, monkeypatch, capsys):
+    import cuopt_compare as c
+
+    file = tmp_path / "runs.jsonl"
+    reused = dict(solver="solve", name="pla85900", budget=10, seed=1, cities=85900, load=4.0, cost=142560386, wall=10.0)
+    file.write_text(json.dumps(reused | {"from": "ticket 20"}) + "\n")
+    calls = []
+
+    def measure(solver, name, budget, seed, folder):
+        calls.append((solver, budget, seed))
+        result = dict(solver=solver, name=name, budget=budget, seed=seed, cities=85900, load=0.5)
+        return result | ({"failed": "host RAM"} if solver == "cuopt" else {"cost": 142560386, "wall": budget})
+
+    monkeypatch.setattr(c, "measure", measure)
+    monkeypatch.setattr(c, "gpu", lambda query: "0")
+    monkeypatch.setattr(c, "NAMES", ["pla85900"])
+    monkeypatch.setattr(c, "BUDGETS", [1, 10])
+    monkeypatch.setattr(c, "SEEDS", [1, 2])
+    monkeypatch.setattr(c.crossing, "LIB_RUN", file)
+    monkeypatch.setattr(c.crossing, "LOCKS", [tmp_path / "lock"])
+    c.run(file, False)
+    assert calls == [("cuopt", 1, 1), ("solve", 1, 1), ("solve", 1, 2)]
+    text = capsys.readouterr().out
+    assert "| pla85900 | 85,900 | 10 | 0.12 (0.12)* | - |" in text
+    assert "* reused from ticket 20, one seed" in text
