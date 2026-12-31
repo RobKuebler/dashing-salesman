@@ -21,7 +21,7 @@
 Before the night, all from the repository root:
 
 1. `git rebase origin/main`
-2. Stop voxtype (`systemctl --user stop voxtype`, start it again afterwards): it holds 1.5 of the 4 GB, and the script refuses to start. Needs the user's yes.
+2. Stop voxtype: it holds 1.5 of the 4 GB, and the script refuses to start. The user agreed on 2026-12-31 to stopping it for the cuOpt runs only. Run `systemctl --user stop voxtype` before the smoke run, and `systemctl --user start voxtype` after the measuring command, also if it fails.
 3. Build and test:
 
 ```bash
