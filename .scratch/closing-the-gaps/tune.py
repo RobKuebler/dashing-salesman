@@ -23,7 +23,7 @@ instances = SET
 if "--" in variants:
     at = variants.index("--")
     variants, instances = variants[:at], variants[at + 1 :]
-steps, seeds = [float(s) for s in steps.split(",")], range(1, int(seeds) + 1)
+steps, seeds = [float(s) for s in steps.split(",")], range(int(os.environ.get("FIRST_SEED", 1)), int(os.environ.get("FIRST_SEED", 1)) + int(seeds))
 LIB_RUN = os.environ.get("LIB_RUN", crossing.LIB_RUN)
 
 

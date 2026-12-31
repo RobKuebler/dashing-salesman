@@ -1,0 +1,109 @@
+diff --git a/dashing-salesman/src/crossover.rs b/dashing-salesman/src/crossover.rs
+index 4e9e89a..d263544 100644
+--- a/dashing-salesman/src/crossover.rs
++++ b/dashing-salesman/src/crossover.rs
+@@ -50,6 +50,23 @@ const LONGEST_REST: usize = 10;
+ /// Stands for no city and no end.
+ const NONE: u32 = u32::MAX;
+ 
++/// PROTOTYPE for ticket 18. DS_TOURS is main, est, finish or both; DS_LOG=1 logs what happens when.
++pub(crate) fn way() -> (bool, bool) {
++    match std::env::var("DS_TOURS").as_deref() {
++        Ok("main") => (false, false),
++        Ok("est") => (false, true),
++        Ok("finish") => (true, false),
++        Ok("both") => (true, true),
++        other => panic!("DS_TOURS is {other:?}"),
++    }
++}
++pub(crate) fn log(watch: &Watch, what: std::fmt::Arguments) {
++    if std::env::var_os("DS_LOG").is_some() {
++        eprintln!("LOG {:.3} {what}", watch.now().as_secs_f64());
++    }
++}
++pub(crate) static GREEDY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++
+ /// The cities at its ends.
+ type Edge = [u32; 2];
+ 
+@@ -125,6 +142,7 @@ fn combine<C: Costs>(
+     let mut members = different_tours(costs, first, new_tour, threads, watch, random)?;
+     let mut population = Population::new(costs, candidates, &mut members, threads);
+     population.take_over(watch, random)?;
++    log(watch, format_args!("taken over"));
+     for stage in [Stage::SingleLoops, Stage::Blocks] {
+         population.evolve(stage, watch, random)?;
+     }
+@@ -180,7 +198,24 @@ pub(crate) fn different_tours<C: Costs>(
+     };
+     let left = budget.saturating_sub(watch.elapsed);
+     let last_begin = watch.elapsed + left.mul_f64(TIME_FOR_TOURS);
+-    let (limit, stop, seed) = (watch.limit, watch.stop, random.next());
++    let (finish, estimate) = way();
++    let greedy = Duration::from_nanos(GREEDY.load(Ordering::Relaxed));
++    let took = if estimate { took + greedy } else { took };
++    let Limit::Time { began: call, .. } = watch.limit else {
++        unreachable!()
++    };
++    let budget = if finish { budget } else { last_begin };
++    let limit = Limit::Time {
++        began: call,
++        budget,
++    };
++    log(
++        watch,
++        format_args!(
++            "first ready, greedy {greedy:?}, estimate {took:?}, tours may begin until {last_begin:?}"
++        ),
++    );
++    let (stop, seed) = (watch.stop, random.next());
+     let most = MOST_TOURS.min(MOST_CITIES / costs.cities());
+     // Each thread remembers how long its last tour took, and does not begin one that would come too late.
+     let mut workers = vec![took; threads];
+@@ -194,9 +229,16 @@ pub(crate) fn different_tours<C: Costs>(
+         let order = new_tour(watch, &mut Random(seed.wrapping_add(number as u64)))?;
+         let in_time = !watch.time_is_up_now()?;
+         *last = watch.elapsed - began;
++        if costs.cities() >= 30_000 {
++            log(
++                watch,
++                format_args!("tour {number} began {began:?} took {last:?} used {in_time}"),
++            );
++        }
+         Ok(in_time.then(|| Member::new(costs, order)))
+     })?;
+     members.extend(made.into_iter().map(|(_, member)| member));
++    log(watch, format_args!("{} tours", members.len()));
+     Ok(members)
+ }
+ 
+diff --git a/dashing-salesman/src/search.rs b/dashing-salesman/src/search.rs
+index 5ad8f29..08c57f9 100644
+--- a/dashing-salesman/src/search.rs
++++ b/dashing-salesman/src/search.rs
+@@ -137,7 +137,9 @@ fn from_candidates<C: Costs>(
+     if let Some(dummy) = costs.dummy_city() {
+         edges.retain(|edge| !edge.contains(&(dummy as u32)));
+     }
++    let began = watch.now();
+     let first = start(&edges, watch)?;
++    crate::crossover::GREEDY.store((watch.now() - began).as_nanos() as u64, Ordering::Relaxed);
+     let new_start =
+         |watch: &mut Watch, random: &mut Random| start(&with_errors(costs, &edges, random), watch);
+     let random = &mut Random(seed);
+@@ -191,6 +193,7 @@ pub(crate) fn full_search<C: Costs>(
+     let start = (first.clone(), took);
+     let best = combine_tours(costs, candidates, start, new_tour, threads, watch, random)?;
+     let (mut search, cooling) = improved(best, watch)?;
++    crate::crossover::log(watch, format_args!("combined {} from {cost}", search.cost));
+     if search.cost > cost {
+         search = Search::new(costs, candidates, first);
+     }
+@@ -343,6 +346,7 @@ impl<'a, C: Costs> Search<'a, C> {
+             }
+             best = cross_tours(costs, candidates, tours, watch, random)?;
+         }
++        crate::crossover::log(watch, format_args!("{kicks} kicks"));
+         Ok(best)
+     }
+ 

@@ -62,7 +62,7 @@ Most of the lead over fast-tsp comes from clustered cities. On uniform ones it i
 
 - **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
 - **Tiny clusters far apart with very little time:** with 0.05 ms per city, 7 of 20 such instances with 600 cities ended in a poor route between the clusters. With 0.2 ms on four cores, or 0.5 ms on one, none did.
-- **About 1 million cities:** the first local search only uses one core, so with less than 0.1 ms per city, the tours are up to 2% longer than those of the previous version.
+- **About 1 million cities:** with less than 0.1 ms per city, the tours are up to 2% longer than those of the previous version. The first tour takes a large part of that time, before and after. The previous version then searched pieces of it on all cores, while this one makes more tours, combines them and kicks the whole tour.
 - **Matrices with random costs:** in tests of an early version, at 10,000 cities a tour was still 10% above the lower bound after 60 s. This was not measured again.
 - **No real road matrix** was measured.
 - **Distances from coordinates:** only the three metrics in the [guide](guide.md#coordinates-or-a-matrix). For any other, pass a matrix.
