@@ -9,8 +9,10 @@
 - [x] Build it on the branch `cross-kicked-tours`, switched by `DS_WAY`.
 - [x] Compare it for the same number of kicks, without the clock.
 - [x] Timed run against today's `solve` and fast-tsp.
-- [ ] It only wins without EAX. Try EAX earlier, with more cities, and with the crossed tour to begin with.
-- [ ] Then set the limits between kicks, crossing, mix, combining and pieces, and look at matrices, asymmetric instances and paths.
+- [x] It only wins without EAX. Try EAX earlier, with more cities, and with the crossed tour to begin with.
+- [x] One search for all instances, without limits on cities or time per city. It replaces kicks per thread, the mix, the pieces and the limits of EAX. The user asked for that on 2026-12-31: better results on as many instances as possible, simpler code, and if one size does not fit all, those below 10,000 cities come first.
+- [x] It has to work for paths, symmetric and asymmetric matrices, on one core and on four.
+- [ ] Final comparison with fast-tsp, linkern and LKH on the public instances, then the performance page.
 
 ## The idea
 
@@ -80,6 +82,35 @@ Median percent against today (worst), 2 seeds on 4 instances, below 0 is shorter
 - **Clustered instances at 0.2 ms per city are open.** With 10,000 cities, single runs lie between -0.43 and +0.37. So crossing cannot replace the pieces yet: the allowed loss is 0.02 points in the median.
 - **fast-tsp leads clearly on pcb3038 at 1 s and on xmc10150.** On pcb3038 at 0.2 s, crossing is level with it in the median but won only 1 of 5 seeds.
 - pcb3038 at 1 s (0.33 ms per city) is just below the limit for EAX, and xmc10150 just above its 10,000 cities.
+
+## One search for everything, 2026-12-31
+
+1. The first tour as before: prices, candidates, greedy, local search.
+2. In a third of the time that is left, all threads make other tours the same way, at most 300. Each greedy tour comes from distances that are up to 40% too long at random, so they differ.
+3. Combine them. First every tour takes over all gaining loops of a random other one at once, until a generation gains less than a quarter of what the first one did. Then one loop after the other until nothing changes, then the two stages of EAX as before.
+4. All threads kick the best tour for the rest of the time, and cross their tours three times.
+
+Tours that the search [with reversals](../../../dashing-salesman/src/asymmetric.rs) makes for asymmetric costs are combined by the mean cost of both directions. With halves, a stretch that two tours visit in opposite directions counts as completely different, and nearly symmetric matrices got up to 0.7% worse than before.
+
+Percent against the new search, mean over instances, four cores; above 0 means that the new one is shorter. The seven instances (1,000 to 10,000 cities; E, C and G) were not used to choose anything. 2 seeds on four cores, 1 on one:
+
+| ms per city | today, 4 cores | fast-tsp, 4 cores | today, 1 core | fast-tsp, 1 core |
+|---|---|---|---|---|
+| 0.05 | +0.228 | +1.525 | - | - |
+| 0.1 | +0.368 | +1.439 | +0.147 | +1.593 |
+| 0.3 | +0.216 | +1.046 | +0.130 | +1.488 |
+| 1 | +0.008 | +0.260 | +0.133 | +0.332 |
+| 3 | -0.004 | +0.134 | +0.011 | +0.114 |
+
+- fast-tsp on four cores: 32 of 35 means longer, 2 equal, 1 shorter (E1000.12 at 0.05 ms per city, by 0.075).
+- 30,000 and 100,000 cities, 2 seeds, 4 cores: today +0.279 at 0.1 ms per city and +0.175 at 0.3. Only E100000.11 at 0.3 was better before, by 0.046.
+- Paths, fixed and free, 5 instances, 2 seeds: 0.29 and 0.22 shorter than today at 0.1 ms per city, 0.21 and 0.13 at 0.3, about 0.02 at 1. One mean was longer by 0.2 (tiny clusters, free ends, 0.1 ms).
+- Matrices, 9 instances with random, nearly symmetric and practical costs, 2 seeds: today +1.6 at 0.3 ms per city, +1.4 at 1, +0.3 at 3. Largest loss 0.044 on a mean.
+- **Tiny clusters far apart** (20 instances with 600 cities): from 0.2 ms per city on four cores and 0.5 on one, the best route every time, where today still missed 1 or 2. **With 0.05 ms it is worse than before:** 7 of 20 missed instead of 2 on four cores and 4 on one.
+
+Tried and dropped: kicking every tour of the population for the rest of its slot, at most 50, 100 or 1,000 tours, no exchange of one loop after the other (up to 1.7% worse on matrices and large instances), only one greedy generation, tours from random orders, merging tours into one per thread.
+
+The scripts are [tune.py](../tune.py) and [rivals.py](../rivals.py). The switches `DS_...` of the prototype are in commit 188aee9.
 
 ## Comments
 
