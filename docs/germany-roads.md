@@ -1,6 +1,6 @@
 # Example: Germany by car
 
-The [first tour of Germany](germany.md) went as the crow flies. Cars need roads. This time we drive to **every German municipality**, 10,743 of them, and back home: 65,299 km, or 1,300 hours behind the wheel.
+The [first tour of Germany](germany.md) went as the crow flies. Cars need roads. This time we drive to **every German municipality that a car can reach**, 10,743 of them, and back home: 65,299 km, or 1,300 hours behind the wheel.
 
 ```{raw} html
 <iframe src="_static/germany-roads-map.html" title="The tour by car through all German municipalities on a map you can zoom into"
@@ -13,13 +13,13 @@ Eight places that you cannot reach by car are left out: Helgoland, Juist, Langeo
 
 ## Solve it
 
-We need the driving time from every municipality to every other one, about 115 million numbers. [OSRM](https://project-osrm.org/) computes them from the roads of OpenStreetMap on our own computer, and [this script](https://github.com/RobKuebler/dashing-salesman/blob/main/.scratch/closing-the-gaps/germany.py) does the whole job. Then the matrix goes to `solve` as it is. A to B and B to A differ here, because of one-way streets and the like. `solve` notices that by itself.
+We need the driving time from every municipality to every other one, about 115 million numbers. [OSRM](https://project-osrm.org/) computes them from the roads of OpenStreetMap on our own computer. [This script](https://github.com/RobKuebler/dashing-salesman/blob/main/.scratch/closing-the-gaps/germany.py), `germany.py`, does the whole job and writes the matrix to a file. The small streets of all Germany did not fit into memory, so it routes on the roads from motorways down to unclassified ones, plus all streets around ferry and car train terminals. Then the matrix goes to `solve` as it is. A to B and B to A differ here, because of one-way streets and the like. `solve` notices that by itself.
 
 ```python
-import numpy as np
 import dashing_salesman as ds
+import germany  # the script above
 
-times = np.load("germany-times.npy")  # seconds, 10,743 x 10,743
+times = germany.load("matrix/germany.mat")[0]  # seconds, 10,743 x 10,743
 trip = ds.Instance.from_matrix(times).solve(time_budget=60)
 ```
 

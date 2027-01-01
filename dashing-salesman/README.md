@@ -17,8 +17,8 @@ cargo add dashing-salesman
 It needs Rust 1.85 or newer. There is also a [Python package](https://pypi.org/project/dashing-salesman/).
 
 <p align="center">
-  <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html"><img src="https://raw.githubusercontent.com/RobKuebler/dashing-salesman/main/docs/_static/germany-roads.png" width="300" alt="A tour by car through all 10,743 German municipalities"></a><br>
-  One tour by car through all 10,743 German municipalities. <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html">Zoom into it in the docs.</a>
+  <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html"><img src="https://raw.githubusercontent.com/RobKuebler/dashing-salesman/main/docs/_static/germany-roads.png" width="300" alt="A tour by car through 10,743 German municipalities"></a><br>
+  One tour by car through all German municipalities that a car can reach, 10,743 of them. Roads © OpenStreetMap contributors. <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html">Zoom into it in the docs.</a>
 </p>
 
 ## A first instance
