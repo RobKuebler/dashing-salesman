@@ -1,8 +1,8 @@
 //! Tickets 11 and 12: the library's `solve` on one file, so that two versions of it can be compared.
 //!
-//!     lib-run FILE.tsp|FILE.mat tour|fixed|start|free BUDGET SEED OUT [THREADS]
+//!     lib-run FILE.tsp|FILE.mat tour|bound|fixed|start|free BUDGET SEED OUT [THREADS]
 //!
-//! `fixed` leads from the first to the last city, `start` begins at the first one, as in gate.py.
+//! `bound` prints the lower bound of the round trip and solves nothing. `fixed` leads from the first to the last city, `start` begins at the first one, as in gate.py.
 
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
@@ -16,14 +16,14 @@ fn main() {
     };
     let text = std::fs::read_to_string(file).unwrap();
     let ends = |cities: usize| match mode.as_str() {
-        "tour" => EndpointMode::RoundTrip,
+        "tour" | "bound" => EndpointMode::RoundTrip,
         "fixed" => EndpointMode::FixedStartAndEnd {
             start: 0,
             end: cities - 1,
         },
         "start" => EndpointMode::FixedStart { start: 0 },
         "free" => EndpointMode::FreeEnds,
-        other => panic!("{other} is not tour, fixed, start or free"),
+        other => panic!("{other} is not tour, bound, fixed, start or free"),
     };
     let instance = if file.ends_with(".mat") {
         // "N S" or "N A", then the rows.
@@ -49,6 +49,12 @@ fn main() {
         Instance::from_coordinates(xy, metric, ends)
     };
     let instance = instance.unwrap();
+    eprintln!("read"); // germany_compare.py times the parsing with this
+    if mode == "bound" {
+        let bound = instance.lower_bound(&AtomicBool::new(false)).unwrap();
+        eprintln!("bound={bound}");
+        return;
+    }
     let budget = Duration::from_secs_f64(budget.parse().unwrap());
     let seed = seed.parse().unwrap();
     let threads = threads.first().map_or(1, |count| count.parse().unwrap());

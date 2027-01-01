@@ -150,6 +150,20 @@ Public instances (ftv170, rbg443) and generated ones of the types rtilt, disk, s
 | stilt1000.20 | 45917180 | 10 s | 0.135 | 0.106 | 15.169 | 2.461 | 15.847 |
 | stilt1000.20 | 45917180 | 60 s | 0.084 | 0.022 | 6.057 | 1.397 | 10.826 |
 
+## Road matrix of Germany
+
+Driving times between 10,743 German municipalities, each at the point the [Federal Statistical Office](https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/) gives as its centre. The times are whole seconds from [OSRM](https://project-osrm.org/) on the [Geofabrik extract](https://download.geofabrik.de/europe/germany.html) of OpenStreetMap from 1 January 2027 (ODbL), with its car profile. Nearly every pair differs a little between the two directions. Eight places without a road connection by car are left out: Helgoland, Juist, Langeoog, Spiekeroog, Wangerooge, Baltrum, Hiddensee and Gröde. All streets did not fit into memory, so the roads are those from motorways down to unclassified ones, plus all streets around ferry and car train terminals.
+
+The solvers, their setup and the deadline of 1.1 times the limit plus 1 s are those of [asymmetric matrices](#asymmetric-matrices). Parsing the matrix file was not charged: `solve`, LKH and linkern got 3, 12 and 17 s more. fast-tsp and OR-Tools got the finished matrix. The reference is the best tour of all runs.
+
+| Time | `solve` | LKH | linkern | fast-tsp | OR-Tools |
+|---|---|---|---|---|---|
+| 1 s | 26.05 | no tour | no tour | **5.48** | no tour |
+| 10 s | **0.81** | 1.08 | no tour | 3.70 | 22.06 |
+| 60 s | **0.04** | 0.37 | 1.55 | 2.06 | 18.72 |
+
+At 1 s, `solve` only had its first tour, which takes 1.8 s here, and fast-tsp was far better. One of linkern's three runs at 60 s was cut off; it got a second run, with the stricter conversion, and that tour counts.
+
 ## 1 million cities
 
 One uniform (E) and one clustered (C) instance, three seeds. The reference is the best tour of all runs. Reading the file was not charged to any solver. linkern and LKH got 0.9 times the limit as their own limit and were stopped at 1.1 times the limit plus 1 s. LKH ran as one program with four threads and without prices, linkern as four copies. LKH needed up to 3.8 GB of memory, `solve` up to 1.4 GB, linkern 1.1 GB.
@@ -211,15 +225,12 @@ Most of the lead over fast-tsp comes from clustered cities. On uniform ones it i
 - **LKH** was ahead on fnl4461 at 1 s and more (by 0.03 points or less, which at 10 s and more shows as a tie), on C10k.0 at 60 s (0.01 against 0.04), on E100k.0 at 60 s (0.17 against 0.33), on 1 million uniform cities at 500 s (0.001 against 0.11), on the crane matrix (stilt) at 10 and 60 s (0.02 against 0.08 at 60 s), and on the path through 5,000 uniform cities with fixed ends at 60 s (0.00 against 0.02). It was also ahead by less than 0.003 points in a few places that show as ties. Given a lot of time, it is hard to beat.
 - **GA-EAX** was ahead on pcb3038 at 60 s, and on pcb3038, fnl4461 and xmc10150 at 300 s, by at most 0.004 points.
 - **linkern** was ahead on E100k.0 at 60 s (0.28 against 0.33).
-- **fast-tsp** was ahead on the path through 1,000 clustered cities with fixed ends (by 0.03 points at 1 s and 0.01 at 10 s). On generated instances with 1,000 to 10,000 cities, it was ahead in 1 of 35 cases on four cores: 1,000 cities with 0.05 s (two seeds, measured shortly before the final code).
+- **fast-tsp** was ahead on the [road matrix of Germany](#road-matrix-of-germany) at 1 s (5.48 against 26.05), on the path through 1,000 clustered cities with fixed ends (by 0.03 points at 1 s and 0.01 at 10 s). On generated instances with 1,000 to 10,000 cities, it was ahead in 1 of 35 cases on four cores: 1,000 cities with 0.05 s (two seeds, measured shortly before the final code).
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
 
 ## Known limits
 
 - **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
 - **Tiny clusters far apart with very little time:** with 0.05 ms per city, 7 of 20 such instances with 600 cities ended in a poor route between the clusters. With 0.2 ms on four cores, or 0.5 ms on one, none did.
-- **About 1 million cities:** with less than 0.1 ms per city, the tours are up to 2% longer than those of the previous version. The first tour takes a large part of that time, before and after. The previous version then searched pieces of it on all cores, while this one makes more tours, combines them and kicks the whole tour.
-- **Matrices with random costs:** in tests of an early version, at 10,000 cities a tour was still 10% above the lower bound after 60 s. This was not measured again.
-- **No real road matrix** was measured.
 - **Distances from coordinates:** only the three metrics in the [guide](guide.md#coordinates-or-a-matrix). For any other, pass a matrix.
 - **Not there:** time windows, several vehicles, passing a tour to `solve`, progress callbacks and city labels.
