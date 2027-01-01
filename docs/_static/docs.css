@@ -14,3 +14,6 @@ article img { background: white; border-radius: 4px; padding: 8px; box-sizing: b
     border-radius: 3px;
     padding: 1px 4px;
 }
+
+/* Every table as wide as the text. */
+article table.docutils { width: 100%; }

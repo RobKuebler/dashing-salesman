@@ -24,32 +24,32 @@ All runs were on one laptop: Intel i5-10300H (four cores, eight threads), about 
 
 These are common public test instances. The reference is the shortest known published tour, except for E10k.0, C10k.0, E100k.0 and C100k.0, where it is the best tour LKH has found in our runs. A dash means not run.
 
-| Instance | Cities | Time | `solve` | fast-tsp | linkern | LKH |
-|---|---|---|---|---|---|---|
-| pcb3038 (circuit board) | 3,038 | 1 s | **0.01** | 0.17 | 0.16 | 0.02 |
-| pcb3038 (circuit board) | 3,038 | 10 s | **0.00** | 0.06 | 0.05 | **0.00** |
-| pcb3038 (circuit board) | 3,038 | 60 s | **0.00** | **0.00** | 0.02 | **0.00** |
-| fnl4461 (map) | 4,461 | 1 s | 0.04 | 0.23 | 0.15 | **0.02** |
-| fnl4461 (map) | 4,461 | 10 s | **0.00** | 0.04 | 0.06 | **0.00** |
-| fnl4461 (map) | 4,461 | 60 s | 0.01 | 0.01 | 0.04 | **0.00** |
-| xmc10150 (integrated circuit) | 10,150 | 1 s | **0.14** | 0.43 | 0.66 | 0.49 |
-| xmc10150 (integrated circuit) | 10,150 | 10 s | **0.02** | 0.18 | 0.33 | 0.08 |
-| xmc10150 (integrated circuit) | 10,150 | 60 s | **0.01** | 0.12 | 0.23 | 0.02 |
-| E10k.0 (uniform) | 10,000 | 1 s | **0.14** | 0.53 | 0.44 | 0.22 |
-| E10k.0 (uniform) | 10,000 | 10 s | **0.02** | 0.14 | 0.17 | **0.02** |
-| E10k.0 (uniform) | 10,000 | 60 s | **0.01** | 0.06 | 0.08 | **0.01** |
-| C10k.0 (clustered) | 10,000 | 1 s | **0.25** | 6.98 | 2.12 | 3.81 |
-| C10k.0 (clustered) | 10,000 | 10 s | **0.05** | 0.66 | 1.33 | 0.10 |
-| C10k.0 (clustered) | 10,000 | 60 s | 0.04 | 0.57 | 1.09 | **0.01** |
-| d18512 (map) | 18,512 | 10 s | **0.06** | 0.27 | 0.20 | 0.08 |
-| d18512 (map) | 18,512 | 60 s | **0.01** | 0.08 | 0.11 | **0.01** |
-| pla85900 (circuit board) | 85,900 | 10 s | **0.12** | - | 0.34 | 1.79 |
-| pla85900 (circuit board) | 85,900 | 60 s | **0.09** | - | 0.20 | 0.20 |
-| E100k.0 (uniform) | 100,000 | 10 s | **0.34** | - | 0.67 | 1.23 |
-| E100k.0 (uniform) | 100,000 | 60 s | 0.33 | - | 0.28 | **0.17** |
-| C100k.0 (clustered) | 100,000 | 10 s | **0.65** | - | 2.58 | 6.68 |
-| C100k.0 (clustered) | 100,000 | 60 s | **0.50** | - | 1.30 | 1.10 |
-| Rows won |  |  | 19 | 1 | 0 | 10 |
+| Instance | Time | `solve` | LKH | linkern | fast-tsp |
+|---|---:|---:|---:|---:|---:|
+| pcb3038 (circuit board) | 1 s | **0.01** | 0.02 | 0.16 | 0.17 |
+| pcb3038 (circuit board) | 10 s | **0.00** | **0.00** | 0.05 | 0.06 |
+| pcb3038 (circuit board) | 60 s | **0.00** | **0.00** | 0.02 | **0.00** |
+| fnl4461 (map) | 1 s | 0.04 | **0.02** | 0.15 | 0.23 |
+| fnl4461 (map) | 10 s | **0.00** | **0.00** | 0.06 | 0.04 |
+| fnl4461 (map) | 60 s | 0.01 | **0.00** | 0.04 | 0.01 |
+| xmc10150 (integrated circuit) | 1 s | **0.14** | 0.49 | 0.66 | 0.43 |
+| xmc10150 (integrated circuit) | 10 s | **0.02** | 0.08 | 0.33 | 0.18 |
+| xmc10150 (integrated circuit) | 60 s | **0.01** | 0.02 | 0.23 | 0.12 |
+| E10k.0 (uniform) | 1 s | **0.14** | 0.22 | 0.44 | 0.53 |
+| E10k.0 (uniform) | 10 s | **0.02** | **0.02** | 0.17 | 0.14 |
+| E10k.0 (uniform) | 60 s | **0.01** | **0.01** | 0.08 | 0.06 |
+| C10k.0 (clustered) | 1 s | **0.25** | 3.81 | 2.12 | 6.98 |
+| C10k.0 (clustered) | 10 s | **0.05** | 0.10 | 1.33 | 0.66 |
+| C10k.0 (clustered) | 60 s | 0.04 | **0.01** | 1.09 | 0.57 |
+| d18512 (map) | 10 s | **0.06** | 0.08 | 0.20 | 0.27 |
+| d18512 (map) | 60 s | **0.01** | **0.01** | 0.11 | 0.08 |
+| pla85900 (circuit board) | 10 s | **0.12** | 1.79 | 0.34 | - |
+| pla85900 (circuit board) | 60 s | **0.09** | 0.20 | 0.20 | - |
+| E100k.0 (uniform) | 10 s | **0.34** | 1.23 | 0.67 | - |
+| E100k.0 (uniform) | 60 s | 0.33 | **0.17** | 0.28 | - |
+| C100k.0 (clustered) | 10 s | **0.65** | 6.68 | 2.58 | - |
+| C100k.0 (clustered) | 60 s | **0.50** | 1.10 | 1.30 | - |
+| Rows won |  | 19 | 10 | 0 | 1 |
 
 The LKH number is the best median of all setups tried for that cell, picked afterwards, which favours LKH. `solve` and LKH 3.0.15 had to have a tour within 1.1 times the limit plus 1 s. fast-tsp, linkern and the older LKH runs had until twice the limit plus 5 s (fast-tsp longer), which favours them. fast-tsp takes whole distances up to 65,535, so larger ones were rounded for it, and building its matrix was not timed.
 
@@ -58,7 +58,7 @@ The LKH number is the best median of all setups tried for that cell, picked afte
 We tried LKH 3.0.15 and 2.0.12 as four copies, as four copies whose tours were then merged, and as one LKH with four threads, each with and without its prices, and LKH 2.0.11 as four copies. One LKH with four threads and without prices did best overall. With prices, which is its default, it had no tour in time in any of these tests with 4,461 cities or more. Apart from 3.0.15 with four threads and 2.0.11, the setups were only compared on seven combinations of instance and time, so a better one may be missing elsewhere, which would be against LKH. Some of them, without prices unless noted:
 
 | Instance | Time | 3.0.15, threads | 2.0.12, threads | 3.0.15, copies | 2.0.12, copies | 2.0.12, threads, with prices |
-|---|---|---|---|---|---|---|
+|---|---:|---:|---:|---:|---:|---:|
 | pcb3038 | 1 s | 0.027 | **0.023** | 0.047 | 0.030 | no tour |
 | pcb3038 | 10 s | **0.000** | **0.000** | **0.000** | **0.000** | 0.020 |
 | fnl4461 | 10 s | **0.001** | **0.001** | 0.007 | 0.006 | no tour |
@@ -72,16 +72,16 @@ We tried LKH 3.0.15 and 2.0.12 as four copies, as four copies whose tours were t
 
 These are instances and time limits of [fast-tsp's own comparison](https://fast-tsp.readthedocs.io/en/latest/comparisons.html). The reference is the optimal tour. fast-tsp has the median of five seeds, `solve` and LKH of three.
 
-| Instance | Time | `solve` | fast-tsp | LKH | OR-Tools |
-|---|---|---|---|---|---|
-| pr1002 | 0.2 s | **0.00** | 0.21 | 0.08 | 19.41 |
-| pcb3038 | 0.2 s | **0.09** | 0.36 | 0.47 | no tour |
-| fnl4461 | 0.2 s | **0.50** | 0.55 | 0.54 | no tour |
-| pcb3038 | 2 s | **0.00** | 0.15 | **0.00** | 21.92 |
-| fnl4461 | 2 s | 0.03 | 0.08 | **0.01** | 24.11 |
-| pcb3038 | 10 s | **0.00** | 0.06 | **0.00** | 15.45 |
-| fnl4461 | 10 s | **0.00** | 0.04 | **0.00** | 18.97 |
-| Rows won |  | 6 | 0 | 4 | 0 |
+| Instance | Time | `solve` | LKH | fast-tsp | OR-Tools |
+|---|---:|---:|---:|---:|---:|
+| pr1002 | 0.2 s | **0.00** | 0.08 | 0.21 | 19.41 |
+| pcb3038 | 0.2 s | **0.09** | 0.47 | 0.36 | no tour |
+| fnl4461 | 0.2 s | **0.50** | 0.54 | 0.55 | no tour |
+| pcb3038 | 2 s | **0.00** | **0.00** | 0.15 | 21.92 |
+| fnl4461 | 2 s | 0.03 | **0.01** | 0.08 | 24.11 |
+| pcb3038 | 10 s | **0.00** | **0.00** | 0.06 | 15.45 |
+| fnl4461 | 10 s | **0.00** | **0.00** | 0.04 | 18.97 |
+| Rows won |  | 6 | 4 | 0 | 0 |
 
 Differences of a few hundredths can be luck with so few seeds. An earlier run of `solve` on fnl4461 at 0.2 s gave 0.28, so that number varies a lot.
 
@@ -93,84 +93,84 @@ With 5,000 and 10,000 cities, reading the converted matrix was not charged: link
 
 ### Fixed ends
 
-| Cities | Time | `solve` | fast-tsp | linkern | LKH | OR-Tools |
-|---|---|---|---|---|---|---|
+| Instance | Time | `solve` | LKH | linkern | fast-tsp | OR-Tools |
+|---|---:|---:|---:|---:|---:|---:|
 | E200 | 0.2 s | **0.00** | **0.00** | **0.00** | **0.00** | 6.24 |
 | E200 | 1 s | **0.00** | **0.00** | **0.00** | **0.00** | 4.15 |
 | E1000 | 1 s | **0.00** | **0.00** | **0.00** | **0.00** | 14.22 |
 | E1000 | 10 s | **0.00** | **0.00** | **0.00** | **0.00** | 7.05 |
-| E5000 | 1 s | **0.08** | 0.26 | 0.32 | 0.12 | 24.76 |
-| E5000 | 10 s | **0.02** | 0.04 | 0.17 | **0.02** | 20.91 |
-| E5000 | 60 s | 0.02 | 0.04 | 0.10 | **0.00** | 18.37 |
-| E10000 | 1 s | **0.13** | 0.42 | 0.38 | 0.22 | no path |
-| E10000 | 10 s | **0.01** | 0.10 | 0.14 | 0.02 | 23.07 |
-| E10000 | 60 s | **0.00** | 0.09 | 0.09 | 0.01 | 18.19 |
+| E5000 | 1 s | **0.08** | 0.12 | 0.32 | 0.26 | 24.76 |
+| E5000 | 10 s | **0.02** | **0.02** | 0.17 | 0.04 | 20.91 |
+| E5000 | 60 s | 0.02 | **0.00** | 0.10 | 0.04 | 18.37 |
+| E10000 | 1 s | **0.13** | 0.22 | 0.38 | 0.42 | no path |
+| E10000 | 10 s | **0.01** | 0.02 | 0.14 | 0.10 | 23.07 |
+| E10000 | 60 s | **0.00** | 0.01 | 0.09 | 0.09 | 18.19 |
 | C200 | 0.2 s | **0.00** | **0.00** | **0.00** | **0.00** | 5.40 |
 | C200 | 1 s | **0.00** | **0.00** | **0.00** | **0.00** | 3.86 |
-| C1000 | 1 s | 0.03 | **0.00** | 2.47 | 0.03 | 19.93 |
-| C1000 | 10 s | 0.01 | **0.00** | 0.03 | 0.01 | 6.38 |
-| C5000 | 1 s | **0.02** | 0.80 | 5.50 | 0.35 | 33.08 |
-| C5000 | 10 s | **0.00** | 0.62 | 3.82 | **0.00** | 29.66 |
+| C1000 | 1 s | 0.03 | 0.03 | 2.47 | **0.00** | 19.93 |
+| C1000 | 10 s | 0.01 | 0.01 | 0.03 | **0.00** | 6.38 |
+| C5000 | 1 s | **0.02** | 0.35 | 5.50 | 0.80 | 33.08 |
+| C5000 | 10 s | **0.00** | **0.00** | 3.82 | 0.62 | 29.66 |
 | C5000 | 60 s | **0.00** | **0.00** | 1.35 | **0.00** | 28.85 |
-| C10000 | 1 s | **0.16** | 3.56 | 3.51 | 4.67 | no path |
-| C10000 | 10 s | **0.01** | 1.28 | 2.80 | 0.05 | 33.60 |
-| C10000 | 60 s | **0.00** | 0.76 | 2.58 | **0.00** | 29.00 |
-| Rows won |  | 17 | 9 | 6 | 11 | 0 |
+| C10000 | 1 s | **0.16** | 4.67 | 3.51 | 3.56 | no path |
+| C10000 | 10 s | **0.01** | 0.05 | 2.80 | 1.28 | 33.60 |
+| C10000 | 60 s | **0.00** | **0.00** | 2.58 | 0.76 | 29.00 |
+| Rows won |  | 17 | 11 | 6 | 9 | 0 |
 
 ### Free ends
 
-| Cities | Time | `solve` | fast-tsp | linkern | LKH | OR-Tools |
-|---|---|---|---|---|---|---|
+| Instance | Time | `solve` | LKH | linkern | fast-tsp | OR-Tools |
+|---|---:|---:|---:|---:|---:|---:|
 | E200 | 0.2 s | **0.00** | **0.00** | **0.00** | **0.00** | 3.78 |
 | E200 | 1 s | **0.00** | **0.00** | **0.00** | **0.00** | 2.12 |
-| E1000 | 1 s | **0.00** | **0.00** | 0.11 | 0.02 | 19.90 |
+| E1000 | 1 s | **0.00** | 0.02 | 0.11 | **0.00** | 19.90 |
 | E1000 | 10 s | **0.00** | **0.00** | 0.02 | **0.00** | 9.13 |
-| E5000 | 1 s | **0.08** | 0.59 | 0.98 | 12.07 | no path |
-| E5000 | 10 s | **0.00** | 0.09 | 0.46 | 0.29 | 22.32 |
-| E5000 | 60 s | **0.00** | 0.04 | 0.28 | 0.06 | 21.73 |
-| E10000 | 1 s | **0.15** | 1.82 | 1.29 | no path | no path |
-| E10000 | 10 s | **0.02** | 0.09 | 0.81 | 12.14 | 24.30 |
-| E10000 | 60 s | **0.00** | 0.09 | 0.44 | 0.35 | 23.69 |
-| C200 | 0.2 s | **0.00** | **0.00** | 0.02 | 0.13 | 5.61 |
+| E5000 | 1 s | **0.08** | 12.07 | 0.98 | 0.59 | no path |
+| E5000 | 10 s | **0.00** | 0.29 | 0.46 | 0.09 | 22.32 |
+| E5000 | 60 s | **0.00** | 0.06 | 0.28 | 0.04 | 21.73 |
+| E10000 | 1 s | **0.15** | no path | 1.29 | 1.82 | no path |
+| E10000 | 10 s | **0.02** | 12.14 | 0.81 | 0.09 | 24.30 |
+| E10000 | 60 s | **0.00** | 0.35 | 0.44 | 0.09 | 23.69 |
+| C200 | 0.2 s | **0.00** | 0.13 | 0.02 | **0.00** | 5.61 |
 | C200 | 1 s | **0.00** | **0.00** | **0.00** | **0.00** | 5.06 |
-| C1000 | 1 s | **0.00** | **0.00** | 0.74 | 0.11 | 32.52 |
-| C1000 | 10 s | **0.00** | **0.00** | 0.03 | 0.01 | 8.64 |
-| C5000 | 1 s | **0.05** | 1.61 | 2.95 | 14.90 | no path |
-| C5000 | 10 s | **0.00** | 0.12 | 1.40 | 5.04 | 27.00 |
-| C5000 | 60 s | **0.00** | 0.12 | 0.52 | 0.09 | 26.61 |
-| C10000 | 1 s | **0.29** | 4.42 | 5.58 | no path | no path |
-| C10000 | 10 s | **0.00** | 0.31 | 2.62 | 17.07 | 27.84 |
-| C10000 | 60 s | **0.00** | 0.14 | 1.33 | 2.40 | 27.79 |
-| Rows won |  | 20 | 8 | 3 | 4 | 0 |
+| C1000 | 1 s | **0.00** | 0.11 | 0.74 | **0.00** | 32.52 |
+| C1000 | 10 s | **0.00** | 0.01 | 0.03 | **0.00** | 8.64 |
+| C5000 | 1 s | **0.05** | 14.90 | 2.95 | 1.61 | no path |
+| C5000 | 10 s | **0.00** | 5.04 | 1.40 | 0.12 | 27.00 |
+| C5000 | 60 s | **0.00** | 0.09 | 0.52 | 0.12 | 26.61 |
+| C10000 | 1 s | **0.29** | no path | 5.58 | 4.42 | no path |
+| C10000 | 10 s | **0.00** | 17.07 | 2.62 | 0.31 | 27.84 |
+| C10000 | 60 s | **0.00** | 2.40 | 1.33 | 0.14 | 27.79 |
+| Rows won |  | 20 | 4 | 3 | 8 | 0 |
 
 ## Asymmetric matrices
 
-Public instances (ftv170, rbg443) and generated ones of the types rtilt, disk, shop, super and stilt, which imitate practical problems such as reading a disk, scheduling jobs or moving a crane. The reference is the published optimum for ftv170 and rbg443, otherwise the best tour found. LKH's time includes reading the matrix; the clocks of `solve` and fast-tsp, and linkern's own limit, start later, which is against LKH. linkern and fast-tsp got the matrix converted to a symmetric one of twice the size. LKH ran as one program with four threads, with settings chosen per size and time on other generated instances. A tour had to be there within 1.1 times the limit plus 1 s; `no tour`: none in time, or a converted solver's tour was not a valid one.
+Public instances (ftv170, rbg443) and generated ones of the types rtilt, disk, shop, super and stilt, which imitate practical problems such as reading a disk, scheduling jobs or moving a crane. The reference is the published optimum for ftv170 and rbg443, otherwise the best tour found: ftv170 2755, rbg443 2720, rtilt1000.20 29224170, disk1000.20 46662510, shop1000.20 1269796, super1000.20 5518, stilt1000.20 45917180. LKH's time includes reading the matrix; the clocks of `solve` and fast-tsp, and linkern's own limit, start later, which is against LKH. linkern and fast-tsp got the matrix converted to a symmetric one of twice the size. LKH ran as one program with four threads, with settings chosen per size and time on other generated instances. A tour had to be there within 1.1 times the limit plus 1 s; `no tour`: none in time, or a converted solver's tour was not a valid one.
 
-| Instance | Reference | Time | `solve` | LKH | linkern | fast-tsp | OR-Tools |
-|---|---|---|---|---|---|---|---|
-| ftv170 | 2755 | 1 s | **0.000** | **0.000** | **0.000** | **0.000** | 23.848 |
-| ftv170 | 2755 | 10 s | **0.000** | **0.000** | **0.000** | **0.000** | 13.358 |
-| ftv170 | 2755 | 60 s | **0.000** | **0.000** | **0.000** | **0.000** | 6.134 |
-| rbg443 | 2720 | 1 s | **0.000** | no tour | 0.294 | 0.110 | 16.287 |
-| rbg443 | 2720 | 10 s | **0.000** | **0.000** | 0.110 | 0.110 | 1.324 |
-| rbg443 | 2720 | 60 s | **0.000** | **0.000** | **0.000** | 0.147 | 0.588 |
-| rtilt1000.20 | 29224170 | 1 s | **0.025** | 25.363 | no tour | 13.431 | 23.125 |
-| rtilt1000.20 | 29224170 | 10 s | **0.025** | 0.226 | 160.270 | 2.841 | 12.325 |
-| rtilt1000.20 | 29224170 | 60 s | **0.025** | 0.151 | 108.785 | 2.652 | 6.586 |
-| disk1000.20 | 46662510 | 1 s | **0.000** | 1.570 | 18.131 | 2.557 | 121.464 |
-| disk1000.20 | 46662510 | 10 s | **0.000** | 0.012 | 6.780 | 2.287 | 113.667 |
-| disk1000.20 | 46662510 | 60 s | **0.000** | **0.000** | 4.185 | 2.060 | 74.127 |
-| shop1000.20 | 1269796 | 1 s | **0.002** | 9.671 | 29.348 | 9.006 | 13.027 |
-| shop1000.20 | 1269796 | 10 s | **0.001** | 0.095 | 26.879 | 10.505 | 12.671 |
-| shop1000.20 | 1269796 | 60 s | **0.000** | **0.000** | 24.437 | 7.507 | 5.857 |
-| super1000.20 | 5518 | 1 s | **0.000** | 0.381 | 1.124 | 0.145 | 10.855 |
-| super1000.20 | 5518 | 10 s | **0.000** | 0.272 | 0.652 | 0.036 | 9.804 |
-| super1000.20 | 5518 | 60 s | **0.000** | **0.000** | 0.417 | **0.000** | 9.478 |
-| stilt1000.20 | 45917180 | 1 s | **0.552** | 13.424 | 39.505 | 4.248 | 19.524 |
-| stilt1000.20 | 45917180 | 10 s | 0.135 | **0.106** | 15.169 | 2.461 | 15.847 |
-| stilt1000.20 | 45917180 | 60 s | 0.084 | **0.022** | 6.057 | 1.397 | 10.826 |
-| Rows won |  |  | 19 | 10 | 4 | 4 | 0 |
+| Instance | Time | `solve` | LKH | linkern | fast-tsp | OR-Tools |
+|---|---:|---:|---:|---:|---:|---:|
+| ftv170 | 1 s | **0.000** | **0.000** | **0.000** | **0.000** | 23.848 |
+| ftv170 | 10 s | **0.000** | **0.000** | **0.000** | **0.000** | 13.358 |
+| ftv170 | 60 s | **0.000** | **0.000** | **0.000** | **0.000** | 6.134 |
+| rbg443 | 1 s | **0.000** | no tour | 0.294 | 0.110 | 16.287 |
+| rbg443 | 10 s | **0.000** | **0.000** | 0.110 | 0.110 | 1.324 |
+| rbg443 | 60 s | **0.000** | **0.000** | **0.000** | 0.147 | 0.588 |
+| rtilt1000.20 | 1 s | **0.025** | 25.363 | no tour | 13.431 | 23.125 |
+| rtilt1000.20 | 10 s | **0.025** | 0.226 | 160.270 | 2.841 | 12.325 |
+| rtilt1000.20 | 60 s | **0.025** | 0.151 | 108.785 | 2.652 | 6.586 |
+| disk1000.20 | 1 s | **0.000** | 1.570 | 18.131 | 2.557 | 121.464 |
+| disk1000.20 | 10 s | **0.000** | 0.012 | 6.780 | 2.287 | 113.667 |
+| disk1000.20 | 60 s | **0.000** | **0.000** | 4.185 | 2.060 | 74.127 |
+| shop1000.20 | 1 s | **0.002** | 9.671 | 29.348 | 9.006 | 13.027 |
+| shop1000.20 | 10 s | **0.001** | 0.095 | 26.879 | 10.505 | 12.671 |
+| shop1000.20 | 60 s | **0.000** | **0.000** | 24.437 | 7.507 | 5.857 |
+| super1000.20 | 1 s | **0.000** | 0.381 | 1.124 | 0.145 | 10.855 |
+| super1000.20 | 10 s | **0.000** | 0.272 | 0.652 | 0.036 | 9.804 |
+| super1000.20 | 60 s | **0.000** | **0.000** | 0.417 | **0.000** | 9.478 |
+| stilt1000.20 | 1 s | **0.552** | 13.424 | 39.505 | 4.248 | 19.524 |
+| stilt1000.20 | 10 s | 0.135 | **0.106** | 15.169 | 2.461 | 15.847 |
+| stilt1000.20 | 60 s | 0.084 | **0.022** | 6.057 | 1.397 | 10.826 |
+| Rows won |  | 19 | 10 | 4 | 4 | 0 |
 
 ## Road matrix of Germany
 
@@ -178,12 +178,12 @@ Driving times between 10,743 German municipalities, each at the point the [Feder
 
 The solvers, their setup and the deadline of 1.1 times the limit plus 1 s are those of [asymmetric matrices](#asymmetric-matrices). Parsing the matrix file was not charged: `solve`, LKH and linkern got 3, 12 and 17 s more. fast-tsp and OR-Tools got the finished matrix. LKH's settings were chosen on a second matrix, with every place moved by up to about 3 km, which is closer to the measured one than elsewhere and favours LKH. The reference is the best tour of all runs. `no tour`: none by the deadline; no run ran out of memory.
 
-| Time | `solve` | LKH | linkern | fast-tsp | OR-Tools |
-|---|---|---|---|---|---|
-| 1 s | 26.05 | no tour | no tour | **5.48** | no tour |
-| 10 s | **0.81** | 1.08 | no tour | 3.70 | 22.06 |
-| 60 s | **0.04** | 0.37 | 1.55 | 2.06 | 18.72 |
-| Rows won | 2 | 0 | 0 | 1 | 0 |
+| Instance | Time | `solve` | LKH | linkern | fast-tsp | OR-Tools |
+|---|---:|---:|---:|---:|---:|---:|
+| Germany | 1 s | 26.05 | no tour | no tour | **5.48** | no tour |
+| Germany | 10 s | **0.81** | 1.08 | no tour | 3.70 | 22.06 |
+| Germany | 60 s | **0.04** | 0.37 | 1.55 | 2.06 | 18.72 |
+| Rows won |  | 2 | 0 | 0 | 1 | 0 |
 
 At 1 s, `solve` only had its first tour, which takes 1.8 s here, and fast-tsp was far better. One of linkern's three runs at 60 s was cut off; it got a second run, with the stricter conversion, and that tour counts.
 
@@ -191,19 +191,19 @@ At 1 s, `solve` only had its first tour, which takes 1.8 s here, and fast-tsp wa
 
 One uniform (E) and one clustered (C) instance, three seeds. The reference is the best tour of all runs. Reading the file was not charged to any solver. linkern and LKH got 0.9 times the limit as their own limit and were stopped at 1.1 times the limit plus 1 s. LKH ran as one program with four threads and without prices, linkern as four copies. LKH needed up to 3.8 GB of memory, `solve` up to 1.4 GB, linkern 1.1 GB.
 
-| Instance | Time | `solve` | linkern | LKH 3.0.15 | LKH 2.0.12 |
-|---|---|---|---|---|---|
+| Instance | Time | `solve` | LKH 3.0.15 | LKH 2.0.12 | linkern |
+|---|---:|---:|---:|---:|---:|
 | E1000000.11 | 20 s | **2.059** | no tour | no tour | no tour |
 | E1000000.11 | 50 s | **1.363** | no tour | no tour | no tour |
-| E1000000.11 | 100 s | **0.583** | 0.736 | no tour | no tour |
-| E1000000.11 | 200 s | **0.292** | 0.416 | no tour | no tour |
-| E1000000.11 | 500 s | 0.112 | 0.167 | 0.011 | **0.001** |
+| E1000000.11 | 100 s | **0.583** | no tour | no tour | 0.736 |
+| E1000000.11 | 200 s | **0.292** | no tour | no tour | 0.416 |
+| E1000000.11 | 500 s | 0.112 | 0.011 | **0.001** | 0.167 |
 | C1000000.11 | 20 s | **6.768** | no tour | no tour | no tour |
 | C1000000.11 | 50 s | **2.531** | no tour | no tour | no tour |
-| C1000000.11 | 100 s | **0.868** | 2.450 | no tour | no tour |
-| C1000000.11 | 200 s | **0.707** | 1.633 | no tour | no tour |
-| C1000000.11 | 500 s | **0.062** | 0.881 | 0.472 | 0.405 |
-| Rows won |  | 9 | 0 | 0 | 1 |
+| C1000000.11 | 100 s | **0.868** | no tour | no tour | 2.450 |
+| C1000000.11 | 200 s | **0.707** | no tour | no tour | 1.633 |
+| C1000000.11 | 500 s | **0.062** | 0.472 | 0.405 | 0.881 |
+| Rows won |  | 9 | 0 | 1 | 0 |
 
 ## GA-EAX and cuOpt
 
@@ -212,7 +212,7 @@ These two were only compared on round trips with cities given as coordinates.
 **GA-EAX** is very good given time. With one seed only, and its best population setting picked afterwards (`no tour`: none within the limit):
 
 | Instance | Time | `solve` | GA-EAX |
-|---|---|---|---|
+|---|---:|---:|---:|
 | pcb3038 | 1 s | **0.004** | 3.015 |
 | pcb3038 | 10 s | **0.004** | 0.033 |
 | pcb3038 | 60 s | 0.004 | **0.000** |
@@ -261,7 +261,7 @@ LKH also has a threaded version, used above. linkern has no parallel mode, and G
 More cores help most if there is little time. These are the averages over seven generated instances with 1,000 to 10,000 cities, one seed each, measured shortly before the final code. "Excess" is how much longer the tours were:
 
 | Time per city | Excess with 1 core instead of 4 | Excess of fast-tsp, both on 1 core |
-|---|---|---|
+|---:|---:|---:|
 | 0.1 ms | 0.25% | 1.59% |
 | 0.3 ms | 0.06% | 1.49% |
 | 1 ms | 0.02% | 0.33% |
