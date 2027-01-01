@@ -14,8 +14,7 @@
 
 [Results](../results/2027-01-01-asymmetric.md), 00:31 to 03:24 on 2027-01-01, one benchmark at a time. `solve` is as short as the best solver or shorter in 19 of the 21 cells. LKH is ahead in two, both on stilt: 0.106 against 0.135 at 10 s and 0.022 against 0.084 at 60 s.
 
-- **Invalid tours are the benchmark's doing.** 16 linkern runs and 4 fast-tsp runs returned a tour that parts a city from itself: rbg443 (fast-tsp), rtilt, shop, stilt and disk (linkern). They show as `invalid*`. fast-tsp logged the reason. linkern's runs ended normally and in time, and its tours were not kept.
-- **Open, for the user:** `asymmetric.py results/asymmetric23.jsonl` now runs just those 20 again with a stricter conversion, about 5 minutes. Whether that gives valid tours on rtilt, shop and rbg443 is untested.
+- **Converted solvers.** 16 linkern runs and 4 fast-tsp runs first returned no valid tour because of how the benchmark converts the matrix (fast-tsp logged the reason; for linkern it is inferred). The user chose to make that fair: just those 20 ran again with a higher price for parting a city (04:26 to 04:30), and 18 then had a valid tour. linkern on rtilt at 1 s still has none in two seeds.
 - **Reading the text matrix at 1,000 cities:** LKH's limit includes it (it starts its clock before reading). linkern's `-t` does not; it only counts against the deadline.
 
 ## Comments
