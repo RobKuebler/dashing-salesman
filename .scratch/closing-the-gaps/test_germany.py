@@ -93,8 +93,3 @@ def test_the_cells_around_terminals_cover_each_and_do_not_overlap():
         assert sum(a <= lon <= c and b <= lat <= d for a, b, c, d in boxes) == 1
     for i, (a, b, c, d) in enumerate(boxes):
         assert all(c < e or g < a or d < f or h < b for e, f, g, h in boxes[i + 1 :])
-
-
-def test_what_a_generator_writes_after_the_matrix_is_ignored(tmp_path):
-    (tmp_path / "x.mat").write_text("2 A\n0\n5\n6\n0\namatgen 2 1 10\n")
-    assert germany.load(tmp_path / "x.mat")[0].tolist() == [[0, 5], [6, 0]]

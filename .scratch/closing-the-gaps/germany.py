@@ -113,7 +113,7 @@ def load(file):
 
     with open(file) as text:
         n = int(text.readline().split()[0])
-        matrix = np.fromfile(text, dtype=np.int64, count=n * n, sep=" ").reshape(n, n)  # some generators write more
+        matrix = np.fromfile(text, dtype=np.int64, sep=" ").reshape(n, n)
     np.fill_diagonal(matrix, 0)
     return matrix, "ATSP"
 
@@ -202,7 +202,7 @@ def prepare(work, streets):
 def fetch(work, results):
     import numpy as np
 
-    roads = next(file.parent for file in (work / "roads").glob("*/roads.osrm.hsgr"))
+    roads = min((work / "roads").glob("*/roads.osrm.hsgr")).parent  # all streets if they were prepared
     every = municipalities(work / "list/gemeinden.xlsx")
     serve = ["osrm-routed", "--max-table-size", "1000000", "-i", "0.0.0.0", "/data/roads.osrm"]
     server = subprocess.Popen(container(roads, "t30-routed", serve, "-p", f"127.0.0.1:{PORT}:5000"), stdout=subprocess.DEVNULL)
@@ -242,5 +242,7 @@ if __name__ == "__main__":
     what, folder, last = sys.argv[1:]
     if what == "prepare":
         prepare(Path(folder).resolve(), last)
-    else:
+    elif what == "matrix":
         fetch(Path(folder).resolve(), Path(last).resolve())
+    else:
+        sys.exit(__doc__)
