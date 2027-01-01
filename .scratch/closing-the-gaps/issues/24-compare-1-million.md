@@ -4,11 +4,21 @@
 
 **Blocked by:** 19
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Several time limits, from below 0.1 ms per city upwards. A solver without a tour by the limit counts as `no tour`.
-- [ ] Peak memory of each is recorded. Runs that do not fit into the RAM one at a time are listed.
-- [ ] Measured at night, one benchmark at a time, every command with a memory limit.
+- [x] Several time limits, from below 0.1 ms per city upwards. A solver without a tour by the limit counts as `no tour`.
+- [x] Peak memory of each is recorded. Runs that do not fit into the RAM one at a time are listed.
+- [x] Measured at night, one benchmark at a time, every command with a memory limit.
+
+## Answer
+
+[Results](../results/2027-01-01-million.md): uniform (E1000000.11) and clustered (C1000000.11), 20 to 500 s (0.02 to 0.5 ms per city), 3 seeds, four cores, 120 runs. Percent is above the best tour of all runs, not above an optimum.
+
+- **20 and 50 s:** only `solve` has a tour (2.06 and 1.36% uniform, 6.77 and 2.53% clustered).
+- **100 and 200 s:** `solve` is shortest; linkern is behind (0.74 against 0.58% and 0.42 against 0.29% uniform, 2.45 against 0.87% and 1.63 against 0.71% clustered). LKH has no tour.
+- **500 s:** uniform, LKH is shortest (2.0.12 0.001%, 3.0.15 0.011%, `solve` 0.112%, linkern 0.167%). Clustered, `solve` is shortest (0.062%, LKH 0.405 and 0.472%, linkern 0.881%).
+- **Memory:** `solve` at most 1.4 GB, linkern 1.1 GB, LKH 2.0.12 3.3 GB, LKH 3.0.15 3.8 GB (each for all its processes together). Every run fit into the 5 GB it had.
+- Measured on 2027-01-01 from 04:46 to 10:45, one benchmark at a time, every run with a memory limit. The two `solve` runs from before the reading correction were kept (commit `6fbedcf`, same library as `8657fa5`).
 
 ## Comments
 

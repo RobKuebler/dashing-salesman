@@ -1,2 +1,120 @@
 {"solver": "solve", "name": "E1000000.11", "seconds": 20, "seed": 1, "commit": "6fbedcf", "cost": 729805732, "read": 0.3, "wall": 20.29, "peak_mb": 563, "oom": 0, "exits": [0]}
 {"solver": "solve", "name": "E1000000.11", "seconds": 50, "seed": 1, "commit": "6fbedcf", "cost": 724741211, "read": 0.3, "wall": 50.26, "peak_mb": 1301, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 20, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 23.3, "peak_mb": 1077, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 20, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 23.62, "peak_mb": 3341, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 20, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 23.56, "peak_mb": 2768, "oom": 0, "exits": [137]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 50, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 56.3, "peak_mb": 1077, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 50, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 56.62, "peak_mb": 3337, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 50, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 56.55, "peak_mb": 2763, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 100, "seed": 1, "commit": "8657fa5", "cost": 719742104, "read": 0.3, "wall": 100.25, "peak_mb": 1128, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 100, "seed": 1, "commit": "8657fa5", "cost": 720329355, "read": 0.28, "wall": 105.12, "peak_mb": 1077, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 100, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 111.62, "peak_mb": 3348, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 100, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 111.55, "peak_mb": 2772, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 200, "seed": 1, "commit": "8657fa5", "cost": 717106258, "read": 0.3, "wall": 200.32, "peak_mb": 1196, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 200, "seed": 1, "commit": "8657fa5", "cost": 718047383, "read": 0.28, "wall": 196.05, "peak_mb": 1077, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 200, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 221.62, "peak_mb": 3504, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 200, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 221.55, "peak_mb": 3018, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 500, "seed": 1, "commit": "8657fa5", "cost": 715857609, "read": 0.3, "wall": 500.32, "peak_mb": 1211, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 500, "seed": 1, "commit": "8657fa5", "cost": 716220347, "read": 0.28, "wall": 469.8, "peak_mb": 1077, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 500, "seed": 1, "commit": "8657fa5", "cost": 715071792, "read": 0.6, "wall": 509.74, "peak_mb": 3603, "oom": 0, "exits": [0]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 500, "seed": 1, "commit": "8657fa5", "cost": 715088704, "read": 0.53, "wall": 509.65, "peak_mb": 3249, "oom": 0, "exits": [0]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 20, "seed": 1, "commit": "8657fa5", "cost": 356516747, "read": 0.3, "wall": 20.25, "peak_mb": 698, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 20, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 23.3, "peak_mb": 1095, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 20, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 23.62, "peak_mb": 3343, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 20, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 23.55, "peak_mb": 2766, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 50, "seed": 1, "commit": "8657fa5", "cost": 342124243, "read": 0.3, "wall": 50.29, "peak_mb": 1126, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 50, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 56.3, "peak_mb": 1095, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 50, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 56.62, "peak_mb": 3348, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 50, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 56.55, "peak_mb": 2771, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 100, "seed": 1, "commit": "8657fa5", "cost": 336692418, "read": 0.3, "wall": 100.29, "peak_mb": 1292, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 100, "seed": 1, "commit": "8657fa5", "cost": 342062952, "read": 0.28, "wall": 107.1, "peak_mb": 1094, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 100, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 111.62, "peak_mb": 3344, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 100, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 111.55, "peak_mb": 2772, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 200, "seed": 1, "commit": "8657fa5", "cost": 335720735, "read": 0.3, "wall": 200.3, "peak_mb": 1352, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 200, "seed": 1, "commit": "8657fa5", "cost": 339295956, "read": 0.28, "wall": 197.85, "peak_mb": 1094, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 200, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 221.62, "peak_mb": 3432, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 200, "seed": 1, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 221.55, "peak_mb": 3006, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 500, "seed": 1, "commit": "8657fa5", "cost": 334510485, "read": 0.3, "wall": 500.29, "peak_mb": 1331, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 500, "seed": 1, "commit": "8657fa5", "cost": 336754775, "read": 0.28, "wall": 470.41, "peak_mb": 1094, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 500, "seed": 1, "commit": "8657fa5", "cost": 335389132, "read": 0.6, "wall": 520.38, "peak_mb": 3816, "oom": 0, "exits": [0]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 500, "seed": 1, "commit": "8657fa5", "cost": 334985867, "read": 0.53, "wall": 507.69, "peak_mb": 3244, "oom": 0, "exits": [0]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 20, "seed": 2, "commit": "8657fa5", "cost": 729754595, "read": 0.3, "wall": 20.26, "peak_mb": 581, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 20, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 23.3, "peak_mb": 1077, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 20, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 23.62, "peak_mb": 3337, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 20, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 23.55, "peak_mb": 2760, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 50, "seed": 2, "commit": "8657fa5", "cost": 724772064, "read": 0.3, "wall": 50.27, "peak_mb": 1334, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 50, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 56.3, "peak_mb": 1077, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 50, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 56.62, "peak_mb": 3340, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 50, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 56.55, "peak_mb": 2763, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 100, "seed": 2, "commit": "8657fa5", "cost": 719198962, "read": 0.3, "wall": 100.25, "peak_mb": 1155, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 100, "seed": 2, "commit": "8657fa5", "cost": 720259329, "read": 0.28, "wall": 104.93, "peak_mb": 1077, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 100, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 111.62, "peak_mb": 3341, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 100, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 111.55, "peak_mb": 2773, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 200, "seed": 2, "commit": "8657fa5", "cost": 717303780, "read": 0.3, "wall": 200.35, "peak_mb": 1156, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 200, "seed": 2, "commit": "8657fa5", "cost": 718002029, "read": 0.28, "wall": 196.26, "peak_mb": 1077, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 200, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 221.62, "peak_mb": 3501, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 200, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 221.55, "peak_mb": 3171, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 500, "seed": 2, "commit": "8657fa5", "cost": 715824145, "read": 0.3, "wall": 500.29, "peak_mb": 1159, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 500, "seed": 2, "commit": "8657fa5", "cost": 716231565, "read": 0.28, "wall": 469.84, "peak_mb": 1077, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 500, "seed": 2, "commit": "8657fa5", "cost": 715104699, "read": 0.6, "wall": 521.67, "peak_mb": 3825, "oom": 0, "exits": [0]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 500, "seed": 2, "commit": "8657fa5", "cost": 715038347, "read": 0.53, "wall": 515.23, "peak_mb": 3252, "oom": 0, "exits": [0]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 20, "seed": 2, "commit": "8657fa5", "cost": 356232018, "read": 0.3, "wall": 20.25, "peak_mb": 643, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 20, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 23.3, "peak_mb": 1095, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 20, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 23.62, "peak_mb": 3339, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 20, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 23.55, "peak_mb": 2770, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 50, "seed": 2, "commit": "8657fa5", "cost": 342262236, "read": 0.3, "wall": 50.31, "peak_mb": 1127, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 50, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 56.3, "peak_mb": 1095, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 50, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 56.62, "peak_mb": 3344, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 50, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 56.55, "peak_mb": 2767, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 100, "seed": 2, "commit": "8657fa5", "cost": 336814296, "read": 0.3, "wall": 100.29, "peak_mb": 1259, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 100, "seed": 2, "commit": "8657fa5", "cost": 341889149, "read": 0.28, "wall": 107.12, "peak_mb": 1094, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 100, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 111.62, "peak_mb": 3348, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 100, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 111.55, "peak_mb": 2763, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 200, "seed": 2, "commit": "8657fa5", "cost": 336172815, "read": 0.3, "wall": 200.3, "peak_mb": 1364, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 200, "seed": 2, "commit": "8657fa5", "cost": 339265189, "read": 0.28, "wall": 198.01, "peak_mb": 1094, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 200, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 221.62, "peak_mb": 3341, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 200, "seed": 2, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 221.55, "peak_mb": 3005, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 500, "seed": 2, "commit": "8657fa5", "cost": 333814178, "read": 0.3, "wall": 500.3, "peak_mb": 1356, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 500, "seed": 2, "commit": "8657fa5", "cost": 336733948, "read": 0.28, "wall": 470.97, "peak_mb": 1094, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 500, "seed": 2, "commit": "8657fa5", "cost": 335329142, "read": 0.6, "wall": 521.13, "peak_mb": 3814, "oom": 0, "exits": [0]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 500, "seed": 2, "commit": "8657fa5", "cost": 335175222, "read": 0.53, "wall": 514.51, "peak_mb": 3242, "oom": 0, "exits": [0]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 20, "seed": 3, "commit": "8657fa5", "cost": 729742394, "read": 0.3, "wall": 20.26, "peak_mb": 586, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 20, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 23.31, "peak_mb": 1077, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 20, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 23.62, "peak_mb": 3337, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 20, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 23.55, "peak_mb": 2764, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 50, "seed": 3, "commit": "8657fa5", "cost": 725093946, "read": 0.3, "wall": 50.25, "peak_mb": 1131, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 50, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 56.3, "peak_mb": 1077, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 50, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 56.62, "peak_mb": 3344, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 50, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 56.55, "peak_mb": 2850, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 100, "seed": 3, "commit": "8657fa5", "cost": 718920068, "read": 0.3, "wall": 100.26, "peak_mb": 1128, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 100, "seed": 3, "commit": "8657fa5", "cost": 720289734, "read": 0.28, "wall": 104.96, "peak_mb": 1077, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 100, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 111.62, "peak_mb": 3347, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 100, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 111.56, "peak_mb": 2767, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 200, "seed": 3, "commit": "8657fa5", "cost": 717116175, "read": 0.3, "wall": 200.32, "peak_mb": 1199, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 200, "seed": 3, "commit": "8657fa5", "cost": 717997287, "read": 0.28, "wall": 196.19, "peak_mb": 1077, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 200, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 221.62, "peak_mb": 3570, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 200, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 221.55, "peak_mb": 3169, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 500, "seed": 3, "commit": "8657fa5", "cost": 715831892, "read": 0.3, "wall": 500.3, "peak_mb": 1233, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "E1000000.11", "seconds": 500, "seed": 3, "commit": "8657fa5", "cost": 716214531, "read": 0.28, "wall": 469.82, "peak_mb": 1077, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "E1000000.11", "seconds": 500, "seed": 3, "commit": "8657fa5", "cost": 715106129, "read": 0.6, "wall": 519.25, "peak_mb": 3824, "oom": 0, "exits": [0]}
+{"solver": "lkh-2.0.12", "name": "E1000000.11", "seconds": 500, "seed": 3, "commit": "8657fa5", "cost": 715029529, "read": 0.53, "wall": 520.3, "peak_mb": 3259, "oom": 0, "exits": [0]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 20, "seed": 3, "commit": "8657fa5", "cost": 356405899, "read": 0.3, "wall": 20.34, "peak_mb": 663, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 20, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 23.3, "peak_mb": 1095, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 20, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 23.62, "peak_mb": 3343, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 20, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 23.55, "peak_mb": 2762, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 50, "seed": 3, "commit": "8657fa5", "cost": 342467558, "read": 0.3, "wall": 50.32, "peak_mb": 1127, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 50, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.28, "wall": 56.3, "peak_mb": 1095, "oom": 0, "exits": [137, 137, 137, 137]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 50, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 56.62, "peak_mb": 3344, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 50, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 56.55, "peak_mb": 2764, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 100, "seed": 3, "commit": "8657fa5", "cost": 336710021, "read": 0.3, "wall": 100.28, "peak_mb": 1269, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 100, "seed": 3, "commit": "8657fa5", "cost": 341993673, "read": 0.28, "wall": 107.13, "peak_mb": 1094, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 100, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 111.62, "peak_mb": 3348, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 100, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 111.55, "peak_mb": 2764, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 200, "seed": 3, "commit": "8657fa5", "cost": 336533820, "read": 0.3, "wall": 200.3, "peak_mb": 1351, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 200, "seed": 3, "commit": "8657fa5", "cost": 339193179, "read": 0.28, "wall": 197.91, "peak_mb": 1094, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 200, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.6, "wall": 221.62, "peak_mb": 3503, "oom": 0, "exits": [137]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 200, "seed": 3, "commit": "8657fa5", "cost": null, "read": 0.53, "wall": 221.56, "peak_mb": 3006, "oom": 0, "exits": [137]}
+{"solver": "solve", "name": "C1000000.11", "seconds": 500, "seed": 3, "commit": "8657fa5", "cost": 334019696, "read": 0.3, "wall": 500.3, "peak_mb": 1360, "oom": 0, "exits": [0]}
+{"solver": "linkern", "name": "C1000000.11", "seconds": 500, "seed": 3, "commit": "8657fa5", "cost": 336760214, "read": 0.28, "wall": 470.67, "peak_mb": 1094, "oom": 0, "exits": [0, 0, 0, 0]}
+{"solver": "lkh-3.0.15", "name": "C1000000.11", "seconds": 500, "seed": 3, "commit": "8657fa5", "cost": 335543660, "read": 0.6, "wall": 508.32, "peak_mb": 3814, "oom": 0, "exits": [0]}
+{"solver": "lkh-2.0.12", "name": "C1000000.11", "seconds": 500, "seed": 3, "commit": "8657fa5", "cost": 335165742, "read": 0.53, "wall": 493.51, "peak_mb": 3250, "oom": 0, "exits": [0]}
