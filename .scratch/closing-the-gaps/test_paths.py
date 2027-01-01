@@ -64,19 +64,13 @@ def test_the_lkh_setting_with_the_fewest_missing_paths_then_the_shortest_is_take
     assert paths.best_settings(runs) == {(200, 1): "c"}
 
 
-@pytest.mark.parametrize("solver", ["linkern", "lkh"])
-def test_the_time_to_read_a_matrix_is_measured_with_the_solver_itself(solver, tmp_path):
-    paths.write_matrix(tmp_path / "dummy.tsp", paths.add_city(MATRIX, "free"))
-    assert 0 < paths.time_to_read(solver, tmp_path / "dummy.tsp", tmp_path) < 30
-
-
 def test_only_large_matrix_runs_count_as_affected_by_reading():
     assert paths.affected("linkern", "fixed", 5000) and paths.affected("lkh", "free", 5000) and paths.affected("ortools", "fixed", 5000)
     assert not paths.affected("lkh", "fixed", 5000) and not paths.affected("linkern", "free", 1000) and not paths.affected("solve", "free", 5000)
 
 
 @pytest.mark.parametrize("solver", ["linkern", "lkh"])
-def test_at_10000_cities_only_parsing_is_measured_and_given_back(solver, tmp_path):
+def test_only_parsing_is_measured_and_given_back(solver, tmp_path):
     paths.write_matrix(tmp_path / "dummy.tsp", paths.add_city(MATRIX, "free"))
     assert 0 < paths.time_to_parse(solver, tmp_path / "dummy.tsp", tmp_path) < 5
     assert paths.affected(solver, "free", 10_000)
@@ -95,3 +89,12 @@ def test_a_solver_over_the_memory_limit_is_named_so_and_not_run_again(tmp_path, 
     paths.report(tmp_path / "r.jsonl")
     assert "| E10000 | 1 s | 0.00 | - | - | - | over 3 GB |" in capsys.readouterr().out
     assert paths.done(runs[1]) and not paths.done(one | dict(solver="lkh", cost=None, error="exit 1: "))
+
+
+def test_a_run_with_another_allowance_is_measured_again():
+    reading = {5000: dict(linkern=0.8, lkh=1.3, ortools=0)}
+    one = dict(solver="linkern", n=5000, mode="free", cost=1)
+    assert paths.finished(one | dict(read=0.8), reading)
+    assert not paths.finished(one | dict(read=1.27), reading) and not paths.finished(one, reading)
+    assert paths.finished(one | dict(solver="ortools", read=0), reading)
+    assert paths.finished(one | dict(solver="solve"), reading) and paths.finished(one | dict(n=1000), reading)

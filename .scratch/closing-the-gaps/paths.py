@@ -1,6 +1,6 @@
 """Ticket 22: paths, solve against fast-tsp, linkern, LKH and OR-Tools on the same cities and times. About 2 hours.
 
-usage: PYTHON paths.py run RESULTS.jsonl [smoke|CITIES]   (goes on after a stop: finished runs are skipped, failed ones repeated)
+usage: PYTHON paths.py run RESULTS.jsonl [smoke]   (goes on after a stop: finished runs are skipped, failed ones repeated)
        PYTHON paths.py report RESULTS.jsonl
 
 Start it under systemd-run -p MemoryMax=3G -p OOMPolicy=continue: each solver run gets its own 3 GB, this program too.
@@ -16,16 +16,12 @@ between the two ends instead.
 LKH is ticket 19's setup: 3.0.15, four threads and runs, without prices. Its Delaunay candidates need coordinates, so for
 matrices (free ends) `run` first tries the candidates that work there on other generated instances and takes, for every
 size and time, the setting that was best. linkern uses one core, so four copies run at once and the best path counts.
-A solver without a path in time is a result, "no path" in the table: nobody gets extra time or another try. Only reading
-the converted matrix is not charged with 5,000 cities: linkern's cutoff, and LKH's limit and cutoff, are longer by the
-longest time the program itself needed on these matrices for a run that hardly searches (linkern without kicks, LKH
-without prices and a limit of 1 ms), which also covers its start and first candidates or tour, in its favour. OR-Tools'
-clock starts after it has taken in the matrix. As in ticket
-19, linkern and LKH are killed at 1.1 times the limit plus 1 s, and so is solve. A path from fast-tsp or OR-Tools does
-not count if the call took longer than that.
-
-Ticket 27, 10,000 cities: only the time to parse the matrix comes on top, measured by stopping linkern and LKH as soon as
-they have read it (PARSE_TIMES). Each solver run still has 3 GB; one that needs more is listed as "over 3 GB".
+A solver without a path in time is a result, "no path" in the table: nobody gets extra time or another try. Only parsing
+the matrix is not charged, with 5,000 and more cities (tickets 27 and 28): linkern's cutoff, and LKH's limit and cutoff,
+are longer by the longest time the program needed to have read one of these matrices, without any work on the tour: it is
+stopped right there (PARSE_TIMES). OR-Tools' clock starts after it has taken in the matrix. As in ticket 19, linkern and
+LKH are killed at 1.1 times the limit plus 1 s, and so is solve. A path from fast-tsp or OR-Tools does not count if the
+call took longer than that. Each solver run has 3 GB; one that needs more is listed as "over 3 GB".
 """
 import fcntl
 import json
@@ -53,9 +49,8 @@ LKH_COORDINATES = ["CANDIDATE_SET_TYPE = DELAUNAY PURE", "EXTRA_CANDIDATES = 4",
 LKH_MATRIX = {f"{candidates} prices={prices} {start}": [f"CANDIDATE_SET_TYPE = {candidates}", f"SUBGRADIENT = {prices}", f"INITIAL_TOUR_ALGORITHM = {start}"]
               for candidates in ("ALPHA", "POPMUSIC") for prices in ("NO", "YES") for start in ("WALK", "GREEDY")}
 TUNING = HERE / "results/paths22-lkh-settings.jsonl"
-READ_TIMES = HERE / "results/paths22-read-times.json"
-PARSE_TIMES = HERE / "results/paths27-read-times.json"
-LARGE = 5000  # from here on reading the matrix is not charged
+PARSE_TIMES = HERE / "results/paths-parse-times.json"  # by number of cities
+LARGE = 5000  # from here on parsing the matrix is not charged
 SOLVERS = ["solve", "fast-tsp", "linkern", "lkh", "ortools"]
 BUDGETS, SEEDS = {200: [0.2, 1], 1000: [1, 10], 5000: [1, 10, 60], 10_000: [1, 10, 60]}, [1, 2, 3]  # seconds by number of cities
 
@@ -155,22 +150,6 @@ def affected(solver, mode, n):
     return n >= LARGE and (solver in ("linkern", "ortools") or solver == "lkh" and mode == "free")
 
 
-def time_to_read(solver, matrix, folder):
-    """Seconds of a run of linkern or LKH on this matrix file that hardly searches."""
-    if solver == "linkern":
-        command = [LINKERN, "-Q", "-R", 0, "-o", folder / "read.tour", matrix]
-    else:
-        par = folder / "read.par"
-        par.write_text(f"PROBLEM_FILE = {matrix}\nRUNS = 1\nSUBGRADIENT = NO\nTOTAL_TIME_LIMIT = 0.001\nTRACE_LEVEL = 0\n")
-        command = [LKH, par]
-    began = time.monotonic()
-    failures = at_once([("0", command)], folder, 120)
-    taken = time.monotonic() - began
-    if failures or taken >= 120:
-        sys.exit(f"measuring the reading time of {solver} failed: {failures}")
-    return round(taken, 2)
-
-
 def time_to_parse(solver, matrix, folder):
     """Seconds until linkern or LKH has read this matrix file, and no work on the tour."""
     import million  # it imports this module
@@ -184,10 +163,13 @@ def time_to_parse(solver, matrix, folder):
     return round(million.until_said(command, said, folder, limit=3)[0], 2)
 
 
-def read_times(n=LARGE):
-    """{solver: the longest time to read one of the matrices of n cities}, measured once and kept in a file."""
-    kept, taken = (READ_TIMES, time_to_read) if n == LARGE else (PARSE_TIMES, time_to_parse)
-    if not kept.exists():
+def read_times():
+    return {int(n): of for n, of in json.loads(PARSE_TIMES.read_text()).items()} if PARSE_TIMES.exists() else {}
+
+
+def parse_times(n):
+    """{solver: the longest time to parse one of the matrices of n cities}, measured once and kept in PARSE_TIMES."""
+    if n not in read_times():
         times = {"linkern": {}, "lkh": {}}
         (WORK / "paths22").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=WORK / "paths22") as folder:
@@ -195,14 +177,20 @@ def read_times(n=LARGE):
             for kind in "EC":
                 file = instance(kind, n)
                 bench.INST = file.parent
-                distances = bench.full_matrix(*bench.load(file.stem), np.int64)
+                distances = bench.full_matrix(*bench.load(file.stem), np.int32)
                 for mode in MODES:
                     write_matrix(folder / "dummy.tsp", add_city(distances, mode))
                     for solver in times:
                         if affected(solver, mode, n):
-                            times[solver][f"{kind} {mode}"] = taken(solver, folder / "dummy.tsp", folder)
-        kept.write_text(json.dumps(times, indent=1) + "\n")
-    return {solver: max(of.values()) for solver, of in json.loads(kept.read_text()).items()}
+                            times[solver][f"{kind} {mode}"] = time_to_parse(solver, folder / "dummy.tsp", folder)
+        PARSE_TIMES.write_text(json.dumps(read_times() | {n: times}, indent=1) + "\n")
+    return {solver: max(of.values()) for solver, of in read_times()[n].items()} | {"ortools": 0}
+
+
+def finished(run, reading):
+    """Whether this run need not be measured (again): it is a result, under the allowance that counts now."""
+    n, solver = run["n"], run["solver"]
+    return done(run) and (not affected(solver, run["mode"], n) or run.get("read") == reading[n][solver])
 
 
 def measure(solver, file, mode, seconds, seed, matrix_settings=(), reading=None):
@@ -229,7 +217,7 @@ def measure(solver, file, mode, seconds, seed, matrix_settings=(), reading=None)
             outs, commands = [out], [("0-3", command)]
         else:
             problem = folder / "dummy.tsp"
-            write_matrix(problem, add_city(bench.full_matrix(data, metric, np.int64), mode))
+            write_matrix(problem, add_city(bench.full_matrix(data, metric, np.int32), mode))
             if solver == "lkh":
                 out, command = lkh_parameters(folder, problem, seconds, seed, list(matrix_settings), reading or 0)
                 outs, commands = [out], [("0-3", command)]
@@ -316,9 +304,9 @@ def read(file):
 key = lambda one: (one["solver"], one["kind"], one["n"], one["mode"], one["seconds"], one["seed"])
 
 
-def cells(smoke, size=None):
-    """(cities, seconds, kind), of one size or all."""
-    for n, budgets in list(BUDGETS.items())[: 1 if smoke else None] if size is None else [(size, BUDGETS[size])]:
+def cells(smoke):
+    """(cities, seconds, kind)"""
+    for n, budgets in list(BUDGETS.items())[: 1 if smoke else None]:
         for seconds in budgets[:1] if smoke else budgets:
             for kind in "EC":
                 yield n, seconds, kind
@@ -342,13 +330,14 @@ def best_settings(runs):
     return {cell: min(of, key=of.get) for cell, of in scores.items()}
 
 
-def tune(smoke, reading, size):
+def tune(smoke, reading):
     """LKH's settings for matrices, chosen on instances that are not measured (cities of another seed), free ends."""
     file = TUNING.with_stem(TUNING.stem + "-smoke") if smoke else TUNING
-    finished = {(r["setting"], r["n"], r["seconds"], r["kind"]) for r in read(file) if done(r) and (r["n"] < LARGE or "read" in r)}
-    for n, seconds, kind in cells(smoke, size):
+    tuned = {(r["setting"], r["n"], r["seconds"], r["kind"]) for r in read(file)
+             if done(r) and (r["n"] < LARGE or r.get("read") == reading[r["n"]]["lkh"])}
+    for n, seconds, kind in cells(smoke):
         for setting, extra in LKH_MATRIX.items():
-            if (setting, n, seconds, kind) not in finished:
+            if (setting, n, seconds, kind) not in tuned:
                 one = dict(setting=setting, n=n, seconds=seconds, kind=kind)
                 one |= measure("lkh", instance(kind, n, 862), "free", seconds, 1, extra, reading[n]["lkh"] if n >= LARGE else None)
                 with open(file, "a") as results:
@@ -359,26 +348,26 @@ def tune(smoke, reading, size):
     return chosen
 
 
-def run(file, smoke, size=None):
+def run(file, smoke):
     missing = [str(program) for program in (LIB_RUN, LINKERN, LKH) if not program.exists()]
     if missing:
         sys.exit(f"missing: {missing}")
     held = [open(lock, "a") for lock in LOCKS]
     for lock in held:
         fcntl.flock(lock, fcntl.LOCK_EX)  # nothing else may measure or build meanwhile
-    reading = {n: read_times(n) | {"ortools": 0} for n, _, _ in cells(smoke, size) if n >= LARGE}
-    chosen = tune(smoke, reading, size)
-    finished = {key(r) for r in read(file) if done(r) and (not affected(r["solver"], r["mode"], r["n"]) or "read" in r)}
+    reading = {n: parse_times(n) for n, _, _ in cells(smoke) if n >= LARGE}
+    chosen = tune(smoke, reading)
+    measured = {key(r) for r in read(file) if finished(r, reading)}
     turn = 0
     for seed in SEEDS[:1] if smoke else SEEDS:
-        for n, seconds, kind in cells(smoke, size):
+        for n, seconds, kind in cells(smoke):
             for mode in MODES:
                 turn += 1  # another solver begins each time, so that slow drifts hit all of them
                 for solver in SOLVERS[turn % len(SOLVERS) :] + SOLVERS[: turn % len(SOLVERS)]:
                     one = dict(solver=solver, kind=kind, n=n, mode=mode, seconds=seconds, seed=seed)
                     if solver == "ortools" and seed > 1:  # it takes no seed
                         continue
-                    if key(one) not in finished:
+                    if key(one) not in measured:
                         one |= measure(solver, instance(kind, n), mode, seconds, seed, LKH_MATRIX[chosen[n, seconds]],
                                        reading[n][solver] if affected(solver, mode, n) else None)
                         with open(file, "a") as results:
@@ -395,9 +384,7 @@ def report(file):
             best[cell] = min(best.get(cell, r["cost"]), r["cost"])
     print("Median percent above the best path of any run. no path: at least one seed had none in time.")
     print("In time: 1.1 times the limit plus 1 s. over 3 GB: did not fit. failed: the program broke down.")
-    for n, kept in ((LARGE, READ_TIMES), (10_000, PARSE_TIMES)):
-        if kept.exists():
-            print(f"With {n:,} cities, reading the matrix is not charged: linkern and LKH (free ends) had that much longer:", read_times(n))
+    print(f"From {LARGE:,} cities, parsing the matrix is not charged: linkern and LKH (free ends) had that much longer:", read_times())
     for mode in MODES:
         print(f"\n{mode} ends\n| Cities | Time | {' | '.join(SOLVERS)} |\n|---|---|{'---|' * len(SOLVERS)}")
         for kind in "EC":
@@ -425,6 +412,6 @@ if __name__ == "__main__":
         solver, file, mode, seconds, seed, out = rest
         child(solver, Path(file), mode, float(seconds), int(seed), out)
     elif what == "run":
-        run(rest[0], rest[1:] == ["smoke"], int(rest[1]) if rest[1:] and rest[1].isdigit() else None)
+        run(rest[0], rest[1:] == ["smoke"])
     else:
         report(rest[0])
