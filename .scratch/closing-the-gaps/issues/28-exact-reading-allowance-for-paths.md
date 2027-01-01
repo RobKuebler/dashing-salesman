@@ -4,11 +4,15 @@
 
 **Blocked by:** 27 (done last, user, 2027-01-01)
 
-**Status:** needs-triage
+**Status:** resolved
 
-- [ ] The allowance contains only reading, measured per program.
-- [ ] The affected 5,000-city runs and LKH's setting choice for that size are measured again, everything else is reused. Check OR-Tools for the same mistake.
-- [ ] Measured with one benchmark at a time, every command with a memory limit.
+- [x] The allowance contains only reading, measured per program.
+- [x] The affected 5,000-city runs and LKH's setting choice for that size are measured again, everything else is reused. Check OR-Tools for the same mistake.
+- [x] Measured with one benchmark at a time, every command with a memory limit.
+
+## Answer
+
+Done with [ticket 27](27-paths-10000.md), one method for both sizes: linkern and LKH are stopped as soon as they have read the matrix. With 5,000 cities linkern now gets 0.87 s (before 1.27) and LKH 1.3 s (before 2.22). OR-Tools had no such mistake: its clock starts right after it has taken in the matrix, so its runs are reused. `solve` is still behind in the same 3 cells only. [Results](../results/2026-12-31-paths.md).
 
 ## Comments
 

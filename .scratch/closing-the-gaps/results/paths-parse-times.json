@@ -1,0 +1,26 @@
+{
+ "5000": {
+  "linkern": {
+   "E fixed": 0.81,
+   "E free": 0.81,
+   "C fixed": 0.87,
+   "C free": 0.81
+  },
+  "lkh": {
+   "E free": 1.3,
+   "C free": 1.3
+  }
+ },
+ "10000": {
+  "linkern": {
+   "E fixed": 3.26,
+   "E free": 3.21,
+   "C fixed": 3.2,
+   "C free": 3.21
+  },
+  "lkh": {
+   "E free": 5.15,
+   "C free": 5.2
+  }
+ }
+}

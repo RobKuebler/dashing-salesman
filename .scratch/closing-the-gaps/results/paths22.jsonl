@@ -428,3 +428,213 @@
 {"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 24092205, "wall": 55.71, "read": 1.27}
 {"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 60, "seed": 3, "cost": 23883325, "wall": 55.56, "read": 1.27}
 {"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 60, "seed": 3, "cost": 23813903, "wall": 56.28, "read": 2.22}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 51190556, "wall": 2.07, "read": 0.87}
+{"solver": "lkh", "kind": "E", "n": 5000, "mode": "free", "seconds": 1, "seed": 1, "cost": 57187520, "wall": 2.27, "read": 1.3}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "free", "seconds": 1, "seed": 1, "cost": 51482230, "wall": 2.07, "read": 0.87}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 24746203, "wall": 1.97, "read": 0.87}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 1, "seed": 1, "cost": 24473836, "wall": 1.97, "read": 0.87}
+{"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 1, "seed": 1, "cost": 27339395, "wall": 2.27, "read": 1.3}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 51093795, "wall": 10.18, "read": 0.87}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "free", "seconds": 10, "seed": 1, "cost": 51253781, "wall": 10.18, "read": 0.87}
+{"solver": "lkh", "kind": "E", "n": 5000, "mode": "free", "seconds": 10, "seed": 1, "cost": 51127961, "wall": 10.38, "read": 1.3}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 24240393, "wall": 10.33, "read": 0.87}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 10, "seed": 1, "cost": 24127577, "wall": 10.13, "read": 0.87}
+{"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 10, "seed": 1, "cost": 24806355, "wall": 10.38, "read": 1.3}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 51074000, "wall": 55.71, "read": 0.87}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "free", "seconds": 60, "seed": 1, "cost": 51138609, "wall": 55.56, "read": 0.87}
+{"solver": "lkh", "kind": "E", "n": 5000, "mode": "free", "seconds": 60, "seed": 1, "cost": 51027330, "wall": 55.38, "read": 1.3}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 24221680, "wall": 55.61, "read": 0.87}
+{"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 60, "seed": 1, "cost": 23816894, "wall": 55.37, "read": 1.3}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 60, "seed": 1, "cost": 23917380, "wall": 55.56, "read": 0.87}
+{"solver": "ortools", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": null, "wall": 27.88, "read": 0}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 71920863, "wall": 1.07}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 72132706, "wall": 6.08}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 72137722, "wall": 4.92, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 71984392, "wall": 1.07}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": 71911613, "wall": 1.07}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": 73073755, "wall": 6.03}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": 73019583, "wall": 4.98, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": null, "wall": 7.31, "read": 5.2}
+{"solver": "ortools", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": null, "wall": 28.93, "read": 0}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 34498047, "wall": 6.08}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 34649489, "wall": 5.36, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 35140488, "wall": 1.07}
+{"solver": "ortools", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": null, "wall": 27.77, "read": 0}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 1, "cost": 33511094, "wall": 1.07}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": 35415241, "wall": 5.2, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": null, "wall": 7.31, "read": 5.2}
+{"solver": "ortools", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": null, "wall": 29.23, "read": 0}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": 33413114, "wall": 1.07}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 1, "cost": 34771604, "wall": 6.13}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 71843078, "wall": 9.13}
+{"solver": "ortools", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 88399051, "wall": 36.8, "read": 0}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 71832960, "wall": 10.03}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 71915347, "wall": 14.84}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 71930684, "wall": 13.3, "read": 3.26}
+{"solver": "ortools", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 89250239, "wall": 38.3, "read": 0}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 71815609, "wall": 10.08}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 71868613, "wall": 14.99}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 72381681, "wall": 13.46, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 80690896, "wall": 14.36, "read": 5.2}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 33459576, "wall": 10.08}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 33883974, "wall": 15.09}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 34426545, "wall": 13.3, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 33474518, "wall": 9.13}
+{"solver": "ortools", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 1, "cost": 44702380, "wall": 37.0, "read": 0}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 33403527, "wall": 14.99}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 34190377, "wall": 13.61, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 38984510, "wall": 14.32, "read": 5.2}
+{"solver": "ortools", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 42570918, "wall": 37.74, "read": 0}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 1, "cost": 33313640, "wall": 10.08}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 71893616, "wall": 59.08, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 71836913, "wall": 54.11}
+{"solver": "ortools", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 84893163, "wall": 86.71, "read": 0}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 71832150, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 71897697, "wall": 65.08}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 72076526, "wall": 59.39, "read": 5.2}
+{"solver": "ortools", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 88811587, "wall": 87.79, "read": 0}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 71807899, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 71874744, "wall": 65.08}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 72116702, "wall": 58.93, "read": 3.26}
+{"solver": "ortools", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 43161298, "wall": 87.06, "read": 0}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 33459274, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 33838751, "wall": 65.08}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 34413318, "wall": 58.93, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 1, "cost": 33460357, "wall": 54.11}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 33303817, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 33342981, "wall": 64.98}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 33789327, "wall": 59.03, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 34221363, "wall": 59.39, "read": 5.2}
+{"solver": "ortools", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 1, "cost": 42556130, "wall": 88.94, "read": 0}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 51190262, "wall": 1.92, "read": 0.87}
+{"solver": "lkh", "kind": "E", "n": 5000, "mode": "free", "seconds": 1, "seed": 2, "cost": 57151135, "wall": 2.27, "read": 1.3}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "free", "seconds": 1, "seed": 2, "cost": 51580930, "wall": 2.08, "read": 0.87}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 25213668, "wall": 1.97, "read": 0.87}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 1, "seed": 2, "cost": 24532420, "wall": 1.97, "read": 0.87}
+{"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 1, "seed": 2, "cost": 27323540, "wall": 2.27, "read": 1.3}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 51118456, "wall": 10.18, "read": 0.87}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "free", "seconds": 10, "seed": 2, "cost": 51215703, "wall": 10.13, "read": 0.87}
+{"solver": "lkh", "kind": "E", "n": 5000, "mode": "free", "seconds": 10, "seed": 2, "cost": 51159410, "wall": 10.38, "read": 1.3}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 24824769, "wall": 10.38, "read": 0.87}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 10, "seed": 2, "cost": 24137374, "wall": 10.13, "read": 0.87}
+{"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 10, "seed": 2, "cost": 24994668, "wall": 10.38, "read": 1.3}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 51081534, "wall": 55.76, "read": 0.87}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "free", "seconds": 60, "seed": 2, "cost": 51137966, "wall": 55.56, "read": 0.87}
+{"solver": "lkh", "kind": "E", "n": 5000, "mode": "free", "seconds": 60, "seed": 2, "cost": 51042902, "wall": 55.37, "read": 1.3}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 24674342, "wall": 55.66, "read": 0.87}
+{"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 60, "seed": 2, "cost": 23817418, "wall": 55.38, "read": 1.3}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 60, "seed": 2, "cost": 23923103, "wall": 55.51, "read": 0.87}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 71944598, "wall": 1.07}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 72108534, "wall": 6.03}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 72104450, "wall": 5.13, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 71984143, "wall": 1.07}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 2, "cost": 71915725, "wall": 1.07}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 2, "cost": 73143159, "wall": 5.87}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 2, "cost": 72725658, "wall": 5.33, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 2, "cost": null, "wall": 7.32, "read": 5.2}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 34648784, "wall": 6.08}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 34617166, "wall": 5.35, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 35023305, "wall": 1.07}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 2, "cost": 33512318, "wall": 1.07}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 2, "cost": 35159313, "wall": 5.2, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 2, "cost": null, "wall": 7.31, "read": 5.2}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 2, "cost": 33380821, "wall": 1.07}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 2, "cost": 34845652, "wall": 5.92}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 71844788, "wall": 9.13}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 71829324, "wall": 10.03}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 71889653, "wall": 14.99}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 71924251, "wall": 13.5, "read": 3.26}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 2, "cost": 71826202, "wall": 10.03}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 2, "cost": 71861510, "wall": 14.89}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 2, "cost": 72365276, "wall": 13.48, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 2, "cost": 80517939, "wall": 14.36, "read": 5.2}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 33461608, "wall": 10.03}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 33928935, "wall": 14.94}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 34395775, "wall": 13.3, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 2, "cost": 33465323, "wall": 9.13}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 2, "cost": 33425655, "wall": 14.94}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 2, "cost": 34173187, "wall": 13.3, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 2, "cost": 39048718, "wall": 14.3, "read": 5.2}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 2, "cost": 33301111, "wall": 10.03}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 71890823, "wall": 59.18, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 71833287, "wall": 54.11}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 71829324, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 71897405, "wall": 64.98}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 2, "cost": 72053197, "wall": 59.34, "read": 5.2}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 2, "cost": 71802646, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 2, "cost": 71852385, "wall": 64.98}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 2, "cost": 72113720, "wall": 59.08, "read": 3.26}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 33459482, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 33679324, "wall": 65.08}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 34260830, "wall": 59.18, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 2, "cost": 33459650, "wall": 54.11}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 2, "cost": 33300657, "wall": 60.06}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 2, "cost": 33435786, "wall": 65.03}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 2, "cost": 33743844, "wall": 59.03, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 2, "cost": 34101437, "wall": 59.39, "read": 5.2}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 51160174, "wall": 1.92, "read": 0.87}
+{"solver": "lkh", "kind": "E", "n": 5000, "mode": "free", "seconds": 1, "seed": 3, "cost": 57096194, "wall": 2.27, "read": 1.3}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "free", "seconds": 1, "seed": 3, "cost": 51492494, "wall": 2.04, "read": 0.87}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 25259749, "wall": 1.97, "read": 0.87}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 1, "seed": 3, "cost": 24495475, "wall": 1.97, "read": 0.87}
+{"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 1, "seed": 3, "cost": 27410251, "wall": 2.27, "read": 1.3}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 51114824, "wall": 10.23, "read": 0.87}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "free", "seconds": 10, "seed": 3, "cost": 51230056, "wall": 10.13, "read": 0.87}
+{"solver": "lkh", "kind": "E", "n": 5000, "mode": "free", "seconds": 10, "seed": 3, "cost": 51140198, "wall": 10.38, "read": 1.3}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 24811758, "wall": 10.25, "read": 0.87}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 10, "seed": 3, "cost": 24099019, "wall": 10.23, "read": 0.87}
+{"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 10, "seed": 3, "cost": 25537431, "wall": 10.38, "read": 1.3}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 51090350, "wall": 55.76, "read": 0.87}
+{"solver": "linkern", "kind": "E", "n": 5000, "mode": "free", "seconds": 60, "seed": 3, "cost": 51110361, "wall": 55.52, "read": 0.87}
+{"solver": "lkh", "kind": "E", "n": 5000, "mode": "free", "seconds": 60, "seed": 3, "cost": 51017322, "wall": 55.37, "read": 1.3}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 24092205, "wall": 55.62, "read": 0.87}
+{"solver": "lkh", "kind": "C", "n": 5000, "mode": "free", "seconds": 60, "seed": 3, "cost": 23813903, "wall": 55.37, "read": 1.3}
+{"solver": "linkern", "kind": "C", "n": 5000, "mode": "free", "seconds": 60, "seed": 3, "cost": 23883325, "wall": 55.51, "read": 0.87}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 71921575, "wall": 1.07}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 72171161, "wall": 6.03}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 72097275, "wall": 5.24, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 71970901, "wall": 1.07}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 3, "cost": 71909662, "wall": 1.07}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 3, "cost": 73107964, "wall": 5.93}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 3, "cost": 72706725, "wall": 5.12, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "free", "seconds": 1, "seed": 3, "cost": null, "wall": 7.32, "read": 5.2}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 34756926, "wall": 6.13}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 34632503, "wall": 5.07, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 34624678, "wall": 1.07}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 1, "seed": 3, "cost": 33525847, "wall": 1.07}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 3, "cost": 34866022, "wall": 5.24, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 3, "cost": null, "wall": 7.31, "read": 5.2}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 3, "cost": 33396670, "wall": 1.07}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "free", "seconds": 1, "seed": 3, "cost": 34679515, "wall": 6.03}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 71848849, "wall": 9.13}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 71834403, "wall": 10.03}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 71903800, "wall": 15.09}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 71945955, "wall": 13.25, "read": 3.26}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 3, "cost": 71818175, "wall": 10.03}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 3, "cost": 71910963, "wall": 15.04}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 3, "cost": 72386331, "wall": 13.25, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "free", "seconds": 10, "seed": 3, "cost": 80454525, "wall": 14.36, "read": 5.2}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 33462581, "wall": 10.03}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 33887566, "wall": 15.09}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 34345189, "wall": 13.57, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 10, "seed": 3, "cost": 33484737, "wall": 9.08}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 3, "cost": 33392282, "wall": 14.89}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 3, "cost": 34099659, "wall": 13.36, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 3, "cost": 38947409, "wall": 14.31, "read": 5.2}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "free", "seconds": 10, "seed": 3, "cost": 33302054, "wall": 10.03}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 71911643, "wall": 58.88, "read": 3.26}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 71832935, "wall": 54.11}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 71832560, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 71874478, "wall": 65.08}
+{"solver": "lkh", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 3, "cost": 72036178, "wall": 59.39, "read": 5.2}
+{"solver": "solve", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 3, "cost": 71800882, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 3, "cost": 71868891, "wall": 65.08}
+{"solver": "linkern", "kind": "E", "n": 10000, "mode": "free", "seconds": 60, "seed": 3, "cost": 72098098, "wall": 58.88, "read": 3.26}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 33460766, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 33714481, "wall": 65.13}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 34321550, "wall": 58.83, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "fixed", "seconds": 60, "seed": 3, "cost": 33459510, "wall": 54.11}
+{"solver": "solve", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 3, "cost": 33300833, "wall": 60.05}
+{"solver": "fast-tsp", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 3, "cost": 33347529, "wall": 64.88}
+{"solver": "linkern", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 3, "cost": 33700721, "wall": 59.13, "read": 3.26}
+{"solver": "lkh", "kind": "C", "n": 10000, "mode": "free", "seconds": 60, "seed": 3, "cost": 33877000, "wall": 59.34, "read": 5.2}
