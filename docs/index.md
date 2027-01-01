@@ -45,6 +45,7 @@ With up to 14 cities, `solve` returns at once. Otherwise it uses the whole time 
 - [Guide](guide.md): input, paths and the methods
 - [Example](germany.md): a tour through 3,076 places in Germany
 - [Europe on a map](europe.md): a tour through 10,030 places, to zoom into
+- [Germany by car](germany-roads.md): all 10,743 municipalities along real roads
 - [How `solve` works](solve/index.md): the ideas behind it, with pictures
 - [Performance and limits](performance.md): how good and how fast it is
 - [API reference](api.rst): every class and method
@@ -57,6 +58,7 @@ For Rust, the reference is on [docs.rs](https://docs.rs/dashing-salesman).
 guide
 germany
 europe
+germany-roads
 solve/index
 performance
 api

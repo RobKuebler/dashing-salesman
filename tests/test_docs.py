@@ -15,11 +15,13 @@ def blocks(text, language):
 
 @pytest.mark.parametrize(
     "pages",
-    [["README.md"], ["docs/index.md", "docs/guide.md"], ["docs/germany.md"], ["docs/solve/lower-bound.md"]],
+    [["README.md"], ["docs/index.md", "docs/guide.md"], ["docs/germany.md"], ["docs/europe.md"], ["docs/solve/lower-bound.md"]],
 )
 def test_page_examples_run(pages, tmp_path, monkeypatch):
-    # The example of Germany reads a file and draws a map.
-    shutil.copy(ROOT / "docs/data/germany.csv", tmp_path)
+    # The examples of Germany and Europe read files and draw maps.
+    for name in ("germany.csv", "europe.csv", "borders.json", "tour_map.py"):
+        shutil.copy(ROOT / "docs/data" / name, tmp_path)
+    monkeypatch.syspath_prepend(str(tmp_path))
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MPLBACKEND", "agg")
     # One after the other, as a reader would, so later ones can use earlier names.

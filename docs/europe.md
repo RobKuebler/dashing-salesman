@@ -1,15 +1,15 @@
 # Example: a tour of Europe
 
-Germany is [done](germany.md), so let us think bigger: **every place in Europe with at least 10,000 inhabitants**. That makes 10,030 stops, from Iceland to the Urals. As before, we travel as the crow flies, even across the sea.
+Germany is [done](germany.md), so let us think bigger: **every place in Europe with at least 10,000 inhabitants**, from Portugal to the Urals. That makes 10,030 stops. Iceland, Cyprus and Turkey are left out, and some places are districts of larger cities. As before, we travel as the crow flies, even across the sea.
 
-Here is one tour that `solve` found in 30 seconds: 165,587 km, at most 0.92% longer than the shortest one.
+Here is one tour that `solve` found in 30 seconds: 165,587 km, at most 0.92% longer than the shortest one, measured on a flat map.
 
 ```{raw} html
 <iframe src="_static/europe-map.html" title="The tour through Europe on a map you can zoom into"
         style="width: 100%; height: 70vh; border: 0" loading="lazy" allowfullscreen></iframe>
 ```
 
-Zoom in, and move the pointer over a dot to see the name of the place. You can also [open the map on its own](_static/europe-map.html).
+Zoom in, and move the pointer over a dot to see the name of the place. You can also <a href="_static/europe-map.html">open the map on its own</a>.
 
 You need three files: the places, {download}`europe.csv <data/europe.csv>`, the country outlines, {download}`borders.json <data/borders.json>`, and {download}`tour_map.py <data/tour_map.py>`, which writes the map. The places come from [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the outlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain). The street map is loaded from [OpenStreetMap](https://www.openstreetmap.org/copyright) while you look at it.
 

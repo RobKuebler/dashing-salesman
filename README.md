@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/RobKuebler/dashing-salesman/main/docs/_static/logo.png" width="180" alt="Dashing Salesman logo: a salesman in a blue suit running with a briefcase">
+</p>
+
 # Dashing Salesman
 
 A traveling salesman solver written in Rust and used from Python. It finds very good tours within a time budget, and can prove a tour optimal on small instances.
@@ -13,6 +17,11 @@ A tour is a round trip that visits every city once. A path visits every city onc
 - **One call for a good tour.** `solve` takes a time budget and needs no tuning.
 - **A measure of quality.** `lower_bound` gives a cost that no tour can beat, so you can see how far yours could be from the optimum.
 - **Large instances.** Given coordinates, it works up to about 1 million cities.
+
+<p align="center">
+  <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html"><img src="https://raw.githubusercontent.com/RobKuebler/dashing-salesman/main/docs/_static/germany-roads.png" width="300" alt="A tour by car through all 10,743 German municipalities"></a><br>
+  One tour by car through all 10,743 German municipalities. <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html">Zoom into it in the docs.</a>
+</p>
 
 ## Install
 

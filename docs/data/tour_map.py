@@ -32,10 +32,14 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 map.createPane("tour").style.zIndex = 460;
 const renderer = L.canvas({pane: "tour"});
 const tour = L.polyline(line, {renderer, color: "#257de0", weight: 1.5}).addTo(map);
-for (const [latitude, longitude, name] of places)
-    L.circleMarker([latitude, longitude], {renderer, radius: 1.5, color: "#191919", weight: 1, fillOpacity: 1})
-        .bindTooltip(() => document.createTextNode(name)).addTo(map);
+const dots = places.map(([latitude, longitude, name]) =>
+    L.circleMarker([latitude, longitude], {renderer, color: "#191919", weight: 0, fillOpacity: 1})
+        .bindTooltip(() => document.createTextNode(name)).addTo(map));
+// Small far out, so that the tour shows between them.
+const size = () => dots.forEach(dot => dot.setRadius(map.getZoom() < 7 ? 0.5 : map.getZoom() < 8 ? 0.9 : map.getZoom() < 10 ? 2 : 3.5));
+map.on("zoomend", size);
 map.fitBounds(tour.getBounds());
+size();
 </script>
 """
 

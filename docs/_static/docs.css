@@ -2,3 +2,8 @@ video { width: 100%; max-width: 560px; border-radius: 4px; }
 video[src$="cooling.mp4"], video.wide { max-width: 100%; }
 /* The pictures have dark text and no background of their own. */
 article img { background: white; border-radius: 4px; padding: 8px; box-sizing: border-box; }
+
+/* The drawing should not take over the sidebar. */
+.sidebar-logo {
+    max-width: 160px;
+}

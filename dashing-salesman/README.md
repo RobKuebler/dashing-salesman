@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/RobKuebler/dashing-salesman/main/docs/_static/logo.png" width="180" alt="Dashing Salesman logo: a salesman in a blue suit running with a briefcase">
+</p>
+
 # Dashing Salesman
 
 A traveling salesman solver. It finds very good tours within a time budget, and can prove a tour optimal on small instances.
@@ -11,6 +15,11 @@ cargo add dashing-salesman
 ```
 
 It needs Rust 1.85 or newer. There is also a [Python package](https://pypi.org/project/dashing-salesman/).
+
+<p align="center">
+  <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html"><img src="https://raw.githubusercontent.com/RobKuebler/dashing-salesman/main/docs/_static/germany-roads.png" width="300" alt="A tour by car through all 10,743 German municipalities"></a><br>
+  One tour by car through all 10,743 German municipalities. <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html">Zoom into it in the docs.</a>
+</p>
 
 ## A first instance
 

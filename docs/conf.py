@@ -14,5 +14,7 @@ myst_enable_extensions = ["colon_fence"]
 html_theme = "furo"
 html_static_path = ["_static"]
 html_css_files = ["docs.css"]
+html_logo = "_static/logo.png"
+html_favicon = "_static/favicon.png"
 html_show_copyright = False
 html_title = f"Dashing Salesman {release}"
