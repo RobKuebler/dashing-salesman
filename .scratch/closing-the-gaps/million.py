@@ -89,11 +89,11 @@ def measure(solver, name, seconds, seed, reading):
 SAID = {"linkern": rb"Time to build kdtree: ([\d.]+)\n", "lkh": rb"Reading PROBLEM_FILE: .*? done"}
 
 
-def until_said(command, pattern, folder):
+def until_said(command, pattern, folder, limit=LIMIT):
     """(seconds until the program printed this, the match). The program is killed then."""
-    limit = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={LIMIT}G", "-p", "MemorySwapMax=0", "taskset", "-c", "0-3"]
+    scope = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={limit}G", "-p", "MemorySwapMax=0", "taskset", "-c", "0-3"]
     began = time.perf_counter()
-    with subprocess.Popen([*limit, *map(str, command)], cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+    with subprocess.Popen([*scope, *map(str, command)], cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
         said = b""
         while not (found := re.search(pattern, said)):
             more = process.stdout.read1()

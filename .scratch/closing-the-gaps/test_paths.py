@@ -2,6 +2,7 @@
 
 PYTHONPATH=$W/venv/lib/python3.14/site-packages uv run --offline --no-project --python 3.14 --with pytest pytest -q test_paths.py
 """
+import json
 from itertools import permutations
 
 import numpy as np
@@ -72,3 +73,25 @@ def test_the_time_to_read_a_matrix_is_measured_with_the_solver_itself(solver, tm
 def test_only_large_matrix_runs_count_as_affected_by_reading():
     assert paths.affected("linkern", "fixed", 5000) and paths.affected("lkh", "free", 5000) and paths.affected("ortools", "fixed", 5000)
     assert not paths.affected("lkh", "fixed", 5000) and not paths.affected("linkern", "free", 1000) and not paths.affected("solve", "free", 5000)
+
+
+@pytest.mark.parametrize("solver", ["linkern", "lkh"])
+def test_at_10000_cities_only_parsing_is_measured_and_given_back(solver, tmp_path):
+    paths.write_matrix(tmp_path / "dummy.tsp", paths.add_city(MATRIX, "free"))
+    assert 0 < paths.time_to_parse(solver, tmp_path / "dummy.tsp", tmp_path) < 5
+    assert paths.affected(solver, "free", 10_000)
+
+
+def test_the_list_for_or_tools_holds_each_distance_only_once():
+    rows = paths.shared_rows(MATRIX)
+    assert rows == MATRIX.tolist()
+    assert rows[0][1] is rows[1][0]
+
+
+def test_a_solver_over_the_memory_limit_is_named_so_and_not_run_again(tmp_path, capsys):
+    one = dict(kind="E", n=10_000, mode="free", seconds=1, seed=1, wall=3.0)
+    runs = [one | dict(solver="solve", cost=100), one | dict(solver="ortools", cost=None, error="exit -9: ")]
+    (tmp_path / "r.jsonl").write_text("".join(json.dumps(r) + "\n" for r in runs))
+    paths.report(tmp_path / "r.jsonl")
+    assert "| E10000 | 1 s | 0.00 | - | - | - | over 3 GB |" in capsys.readouterr().out
+    assert paths.done(runs[1]) and not paths.done(one | dict(solver="lkh", cost=None, error="exit 1: "))
