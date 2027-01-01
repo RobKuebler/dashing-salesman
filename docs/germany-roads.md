@@ -7,7 +7,7 @@ The [first tour of Germany](germany.md) went as the crow flies. Cars need roads.
         style="width: 100%; height: 70vh; border: 0" loading="lazy" allowfullscreen></iframe>
 ```
 
-Zoom in to follow the roads, and move the pointer over a dot to see the name of the municipality. You can also <a href="_static/germany-roads-map.html">open the map on its own</a>.
+Zoom in to follow the roads. Closer in, the municipalities appear as dots, and the pointer over one shows its name. You can also <a href="_static/germany-roads-map.html">open the map on its own</a>.
 
 Eight places that you cannot reach by car are left out: Helgoland, Juist, Langeoog, Spiekeroog, Wangerooge, Baltrum, Hiddensee and Gröde.
 

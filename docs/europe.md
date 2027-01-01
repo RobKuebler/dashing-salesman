@@ -9,7 +9,7 @@ Here is one tour that `solve` found in 30 seconds: 165,587 km, at most 0.92% lon
         style="width: 100%; height: 70vh; border: 0" loading="lazy" allowfullscreen></iframe>
 ```
 
-Zoom in, and move the pointer over a dot to see the name of the place. You can also <a href="_static/europe-map.html">open the map on its own</a>.
+Zoom in until the places appear as dots, and move the pointer over one to see its name. You can also <a href="_static/europe-map.html">open the map on its own</a>.
 
 You need three files: the places, {download}`europe.csv <data/europe.csv>`, the country outlines, {download}`borders.json <data/borders.json>`, and {download}`tour_map.py <data/tour_map.py>`, which writes the map. The places come from [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the outlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain). The street map is loaded from [OpenStreetMap](https://www.openstreetmap.org/copyright) while you look at it.
 

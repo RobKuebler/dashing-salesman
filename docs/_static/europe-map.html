@@ -26,10 +26,15 @@ const renderer = L.canvas({pane: "tour"});
 const tour = L.polyline(line, {renderer, color: "#257de0", weight: 1.5}).addTo(map);
 const dots = places.map(([latitude, longitude, name]) =>
     L.circleMarker([latitude, longitude], {renderer, color: "#191919", weight: 0, fillOpacity: 1})
-        .bindTooltip(() => document.createTextNode(name)).addTo(map));
-// Small far out, so that the tour shows between them.
-const size = () => dots.forEach(dot => dot.setRadius(map.getZoom() < 7 ? 0.5 : map.getZoom() < 8 ? 0.9 : map.getZoom() < 10 ? 2 : 3.5));
-map.on("zoomend", size);
+        .bindTooltip(() => document.createTextNode(name)));
+// Dots only close up: further out, they would cover the tour.
+const layer = L.layerGroup(dots);
+const show = () => {
+    if (map.getZoom() < 9) return layer.remove();
+    dots.forEach(dot => dot.setRadius(map.getZoom() < 10 ? 2.5 : 3.5));
+    layer.addTo(map);
+};
+map.on("zoomend", show);
 map.fitBounds(tour.getBounds());
-size();
+show();
 </script>
