@@ -28,7 +28,7 @@ def mark(values):
 def marked_table(lines):
     head = cells(lines[0])
     rows = [row for row in map(cells, lines[2:]) if row[0] != "Rows won"]
-    if not ("`solve`" in head or "3.0.15, threads" in head):
+    if not ("dashing-salesman" in head or "3.0.15, threads" in head):
         return lines
     contestants = [i for i, name in enumerate(head) if name not in LABELS]
     total = [0] * len(contestants)
