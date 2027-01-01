@@ -1,44 +1,199 @@
 # Performance and limits
 
+In these tests, `solve` found a tour as short as the best other solver's or shorter in most comparisons, most clearly with little time. It is not ahead everywhere: see [where other solvers are better](#where-other-solvers-are-better). The measurements are of the current main branch, which is newer than release 1.0.0.
+
+## What ran
+
+All runs were on one laptop: Intel i5-10300H (four cores, eight threads), about 15 GB of RAM, and an NVIDIA GeForce GTX 1650 with 4 GB for cuOpt. One measurement ran at a time.
+
+| Solver | Version | Cores used | Settings |
+|---|---|---|---|
+| `solve` | main branch | all four | none picked: cities or a matrix and a time limit |
+| [LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/) | 3.0.15, 2.0.12, 2.0.11 | all four | picked for the comparison, see below |
+| [linkern](https://www.math.uwaterloo.ca/tsp/concorde.html) (Concorde) | 03.12.19 | four copies with different seeds, best tour counts | its time limit and as many kicks as fit |
+| [fast-tsp](https://pypi.org/project/fast-tsp/) | 0.2.3 | four threads | its defaults |
+| [OR-Tools](https://developers.google.com/optimization/routing) | 9.15 | one | guided local search |
+| [GA-EAX](https://github.com/nagata-yuichi/GA-EAX) | public code 1.0 | four copies with different seeds | best population setting, picked afterwards |
+| [cuOpt](https://github.com/NVIDIA/cuopt) | 26.10.1 | the GPU and all cores | time limit and one vehicle |
+
+`solve` ran with its defaults. Its built-in values were chosen during development, on generated instances. Several other solvers needed settings picked for them. Unless noted, a number is how many percent a tour is longer than a reference tour, as the median of three seeds or more.
+
 ## How close `solve` comes
 
-These are common public test instances, on **four cores** of a laptop (Intel i5-10300H). Each number is how many percent a tour is above the shortest known one, as the median of three seeds. The four numbers are for `solve`, [fast-tsp](https://pypi.org/project/fast-tsp/), [linkern](https://www.math.uwaterloo.ca/tsp/concorde.html) and [LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/) 2.0.11. A dash means not run.
+These are common public test instances. The reference is the shortest known published tour, except for E10k.0, C10k.0, E100k.0 and C100k.0, where it is the best tour LKH has found in our runs. Each cell is `solve` / fast-tsp / linkern / LKH. A dash means not run.
 
 | Instance | Cities | 1 s | 10 s | 60 s |
 |---|---|---|---|---|
-| pcb3038 (circuit board) | 3,038 | **0.01** / 0.18 / 0.16 / 0.06 | **0.00** / 0.13 / 0.05 / 0.01 | 0.00 / 0.00 / 0.02 / 0.00 |
-| fnl4461 (map) | 4,461 | 0.04 / 0.24 / 0.15 / 0.04 | 0.01 / 0.04 / 0.06 / **0.00** | 0.01 / 0.01 / 0.04 / **0.00** |
-| xmc10150 (integrated circuit) | 10,150 | **0.16** / 0.42 / 0.66 / 9.34 | **0.02** / 0.18 / 0.33 / 0.09 | **0.01** / 0.12 / 0.23 / 0.02 |
-| E10k.0 (uniform) | 10,000 | **0.14** / 0.53 / 0.44 / 10.54 | **0.02** / 0.13 / 0.17 / 0.08 | **0.01** / 0.06 / 0.08 / 0.02 |
-| C10k.0 (clustered) | 10,000 | **0.14** / 6.98 / 2.12 / 39.31 | **0.05** / 0.60 / 1.33 / 0.28 | 0.04 / 0.57 / 1.09 / **0.03** |
-| d18512 (map) | 18,512 | - | **0.06** / 0.27 / 0.20 / 0.15 | **0.01** / 0.08 / 0.11 / 0.06 |
-| pla85900 (circuit board) | 85,900 | - | **0.13** / - / 0.34 / 1.79 | **0.09** / - / 0.20 / 0.26 |
-| E100k.0 (uniform) | 100,000 | - | **0.35** / - / 0.67 / 1.23 | 0.31 / - / 0.28 / **0.21** |
-| C100k.0 (clustered) | 100,000 | - | **0.63** / - / 2.58 / 6.68 | **0.52** / - / 1.30 / 1.10 |
+| pcb3038 (circuit board) | 3,038 | **0.01** / 0.17 / 0.16 / 0.02 | 0.00 / 0.06 / 0.05 / 0.00 | 0.00 / 0.00 / 0.02 / 0.00 |
+| fnl4461 (map) | 4,461 | 0.04 / 0.23 / 0.15 / **0.02** | 0.00 / 0.04 / 0.06 / 0.00 | 0.01 / 0.01 / 0.04 / **0.00** |
+| xmc10150 (integrated circuit) | 10,150 | **0.14** / 0.43 / 0.66 / 0.49 | **0.02** / 0.18 / 0.33 / 0.08 | **0.01** / 0.12 / 0.23 / 0.02 |
+| E10k.0 (uniform) | 10,000 | **0.14** / 0.53 / 0.44 / 0.22 | 0.02 / 0.14 / 0.17 / 0.02 | 0.01 / 0.06 / 0.08 / 0.01 |
+| C10k.0 (clustered) | 10,000 | **0.25** / 6.98 / 2.12 / 3.81 | **0.05** / 0.66 / 1.33 / 0.10 | 0.04 / 0.57 / 1.09 / **0.01** |
+| d18512 (map) | 18,512 | - | **0.06** / 0.27 / 0.20 / 0.08 | 0.01 / 0.08 / 0.11 / 0.01 |
+| pla85900 (circuit board) | 85,900 | - | **0.12** / - / 0.34 / 1.79 | **0.09** / - / 0.20 / 0.20 |
+| E100k.0 (uniform) | 100,000 | - | **0.34** / - / 0.67 / 1.23 | 0.33 / - / 0.28 / **0.17** |
+| C100k.0 (clustered) | 100,000 | - | **0.65** / - / 2.58 / 6.68 | **0.50** / - / 1.30 / 1.10 |
 
-linkern and LKH only use one core. To be fair, four copies with different seeds ran at the same time, and the best tour counts. LKH ran with settings for large instances, without its prices. With its default settings, it still had no tour after 25 s on any of the instances up to 18,512 cities except for pcb3038, where it was as good as with the others.
+The LKH number is the best median of all setups tried for that cell, picked afterwards, which favours LKH. `solve` and LKH 3.0.15 had to have a tour within 1.1 times the limit plus 1 s. fast-tsp, linkern and the older LKH runs had until twice the limit plus 5 s (fast-tsp longer), which favours them. fast-tsp takes whole distances up to 65,535, so larger ones were rounded for it, and building its matrix was not timed.
 
-**Asymmetric matrices** were measured with an earlier version, on one core. On matrices of 171 to 1,000 cities (the public instances ftv170 and rbg443, and generated ones of the types rtilt, disk, shop and super, which imitate practical problems such as reading a disk or scheduling jobs), the median was at most 0.25% above the best tour found at 1 s and 0.00% at 10 s. It was higher on a generated instance with 1,000 cities that imitates the trips of a crane: 0.75% at 1 s and 0.07% at 10 s (the same with ten other seeds). On generated matrices of 500 to 3,000 cities, the current version was better than that one on average, at 0.3, 1 and 3 ms per city.
+### How LKH was set up
+
+We tried LKH 3.0.15 and 2.0.12 as four copies, as four copies whose tours were then merged, and as one LKH with four threads, each with and without its prices, and LKH 2.0.11 as four copies. One LKH with four threads and without prices did best overall. With prices, which is its default, it had no tour in time in any of these tests with 4,461 cities or more. Some of the setups, without prices unless noted:
+
+| Instance | Time | 3.0.15, threads | 2.0.12, threads | 3.0.15, copies | 2.0.12, copies | 2.0.12, threads, with prices |
+|---|---|---|---|---|---|---|
+| pcb3038 | 1 s | 0.027 | 0.023 | 0.047 | 0.030 | no tour |
+| pcb3038 | 10 s | 0.000 | 0.000 | 0.000 | 0.000 | 0.020 |
+| fnl4461 | 10 s | 0.001 | 0.001 | 0.007 | 0.006 | no tour |
+| E10k.0 | 10 s | 0.017 | 0.017 | 0.039 | 0.036 | no tour |
+| E10k.0 | 60 s | 0.015 | 0.015 | 0.017 | 0.017 | no tour |
+| C10k.0 | 10 s | 0.097 | 0.097 | 0.175 | 0.160 | no tour |
+| E100k.0 | 60 s | 0.190 | 0.166 | 0.210 | 0.202 | no tour |
 
 ## Short times
 
-These are instances and time limits of [fast-tsp's own comparison](https://fast-tsp.readthedocs.io/en/latest/comparisons.html), again on four cores, and as the median of five seeds. [OR-Tools](https://developers.google.com/optimization/routing) ran once on one core with guided local search, because it takes no seed.
+These are instances and time limits of [fast-tsp's own comparison](https://fast-tsp.readthedocs.io/en/latest/comparisons.html). `solve` and fast-tsp have the median of five seeds, LKH of three. OR-Tools ran once, because it takes no seed.
 
-| Instance | Time | `solve` | fast-tsp | OR-Tools |
-|---|---|---|---|---|
-| pr1002 | 0.2 s | **0.00** | 0.21 | 19.41 |
-| pcb3038 | 0.2 s | **0.12** | 0.36 | no tour |
-| fnl4461 | 0.2 s | **0.28** | 0.55 | no tour |
-| pcb3038 | 2 s | **0.00** | 0.15 | 21.92 |
-| fnl4461 | 2 s | **0.04** | 0.08 | 24.11 |
-| pcb3038 | 10 s | **0.00** | 0.06 | 15.45 |
-| fnl4461 | 10 s | **0.00** | 0.04 | 18.97 |
+| Instance | Time | `solve` | fast-tsp | LKH | OR-Tools |
+|---|---|---|---|---|---|
+| pr1002 | 0.2 s | **0.00** | 0.21 | 0.08 | 19.41 |
+| pcb3038 | 0.2 s | **0.12** | 0.36 | 0.47 | no tour |
+| fnl4461 | 0.2 s | **0.28** | 0.55 | 0.54 | no tour |
+| pcb3038 | 2 s | 0.00 | 0.15 | 0.00 | 21.92 |
+| fnl4461 | 2 s | 0.04 | 0.08 | **0.01** | 24.11 |
+| pcb3038 | 10 s | 0.00 | 0.06 | 0.00 | 15.45 |
+| fnl4461 | 10 s | 0.00 | 0.04 | 0.00 | 18.97 |
 
 Differences of a few hundredths can be luck with so few seeds.
 
+## Paths
+
+One uniform (E) and one clustered (C) instance of each size, three seeds. No optimum is known, so the reference is the best path any run found. `no path`: at least one seed had none within 1.1 times the limit plus 1 s. linkern and fast-tsp do not take paths, so they got an added city; so did LKH and OR-Tools with free ends. LKH ran as one program with four threads. With free ends, its candidates and prices were chosen per size and time on other instances. linkern got 0.9 times the limit as its own limit, as did LKH.
+
+With 5,000 and 10,000 cities, reading the converted matrix was not charged: linkern got 0.87 and 3.26 s more, LKH (free ends) 1.3 and 5.2 s, and OR-Tools' clock started after it had the matrix. This favours those three. With 200 and 1,000 cities, reading counted against linkern and against LKH with free ends.
+
+### Fixed ends
+
+| Cities | Time | `solve` | fast-tsp | linkern | LKH | OR-Tools |
+|---|---|---|---|---|---|---|
+| E200 | 0.2 s | 0.00 | 0.00 | 0.00 | 0.00 | 6.24 |
+| E200 | 1 s | 0.00 | 0.00 | 0.00 | 0.00 | 4.15 |
+| E1000 | 1 s | 0.00 | 0.00 | 0.00 | 0.00 | 14.22 |
+| E1000 | 10 s | 0.00 | 0.00 | 0.00 | 0.00 | 7.05 |
+| E5000 | 1 s | 0.08 | 0.26 | 0.32 | 0.12 | 24.76 |
+| E5000 | 10 s | 0.02 | 0.04 | 0.17 | 0.02 | 20.91 |
+| E5000 | 60 s | 0.02 | 0.04 | 0.10 | 0.00 | 18.37 |
+| E10000 | 1 s | 0.13 | 0.42 | 0.38 | 0.22 | no path |
+| E10000 | 10 s | 0.01 | 0.10 | 0.14 | 0.02 | 23.07 |
+| E10000 | 60 s | 0.00 | 0.09 | 0.09 | 0.01 | 18.19 |
+| C200 | 0.2 s | 0.00 | 0.00 | 0.00 | 0.00 | 5.40 |
+| C200 | 1 s | 0.00 | 0.00 | 0.00 | 0.00 | 3.86 |
+| C1000 | 1 s | 0.03 | 0.00 | 2.47 | 0.03 | 19.93 |
+| C1000 | 10 s | 0.01 | 0.00 | 0.03 | 0.01 | 6.38 |
+| C5000 | 1 s | 0.02 | 0.80 | 5.50 | 0.35 | 33.08 |
+| C5000 | 10 s | 0.00 | 0.62 | 3.82 | 0.00 | 29.66 |
+| C5000 | 60 s | 0.00 | 0.00 | 1.35 | 0.00 | 28.85 |
+| C10000 | 1 s | 0.16 | 3.56 | 3.51 | 4.67 | no path |
+| C10000 | 10 s | 0.01 | 1.28 | 2.80 | 0.05 | 33.60 |
+| C10000 | 60 s | 0.00 | 0.76 | 2.58 | 0.00 | 29.00 |
+
+### Free ends
+
+| Cities | Time | `solve` | fast-tsp | linkern | LKH | OR-Tools |
+|---|---|---|---|---|---|---|
+| E200 | 0.2 s | 0.00 | 0.00 | 0.00 | 0.00 | 3.78 |
+| E200 | 1 s | 0.00 | 0.00 | 0.00 | 0.00 | 2.12 |
+| E1000 | 1 s | 0.00 | 0.00 | 0.11 | 0.02 | 19.90 |
+| E1000 | 10 s | 0.00 | 0.00 | 0.02 | 0.00 | 9.13 |
+| E5000 | 1 s | 0.08 | 0.59 | 0.98 | 12.07 | no path |
+| E5000 | 10 s | 0.00 | 0.09 | 0.46 | 0.29 | 22.32 |
+| E5000 | 60 s | 0.00 | 0.04 | 0.28 | 0.06 | 21.73 |
+| E10000 | 1 s | 0.15 | 1.82 | 1.29 | no path | no path |
+| E10000 | 10 s | 0.02 | 0.09 | 0.81 | 12.14 | 24.30 |
+| E10000 | 60 s | 0.00 | 0.09 | 0.44 | 0.35 | 23.69 |
+| C200 | 0.2 s | 0.00 | 0.00 | 0.02 | 0.13 | 5.61 |
+| C200 | 1 s | 0.00 | 0.00 | 0.00 | 0.00 | 5.06 |
+| C1000 | 1 s | 0.00 | 0.00 | 0.74 | 0.11 | 32.52 |
+| C1000 | 10 s | 0.00 | 0.00 | 0.03 | 0.01 | 8.64 |
+| C5000 | 1 s | 0.05 | 1.61 | 2.95 | 14.90 | no path |
+| C5000 | 10 s | 0.00 | 0.12 | 1.40 | 5.04 | 27.00 |
+| C5000 | 60 s | 0.00 | 0.12 | 0.52 | 0.09 | 26.61 |
+| C10000 | 1 s | 0.29 | 4.42 | 5.58 | no path | no path |
+| C10000 | 10 s | 0.00 | 0.31 | 2.62 | 17.07 | 27.84 |
+| C10000 | 60 s | 0.00 | 0.14 | 1.33 | 2.40 | 27.79 |
+
+## Asymmetric matrices
+
+Public instances (ftv170, rbg443) and generated ones of the types rtilt, disk, shop, super and stilt, which imitate practical problems such as reading a disk, scheduling jobs or moving a crane. The reference is the published optimum for ftv170 and rbg443, otherwise the best tour found. LKH's time includes reading the matrix; the clocks of `solve` and fast-tsp, and linkern's own limit, start later, which is against LKH. linkern and fast-tsp got the matrix converted to a symmetric one of twice the size. LKH ran as one program with four threads, with settings chosen per size and time on other generated instances. A tour had to be there within 1.1 times the limit plus 1 s; `no tour`: none in time, or a converted solver's tour was not a valid one.
+
+| Instance | Reference | Time | `solve` | LKH | linkern | fast-tsp | OR-Tools |
+|---|---|---|---|---|---|---|---|
+| ftv170 | 2755 | 1 s | 0.000 | 0.000 | 0.000 | 0.000 | 23.848 |
+| ftv170 | 2755 | 10 s | 0.000 | 0.000 | 0.000 | 0.000 | 13.358 |
+| ftv170 | 2755 | 60 s | 0.000 | 0.000 | 0.000 | 0.000 | 6.134 |
+| rbg443 | 2720 | 1 s | 0.000 | no tour | 0.294 | 0.110 | 16.287 |
+| rbg443 | 2720 | 10 s | 0.000 | 0.000 | 0.110 | 0.110 | 1.324 |
+| rbg443 | 2720 | 60 s | 0.000 | 0.000 | 0.000 | 0.147 | 0.588 |
+| rtilt1000.20 | 29224170 | 1 s | 0.025 | 25.363 | no tour | 13.431 | 23.125 |
+| rtilt1000.20 | 29224170 | 10 s | 0.025 | 0.226 | 160.270 | 2.841 | 12.325 |
+| rtilt1000.20 | 29224170 | 60 s | 0.025 | 0.151 | 108.785 | 2.652 | 6.586 |
+| disk1000.20 | 46662510 | 1 s | 0.000 | 1.570 | 18.131 | 2.557 | 121.464 |
+| disk1000.20 | 46662510 | 10 s | 0.000 | 0.012 | 6.780 | 2.287 | 113.667 |
+| disk1000.20 | 46662510 | 60 s | 0.000 | 0.000 | 4.185 | 2.060 | 74.127 |
+| shop1000.20 | 1269796 | 1 s | 0.002 | 9.671 | 29.348 | 9.006 | 13.027 |
+| shop1000.20 | 1269796 | 10 s | 0.001 | 0.095 | 26.879 | 10.505 | 12.671 |
+| shop1000.20 | 1269796 | 60 s | 0.000 | 0.000 | 24.437 | 7.507 | 5.857 |
+| super1000.20 | 5518 | 1 s | 0.000 | 0.381 | 1.124 | 0.145 | 10.855 |
+| super1000.20 | 5518 | 10 s | 0.000 | 0.272 | 0.652 | 0.036 | 9.804 |
+| super1000.20 | 5518 | 60 s | 0.000 | 0.000 | 0.417 | 0.000 | 9.478 |
+| stilt1000.20 | 45917180 | 1 s | 0.552 | 13.424 | 39.505 | 4.248 | 19.524 |
+| stilt1000.20 | 45917180 | 10 s | 0.135 | 0.106 | 15.169 | 2.461 | 15.847 |
+| stilt1000.20 | 45917180 | 60 s | 0.084 | 0.022 | 6.057 | 1.397 | 10.826 |
+
+## 1 million cities
+
+One uniform (E) and one clustered (C) instance, three seeds. The reference is the best tour of all runs. Reading the file was not charged to any solver. linkern and LKH got 0.9 times the limit as their own limit and were stopped at 1.1 times the limit plus 1 s. LKH ran as one program with four threads and without prices, linkern as four copies. LKH needed up to 3.8 GB of memory, `solve` up to 1.4 GB, linkern 1.1 GB.
+
+| Instance | Time | `solve` | linkern | LKH 3.0.15 | LKH 2.0.12 |
+|---|---|---|---|---|---|
+| E1000000.11 | 20 s | 2.059 | no tour | no tour | no tour |
+| E1000000.11 | 50 s | 1.363 | no tour | no tour | no tour |
+| E1000000.11 | 100 s | 0.583 | 0.736 | no tour | no tour |
+| E1000000.11 | 200 s | 0.292 | 0.416 | no tour | no tour |
+| E1000000.11 | 500 s | 0.112 | 0.167 | 0.011 | 0.001 |
+| C1000000.11 | 20 s | 6.768 | no tour | no tour | no tour |
+| C1000000.11 | 50 s | 2.531 | no tour | no tour | no tour |
+| C1000000.11 | 100 s | 0.868 | 2.450 | no tour | no tour |
+| C1000000.11 | 200 s | 0.707 | 1.633 | no tour | no tour |
+| C1000000.11 | 500 s | 0.062 | 0.881 | 0.472 | 0.405 |
+
+## GA-EAX and cuOpt
+
+These two were only compared on round trips through coordinates.
+
+**GA-EAX** is very good given time. With one seed only, and its best population setting picked afterwards (both numbers are `solve` / GA-EAX; `no tour`: none within the limit):
+
+| Instance | 1 s | 10 s | 60 s | 300 s |
+|---|---|---|---|---|
+| pcb3038 | 0.004 / 3.015 | 0.004 / 0.033 | 0.004 / 0.000 | 0.004 / 0.000 |
+| fnl4461 | 0.047 / no tour | 0.003 / 0.211 | 0.004 / 0.064 | 0.002 / 0.000 |
+| xmc10150 | 0.137 / no tour | 0.025 / 3.357 | 0.011 / 0.123 | 0.007 / 0.004 |
+| E10k.0 | 0.147 / no tour | 0.018 / 5.489 | 0.008 / 0.195 | 0.006 / 0.067 |
+| C10k.0 | 0.271 / no tour | 0.018 / 46.451 | 0.015 / 3.463 | 0.003 / 0.067 |
+| d18512 | 0.259 / no tour | 0.056 / no tour | 0.008 / 3.229 | 0.007 / 0.073 |
+| pla85900 | - | 0.125 / no tour | 0.073 / no tour | 0.005 / no tour |
+| E100k.0 | - | 0.324 / no tour | 0.318 / no tour | 0.071 / no tour |
+| C100k.0 | - | 0.520 / no tour | 0.503 / no tour | 0.034 / no tour |
+
+Its preparation takes long, and four copies of its normal version did not fit into the free memory from 18,512 cities on, where its slower low-memory version ran. Its time included reading the file, that of `solve` did not. It only reads coordinates.
+
+**cuOpt** got the finished distance matrix, and building it was not timed. At 1 to 60 s it was 0.00 to 0.21% above the best known tour on 52 and 200 cities. It needed 60 s for 0.14% on 442 cities, and 300 s for 0.24% on 1,002. From 3,038 cities, its tours were about 40 times too long or there was none, and at 10,000 cities every run failed to allocate memory. The long tours most likely come from a limit of the small card, which we read from cuOpt's code but did not observe. Which memory ran out is not known. A larger card would very likely change these results. cuOpt offers no other settings to pick, and the run was stopped before all sizes were done.
+
 ## Cores
 
-`solve` uses all physical cores by default, for every kind of input. All other methods run on one core. **If you run several `solve` calls at the same time,** one per core for example, pass `threads=1`. Otherwise they take the cores away from each other. [What the cores do](solve/variants.md#several-cores) does not depend on the instance.
+`solve` uses all physical cores by default, for every kind of input. **If you run several `solve` calls at the same time,** one per core for example, pass `threads=1`. Otherwise they take the cores away from each other. [What the cores do](solve/variants.md#several-cores) does not depend on the instance.
+
+LKH also has a threaded version, used above. linkern has no parallel mode, and GA-EAX and OR-Tools ran on one core per copy.
 
 More cores help most if there is little time. These are the averages over seven generated instances with 1,000 to 10,000 cities, one seed each. "Excess" is how much longer the tours were:
 
@@ -53,10 +208,11 @@ Most of the lead over fast-tsp comes from clustered cities. On uniform ones it i
 
 ## Where other solvers are better
 
-- **[LKH](http://webhotel4.ruc.dk/~keld/research/LKH-3/)** was a bit ahead on fnl4461 at all times, and at 60 s on C10k.0 and E100k.0. Give it a lot of time, and it is hard to beat.
+- **LKH** was ahead on fnl4461 at 1 s and more (by 0.03 points or less), on C10k.0 at 60 s (0.01 against 0.04), on E100k.0 at 60 s (0.17 against 0.33), on 1 million uniform cities at 500 s (0.001 against 0.11), on the crane matrix (stilt) at 10 and 60 s (0.02 against 0.08 at 60 s), and on the path through 5,000 uniform cities with fixed ends at 60 s (0.00 against 0.02). Given a lot of time, it is hard to beat.
+- **GA-EAX** was ahead on pcb3038 at 60 s, and on pcb3038, fnl4461 and xmc10150 at 300 s, by at most 0.004 points.
+- **linkern** was ahead on E100k.0 at 60 s (0.28 against 0.33).
+- **fast-tsp** was ahead on the path through 1,000 clustered cities with fixed ends (by 0.03 points at 1 s and 0.01 at 10 s). On generated instances with 1,000 to 10,000 cities, it was ahead in 1 of 35 cases on four cores: 1,000 cities with 0.05 s.
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
-- **linkern**, from Concorde, was ahead by 0.03 points on E100k.0 at 60 s.
-- **[fast-tsp](https://pypi.org/project/fast-tsp/)** was not ahead on any instance on this page. On generated instances with 1,000 to 10,000 cities, it was in 1 of 35 cases on four cores: 1,000 cities with 0.05 s.
 
 ## Known limits
 

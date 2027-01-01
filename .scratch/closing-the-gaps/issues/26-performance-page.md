@@ -4,10 +4,10 @@
 
 **Blocked by:** 19, 20, 21, 22, 23, 24, 25, 27
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Versions, settings, hardware and number of cores for every solver.
-- [ ] The claim about speed is worded to match the results. "Fastest" only if the numbers show it.
+- [x] Versions, settings, hardware and number of cores for every solver.
+- [x] The claim about speed is worded to match the results. "Fastest" only if the numbers show it.
 
 ## Comments
 
