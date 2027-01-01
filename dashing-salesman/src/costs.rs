@@ -201,17 +201,22 @@ pub(crate) struct Matrix<const SYMMETRIC: bool> {
     pub(crate) largest: f64,
 }
 
-impl<const SYMMETRIC: bool> Matrix<SYMMETRIC> {
-    /// What the cheapest way into each city costs.
-    pub(crate) fn cheapest_into(
+/// Costs that come from a matrix and can be read a whole row at a time, which is much faster.
+pub(crate) trait Rows: Costs {
+    /// What the ways out of city `from` cost. Uses `space` if the matrix has no such row.
+    fn row<'a>(&'a self, from: usize, space: &'a mut Vec<f64>) -> &'a [f64];
+
+    /// What the cheapest way into each city costs. The ways out of city `ignored` do not count.
+    fn cheapest_into(
         &self,
+        ignored: Option<usize>,
         threads: usize,
         stop: &AtomicBool,
     ) -> Result<Vec<f64>, Error> {
-        let none = vec![f64::INFINITY; self.cities];
-        let (_, parts) = for_rows(self.cities, threads, stop, none, |into, rows| {
-            for from in rows {
-                let row = &self.costs[from * self.cities..][..self.cities];
+        let none = (vec![f64::INFINITY; self.cities()], Vec::new());
+        let (_, parts) = for_rows(self.cities(), threads, stop, none, |(into, space), rows| {
+            for from in rows.filter(|&from| Some(from) != ignored) {
+                let row = self.row(from, space);
                 for (to, (&cost, cheapest)) in row.iter().zip(&mut *into).enumerate() {
                     if to != from && cost < *cheapest {
                         *cheapest = cost;
@@ -220,10 +225,43 @@ impl<const SYMMETRIC: bool> Matrix<SYMMETRIC> {
             }
         })?;
         let least = |a: Vec<f64>, b: Vec<f64>| a.iter().zip(&b).map(|(a, b)| a.min(*b)).collect();
-        Ok(parts
-            .into_iter()
-            .reduce(least)
-            .expect("there is at least one thread"))
+        let parts = parts.into_iter().map(|(into, _)| into);
+        Ok(parts.reduce(least).expect("there is at least one thread"))
+    }
+
+    /// What the cheapest way out of each city costs more than the cheapest one `into` the same city.
+    fn cheapest_out_of(
+        &self,
+        into: &[f64],
+        threads: usize,
+        stop: &AtomicBool,
+    ) -> Result<Vec<f64>, Error> {
+        /// How many costs are compared at once.
+        const AT_ONCE: usize = 8;
+        let (out_of, _) = for_rows(self.cities(), threads, stop, Vec::new(), |space, rows| {
+            let cheapest = |from: usize| {
+                let row = self.row(from, space);
+                let mut least = [f64::INFINITY; AT_ONCE];
+                for others in [0..from, from + 1..row.len()] {
+                    let costs = row[others.clone()].chunks(AT_ONCE);
+                    for (costs, into) in costs.zip(into[others].chunks(AT_ONCE)) {
+                        for (least, (cost, into)) in least.iter_mut().zip(costs.iter().zip(into)) {
+                            *least = least.min(cost - into);
+                        }
+                    }
+                }
+                least.into_iter().fold(f64::INFINITY, f64::min)
+            };
+            rows.map(cheapest).collect::<Vec<_>>()
+        })?;
+        Ok(out_of.concat())
+    }
+}
+
+impl<const SYMMETRIC: bool> Rows for Matrix<SYMMETRIC> {
+    #[inline]
+    fn row<'a>(&'a self, from: usize, _space: &'a mut Vec<f64>) -> &'a [f64] {
+        &self.costs[from * self.cities..][..self.cities]
     }
 }
 

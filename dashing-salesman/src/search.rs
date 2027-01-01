@@ -101,32 +101,23 @@ fn find_tour<C: Costs>(
         order.extend(costs.dummy_city());
         Ok(order)
     };
-    // A first tour over a whole matrix takes long, so with little time the candidates come first.
-    let short = costs.coordinates().is_none()
-        && costs.cities() > 3
-        && watch.too_short_for_matrix(costs.cities());
-    if short {
-        if let Some(candidates) = Candidates::cheapest(costs, watch)? {
-            return from_candidates(costs, &candidates, start, threads, watch, seed);
-        }
-    }
-    let first = start(&[], watch)?;
     // Up to 3 cities, all tours cost the same.
     if costs.cities() <= 3 {
-        return Ok(first);
+        return start(&[], watch);
     }
     let Some(xy) = costs.coordinates() else {
-        return match Candidates::new(costs, watch)? {
+        return match Candidates::new(costs, threads, watch)? {
             Some(candidates) => from_candidates(costs, &candidates, start, threads, watch, seed),
-            None => Ok(first),
+            None => start(&[], watch),
         };
     };
+    let first = start(&[], watch)?;
     let Some((prices, closest)) = city_prices(costs, xy, watch)? else {
         return Ok(first);
     };
     let priced = &Priced::new(costs, prices);
     let closest = move |city| closest.of(city).collect();
-    match Candidates::starting_with(priced, closest, watch)? {
+    match Candidates::starting_with(priced, closest, threads, watch)? {
         Some(candidates) => from_candidates(priced, &candidates, start, threads, watch, seed),
         None => Ok(first),
     }

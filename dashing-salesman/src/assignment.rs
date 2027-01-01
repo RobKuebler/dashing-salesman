@@ -7,7 +7,7 @@ use std::collections::BinaryHeap;
 use std::sync::atomic::AtomicBool;
 
 use crate::cheapest_arcs::CheapestArcs;
-use crate::costs::Matrix;
+use crate::costs::Rows;
 use crate::error::{Error, check_stop};
 use crate::rows::for_rows;
 
@@ -79,12 +79,28 @@ impl Assignment {
 /// would give prices that are much worse as a start for everything else.
 ///
 /// It only looks at a few arcs per city, and adds more until no other arc would help.
-pub(crate) fn assignment<const SYMMETRIC: bool>(
-    costs: &Matrix<SYMMETRIC>,
+pub(crate) fn assignment<C: Rows>(
+    costs: &C,
     threads: usize,
     stop: &AtomicBool,
 ) -> Result<Assignment, Error> {
-    let mut solver = Solver::new(costs, threads, stop)?;
+    let entering = costs.cheapest_into(None, threads, stop)?;
+    let lowered: Vec<_> = entering.iter().map(|price| -price).collect();
+    let none = vec![0.0; costs.cities()];
+    let cheapest = CheapestArcs::new(costs, &none, &lowered, OUT_OF_EACH, threads, stop)?;
+    assignment_from(costs, &cheapest, entering, threads, stop)
+}
+
+/// The same for someone who already knows cheap arcs, and what entering each city may cost. Any arcs and prices
+/// lead to a cheapest assignment, but good ones much faster.
+pub(crate) fn assignment_from<C: Rows>(
+    costs: &C,
+    cheapest: &CheapestArcs,
+    entering: Vec<f64>,
+    threads: usize,
+    stop: &AtomicBool,
+) -> Result<Assignment, Error> {
+    let mut solver = Solver::new(costs, cheapest, entering, threads, stop)?;
     loop {
         solver.take_free_arcs();
         solver.reduce_rows()?;
@@ -97,8 +113,8 @@ pub(crate) fn assignment<const SYMMETRIC: bool>(
 
 /// Here, a price for entering is what an arc may cost because of the city it leads to, and one for
 /// leaving what it may cost because of the city it comes from. In the result, both change their sign.
-struct Solver<'a, const SYMMETRIC: bool> {
-    costs: &'a Matrix<SYMMETRIC>,
+struct Solver<'a, C> {
+    costs: &'a C,
     threads: usize,
     stop: &'a AtomicBool,
     /// Some arcs out of each city, as cost and city. They always contain a full assignment. Otherwise
@@ -110,24 +126,16 @@ struct Solver<'a, const SYMMETRIC: bool> {
     previous: Vec<u32>,
 }
 
-impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
+impl<'a, C: Rows> Solver<'a, C> {
     fn new(
-        costs: &'a Matrix<SYMMETRIC>,
+        costs: &'a C,
+        cheapest: &CheapestArcs,
+        entering: Vec<f64>,
         threads: usize,
         stop: &'a AtomicBool,
     ) -> Result<Self, Error> {
-        let cities = costs.cities;
-        let entering = costs.cheapest_into(threads, stop)?;
-        let lowered: Vec<_> = entering.iter().map(|price| -price).collect();
-        let cheapest = CheapestArcs::new(
-            costs,
-            &vec![0.0; cities],
-            &lowered,
-            OUT_OF_EACH,
-            threads,
-            stop,
-        )?;
-        let mut arcs = cheapest.out_of;
+        let cities = costs.cities();
+        let mut arcs = cheapest.out_of.clone();
         for (to, into) in cheapest.into.iter().enumerate() {
             for &(priced, from) in into.iter().take(INTO_EACH) {
                 arcs[from as usize].push((priced, to as u32));
@@ -137,7 +145,7 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
             arcs.sort_unstable_by_key(|&(_, to)| to);
             arcs.dedup_by_key(|&mut (_, to)| to);
             for (cost, to) in arcs {
-                *cost = costs.costs[from * cities + *to as usize];
+                *cost = costs.cost(from, *to as usize);
             }
         }
         let mut solver = Self {
@@ -158,7 +166,7 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
     }
 
     fn cost(&self, from: usize, to: u32) -> f64 {
-        self.costs.costs[from * self.costs.cities + to as usize]
+        self.costs.cost(from, to as usize)
     }
 
     /// The cheapest listed arc out of a city, without what the city it leads to accounts for.
@@ -171,7 +179,7 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
     /// Makes sure that the listed arcs contain a full assignment: each city takes the cheapest free
     /// one, and if there is none among its arcs, it gets another arc.
     fn add_full_assignment(&mut self) -> Result<(), Error> {
-        let cities = self.costs.cities;
+        let cities = self.costs.cities();
         let (mut next, mut taken) = (vec![NONE; cities], vec![false; cities]);
         for (from, next) in next.iter_mut().enumerate() {
             let free = self.arcs[from].iter().filter(|arc| !taken[arc.1 as usize]);
@@ -352,9 +360,16 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
     /// cities then need a new partner. Returns whether there were any.
     fn add_missing_arcs(&mut self) -> Result<bool, Error> {
         let cities = self.next.len();
-        let (found, _) = for_rows(cities, self.threads, self.stop, (), |(), rows| {
-            rows.map(|from| self.missing_arcs(from)).collect::<Vec<_>>()
-        })?;
+        let (found, _) = for_rows(
+            cities,
+            self.threads,
+            self.stop,
+            Vec::new(),
+            |space, rows| {
+                rows.map(|from| self.missing_arcs(from, space))
+                    .collect::<Vec<_>>()
+            },
+        )?;
         let mut added = false;
         for (from, (lowest, missing)) in found.into_iter().flatten().enumerate() {
             // So no arc is below its prices in the end, not even through rounding.
@@ -372,9 +387,9 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
 
     /// The lowest cost out of a city with the prices for entering, and the cheapest arcs that are missing in the
     /// list.
-    fn missing_arcs(&self, from: usize) -> (f64, Vec<(f64, u32)>) {
+    fn missing_arcs(&self, from: usize, space: &mut Vec<f64>) -> (f64, Vec<(f64, u32)>) {
         let listed = self.cheapest_listed(from);
-        let row = &self.costs.costs[from * self.next.len()..][..self.next.len()];
+        let row = self.costs.row(from, space);
         let left = |to: usize| row[to] - self.entering[to];
         let lowest = (0..from).map(left).fold(f64::INFINITY, f64::min);
         let lowest = (from + 1..row.len()).map(left).fold(lowest, f64::min);

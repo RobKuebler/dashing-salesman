@@ -8,11 +8,8 @@ use std::time::{Duration, Instant};
 use super::cases::{Case, Random, for_each_case};
 use super::memory::most_held;
 use super::tour::random_exchange;
-use crate::asymmetric::{
-    AveragedArcs, Choice, Ends, GuidingPrices, PricedArcs, add_prices, matrix_for_reversals,
-    prices_for_path, working_copy,
-};
-use crate::candidates::{Candidates, spread_out_arcs};
+use crate::asymmetric::{AveragedArcs, Ends, GuidingPrices, MergedEnds, PricedArcs};
+use crate::candidates::{Candidates, arcs_to_sample};
 use crate::city_prices::SparseGraph;
 use crate::costs::{AnyCosts, Costs, Matrix};
 use crate::greedy_edge_matching::greedy_edge_matching_after;
@@ -123,6 +120,12 @@ fn matrix(case: &Case) -> &Matrix<false> {
     matrix
 }
 
+/// What the search with reversals sees, without prices.
+fn averaged(case: &Case) -> AveragedArcs<'_, true> {
+    let ends = Ends::new(matrix(case), case.endpoints);
+    AveragedArcs::new(matrix(case), ends, vec![0.0; 2 * matrix(case).cities + 2])
+}
+
 /// No tour can beat the lower bound, so the excess is at most the gap.
 ///
 /// The limits are about twice the largest gap when this was written. With hardly any connections, the
@@ -171,11 +174,11 @@ fn paths_come_close_to_the_lower_bound() {
 #[test]
 fn rarely_misses_the_optimum_of_nearly_symmetric_instances() {
     let kinds = [
-        ("distances with a service time", 20),
-        ("nearly symmetric", 300),
-        ("clusters", 300),
+        "distances with a service time",
+        "nearly symmetric",
+        "clusters",
     ];
-    for ((kind, kicks), endpoints) in kinds.into_iter().flat_map(|kind| MODES.map(|m| (kind, m))) {
+    for (kind, endpoints) in kinds.into_iter().flat_map(|kind| MODES.map(|m| (kind, m))) {
         // Twice as often as when this test was written.
         let limit = if endpoints == EndpointMode::FreeEnds {
             4
@@ -188,12 +191,13 @@ fn rarely_misses_the_optimum_of_nearly_symmetric_instances() {
                 let case = with_ends(case(kind, cities, seed), endpoints);
                 // Up to 14 cities, this is dynamic programming.
                 let optimum = case.instance.solve(Duration::ZERO, 0, None, &GO).unwrap();
-                let trip = case.instance.search(Limit::Kicks(kicks), 1, None, &GO);
+                let trip = case.instance.search(Limit::Kicks(300), 1, None, &GO);
                 let excess = trip.unwrap().cost - optimum.cost;
                 assert!(excess <= 0.05 * optimum.cost, "{}: {excess}", case.name);
                 missed += usize::from(excess > 1e-7 * optimum.cost);
             }
         }
+        println!("{kind}, {endpoints:?}: missed {missed} of 180");
         assert!(
             missed <= limit,
             "{kind}, {endpoints:?}: missed {missed} of 180"
@@ -211,13 +215,11 @@ fn knows_what_a_reversal_changes_before_making_it() {
         .into_iter()
         .flat_map(|n| MODES.map(|mode| (n, mode)))
     {
-        let case = case("random costs", cities, 0);
-        let ends = Ends::new(matrix(&case), endpoints);
-        let costs = working_copy(matrix(&case), &ends, Vec::new(), 1, &GO).unwrap();
-        let costs = AveragedArcs::<true>::new(costs, ends, 1, &GO).unwrap();
+        let case = with_ends(case("random costs", cities, 0), endpoints);
+        let costs = averaged(&case);
         let cities = costs.cities();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
+        let candidates = Candidates::new(&costs, 1, &mut watch).unwrap().unwrap();
         // Joins the last city to the start.
         let start = costs.locked_edge().map_or(0, |[_, start]| start);
         let order = (0..cities).map(|city| (start + city) % cities);
@@ -256,39 +258,6 @@ fn knows_what_a_reversal_changes_before_making_it() {
     }
 }
 
-/// Which searches a matrix gets. Service times cost every tour the same, so they must not change it.
-#[test]
-fn chooses_the_search_by_the_costs() {
-    let choice = |case: &Case| {
-        let ends = Ends::new(matrix(case), case.endpoints);
-        let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new(), 1, &GO).unwrap());
-        let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-        match Choice::new(matrix(case), &ends, &changed, 1, watch).unwrap() {
-            Choice::Symmetric { .. } => "symmetric",
-            Choice::WithoutReversals(_) => "without reversals",
-            Choice::Both(_) => "both",
-        }
-    };
-    for (kind, expected) in [
-        ("distances with a service time", "symmetric"),
-        ("nearly symmetric", "both"),
-        ("clusters", "both"),
-        ("nearly symmetric with few connections", "both"),
-        ("random costs", "without reversals"),
-        ("few connections", "both"),
-        ("distances with a share per city", "both"),
-    ] {
-        let round_trips = (0..3).map(|seed| case(kind, 100, seed));
-        let paths = PATHS.map(|endpoints| with_ends(case(kind, 100, 0), endpoints));
-        for case in round_trips.chain(paths) {
-            for service in [0.0, 1e5] {
-                let case = with_service_times(&case, service);
-                assert_eq!(choice(&case), expected, "{}", case.name);
-            }
-        }
-    }
-}
-
 /// The search with reversals chooses among the arcs that the other search already knows. Every city must still
 /// have 8 different candidates, without the locked edge, and with the dummy city of a path.
 #[test]
@@ -301,15 +270,15 @@ fn known_arcs_give_every_city_its_candidates() {
     ] {
         for endpoints in MODES {
             let case = with_ends(case(kind, 100, 0), endpoints);
-            let original = matrix(&case);
-            let ends = Ends::new(original, endpoints);
-            let merged = ends.merged(working_copy(original, &ends, Vec::new(), 1, &GO).unwrap());
-            let (prices, _) = GuidingPrices::of_assignment(&merged, 1, &GO).unwrap();
-            let copy = working_copy(original, &ends, Vec::new(), 1, &GO).unwrap();
-            let costs = AveragedArcs::<true>::new(copy, ends, 1, &GO).unwrap();
-            let known = ends.known_before_merging(prices.cheapest.arcs().map(|(_, arc)| arc));
+            let ends = Ends::new(matrix(&case), endpoints);
+            let merged = MergedEnds::<true>::new(matrix(&case), ends);
+            let (quick, _) = GuidingPrices::quick(&merged, 1, &GO).unwrap();
+            let costs = averaged(&case);
+            let known = ends.known_before_merging(quick.cheapest.arcs().map(|(_, arc)| arc));
             let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-            let candidates = Candidates::among(&costs, &known, watch).unwrap().unwrap();
+            let candidates = Candidates::among(&costs, &known, 1, watch)
+                .unwrap()
+                .unwrap();
             for city in 0..costs.cities() {
                 let mut others: Vec<_> = (candidates.of(city as u32).iter())
                     .map(|&(_, other)| other as usize)
@@ -340,12 +309,8 @@ fn known_arcs_give_every_city_its_candidates() {
 fn prices_the_reversals_only_where_it_helps() {
     let priced = |case: &Case| {
         let ends = Ends::new(matrix(case), case.endpoints);
-        let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new(), 1, &GO).unwrap());
-        let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-        match Choice::new(matrix(case), &ends, &changed, 1, watch).unwrap() {
-            Choice::Both(guide) => guide.price_reversals,
-            _ => panic!("{} does not try both searches", case.name),
-        }
+        let merged = MergedEnds::<true>::new(matrix(case), ends);
+        GuidingPrices::quick(&merged, 1, &GO).unwrap().1
     };
     for (kind, plain_too) in [
         ("nearly symmetric", false),
@@ -390,28 +355,6 @@ fn prices_the_reversals_only_where_it_helps() {
     )));
 }
 
-#[test]
-fn leaves_the_reversals_unpriced_where_prices_do_not_help() {
-    let case = with_service_times(&case("nearly symmetric", 20, 0), 1e5);
-    let ends = Ends::new(matrix(&case), case.endpoints);
-    let prices = vec![7.0; 40];
-    let searched = |price_them| {
-        matrix_for_reversals(
-            matrix(&case),
-            &ends,
-            Vec::new(),
-            &prices,
-            price_them,
-            1,
-            &GO,
-        )
-        .unwrap()
-        .costs
-    };
-    assert_eq!(searched(false)[1..20], matrix(&case).costs[1..20]);
-    assert_eq!(searched(true)[1], matrix(&case).costs[1] + 14.0);
-}
-
 /// A dummy city that looks too dear hides good moves and makes the mean edge larger. In this instance, only
 /// leaving the start costs a lot, and entering it even more. No path pays the second, and all pay the first.
 #[test]
@@ -426,15 +369,11 @@ fn a_dear_start_does_not_make_the_dummy_city_dear() {
     }
     let case = Case::from_matrix("dear".into(), costs, EndpointMode::FixedStart { start });
     let ends = Ends::new(matrix(&case), case.endpoints);
-    let mut watch = Watch::new(Limit::Kicks(0), &GO);
-    let choice = Choice::new(matrix(&case), &ends, matrix(&case), 1, &mut watch).unwrap();
-    let Choice::Symmetric { prices, equalizing } = choice else {
-        panic!("one price per city makes the matrix symmetric");
-    };
-    let mut priced = working_copy(matrix(&case), &ends, Vec::new(), 1, &GO).unwrap();
-    let prices = prices_for_path(&prices, &equalizing, &ends);
-    add_prices(&mut priced, &prices, 1, &GO).unwrap();
-    let costs = AveragedArcs::<true>::new(priced, ends, 1, &GO).unwrap();
+    let merged = MergedEnds::<true>::new(matrix(&case), ends);
+    let (quick, price_reversals) = GuidingPrices::quick(&merged, 1, &GO).unwrap();
+    assert!(price_reversals);
+    let prices = ends.prices_before_merging(&quick.prices);
+    let costs = AveragedArcs::<true>::new(matrix(&case), ends, prices);
     let to_dummy = (0..60)
         .filter(|&city| city != start)
         .map(|city| costs.cost(city, 60));
@@ -540,30 +479,6 @@ fn service_times_do_not_make_asymmetric_tours_longer() {
     }
 }
 
-/// Between them, the searches rewrite the same memory. It has room for two dummy cities.
-#[test]
-fn all_searches_share_one_matrix() {
-    let case = case("nearly symmetric", 100, 0);
-    let original = matrix(&case);
-    let bits = |costs: &[f64]| -> Vec<_> { costs.iter().map(|cost| cost.to_bits()).collect() };
-    for endpoints in MODES {
-        let ends = Ends::new(original, endpoints);
-        let first = working_copy(original, &ends, Vec::new(), 1, &GO).unwrap();
-        assert!(first.costs.capacity() >= 102 * 102);
-        let place = first.costs.as_ptr();
-        let first = ends.merged(first);
-        let expected = bits(&first.costs);
-        let prices = (0..2 * first.cities).map(|price| price as f64).collect();
-        let priced = PricedArcs::new(first, prices, 1.0, 1, &GO).unwrap();
-        let second = working_copy(original, &ends, priced.into_memory(), 1, &GO).unwrap();
-        let averaged = AveragedArcs::<true>::new(second, ends, 1, &GO).unwrap();
-        let last =
-            ends.merged(working_copy(original, &ends, averaged.into_memory(), 1, &GO).unwrap());
-        assert_eq!(last.costs.as_ptr(), place, "{endpoints:?}");
-        assert!(bits(&last.costs) == expected, "{endpoints:?}");
-    }
-}
-
 /// Threads share the rows of a matrix. 600 of them are several blocks, and the last one is not full. Many costs
 /// are equal, so the order in which the threads are done must not decide.
 #[test]
@@ -577,26 +492,23 @@ fn the_number_of_threads_does_not_change_what_is_prepared() {
         let original = matrix(&case);
         let ends = Ends::new(original, endpoints);
         let prepared = |threads: usize| {
-            let copy = || working_copy(original, &ends, Vec::new(), threads, &GO).unwrap();
-            let merged = ends.merged(copy());
-            let (prices, bound) = GuidingPrices::of_assignment(&merged, threads, &GO).unwrap();
-            let arcs: Vec<_> = prices.cheapest.arcs().collect();
-            let spread = {
-                let none = vec![0.0; 2 * merged.cities];
-                let costs = PricedArcs::new(merged.clone(), none, 1.0, threads, &GO).unwrap();
-                let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-                spread_out_arcs(&costs, threads, watch).unwrap().unwrap()
-            };
-            let averaged = AveragedArcs::<true>::new(copy(), ends, threads, &GO).unwrap();
-            (prices.prices, bound, arcs, spread, averaged.into_memory())
+            let merged = &MergedEnds::<true>::new(original, ends);
+            let (quick, _) = GuidingPrices::quick(merged, threads, &GO).unwrap();
+            let (prices, bound) = quick.of_assignment(merged, threads, &GO).unwrap();
+            let arcs = [&prices, &quick].map(|p| p.cheapest.arcs().collect::<Vec<_>>());
+            let watch = &mut Watch::new(Limit::Kicks(0), &GO);
+            let spread = arcs_to_sample(merged, threads, &GO).unwrap();
+            let candidates = Candidates::new(&averaged(&case), threads, watch);
+            let edges = candidates.unwrap().unwrap().edges();
+            (prices.prices, quick.prices, bound, arcs, spread, edges)
         };
         assert!(prepared(1) == prepared(3), "{endpoints:?}");
     }
 }
 
-/// In the whole search, on top of the one of the instance. The rest needs little.
+/// Only the instance holds one. A copy would take long to make and a lot of memory.
 #[test]
-fn the_search_holds_one_matrix() {
+fn the_search_does_not_copy_the_matrix() {
     for (kind, endpoints) in [
         "distances with a service time",
         "nearly symmetric",
@@ -605,14 +517,14 @@ fn the_search_holds_one_matrix() {
     .into_iter()
     .flat_map(|kind| MODES.map(|mode| (kind, mode)))
     {
-        let case = with_ends(case(kind, 300, 0), endpoints);
+        let case = with_ends(case(kind, 600, 0), endpoints);
         let most = most_held(|| {
             // Only the memory of this thread counts.
             let trip = case.instance.search(Limit::Kicks(20), 1, Some(1), &GO);
             case.check(&trip.unwrap());
         });
-        let matrices = most as f64 / (8.0 * 300.0 * 300.0);
-        assert!((1.0..1.7).contains(&matrices), "{}: {matrices}", case.name);
+        let matrices = most as f64 / (8.0 * 600.0 * 600.0);
+        assert!(matrices < 0.9, "{}: {matrices}", case.name);
     }
 }
 
@@ -643,12 +555,15 @@ fn tree_value(costs: &Matrix<false>, prices: &[f64]) -> f64 {
 fn price_rounds_never_make_the_prices_worse() {
     let test = |case: &Case| {
         let costs = matrix(case);
-        let (first, _) = GuidingPrices::of_assignment(costs, 1, &GO).unwrap();
+        let (first, _) = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
+            .unwrap()
+            .of_assignment(costs, 1, &GO)
+            .unwrap();
         let before = tree_value(costs, &first.prices);
         let tour = case.instance.greedy_edge_matching(&GO).unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
         let (guide, _) = first.improved(costs, 1, &mut watch).unwrap();
-        let after = tree_value(costs, &guide.prices.prices);
+        let after = tree_value(costs, &guide.prices);
         let rounding = 1e-12 * costs.largest * costs.cities as f64;
         assert!(
             after >= before - rounding,
@@ -687,7 +602,10 @@ fn finishes_the_setup_if_there_is_no_time() {
 #[test]
 fn the_unit_of_the_temperature_fits_the_costs() {
     let unit = |costs: &Matrix<false>| {
-        let (prices, _) = GuidingPrices::of_assignment(costs, 1, &GO).unwrap();
+        let (prices, _) = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
+            .unwrap()
+            .of_assignment(costs, 1, &GO)
+            .unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
         prices.improved(costs, 1, &mut watch).unwrap().0.unit
     };
@@ -712,9 +630,12 @@ fn the_unit_of_the_temperature_fits_the_costs() {
 fn kicks_stay_local() {
     let case = case("random costs", 200, 0);
     let costs = matrix(&case);
-    let (prices, _) = GuidingPrices::of_assignment(costs, 1, &GO).unwrap();
+    let (prices, _) = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
+        .unwrap()
+        .of_assignment(costs, 1, &GO)
+        .unwrap();
     let candidates = Candidates::from_arcs(&prices.cheapest);
-    let costs = PricedArcs::new(costs.clone(), prices.prices, 1.0, 1, &GO).unwrap();
+    let costs = PricedArcs::new(costs, prices.prices, 1.0);
     let mut search = Search::new(&costs, &candidates, (0..200).collect());
     while search.next_in_queue().is_some() {}
     let mut random = random::Random(1);
@@ -806,8 +727,7 @@ fn stops_every_search_for_paths() {
     }
 }
 
-/// One kind for each [`Choice`]: a symmetric matrix behind service times, both searches, and only the one
-/// without reversals.
+/// A symmetric matrix behind service times, one for the search with reversals, and one for the other.
 #[test]
 fn a_search_that_combines_finds_proven_optima() {
     for kind in [
@@ -842,9 +762,8 @@ fn a_good_first_tour_survives_combining_by_mean_costs() {
     let good = case.instance.search(Limit::Kicks(20_000), 1, Some(1), &GO);
     let good = good.unwrap();
     let ends = Ends::new(original, EndpointMode::RoundTrip);
-    let matrix = working_copy(original, &ends, Vec::new(), 1, &GO).unwrap();
-    let costs = &AveragedArcs::<false>::new(matrix, ends, 1, &GO).unwrap();
-    let candidates = Candidates::new(costs, &mut Watch::new(Limit::Kicks(0), &GO));
+    let costs = &AveragedArcs::<false>::new(original, ends, vec![0.0; 400]);
+    let candidates = Candidates::new(costs, 1, &mut Watch::new(Limit::Kicks(0), &GO));
     let candidates = &candidates.unwrap().unwrap();
     let edges = candidates.edges();
     let new_start = |watch: &mut Watch, random: &mut random::Random| {

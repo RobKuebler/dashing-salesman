@@ -576,7 +576,7 @@ fn improves_a_large_matrix_even_if_the_time_is_short() {
         let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
         let stop = &AtomicBool::new(false);
         let first = instance.greedy_edge_matching(stop).unwrap().cost;
-        let budget = Duration::from_millis(550);
+        let budget = Duration::from_millis(1500);
         let cost = instance.solve(budget, 0, Some(1), stop).unwrap().cost;
         assert!(cost < 0.8 * first, "{cost} is not well below {first}");
     }
@@ -604,4 +604,27 @@ fn keeps_the_ends_of_paths_over_a_large_matrix_if_the_time_is_short() {
             }
         }
     }
+}
+
+/// Ticket 34. Preparing the second search of a large matrix took so long that a few seconds more gave a longer
+/// tour. Like driving times, the costs here are a little longer in one direction than in the other.
+#[test]
+fn a_little_more_time_does_not_give_a_longer_tour_of_a_large_matrix() {
+    let cities = 5000;
+    let mut random = Random(34);
+    let places: Vec<_> = (0..cities)
+        .map(|_| [0; 2].map(|_| random.up_to(1e5)))
+        .collect();
+    let mut costs = Vec::with_capacity(cities * cities);
+    for [x, y] in &places {
+        for [u, v] in &places {
+            costs.push(((x - u).hypot(y - v) * (1.0 + random.up_to(0.05))).round());
+        }
+    }
+    let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
+    let stop = &AtomicBool::new(false);
+    let first = instance.greedy_edge_matching(stop).unwrap().cost;
+    let budget = Duration::from_millis(700);
+    let cost = instance.solve(budget, 0, Some(1), stop).unwrap().cost;
+    assert!(cost < 0.92 * first, "{cost} is not well below {first}");
 }

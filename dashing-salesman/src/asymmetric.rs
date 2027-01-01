@@ -4,23 +4,23 @@
 //! - The other is the one for symmetric instances, on the mean of both directions. It reverses stretches
 //!   and pays for what that changes. It is better where the costs are nearly symmetric.
 //!
-//! [`Choice`] says which of them a matrix gets, and [`Ends`] how a path becomes a round trip for each.
+//! Both get a quick try, and only the better one is prepared well and goes on. [`Ends`] says how a path becomes
+//! a round trip for each.
 
 use std::sync::atomic::AtomicBool;
 
-use crate::assignment::assignment;
-use crate::candidates::{Candidates, spread_out_arcs};
+use crate::assignment::assignment_from;
+use crate::candidates::{Candidates, arcs_to_sample};
 use crate::cheapest_arcs::CheapestArcs;
 use crate::city_prices::{PriceRounds, SparseGraph, best_prices_from, center};
-use crate::costs::{Costs, Matrix, Unrounded};
+use crate::costs::{Costs, Matrix, Rows, Unrounded};
+use crate::crossover::share_out;
 use crate::error::Error;
 use crate::greedy_edge_matching::greedy_edge_matching_after;
 use crate::instance::EndpointMode;
 use crate::lower_bound::add_all;
-use crate::matrix_lower_bound::equalizing_prices;
 use crate::random::Random;
-use crate::rows::{change_pairs, change_rows, for_rows};
-use crate::search::{find_order, full_search, with_errors};
+use crate::search::{full_search, with_errors};
 use crate::trip::order_cost;
 use crate::watch::Watch;
 
@@ -31,28 +31,19 @@ const ROUNDS: usize = 300;
 /// A detour of more mean edges than this must come from missing connections. Without any, the most
 /// seen were about 20, with whole-number costs that are often 0.
 const ABSURD_DETOUR: f64 = 30.0;
-
-/// If the bound from the assignment problem is more than this below the value of the 1-tree, both searches
-/// are tried. It is per city, in [units](Guide::unit) of how much the arcs of a city differ, because what
-/// every tour has to pay raises both bounds alike and must not matter. If most cities have few connections,
-/// there is no such unit, and both are always tried.
-///
-/// Where the costs are nearly symmetric, a cheapest assignment mostly goes back and forth between two
-/// cities, so its bound is low. On generated instances with 20 to 200 cities, distances of any kind gave
-/// 0.08 or more, and random costs at most 0.07.
-const FAR_BELOW: f64 = 0.05;
+/// The detour is how much dearer this one of the cheapest arcs of a city is than the first.
+const FURTHER: usize = 5;
 
 /// A city has a large cost of its own, such as a service time, if the cheapest way into or out of each
-/// city spreads more than this many [units](Guide::unit). Then the prices guide the search with reversals.
-/// Elsewhere they made its tours a little worse on the stilt crane instance of the gate, so they do not.
-/// They also guide it if most cities have few connections: the unit is the mean edge then, which grows
+/// city spreads more than this many [units](GuidingPrices::unit). Then the prices guide the search with
+/// reversals. Elsewhere they made its tours a little worse on the stilt crane instance of the gate, so they
+/// do not. They also guide it if most cities have few connections: the unit is the mean edge then, which grows
 /// with what every tour has to pay, so this threshold says nothing.
 const LARGE_CITY_COSTS: f64 = 10.0;
 
-/// Finds a very good tour or path. Holds one copy of the matrix, which it rewrites for each search: more
-/// numbers per arc would slow the searches down.
+/// Finds a very good tour or path. Both searches read the matrix of the instance, without a copy.
 ///
-/// Paths need at least 6 cities, as in [`find_order`].
+/// Paths need at least 6 cities, as in [`find_order`](crate::search::find_order).
 pub(crate) fn find_asymmetric_order(
     original: &Matrix<false>,
     endpoints: EndpointMode,
@@ -81,155 +72,85 @@ fn find_order_of<const PATH: bool>(
     let stop = watch.stop;
     let random = &mut Random(seed);
     let ends = Ends::new(original, endpoints);
-    let of_path = if PATH {
-        let copy = working_copy(original, &ends, Vec::new(), threads, stop)?;
-        Some(ends.merged(copy))
+    let merged = &MergedEnds::<PATH>::new(original, ends);
+    let (quick, price_reversals) = GuidingPrices::quick(merged, threads, stop)?;
+
+    let one_way = &OneWay::new(merged, &quick);
+
+    let prices = if price_reversals {
+        quick.prices.clone()
+    } else {
+        vec![0.0; quick.prices.len()]
+    };
+    let averaged = &AveragedArcs::<PATH>::new(original, ends, ends.prices_before_merging(&prices));
+    // The search with reversals needs 4 cities.
+    let candidates = if merged.cities() > 3 {
+        let priced = &PricedArcs::new(merged, prices, quick.unit);
+        let sample = arcs_to_sample(priced, threads, stop)?;
+        let cheapest = quick.cheapest.arcs().map(|(_, arc)| arc);
+        let known = ends.known_before_merging(cheapest.chain(sample));
+        Candidates::among(averaged, &known, threads, watch)?
     } else {
         None
     };
-    let choice = Choice::new(
-        original,
-        &ends,
-        of_path.as_ref().unwrap_or(original),
-        threads,
-        watch,
-    )?;
-    let merged = match of_path {
-        Some(merged) => merged,
-        None => working_copy(original, &ends, Vec::new(), threads, stop)?,
-    };
-    let (guide, both) = match choice {
-        Choice::Symmetric { prices, equalizing } if PATH => {
-            let ends = ends.told_apart();
-            let prices = prices_for_path(&prices, &equalizing, &ends);
-            let mut matrix = working_copy(original, &ends, merged.costs, threads, stop)?;
-            add_prices(&mut matrix, &prices, threads, stop)?;
-            let costs = AveragedArcs::<PATH>::new(matrix, ends, threads, stop)?;
-            let start = start_both_ways(&costs, endpoints, &[], stop)?;
-            let order = match Candidates::new(&costs, watch)? {
-                Some(candidates) => search_both_ways(
-                    start,
-                    &costs,
-                    endpoints,
-                    &candidates,
-                    threads,
-                    watch,
-                    random,
-                )?,
-                None => start,
-            };
-            return Ok(ends.open(order));
-        }
-        Choice::Symmetric { prices, .. } => {
-            let costs = symmetric_with(merged, &prices, threads, stop)?;
-            return find_order(&costs, endpoints, threads, watch, seed);
-        }
-        Choice::WithoutReversals(guide) => (guide, false),
-        Choice::Both(guide) => (guide, true),
-    };
-    let Guide {
-        prices,
-        unit,
-        price_reversals,
-        ..
-    } = guide;
-    let candidates = Candidates::from_arcs(&prices.cheapest);
-    let costs = PricedArcs::new(merged, prices.prices.clone(), unit, threads, stop)?;
-    let arcs = by_cost(&prices.cheapest);
-    let start = greedy_edge_matching_after(&costs, EndpointMode::RoundTrip, &arcs, stop)?;
-    if !both || watch.time_is_up()? {
-        let order = search_one_way(start, &costs, &arcs, &candidates, threads, watch, random)?;
-        return Ok(ends.open_merged(order));
-    }
-
-    let tenth = watch.tenth_for_two()?;
-    let trial = &mut Watch::new(tenth.starting_now(), stop);
-    let never_reversed = search_one_way(start, &costs, &arcs, &candidates, threads, trial, random)?;
-    let Some(spread_out) = spread_out_arcs(&costs, threads, watch)? else {
-        return Ok(ends.open_merged(never_reversed));
-    };
-    let memory = costs.into_memory();
-    let matrix = matrix_for_reversals(
-        original,
-        &ends,
-        memory,
-        &prices.prices,
-        price_reversals,
-        threads,
-        stop,
-    )?;
-    let costs = AveragedArcs::<PATH>::new(matrix, ends, threads, stop)?;
-    let arcs_of_both = prices.cheapest.arcs().map(|(_, arc)| arc).chain(spread_out);
-    let known = ends.known_before_merging(arcs_of_both);
-    let found = Candidates::among(&costs, &known, watch)?;
-    drop(known);
     // Without any time left, the first tour has to do.
-    let Some(candidates_both_ways) = found else {
-        return Ok(ends.open_merged(never_reversed));
+    let Some(candidates) = &candidates else {
+        let order = one_way.improved(one_way.first_tour(stop)?, threads, watch, random)?;
+        return Ok(ends.open_merged(order));
     };
-    let edges = edges_of_real_cities(&costs, &candidates_both_ways);
-    let start = start_both_ways(&costs, endpoints, &edges, stop)?;
-    let trial = &mut Watch::new(tenth.starting_now(), stop);
-    let reversed = search_both_ways(
-        start,
-        &costs,
-        endpoints,
-        &candidates_both_ways,
-        threads,
-        trial,
-        random,
-    )?;
+
+    // Both at the same time, each with its share of the threads. Their time begins once they have a tour.
+    let tenth = watch.tenth_for_two()?;
+    let at_once = threads.min(2);
+    let each = threads / at_once;
+    let trial = |(): &mut (), job: usize| {
+        let random = &mut Random(seed);
+        let order = if job == 0 {
+            let start = one_way.first_tour(stop)?;
+            let watch = &mut Watch::new(tenth.starting_now(), stop);
+            one_way.improved(start, each, watch, random)?
+        } else {
+            let edges = edges_of_real_cities(averaged, candidates);
+            let start = start_both_ways(averaged, endpoints, &edges, stop)?;
+            let watch = &mut Watch::new(tenth.starting_now(), stop);
+            search_both_ways(start, averaged, endpoints, candidates, each, watch, random)?
+        };
+        Ok(Some(order))
+    };
+    let mut tours = share_out(&mut vec![(); at_once], 2, trial)?.into_iter();
+    let mut tour = || tours.next().expect("both searches have a tour").1;
+    let never_reversed = ends.open_merged(tour());
+    let reversed = tour();
+    let reversed_order = ends.open(reversed.clone());
 
     let cost = |order: &[usize]| order_cost(original, endpoints, order);
-    let never_reversed_order = ends.open_merged(never_reversed.clone());
-    let reversed_order = ends.open(reversed.clone());
-    let (from_trial, in_the_end) = if cost(&reversed_order) < cost(&never_reversed_order) {
+    let (at_first, in_the_end) = if cost(&reversed_order) < cost(&never_reversed) {
         let order = search_both_ways(
-            reversed,
-            &costs,
-            endpoints,
-            &candidates_both_ways,
-            threads,
-            watch,
-            random,
+            reversed, averaged, endpoints, candidates, threads, watch, random,
         )?;
         (reversed_order, ends.open(order))
     } else {
-        let matrix = ends.merged(working_copy(
-            original,
-            &ends,
-            costs.into_memory(),
-            threads,
-            stop,
-        )?);
-        let costs = PricedArcs::new(matrix, prices.prices, unit, threads, stop)?;
-        let order = search_one_way(
-            never_reversed,
-            &costs,
-            &arcs,
-            &candidates,
-            threads,
-            watch,
-            random,
-        )?;
-        (never_reversed_order, ends.open_merged(order))
+        let (prices, _) = quick.of_assignment(merged, threads, stop)?;
+        let (prices, _) = prices.improved(merged, threads, watch)?;
+        let one_way = OneWay::new(merged, &prices);
+        let order = one_way.improved(one_way.first_tour(stop)?, threads, watch, random)?;
+        (never_reversed, ends.open_merged(order))
     };
     // The search first accepts worse tours again.
-    Ok(if cost(&in_the_end) < cost(&from_trial) {
+    Ok(if cost(&in_the_end) < cost(&at_first) {
         in_the_end
     } else {
-        from_trial
+        at_first
     })
 }
 
 /// How a path becomes a round trip, and back. A round trip stays as it is.
 ///
 /// For the search with reversals, it is as in [`path`](crate::path): a dummy city stands for a free end,
-/// and if the start is fixed, the arc into it is locked. Here, the dummy city is part of the matrix,
-/// because prices can change what its arcs cost.
+/// and if the start is fixed, the arc into it is locked.
 ///
 /// Without reversals there are no locks. Instead, the two cities of a locked edge become one, see
-/// [`merged`](Self::merged). If the end is free, that is the same as a way back into the start that costs
+/// [`MergedEnds`]. If the end is free, that is the same as a way back into the start that costs
 /// nothing.
 #[derive(Clone, Copy)]
 pub(crate) struct Ends {
@@ -277,49 +198,27 @@ impl Ends {
         from != to && !self.locked.is_some_and(never)
     }
 
-    /// Only used if one price per city makes the matrix symmetric, see [`prices_for_path`]. Otherwise the
-    /// search without reversals is tried too, and it does see the direction.
-    ///
-    /// Has a dummy city for each end if both are free, with a locked edge from the one after the end to
-    /// the one before the start. So the costs of beginning and of ending in a city can differ, although
-    /// the search with reversals sees no direction in the mean costs.
-    pub(crate) fn told_apart(self) -> Self {
-        if self.locked.is_some() {
-            return self;
-        }
-        let first = self.real_cities;
-        Self {
-            locked: Some([first + 1, first]),
-            cities: first + 2,
-            ..self
+    /// What going from one city to another costs. Ways to and from the dummy city are free.
+    #[inline]
+    fn cost_of(&self, original: &Matrix<false>, from: usize, to: usize) -> f64 {
+        if from.max(to) < self.real_cities {
+            original.cost(from, to)
+        } else {
+            0.0
         }
     }
 
-    /// Takes a [`working_copy`] and makes one city of the start and the last city, in place. It is left
-    /// like the start and entered like the last city, so a tour through it is a path between the two.
-    pub(crate) fn merged(&self, mut matrix: Matrix<false>) -> Matrix<false> {
+    /// The cities that an arc between [merged](MergedEnds) cities leads from and to.
+    #[inline]
+    fn before_merging(&self, [from, to]: [usize; 2]) -> [usize; 2] {
         let Some([last, start]) = self.locked else {
-            return matrix;
+            return [from, to];
         };
-        let cities = matrix.cities;
-        for row in matrix.costs.chunks_exact_mut(cities) {
-            row[start] = row[last];
-        }
-        // Takes out the row and the column of the last city.
-        let mut kept = 0;
-        for from in (0..cities).filter(|&from| from != last) {
-            for columns in [0..last, last + 1..cities] {
-                let arcs = from * cities + columns.start..from * cities + columns.end;
-                matrix.costs.copy_within(arcs, kept);
-                kept += columns.len();
-            }
-        }
-        matrix.costs.truncate(kept);
-        matrix.cities -= 1;
-        matrix
+        let [from, to] = [from, to].map(|city| city + usize::from(city >= last));
+        [from, if to == start { last } else { to }]
     }
 
-    /// Turns prices for the [merged](Self::merged) cities into those for a [`working_copy`]. Every path costs
+    /// Turns prices for the [merged](MergedEnds) cities into those for [`AveragedArcs`]. Every path costs
     /// more by the same amount, because it only leaves the start and only enters the last city.
     pub(crate) fn prices_before_merging(&self, prices: &[f64]) -> Vec<f64> {
         let Some([last, start]) = self.locked else {
@@ -335,45 +234,23 @@ impl Ends {
         leaving
     }
 
-    /// The cities at the other end of each city's arcs. `arcs` are between [merged](Self::merged) cities, but the
-    /// result is for those of a [`working_copy`].
+    /// The cities at the other end of each city's arcs. `arcs` are between [merged](MergedEnds) cities, but the
+    /// result is for those of [`AveragedArcs`].
     pub(crate) fn known_before_merging(
         &self,
         arcs: impl Iterator<Item = [u32; 2]>,
     ) -> Vec<Vec<u32>> {
         let mut known = vec![Vec::new(); self.cities];
-        for [mut from, mut to] in arcs {
-            if let Some([last, start]) = self.locked.map(|edge| edge.map(|city| city as u32)) {
-                from += u32::from(from >= last);
-                to += u32::from(to >= last);
-                if to == start {
-                    to = last;
-                }
-            }
-            known[from as usize].push(to);
-            known[to as usize].push(from);
+        for arc in arcs {
+            let [from, to] = self.before_merging(arc.map(|city| city as usize));
+            known[from].push(to as u32);
+            known[to].push(from as u32);
         }
         for known in &mut known {
             known.sort_unstable();
             known.dedup();
         }
         known
-    }
-
-    /// Gives every arc that no path can use the cost of its way back. Then the mean of both is what the
-    /// path pays, however dear the unused one was.
-    fn replace_unused(&self, matrix: &mut Matrix<false>) {
-        let Some([last, start]) = self.locked else {
-            return;
-        };
-        let cities = matrix.cities;
-        let costs = &mut matrix.costs;
-        for city in 0..cities {
-            costs[city * cities + start] = costs[start * cities + city];
-            costs[last * cities + city] = costs[city * cities + last];
-        }
-        costs[start * cities + last] = 0.0;
-        costs[last * cities + start] = 0.0;
     }
 
     /// Turns a tour into the path that it stands for.
@@ -387,7 +264,7 @@ impl Ends {
         order
     }
 
-    /// The same for a tour through the [merged](Self::merged) cities.
+    /// The same for a tour through the [merged](MergedEnds) cities.
     pub(crate) fn open_merged(&self, mut order: Vec<usize>) -> Vec<usize> {
         if let Some([last, start]) = self.locked {
             for city in &mut order {
@@ -432,12 +309,8 @@ fn search_both_ways<const PATH: bool>(
 ) -> Result<Vec<usize>, Error> {
     let edges = edges_of_real_cities(costs, candidates);
     let new_start = |watch: &mut Watch, random: &mut Random| {
-        start_both_ways(
-            costs,
-            endpoints,
-            &with_errors(costs, &edges, random),
-            watch.stop,
-        )
+        let edges = with_errors(costs, &edges, random);
+        start_both_ways(costs, endpoints, &edges, watch.stop)
     };
     full_search(costs, candidates, start, new_start, threads, watch, random)
 }
@@ -449,109 +322,42 @@ fn by_cost(cheapest: &CheapestArcs) -> Vec<[u32; 2]> {
     arcs.into_iter().map(|(_, arc)| arc).collect()
 }
 
-/// The [search](full_search) from the tour `start` on, without reversals. `arcs` are those for the greedy tours.
-fn search_one_way<C: Costs>(
-    start: Vec<usize>,
-    costs: &C,
-    arcs: &[[u32; 2]],
-    candidates: &Candidates,
-    threads: usize,
-    watch: &mut Watch,
-    random: &mut Random,
-) -> Result<Vec<usize>, Error> {
-    let new_start = |watch: &mut Watch, random: &mut Random| {
-        let arcs = with_errors(costs, arcs, random);
-        greedy_edge_matching_after(costs, EndpointMode::RoundTrip, &arcs, watch.stop)
-    };
-    full_search(costs, candidates, start, new_start, threads, watch, random)
+/// The search without reversals.
+struct OneWay<'a, C> {
+    costs: PricedArcs<'a, C>,
+    candidates: Candidates,
+    /// Those for the greedy tours.
+    arcs: Vec<[u32; 2]>,
 }
 
-/// Which searches a matrix gets.
-pub(crate) enum Choice {
-    /// The one with reversals, because one price per city makes the matrix symmetric.
-    Symmetric {
-        /// Those of the assignment problem.
-        prices: Vec<f64>,
-        /// Those that make the matrix symmetric.
-        equalizing: Vec<f64>,
-    },
-    WithoutReversals(Guide),
-    /// Both get a try, and the better one goes on.
-    Both(Guide),
-}
+impl<'a, C: Costs> OneWay<'a, C> {
+    fn new(costs: &'a C, guide: &GuidingPrices) -> Self {
+        Self {
+            costs: PricedArcs::new(costs, guide.prices.clone(), guide.unit),
+            candidates: Candidates::from_arcs(&guide.cheapest),
+            arcs: by_cost(&guide.cheapest),
+        }
+    }
 
-/// What guides both searches, and which of them run.
-pub(crate) struct Guide {
-    pub(crate) prices: GuidingPrices,
-    /// How much the arcs of a city differ. For the choice, and for the temperature without reversals.
-    pub(crate) unit: f64,
-    /// Whether most cities have few connections. The unit is the mean edge then, which grows with what
-    /// every tour has to pay.
-    pub(crate) few_connections: bool,
-    /// Whether the prices guide the search with reversals too, see [`LARGE_CITY_COSTS`].
-    pub(crate) price_reversals: bool,
-}
+    fn first_tour(&self, stop: &AtomicBool) -> Result<Vec<usize>, Error> {
+        greedy_edge_matching_after(&self.costs, EndpointMode::RoundTrip, &self.arcs, stop)
+    }
 
-impl Choice {
-    /// `costs` is the matrix for the search without reversals, with 3 cities or more. It only differs from
-    /// the original one for paths.
-    pub(crate) fn new(
-        original: &Matrix<false>,
-        ends: &Ends,
-        costs: &Matrix<false>,
+    /// The [search](full_search) from the tour `start` on.
+    fn improved(
+        &self,
+        start: Vec<usize>,
         threads: usize,
         watch: &mut Watch,
-    ) -> Result<Self, Error> {
-        if let Some(equalizing) = equalizing_prices(original, watch.stop)? {
-            let prices = assignment(original, threads, watch.stop)?.prices;
-            return Ok(Self::Symmetric { prices, equalizing });
-        }
-        let (prices, bound) = GuidingPrices::of_assignment(costs, threads, watch.stop)?;
-        let (mut guide, value) = prices.improved(costs, threads, watch)?;
-        // Of the original: the cheap arcs of a path's dummy city would hide what a city costs.
-        guide.price_reversals = guide.few_connections
-            || city_cost_spread(original, ends, threads, watch.stop)?
-                > LARGE_CITY_COSTS * guide.unit;
-        let far_below = (value - bound) / costs.cities as f64 > FAR_BELOW * guide.unit;
-        let try_both = far_below || guide.few_connections;
-        // The search with reversals needs 4 cities.
-        Ok(if try_both && costs.cities > 3 {
-            Self::Both(guide)
-        } else {
-            Self::WithoutReversals(guide)
-        })
+        random: &mut Random,
+    ) -> Result<Vec<usize>, Error> {
+        let (costs, candidates) = (&self.costs, &self.candidates);
+        let new_start = |watch: &mut Watch, random: &mut Random| {
+            let arcs = with_errors(costs, &self.arcs, random);
+            greedy_edge_matching_after(costs, EndpointMode::RoundTrip, &arcs, watch.stop)
+        };
+        full_search(costs, candidates, start, new_start, threads, watch, random)
     }
-}
-
-/// A copy of the matrix to work on, in the memory of an earlier one if there is any. It has the dummy
-/// cities that the path needs, and always room for two.
-pub(crate) fn working_copy(
-    original: &Matrix<false>,
-    ends: &Ends,
-    mut memory: Vec<f64>,
-    threads: usize,
-    stop: &AtomicBool,
-) -> Result<Matrix<false>, Error> {
-    let cities = ends.cities;
-    if memory.is_empty() {
-        // Fresh memory that is all 0 takes no time yet, so the threads share the work for it.
-        memory = vec![0.0; (original.cities + 2).pow(2)];
-    }
-    memory.resize(cities.pow(2), 0.0);
-    change_rows(&mut memory, cities, threads, stop, |from, row| {
-        let (real, dummies) = row.split_at_mut(original.cities);
-        if from < original.cities {
-            real.copy_from_slice(&original.costs[from * original.cities..][..original.cities]);
-        } else {
-            real.fill(0.0);
-        }
-        dummies.fill(0.0);
-    })?;
-    Ok(Matrix {
-        costs: memory,
-        cities,
-        largest: ends.largest,
-    })
 }
 
 /// Prices for leaving and entering each city, and the arcs that are cheapest with them.
@@ -559,27 +365,87 @@ pub(crate) struct GuidingPrices {
     /// First all for leaving, then all for entering.
     pub(crate) prices: Vec<f64>,
     pub(crate) cheapest: CheapestArcs,
+    /// How much the arcs of a city differ. What temperatures are measured in.
+    pub(crate) unit: f64,
 }
 
 impl GuidingPrices {
+    /// Takes what the cheapest way into each city costs out of all costs, and then the cheapest way out of it.
+    /// That is quick, and enough to compare the two searches. Also returns whether these prices should guide the
+    /// search with reversals, see [`LARGE_CITY_COSTS`].
+    ///
+    /// Ways to and from a dummy city are free, and would hide what a city costs. So they do not count, and the
+    /// cheapest of them cost nothing with the prices too.
+    pub(crate) fn quick<const PATH: bool>(
+        costs: &MergedEnds<PATH>,
+        threads: usize,
+        stop: &AtomicBool,
+    ) -> Result<(Self, bool), Error> {
+        let [leaves_dummy, enters_dummy] = costs.dummies();
+        let mut into = costs.cheapest_into(leaves_dummy, threads, stop)?;
+        if let Some(dummy) = enters_dummy {
+            into[dummy] = f64::NEG_INFINITY;
+        }
+        let out_of = costs.cheapest_out_of(&into, threads, stop)?;
+        if let Some(dummy) = enters_dummy {
+            let others = (0..costs.cities()).filter(|&city| city != dummy);
+            into[dummy] = -others.fold(f64::NEG_INFINITY, |most, city| most.max(out_of[city]));
+        }
+        let prices = out_of.iter().chain(&into).map(|cost| -cost).collect();
+        let mut quick = Self::new(costs, prices, threads, stop)?;
+
+        let without = |mut values: Vec<f64>, dummy: Option<usize>| {
+            dummy.map(|dummy| values.swap_remove(dummy));
+            values
+        };
+        let (into, out_of) = (without(into, enters_dummy), without(out_of, leaves_dummy));
+        let cheapest = &quick.cheapest;
+        let mut detours: Vec<_> = (cheapest.out_of.iter().chain(&cheapest.into))
+            .map(|arcs| arcs[arcs.len().min(FURTHER) - 1].0 - arcs[0].0)
+            .collect();
+        detours.sort_unstable_by(f64::total_cmp);
+        let detours = &detours[..(detours.len() * 9).div_ceil(10)];
+        let mean = |values: &[f64]| values.iter().sum::<f64>() / values.len() as f64;
+        let detour = mean(detours);
+        let smaller = [detour, mean(&into) + mean(&out_of)].into_iter();
+        let smaller = smaller.filter(|&size| size > 0.0).reduce(f64::min);
+        let (unit, few_connections) = unit_of(detour, smaller.unwrap_or(0.0));
+        let deviation = |values: &[f64]| {
+            let middle = mean(values);
+            let squares: Vec<_> = values.iter().map(|v| (v - middle).powi(2)).collect();
+            mean(&squares).sqrt()
+        };
+        let spread = deviation(&into).max(deviation(&out_of));
+        let price_reversals = few_connections || spread > LARGE_CITY_COSTS * unit;
+        quick.unit = unit;
+        Ok((quick, price_reversals))
+    }
+
     pub(crate) fn new(
-        costs: &Matrix<false>,
+        costs: &impl Rows,
         prices: Vec<f64>,
         threads: usize,
         stop: &AtomicBool,
     ) -> Result<Self, Error> {
-        let (leaving, entering) = prices.split_at(costs.cities);
+        let (leaving, entering) = prices.split_at(costs.cities());
         let cheapest = CheapestArcs::new(costs, leaving, entering, PER_CITY, threads, stop)?;
-        Ok(Self { prices, cheapest })
+        Ok(Self {
+            prices,
+            cheapest,
+            unit: 0.0,
+        })
     }
 
-    /// Also returns the lower bound that the assignment problem gives.
+    /// The prices of the assignment problem, and the lower bound that it gives. Its solver begins with what these
+    /// prices know.
     pub(crate) fn of_assignment(
-        costs: &Matrix<false>,
+        &self,
+        costs: &impl Rows,
         threads: usize,
         stop: &AtomicBool,
     ) -> Result<(Self, f64), Error> {
-        let assignment = assignment(costs, threads, stop)?;
+        let entering = self.prices[costs.cities()..].iter().map(|price| -price);
+        let assignment = assignment_from(costs, &self.cheapest, entering.collect(), threads, stop)?;
         let bound = assignment.bound(false);
         let mut prices = assignment.prices;
         center(&mut prices);
@@ -597,13 +463,13 @@ impl GuidingPrices {
     /// cheapest now.
     pub(crate) fn improved(
         self,
-        costs: &Matrix<false>,
+        costs: &impl Rows,
         threads: usize,
         watch: &mut Watch,
-    ) -> Result<(Guide, f64), Error> {
+    ) -> Result<(Self, f64), Error> {
         watch.look()?;
         let began = watch.elapsed;
-        let mut graph = SparseGraph::closed_for(EndpointMode::RoundTrip, costs.cities);
+        let mut graph = SparseGraph::closed_for(EndpointMode::RoundTrip, costs.cities());
         graph = graph.with_directions();
         let arcs = self.cheapest.arcs().map(|(_, arc)| arc);
         add_all(&mut graph, costs, arcs.collect());
@@ -628,216 +494,160 @@ impl GuidingPrices {
         }
         // The graph holds all candidates by now.
         let detour = graph.typical_detour(&prices.prices);
-        let smaller = graph.first_step(&prices.prices, value / costs.cities as f64);
-        let few_connections = detour > ABSURD_DETOUR * smaller;
-        let unit = if few_connections { smaller } else { detour };
-        let guide = Guide {
-            prices,
-            unit,
-            few_connections,
-            price_reversals: false,
-        };
-        Ok((guide, value))
+        let smaller = graph.first_step(&prices.prices, value / costs.cities() as f64);
+        let (unit, _) = unit_of(detour, smaller);
+        Ok((Self { unit, ..prices }, value))
     }
 }
 
-/// The matrix of the search with reversals, in `memory`. `prices` are those for the merged cities. They
-/// are only added if [the costs call for it](LARGE_CITY_COSTS): what every tour has to pay would hide the
-/// distances from this search too.
-pub(crate) fn matrix_for_reversals(
-    original: &Matrix<false>,
-    ends: &Ends,
-    memory: Vec<f64>,
-    prices: &[f64],
-    price_them: bool,
-    threads: usize,
-    stop: &AtomicBool,
-) -> Result<Matrix<false>, Error> {
-    let mut matrix = working_copy(original, ends, memory, threads, stop)?;
-    if price_them {
-        add_prices(
-            &mut matrix,
-            &ends.prices_before_merging(prices),
-            threads,
-            stop,
-        )?;
+/// The unit for temperatures, and whether it is `smaller` because most cities have few connections. Then the
+/// `detour` is about 1e9, and the search would accept everything.
+fn unit_of(detour: f64, smaller: f64) -> (f64, bool) {
+    let few_connections = detour > ABSURD_DETOUR * smaller;
+    (
+        if few_connections { smaller } else { detour },
+        few_connections,
+    )
+}
+
+/// The matrix for the search without reversals. The start of a path and its last city are one city here. It is
+/// left like the start and entered like the last city, so a tour through it is a path between the two.
+pub(crate) struct MergedEnds<'a, const PATH: bool> {
+    original: &'a Matrix<false>,
+    ends: Ends,
+}
+
+impl<'a, const PATH: bool> MergedEnds<'a, PATH> {
+    pub(crate) fn new(original: &'a Matrix<false>, ends: Ends) -> Self {
+        Self { original, ends }
     }
-    Ok(matrix)
-}
 
-/// The standard deviation of the cheapest way into each city, or out of each if that is larger. Only arcs
-/// that `ends` can use count.
-fn city_cost_spread(
-    matrix: &Matrix<false>,
-    ends: &Ends,
-    threads: usize,
-    stop: &AtomicBool,
-) -> Result<f64, Error> {
-    let cities = matrix.cities;
-    let none = vec![f64::INFINITY; cities];
-    let (out_of, parts) = for_rows(cities, threads, stop, none, |into, rows| {
-        let cheapest_out_of = |from: usize| {
-            let mut out_of = f64::INFINITY;
-            let row = &matrix.costs[from * cities..][..cities];
-            for (to, &cost) in row.iter().enumerate() {
-                if ends.can_use(from, to) {
-                    into[to] = into[to].min(cost);
-                    out_of = out_of.min(cost);
-                }
-            }
-            out_of
-        };
-        rows.map(cheapest_out_of).collect::<Vec<_>>()
-    })?;
-    let out_of = out_of.concat();
-    let into: Vec<_> = (0..cities)
-        .map(|to| {
-            parts
-                .iter()
-                .fold(f64::INFINITY, |least, part| least.min(part[to]))
-        })
-        .collect();
-    // The start of a path has no way into it, and its end none out of it.
-    let deviation = |values: &[f64]| {
-        let known = || values.iter().copied().filter(|v| v.is_finite());
-        let count = known().count() as f64;
-        let mean = known().sum::<f64>() / count;
-        (known().map(|v| (v - mean) * (v - mean)).sum::<f64>() / count).sqrt()
-    };
-    Ok(deviation(&into).max(deviation(&out_of)))
-}
-
-pub(crate) fn add_prices(
-    matrix: &mut Matrix<false>,
-    prices: &[f64],
-    threads: usize,
-    stop: &AtomicBool,
-) -> Result<(), Error> {
-    let (leaving, entering) = prices.split_at(matrix.cities);
-    let cities = matrix.cities;
-    change_rows(&mut matrix.costs, cities, threads, stop, |from, row| {
-        for (cost, entering) in row.iter_mut().zip(entering) {
-            *cost += leaving[from] + entering;
+    /// The cities that are the dummy city of the path when a tour leaves them, and when it enters them. A start
+    /// with a free end is one only when it is entered.
+    fn dummies(&self) -> [Option<usize>; 2] {
+        let dummy = self.ends.cities > self.ends.real_cities;
+        match self.ends.locked {
+            Some([_, start]) => [None, dummy.then_some(start)],
+            None => [dummy.then_some(self.ends.real_cities); 2],
         }
-    })?;
-    let largest_price = prices.iter().fold(0.0, |a: f64, b| a.max(b.abs()));
-    matrix.largest += 2.0 * largest_price;
-    Ok(())
-}
-
-/// The mean of both directions, for a matrix that one price per city makes symmetric. Every tour costs
-/// less by the same amount.
-///
-/// `prices` are those of the assignment problem. They take out most of what each city adds to all of
-/// its edges, like a service time. If that is much more than the distances, the search would otherwise
-/// have candidates that are cheap for every city, and a temperature at which it accepts everything.
-fn symmetric_with(
-    mut matrix: Matrix<false>,
-    prices: &[f64],
-    threads: usize,
-    stop: &AtomicBool,
-) -> Result<Matrix<true>, Error> {
-    add_prices(&mut matrix, prices, threads, stop)?;
-    let cities = matrix.cities;
-    change_pairs(&mut matrix.costs, cities, threads, stop, |there, back| {
-        let mean = there / 2.0 + back / 2.0;
-        [mean, mean]
-    })?;
-    Ok(Matrix {
-        costs: matrix.costs,
-        cities: matrix.cities,
-        largest: matrix.largest,
-    })
-}
-
-/// Does for a path what [`symmetric_with`] does for a round trip, but returns the prices to add to a
-/// [`working_copy`]. They make it symmetric, except for the way into and out of dummy cities.
-///
-/// Unlike in a round trip, the first city is never entered and the last one never left. So what each city
-/// adds does not cancel out there, and the edges of the dummy cities have to hold it.
-pub(crate) fn prices_for_path(prices: &[f64], equalizing: &[f64], ends: &Ends) -> Vec<f64> {
-    let (leaving, entering) = prices.split_at(ends.real_cities);
-    let shares = leaving.iter().zip(entering).map(|(a, b)| a / 2.0 + b / 2.0);
-    let shares: Vec<_> = shares.collect();
-    let with_shares =
-        |prices: &[f64]| -> Vec<f64> { prices.iter().zip(&shares).map(|(a, b)| a + b).collect() };
-    let (leaving, entering) = equalizing.split_at(ends.real_cities);
-    let [mut leaving, mut entering] = [leaving, entering].map(with_shares);
-
-    // The cheapest edge of a dummy city costs nothing, as without prices. None leads to a locked city.
-    let cheapest = |prices: &[f64]| {
-        let prices = prices.iter().enumerate();
-        let free = prices.filter(|(city, _)| ends.locked.is_none_or(|edge| !edge.contains(city)));
-        free.fold(f64::INFINITY, |lowest, (_, &price)| lowest.min(price))
-    };
-    let [enter_dummy, leave_dummy] = [-cheapest(&leaving), -cheapest(&entering)];
-    leaving.resize(ends.cities, leave_dummy);
-    entering.resize(ends.cities, enter_dummy);
-    if let Some([last, start]) = ends.locked {
-        // Never used. However large, they must not count as the size of the costs.
-        (leaving[last], entering[start]) = (0.0, 0.0);
     }
-    leaving.append(&mut entering);
-    leaving
+}
+
+impl<const PATH: bool> Costs for MergedEnds<'_, PATH> {
+    type Rounding = Unrounded;
+
+    const SYMMETRIC: bool = false;
+
+    fn cities(&self) -> usize {
+        self.ends.cities - usize::from(self.ends.locked.is_some())
+    }
+
+    #[inline]
+    fn cost(&self, from: usize, to: usize) -> f64 {
+        if !PATH {
+            return self.original.cost(from, to);
+        }
+        let [from, to] = self.ends.before_merging([from, to]);
+        self.ends.cost_of(self.original, from, to)
+    }
+
+    fn largest(&self) -> f64 {
+        self.ends.largest
+    }
+}
+
+impl<const PATH: bool> Rows for MergedEnds<'_, PATH> {
+    #[inline]
+    fn row<'a>(&'a self, from: usize, space: &'a mut Vec<f64>) -> &'a [f64] {
+        if !PATH {
+            return self.original.row(from, space);
+        }
+        space.clear();
+        space.extend((0..self.cities()).map(|to| self.cost(from, to)));
+        space
+    }
 }
 
 /// The mean cost of both directions, and how much they differ from it. For the search with reversals.
 ///
 /// `PATH` says whether there can be a locked edge or a dummy city, so that round trips do not pay for
-/// asking. What the edges of the dummy city cost is in the matrix, because prices change it.
-pub(crate) struct AveragedArcs<const PATH: bool> {
-    /// Holds the mean of cities `a` and `b` at row `a` and column `b` if `a` is below `b`, and otherwise
-    /// what going from `b` to `a` costs more than that.
-    matrix: Matrix<false>,
+/// asking.
+pub(crate) struct AveragedArcs<'a, const PATH: bool> {
+    original: &'a Matrix<false>,
     ends: Ends,
+    /// First all for leaving, then all for entering. They can be 0.
+    prices: Vec<f64>,
+    largest: f64,
 }
 
-impl<const PATH: bool> AveragedArcs<PATH> {
-    /// `matrix` is a [`working_copy`] for the same `ends`. It may have prices.
-    pub(crate) fn new(
-        mut matrix: Matrix<false>,
-        ends: Ends,
-        threads: usize,
-        stop: &AtomicBool,
-    ) -> Result<Self, Error> {
-        ends.replace_unused(&mut matrix);
-        // Halving first, because the sum of the largest costs there may be would overflow.
-        let cities = matrix.cities;
-        change_pairs(&mut matrix.costs, cities, threads, stop, |there, back| {
-            [there / 2.0 + back / 2.0, there / 2.0 - back / 2.0]
-        })?;
-        Ok(Self { matrix, ends })
+impl<'a, const PATH: bool> AveragedArcs<'a, PATH> {
+    pub(crate) fn new(original: &'a Matrix<false>, ends: Ends, prices: Vec<f64>) -> Self {
+        let largest = ends.largest + 2.0 * largest_of(&prices);
+        Self {
+            original,
+            ends,
+            prices,
+            largest,
+        }
     }
 
-    /// The memory of the matrix, for the next [`working_copy`].
-    pub(crate) fn into_memory(self) -> Vec<f64> {
-        self.matrix.costs
+    #[inline]
+    fn arc(&self, from: usize, to: usize) -> f64 {
+        let cost = if PATH {
+            self.ends.cost_of(self.original, from, to)
+        } else {
+            self.original.cost(from, to)
+        };
+        cost + (self.prices[from] + self.prices[self.ends.cities + to])
+    }
+
+    /// What both directions cost. An arc that no path can use costs as much as the way back. Then the mean of
+    /// both is what the path pays, however dear the unused one was.
+    #[inline]
+    fn there_and_back(&self, from: usize, to: usize) -> [f64; 2] {
+        if PATH {
+            if let Some([last, start]) = self.ends.locked {
+                if [from, to] == [last, start] || [from, to] == [start, last] {
+                    return [0.0; 2];
+                }
+                if from == last || to == start {
+                    return [self.arc(to, from); 2];
+                }
+                if from == start || to == last {
+                    return [self.arc(from, to); 2];
+                }
+            }
+        }
+        [self.arc(from, to), self.arc(to, from)]
     }
 }
 
-impl<const PATH: bool> Costs for AveragedArcs<PATH> {
+impl<const PATH: bool> Costs for AveragedArcs<'_, PATH> {
     type Rounding = Unrounded;
 
     const SYMMETRIC: bool = true;
     const SKEWED: bool = true;
 
     fn cities(&self) -> usize {
-        self.matrix.cities
+        self.ends.cities
     }
 
     #[inline]
     fn cost(&self, from: usize, to: usize) -> f64 {
-        self.matrix.cost(from.min(to), from.max(to))
+        // Always in the same order, so that rounding is the same in both directions. Halving first, because
+        // the sum of the largest costs there may be would overflow.
+        let [there, back] = self.there_and_back(from.min(to), from.max(to));
+        there / 2.0 + back / 2.0
     }
 
     #[inline]
     fn skew(&self, from: usize, to: usize) -> f64 {
-        let skew = self.matrix.cost(from.max(to), from.min(to));
-        if from < to { skew } else { -skew }
+        let [there, back] = self.there_and_back(from, to);
+        there / 2.0 - back / 2.0
     }
 
     fn largest(&self) -> f64 {
-        self.matrix.largest
+        self.largest
     }
 
     #[inline]
@@ -857,60 +667,57 @@ impl<const PATH: bool> Costs for AveragedArcs<PATH> {
     }
 }
 
-/// An asymmetric matrix with the prices for leaving and entering in every cost. They may be negative.
-/// Every tour costs more by the same amount.
-pub(crate) struct PricedArcs {
-    matrix: Matrix<false>,
+/// Other asymmetric costs plus the prices for leaving and entering. They may be negative. Every tour costs more
+/// by the same amount.
+pub(crate) struct PricedArcs<'a, C> {
+    costs: &'a C,
     prices: Vec<f64>,
     unit: f64,
+    largest: f64,
 }
 
-impl PricedArcs {
-    pub(crate) fn new(
-        mut matrix: Matrix<false>,
-        prices: Vec<f64>,
-        unit: f64,
-        threads: usize,
-        stop: &AtomicBool,
-    ) -> Result<Self, Error> {
-        add_prices(&mut matrix, &prices, threads, stop)?;
-        Ok(Self {
-            matrix,
+impl<'a, C: Costs> PricedArcs<'a, C> {
+    pub(crate) fn new(costs: &'a C, prices: Vec<f64>, unit: f64) -> Self {
+        let largest = costs.largest() + 2.0 * largest_of(&prices);
+        Self {
+            costs,
             prices,
             unit,
-        })
-    }
-
-    /// The memory of the matrix, for the next [`working_copy`].
-    pub(crate) fn into_memory(self) -> Vec<f64> {
-        self.matrix.costs
+            largest,
+        }
     }
 }
 
-impl Costs for PricedArcs {
+impl<C: Costs> Costs for PricedArcs<'_, C> {
     type Rounding = Unrounded;
 
     const SYMMETRIC: bool = false;
 
     fn cities(&self) -> usize {
-        self.matrix.cities
+        self.costs.cities()
     }
 
     #[inline]
     fn cost(&self, from: usize, to: usize) -> f64 {
-        self.matrix.cost(from, to)
+        let prices = self.prices[from] + self.prices[self.costs.cities() + to];
+        self.costs.cost(from, to) + prices
     }
 
     fn cost_without_prices(&self, from: usize, to: usize) -> f64 {
-        self.cost(from, to) - (self.prices[from] + self.prices[self.matrix.cities + to])
+        self.costs.cost(from, to)
     }
 
     fn largest(&self) -> f64 {
-        self.matrix.largest
+        self.largest
     }
 
     #[inline]
     fn temperature_unit(&self) -> Option<f64> {
         Some(self.unit)
     }
+}
+
+/// The size of the largest price.
+fn largest_of(prices: &[f64]) -> f64 {
+    prices.iter().fold(0.0, |a, b| a.max(b.abs()))
 }

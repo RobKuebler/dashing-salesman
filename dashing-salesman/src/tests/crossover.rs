@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::cases::{assert_close, for_each_case};
 use super::lower_bound::random_places;
-use crate::asymmetric::{AveragedArcs, Ends, working_copy};
+use crate::asymmetric::{AveragedArcs, Ends, MergedEnds};
 use crate::candidates::Candidates;
 use crate::cheapest_arcs::CheapestArcs;
 use crate::costs::{
@@ -176,7 +176,7 @@ fn finds_the_optimum_of_small_symmetric_instances_from_random_tours() {
         }
         with_costs!(&case.instance.costs, original => {
             with_round_trip!(original, case.endpoints, costs, open => {
-                let candidates = Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+                let candidates = Candidates::new(costs,  1, &mut no_limit()).unwrap().unwrap();
                 let random = &mut Random(1);
                 let mut tours = random_tours(costs, &candidates, 30, false, random);
                 evolve(costs, &candidates, &mut tours, &BOTH_STAGES, random, &case.name);
@@ -224,15 +224,15 @@ fn finds_the_optimum_of_small_asymmetric_instances_from_random_tours() {
             );
         };
 
-        let merged = ends.merged(working_copy(original, &ends, Vec::new(), 1, &GO).unwrap());
-        let none = &vec![0.0; merged.cities];
+        let merged = MergedEnds::<true>::new(original, ends);
+        let none = &vec![0.0; merged.cities()];
         let arcs = CheapestArcs::new(&merged, none, none, 8, 1, &GO).unwrap();
         let order = combine_halves(&merged, &Candidates::from_arcs(&arcs), &case.name);
         check(ends.open_merged(order), "without reversals");
 
-        let matrix = working_copy(original, &ends, Vec::new(), 1, &GO).unwrap();
-        let costs = &AveragedArcs::<true>::new(matrix, ends, 1, &GO).unwrap();
-        let candidates = Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+        let none = vec![0.0; 2 * original.cities + 2];
+        let costs = &AveragedArcs::<true>::new(original, ends, none);
+        let candidates = Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
         let order = combine_halves(costs, &candidates, &case.name);
         check(ends.open(order), "with reversals");
     });
@@ -242,7 +242,7 @@ fn finds_the_optimum_of_small_asymmetric_instances_from_random_tours() {
 fn finds_the_proven_optimum_of_60_cities() {
     let xy = random_places(60, 0);
     let costs = &Coordinates::<ToNearest>::new(xy.clone(), 2e6);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let random = &mut Random(1);
     let mut tours = random_tours(costs, candidates, 100, false, random);
     let [_, cost] = evolve(
@@ -261,7 +261,7 @@ fn finds_the_proven_optimum_of_60_cities() {
 
 fn check_larger<R: Rounding>(cities: usize, clusters: usize) {
     let costs = &Coordinates::<R>::new(random_places(cities, clusters), 2e6);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let random = &mut Random(1);
     let mut tours = random_tours(costs, candidates, 30, true, random);
     let name = format!("{cities} cities, {clusters} clusters");
@@ -280,7 +280,7 @@ fn makes_better_tours_out_of_those_of_the_local_search() {
 #[test]
 fn blocks_of_loops_still_help_when_single_loops_no_longer_do() {
     let costs = &Coordinates::<Unrounded>::new(random_places(400, 0), 2e6);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let helped = (1..=4).any(|seed| {
         let random = &mut Random(seed);
         let mut tours = random_tours(costs, candidates, 20, true, random);
@@ -346,7 +346,7 @@ fn ends_when_all_tours_are_alike_and_never_returns_a_worse_one() {
     // On a line, the first tour is optimal, and all tours soon cost the same.
     let places = (0..40).map(|x| [f64::from(x), 0.0]).collect();
     let costs = &Coordinates::<Unrounded>::new(places, 39.0);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let (began, budget) = (Instant::now(), Duration::from_secs(60));
     let watch = &mut Watch::new(Limit::Time { began, budget }, &GO);
     let order = combine_random_tours(costs, candidates, (0..40).collect(), 1, watch).unwrap();
@@ -357,7 +357,7 @@ fn ends_when_all_tours_are_alike_and_never_returns_a_worse_one() {
 #[test]
 fn cities_in_one_place_end_in_time() {
     let costs = &Coordinates::<Unrounded>::new(vec![[1.0, 2.0]; 500], 0.0);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let watch = &mut seconds_from_now(0.3);
     let order = combine_random_tours(costs, candidates, (0..500).collect(), 1, watch).unwrap();
     assert!(watch.now() < Duration::from_secs(2), "{:?}", watch.now());
@@ -368,7 +368,7 @@ fn cities_in_one_place_end_in_time() {
 fn the_first_tours_leave_time_to_combine_them() {
     // So many cities that a single tour takes longer than the whole budget, on fast computers too.
     let costs = &Coordinates::<Unrounded>::new(random_places(60_000, 0), 2e6);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let first = Member::new(costs, (0..60_000).collect());
     let watch = &mut seconds_from_now(1.0);
     let new_tour = |watch: &mut Watch, random: &mut Random| {
@@ -425,7 +425,7 @@ fn makes_no_more_tours_than_are_of_use() {
 #[test]
 fn a_pair_of_very_different_tours_does_not_outlast_the_time() {
     let costs = &Coordinates::<Unrounded>::new(random_places(50_000, 0), 2e6);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let random = &mut Random(1);
     let mut tours = random_tours(costs, candidates, 3, false, random);
     let mut population = Population::new(costs, candidates, &mut tours, 1);
@@ -437,7 +437,7 @@ fn a_pair_of_very_different_tours_does_not_outlast_the_time() {
 #[test]
 fn stops_at_once_if_the_stop_flag_is_set() {
     let costs = &Coordinates::<Unrounded>::new(random_places(50, 0), 2e6);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let (began, budget) = (Instant::now(), Duration::from_secs(3_600));
     let stop = &AtomicBool::new(true);
     let watch = &mut Watch::new(Limit::Time { began, budget }, stop);
@@ -510,7 +510,7 @@ fn check_generations<C: Costs>(costs: &C, candidates: &Candidates, orders: &[Vec
 #[test]
 fn any_number_of_threads_gives_the_same_generations() {
     let costs = &Coordinates::<Unrounded>::new(random_places(300, 0), 2e6);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let tours = random_tours(costs, candidates, 30, true, &mut Random(1));
     let orders: Vec<_> = tours.iter().map(Member::order).collect();
     check_generations(costs, candidates, &orders);
@@ -530,7 +530,7 @@ fn several_threads_find_the_proven_optimum_and_keep_the_locked_edge() {
     let exact = instance.unwrap().solve_exact(None, &GO).unwrap();
     let costs = &Coordinates::<Unrounded>::new(xy, 2e6);
     with_round_trip!(costs, EndpointMode::FixedStartAndEnd { start: 7, end: 3 }, path, open => {
-        let candidates = &Candidates::new(path, &mut no_limit()).unwrap().unwrap();
+        let candidates = &Candidates::new(path,  1, &mut no_limit()).unwrap().unwrap();
         let first = random_order(path, &mut Random(2));
         let watch = &mut seconds_from_now(0.5);
         let order = combine_random_tours(path, candidates, first, 4, watch).unwrap();
@@ -544,7 +544,7 @@ fn several_threads_find_the_proven_optimum_and_keep_the_locked_edge() {
 #[test]
 fn several_threads_stop_at_once_if_the_stop_flag_is_set() {
     let costs = &Coordinates::<Unrounded>::new(random_places(500, 0), 2e6);
-    let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
     let stop = AtomicBool::new(true);
     let (began, budget) = (Instant::now(), Duration::from_secs(3_600));
     let watch = &mut Watch::new(Limit::Time { began, budget }, &stop);
@@ -587,7 +587,7 @@ fn crossing_kicked_copies_of_a_tour_adds_up_what_they_gained() {
         EndpointMode::FreeEnds,
     ] {
         with_round_trip!(original, endpoints, costs, open => {
-            let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+            let candidates = &Candidates::new(costs,  1, &mut no_limit()).unwrap().unwrap();
             let (copies, best) = kicked_copies(costs, candidates, 200);
             let watch = &mut no_limit();
             let order = cross_tours(costs, candidates, copies, watch, &mut Random(1)).unwrap();
@@ -635,7 +635,7 @@ fn taking_over_loops_improves_all_tours() {
     let xy = random_places(500, 0);
     let original = &Coordinates::<Unrounded>::new(xy, 2e6);
     with_round_trip!(original, EndpointMode::FixedStart { start: 5 }, costs, _open => {
-        let candidates = &Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
+        let candidates = &Candidates::new(costs,  1, &mut no_limit()).unwrap().unwrap();
         let random = &mut Random(1);
         let mut tours = random_tours(costs, candidates, 20, true, random);
         let before = tours.iter().map(|tour| tour.cost).fold(f64::INFINITY, f64::min);
