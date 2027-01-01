@@ -289,6 +289,50 @@ fn chooses_the_search_by_the_costs() {
     }
 }
 
+/// The search with reversals chooses among the arcs that the other search already knows. Every city must still
+/// have 8 different candidates, without the locked edge, and with the dummy city of a path.
+#[test]
+fn known_arcs_give_every_city_its_candidates() {
+    for kind in [
+        "random costs",
+        "nearly symmetric",
+        "clusters",
+        "few connections",
+    ] {
+        for endpoints in MODES {
+            let case = with_ends(case(kind, 100, 0), endpoints);
+            let original = matrix(&case);
+            let ends = Ends::new(original, endpoints);
+            let merged = ends.merged(working_copy(original, &ends, Vec::new()));
+            let (prices, _) = GuidingPrices::of_assignment(&merged, &GO).unwrap();
+            let copy = working_copy(original, &ends, Vec::new());
+            let costs = AveragedArcs::<true>::new(copy, ends, &GO).unwrap();
+            let known = ends.known_before_merging(prices.cheapest.arcs().map(|(_, arc)| arc));
+            let watch = &mut Watch::new(Limit::Kicks(0), &GO);
+            let candidates = Candidates::among(&costs, &known, watch).unwrap().unwrap();
+            for city in 0..costs.cities() {
+                let mut others: Vec<_> = (candidates.of(city as u32).iter())
+                    .map(|&(_, other)| other as usize)
+                    .collect();
+                let locked = |&other: &usize| costs.is_locked(city, other);
+                assert!(!others.iter().any(locked), "{}: {city}", case.name);
+                if let Some(dummy) = costs.dummy_city() {
+                    let joined = others.contains(&dummy) || city == dummy;
+                    assert!(
+                        joined || costs.is_locked(city, dummy),
+                        "{}: {city}",
+                        case.name
+                    );
+                }
+                others.sort_unstable();
+                others.dedup();
+                assert_eq!(others.len(), 8, "{}: {city}", case.name);
+                assert!(!others.contains(&city), "{}: {city}", case.name);
+            }
+        }
+    }
+}
+
 /// Prices guide the search with reversals where each city has a large cost of its own, for round trips and
 /// every kind of path, and where most cities have few connections. Elsewhere they make its tours a little
 /// worse.

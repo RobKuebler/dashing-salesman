@@ -9,7 +9,7 @@
 use std::sync::atomic::AtomicBool;
 
 use crate::assignment::assignment;
-use crate::candidates::Candidates;
+use crate::candidates::{Candidates, spread_out_arcs};
 use crate::cheapest_arcs::CheapestArcs;
 use crate::city_prices::{PriceRounds, SparseGraph, best_prices_from, center};
 use crate::costs::{Costs, Matrix, Unrounded};
@@ -140,6 +140,9 @@ fn find_order_of<const PATH: bool>(
     let tenth = watch.tenth_for_two()?;
     let trial = &mut Watch::new(tenth.starting_now(), stop);
     let never_reversed = search_one_way(start, &costs, &arcs, &candidates, threads, trial, random)?;
+    let Some(spread_out) = spread_out_arcs(&costs, watch)? else {
+        return Ok(ends.open_merged(never_reversed));
+    };
     let memory = costs.into_memory();
     let matrix = matrix_for_reversals(
         original,
@@ -150,11 +153,16 @@ fn find_order_of<const PATH: bool>(
         stop,
     )?;
     let costs = AveragedArcs::<PATH>::new(matrix, ends, stop)?;
+    let arcs_of_both = prices.cheapest.arcs().map(|(_, arc)| arc).chain(spread_out);
+    let known = ends.known_before_merging(arcs_of_both);
+    let found = Candidates::among(&costs, &known, watch)?;
+    drop(known);
     // Without any time left, the first tour has to do.
-    let Some(candidates_both_ways) = Candidates::new(&costs, watch)? else {
+    let Some(candidates_both_ways) = found else {
         return Ok(ends.open_merged(never_reversed));
     };
-    let start = start_both_ways(&costs, endpoints, &[], stop)?;
+    let edges = edges_of_real_cities(&costs, &candidates_both_ways);
+    let start = start_both_ways(&costs, endpoints, &edges, stop)?;
     let trial = &mut Watch::new(tenth.starting_now(), stop);
     let reversed = search_both_ways(
         start,
@@ -315,6 +323,31 @@ impl Ends {
         leaving
     }
 
+    /// The cities at the other end of each city's arcs. `arcs` are between [merged](Self::merged) cities, but the
+    /// result is for those of a [`working_copy`].
+    pub(crate) fn known_before_merging(
+        &self,
+        arcs: impl Iterator<Item = [u32; 2]>,
+    ) -> Vec<Vec<u32>> {
+        let mut known = vec![Vec::new(); self.cities];
+        for [mut from, mut to] in arcs {
+            if let Some([last, start]) = self.locked.map(|edge| edge.map(|city| city as u32)) {
+                from += u32::from(from >= last);
+                to += u32::from(to >= last);
+                if to == start {
+                    to = last;
+                }
+            }
+            known[from as usize].push(to);
+            known[to as usize].push(from);
+        }
+        for known in &mut known {
+            known.sort_unstable();
+            known.dedup();
+        }
+        known
+    }
+
     /// Gives every arc that no path can use the cost of its way back. Then the mean of both is what the
     /// path pays, however dear the unused one was.
     fn replace_unused(&self, matrix: &mut Matrix<false>) {
@@ -367,6 +400,14 @@ fn start_both_ways<const PATH: bool>(
     Ok(order)
 }
 
+/// The edges for the greedy tours. Those of dummy cities come later.
+fn edges_of_real_cities<C: Costs>(costs: &C, candidates: &Candidates) -> Vec<[u32; 2]> {
+    let real = |&city: &u32| (city as usize) < costs.real_cities();
+    let mut edges = candidates.edges();
+    edges.retain(|edge| edge.iter().all(real));
+    edges
+}
+
 /// The [search](full_search) from the tour `start` on, with reversals.
 fn search_both_ways<const PATH: bool>(
     start: Vec<usize>,
@@ -377,11 +418,7 @@ fn search_both_ways<const PATH: bool>(
     watch: &mut Watch,
     random: &mut Random,
 ) -> Result<Vec<usize>, Error> {
-    let mut edges = candidates.edges();
-    edges.retain(|edge| {
-        edge.iter()
-            .all(|&city| (city as usize) < costs.real_cities())
-    });
+    let edges = edges_of_real_cities(costs, candidates);
     let new_start = |watch: &mut Watch, random: &mut Random| {
         start_both_ways(
             costs,
