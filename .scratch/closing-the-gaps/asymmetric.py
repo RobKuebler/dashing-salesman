@@ -31,6 +31,8 @@ FILES = WORK / "t23"
 TUNING = HERE / "results/asymmetric23-lkh-settings.jsonl"
 INSTANCES = bench.ASYM + ["stilt1000.20"]  # stilt is the crane of the performance page
 SOLVERS = ["solve", "lkh", "linkern", "fast-tsp", "or-tools"]
+# The converted solvers also run with a higher price for parting a city; the table takes the better of the two.
+STRONG = ["linkern-strong", "fast-tsp-strong"]
 BUDGETS, SEEDS = [1, 10, 60], [1, 2, 3]
 # The generators' arguments, as in setup.sh, with a seed that no measured instance has.
 TUNE_SEED = 21
@@ -40,15 +42,16 @@ GENERATORS = {"rtilt": [1, 0, 2, 1000000], "disk": [10, "10.0000", 1000000], "sh
 TUNE_ON = {200: ["rtilt", "disk", "stilt"], 1000: list(GENERATORS)}
 
 
-def convert(costs, largest=65535):
+def convert(costs, largest=65535, strong=False):
     """The symmetric matrix of 2n cities: i is where a tour arrives at city i, n + i where it leaves."""
     n = len(costs)
     off = np.where(np.eye(n, dtype=bool), 0, costs)
     top = int(off.max())
-    scaled = min(top, (largest - 1) // 3)
+    scaled = min(top, largest // 6 if strong else (largest - 1) // 3)
     arcs = 2 * scaled + np.rint(off * (scaled / top)).astype(np.int64)
-    # A tour that parts a city from itself has at least one such pair more, so it is always longer than need be.
-    out = np.full((2 * n, 2 * n), 3 * scaled + 1, dtype=np.int64)
+    # A tour that parts a city from itself has at least one such pair more, so it is always longer than need be. A higher
+    # price gives fewer such tours from a short search, and longer tours from a long one.
+    out = np.full((2 * n, 2 * n), 6 * scaled if strong else 3 * scaled + 1, dtype=np.int64)
     out[n:, :n] = arcs
     out[:n, n:] = arcs.T
     out[np.arange(n), np.arange(n) + n] = out[np.arange(n) + n, np.arange(n)] = 0
@@ -88,16 +91,41 @@ def table(cost, names, budgets, reference, broken=()):
     return "\n".join(lines)
 
 
+def broke(record):
+    """Whether a program failed. Records from before the child caught it have an error for a parted city."""
+    return "error" in record and "parts a city" not in record["error"]
+
+
+def better(cost):
+    """One result per solver and cell from the two conversions, and the cells where the stronger penalty won."""
+    def median(found):
+        return float("inf") if not found or None in found else statistics.median(found)
+
+    cells = {}
+    for (solver, name, seconds, seed), c in cost.items():
+        cells.setdefault((solver, name, seconds), {})[seed] = c
+    out, strong = {}, []
+    for (solver, name, seconds), found in cells.items():
+        if solver.endswith("-strong"):
+            continue
+        other = cells.get((f"{solver}-strong", name, seconds), {})
+        if median(list(other.values())) < median(list(found.values())):
+            found = other
+            strong.append((solver, name, seconds))
+        out |= {(solver, name, seconds, seed): c for seed, c in found.items()}
+    return out, strong
+
+
 def write(path, text):
     part = path.with_name(path.name + ".part")
     part.write_text(text)
     part.replace(path)  # a stop must not leave half a file for later runs
 
 
-def files(name, costs):
+def files(name, costs, strong=False):
     """The instance as LKH reads it and, converted, as linkern does."""
     FILES.mkdir(exist_ok=True)
-    native, doubled = FILES / f"{name}.atsp", FILES / f"{name}-2n.tsp"
+    native, doubled = FILES / f"{name}.atsp", FILES / f"{name}-2n{'-strong' if strong else ''}.tsp"
     head = lambda kind, n, form: (f"NAME: x\nTYPE: {kind}\nDIMENSION: {n}\nEDGE_WEIGHT_TYPE: EXPLICIT\n"
                                   f"EDGE_WEIGHT_FORMAT: {form}\nEDGE_WEIGHT_SECTION\n")
     if not native.exists():
@@ -105,7 +133,7 @@ def files(name, costs):
         write(native, head("ATSP", len(costs), "FULL_MATRIX") + rows + "\nEOF\n")
     if not doubled.exists():
         # linkern adds up a whole tour in 32 bits.
-        symmetric = convert(costs, (2**31 - 1) // len(costs))
+        symmetric = convert(costs, (2**31 - 1) // len(costs), strong)
         rows = "\n".join(" ".join(map(str, row[: i + 1])) for i, row in enumerate(symmetric.tolist()))
         write(doubled, head("TSP", len(symmetric), "LOWER_DIAG_ROW") + rows + "\nEOF\n")
     return native, doubled
@@ -122,10 +150,15 @@ def child(solver, file, seconds, seed, out):
             Path(out).write_text(" ".join(map(str, result["tour"])))
         return
     import fast_tsp
-    matrix = convert(bench.load(file.stem)[0]).astype(np.uint16)
+    matrix = convert(bench.load(file.stem)[0], strong=solver.endswith("strong")).astype(np.uint16)
     began = time.perf_counter()
-    tour = back(fast_tsp.find_tour(matrix, duration_seconds=seconds, max_threads=4, seed=seed))
-    if time.perf_counter() - began <= late(seconds):
+    tour = fast_tsp.find_tour(matrix, duration_seconds=seconds, max_threads=4, seed=seed)
+    wall = time.perf_counter() - began
+    try:
+        tour = back(tour)
+    except ValueError:  # a city parted from itself: no tour, and nothing broke down
+        return
+    if wall <= late(seconds):
         Path(out).write_text(" ".join(map(str, tour)))
 
 
@@ -134,7 +167,7 @@ def measure(solver, file, seconds, seed, lkh_settings=()):
     and then "error" says so if a program failed instead."""
     bench.INST = file.parent
     data = bench.load(file.stem)
-    native, doubled = files(file.stem, data[0])
+    native, doubled = files(file.stem, data[0], solver.endswith("strong"))
     with tempfile.TemporaryDirectory(dir=FILES) as folder:
         folder = Path(folder)
         out = folder / "tour"
@@ -144,12 +177,12 @@ def measure(solver, file, seconds, seed, lkh_settings=()):
         elif solver == "lkh":
             out, command = paths.lkh_parameters(folder, native, seconds, seed, list(lkh_settings))
             outs, commands = [out], [("0-3", command)]
-        elif solver == "linkern":  # one core each, the best tour counts
+        elif solver.startswith("linkern"):  # one core each, the best tour counts
             outs = [folder / f"{copy}.tour" for copy in range(4)]
             commands = [(str(copy), [LINKERN, "-Q", "-s", 10 * seed + copy, "-t", round(0.9 * seconds, 3), "-R", 2_000_000_000, "-o", out, doubled])
                         for copy, out in enumerate(outs)]
         else:
-            core = "0-3" if solver == "fast-tsp" else str(bench.CORE)
+            core = "0-3" if solver.startswith("fast-tsp") else str(bench.CORE)
             commands = [(core, [sys.executable, Path(__file__).resolve(), "child", solver, file, seconds, seed, out])]
             timeout = 2 * seconds + 60  # imports and the matrix are not timed, the call is, in the child
         began = time.monotonic()
@@ -158,8 +191,8 @@ def measure(solver, file, seconds, seed, lkh_settings=()):
         costs = []
         for out in outs:
             try:
-                order = order_in(solver, out)
-                costs.append(bench.score(*data, back(order) if solver == "linkern" else order))
+                order = order_in(solver.removesuffix("-strong"), out)
+                costs.append(bench.score(*data, back(order) if solver.startswith("linkern") else order))
             except (OSError, ValueError, IndexError):  # no tour, a half written one, or a city parted from itself
                 pass
         error = {"error": failures[0]} if failures and not costs else {}
@@ -223,10 +256,11 @@ def main():
         for seconds in budgets:
             for name in names:
                 turn += 1  # another solver begins each time, so that slow drifts hit all of them
-                for solver in SOLVERS[turn % len(SOLVERS):] + SOLVERS[:turn % len(SOLVERS)]:
+                every = SOLVERS + STRONG
+                for solver in every[turn % len(every):] + every[:turn % len(every)]:
                     key = solver, name, seconds, seed
                     # OR-Tools takes no seed: once is enough.
-                    if key in done and "error" not in done[key] or solver == "or-tools" and seed > 1:
+                    if key in done and not broke(done[key]) or solver == "or-tools" and seed > 1:
                         continue
                     settings = LKH_MATRIX[chosen[sizes[name], seconds]]
                     done[key] = one = dict(solver=solver, name=name, seconds=seconds, seed=seed,
@@ -234,12 +268,15 @@ def main():
                     print(*key, one["cost"], f"{one['wall']} s", one.get("error", ""), file=sys.stderr, flush=True)
                     with open(file, "a") as results:
                         print(json.dumps(one), file=results, flush=True)
-    cost = {key: r["cost"] for key in sorted(done, key=lambda k: SOLVERS.index(k[0])) for r in [done[key]]}
-    print(table(cost, names, budgets, bench.REF, [key for key, r in done.items() if "error" in r]))
+    every = SOLVERS + STRONG
+    cost, strong = better({key: done[key]["cost"] for key in sorted(done, key=lambda k: every.index(k[0]))})
+    print(table(cost, names, budgets, bench.REF, [key for key, r in done.items() if broke(r)]))
     print("\nIn time: 1.1 times the limit plus 1 s. failed: the program broke down.")
+    print("no tour: none in time, or a converted solver's tour parted a city from itself with both conversions.")
     print("linkern reads the converted matrix as text, and that counts as its time.")
+    print("\nCells from the conversion with the higher price:", ", ".join(f"{s} {n} {t} s" for s, n, t in strong))
     print("\nLKH settings:", {f"{n} cities, {seconds} s": setting for (n, seconds), setting in chosen.items()})
-    over = {s: max(round(r["wall"] - r["seconds"], 2) for r in done.values() if r["solver"] == s) for s in SOLVERS}
+    over = {s: max(round(r["wall"] - r["seconds"], 2) for r in done.values() if r["solver"] == s) for s in SOLVERS + STRONG}
     print("Longest wall time over the budget:", over)
 
 

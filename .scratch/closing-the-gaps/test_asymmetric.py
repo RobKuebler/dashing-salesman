@@ -11,11 +11,12 @@ def cost(matrix, tour):
     return sum(int(matrix[a][b]) for a, b in zip(tour, tour[1:] + tour[:1]))
 
 
+@pytest.mark.parametrize("strong", [False, True])
 @pytest.mark.parametrize("seed", range(5))
-def test_the_best_symmetric_tour_is_the_best_directed_one(seed):
+def test_the_best_symmetric_tour_is_the_best_directed_one(seed, strong):
     costs = np.random.default_rng(seed).integers(1, 1000, (4, 4))
     np.fill_diagonal(costs, 0)
-    symmetric = asymmetric.convert(costs)
+    symmetric = asymmetric.convert(costs, strong=strong)
     assert (symmetric == symmetric.T).all()
     best = min(([0, *rest] for rest in permutations(range(1, 8))), key=lambda t: cost(symmetric, t))
     assert cost(costs, asymmetric.back(best)) == min(cost(costs, [0, *rest]) for rest in permutations(range(1, 4)))
@@ -52,3 +53,9 @@ def test_the_table_shows_medians_above_the_best_tour_anyone_found():
 def test_a_program_that_broke_down_is_not_shown_as_too_slow():
     found = {("solve", "a", 1, 1): None, ("lkh", "a", 1, 1): 100}
     assert "| failed | 0.000 |" in asymmetric.table(found, ["a"], [1], {}, [("solve", "a", 1, 1)])
+
+
+def test_the_table_takes_the_better_of_the_two_conversions():
+    cost = {("linkern", "a", 1, 1): None, ("linkern-strong", "a", 1, 1): 120,
+            ("linkern", "a", 10, 1): 101, ("linkern-strong", "a", 10, 1): 105}
+    assert asymmetric.better(cost) == ({("linkern", "a", 1, 1): 120, ("linkern", "a", 10, 1): 101}, [("linkern", "a", 1)])
