@@ -368,21 +368,14 @@ impl SparseGraph {
                 }
             }
         }
-        let mut detours: Vec<_> = cheapest
+        let detours = cheapest
             .iter()
             .filter_map(|edges| {
                 let last = edges.iter().rfind(|cost| cost.is_finite())?;
                 Some(last - edges[0])
             })
             .collect();
-        detours.sort_unstable_by(f64::total_cmp);
-        let mean = |detours: &[f64]| detours.iter().sum::<f64>() / detours.len().max(1) as f64;
-        let without_dearest = mean(&detours[..detours.len() * 9 / 10]);
-        if without_dearest > 0.0 {
-            without_dearest
-        } else {
-            mean(&detours)
-        }
+        typical(detours)
     }
 
     /// How far the first price round of a matrix should move the prices. `mean_edge` is that of the
@@ -627,6 +620,18 @@ impl SparseGraph {
             }
         }
         closest
+    }
+}
+
+/// The mean without the dearest tenth, unless nothing is left then.
+pub(crate) fn typical(mut detours: Vec<f64>) -> f64 {
+    detours.sort_unstable_by(f64::total_cmp);
+    let mean = |detours: &[f64]| detours.iter().sum::<f64>() / detours.len().max(1) as f64;
+    let without_dearest = mean(&detours[..detours.len() * 9 / 10]);
+    if without_dearest > 0.0 {
+        without_dearest
+    } else {
+        mean(&detours)
     }
 }
 

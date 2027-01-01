@@ -494,7 +494,10 @@ fn the_number_of_threads_does_not_change_what_is_prepared() {
         let prepared = |threads: usize| {
             let merged = &MergedEnds::<true>::new(original, ends);
             let (quick, _) = GuidingPrices::quick(merged, threads, &GO).unwrap();
-            let (prices, bound) = quick.of_assignment(merged, threads, &GO).unwrap();
+            let (prices, bound) = quick
+                .of_assignment(merged, threads, &Watch::new(Limit::Kicks(0), &GO))
+                .unwrap()
+                .unwrap();
             let arcs = [&prices, &quick].map(|p| p.cheapest.arcs().collect::<Vec<_>>());
             let watch = &mut Watch::new(Limit::Kicks(0), &GO);
             let spread = arcs_to_sample(merged, threads, &GO).unwrap();
@@ -557,12 +560,13 @@ fn price_rounds_never_make_the_prices_worse() {
         let costs = matrix(case);
         let (first, _) = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
             .unwrap()
-            .of_assignment(costs, 1, &GO)
+            .of_assignment(costs, 1, &Watch::new(Limit::Kicks(0), &GO))
+            .unwrap()
             .unwrap();
         let before = tree_value(costs, &first.prices);
         let tour = case.instance.greedy_edge_matching(&GO).unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        let (guide, _) = first.improved(costs, 1, &mut watch).unwrap();
+        let guide = first.improved(costs, 1, &mut watch).unwrap();
         let after = tree_value(costs, &guide.prices);
         let rounding = 1e-12 * costs.largest * costs.cities as f64;
         assert!(
@@ -604,10 +608,11 @@ fn the_unit_of_the_temperature_fits_the_costs() {
     let unit = |costs: &Matrix<false>| {
         let (prices, _) = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
             .unwrap()
-            .of_assignment(costs, 1, &GO)
+            .of_assignment(costs, 1, &Watch::new(Limit::Kicks(0), &GO))
+            .unwrap()
             .unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        prices.improved(costs, 1, &mut watch).unwrap().0.unit
+        prices.improved(costs, 1, &mut watch).unwrap().unit
     };
     for seed in 0..20 {
         let few = unit(matrix(&case("hardly any connections", 60, seed)));
@@ -632,7 +637,8 @@ fn kicks_stay_local() {
     let costs = matrix(&case);
     let (prices, _) = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
         .unwrap()
-        .of_assignment(costs, 1, &GO)
+        .of_assignment(costs, 1, &Watch::new(Limit::Kicks(0), &GO))
+        .unwrap()
         .unwrap();
     let candidates = Candidates::from_arcs(&prices.cheapest);
     let costs = PricedArcs::new(costs, prices.prices, 1.0);
@@ -791,4 +797,19 @@ fn a_good_first_tour_survives_combining_by_mean_costs() {
             good.cost
         );
     }
+}
+
+/// Finishing it can take long for a large matrix, and would come after the time budget.
+#[test]
+fn the_assignment_problem_is_left_unsolved_if_the_time_is_up() {
+    let case = case("random costs", 300, 0);
+    let ends = Ends::new(matrix(&case), case.endpoints);
+    let merged = &MergedEnds::<false>::new(matrix(&case), ends);
+    let (quick, _) = GuidingPrices::quick(merged, 1, &GO).unwrap();
+    let limit = Limit::Time {
+        began: Instant::now(),
+        budget: Duration::ZERO,
+    };
+    let watch = &Watch::new(limit, &GO);
+    assert!(quick.of_assignment(merged, 1, watch).unwrap().is_none());
 }

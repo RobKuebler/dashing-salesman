@@ -576,7 +576,7 @@ fn improves_a_large_matrix_even_if_the_time_is_short() {
         let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
         let stop = &AtomicBool::new(false);
         let first = instance.greedy_edge_matching(stop).unwrap().cost;
-        let budget = Duration::from_millis(1500);
+        let budget = Duration::from_millis(550);
         let cost = instance.solve(budget, 0, Some(1), stop).unwrap().cost;
         assert!(cost < 0.8 * first, "{cost} is not well below {first}");
     }

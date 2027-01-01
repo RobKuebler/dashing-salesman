@@ -235,10 +235,11 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
         }
         let (first, _) = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities()], 1, &GO)
             .unwrap()
-            .of_assignment(matrix, 1, &GO)
+            .of_assignment(matrix, 1, &Watch::new(Limit::Kicks(0), &GO))
+            .unwrap()
             .unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        let (improved, _) = first.improved(matrix, 1, &mut watch).unwrap();
+        let improved = first.improved(matrix, 1, &mut watch).unwrap();
         // Also with prices that say nothing, which leave the search much more to do.
         let unit = improved.unit;
         let none = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities()], 1, &GO).unwrap();

@@ -10,6 +10,7 @@ use crate::cheapest_arcs::CheapestArcs;
 use crate::costs::Rows;
 use crate::error::{Error, check_stop};
 use crate::rows::for_rows;
+use crate::watch::{Limit, Watch};
 
 /// How many of the cheapest arcs out of and into each city there are to begin with.
 const OUT_OF_EACH: usize = 10;
@@ -75,8 +76,7 @@ impl Assignment {
     }
 }
 
-/// Solves the assignment problem for at least 2 cities. It always goes to the end: stopping early
-/// would give prices that are much worse as a start for everything else.
+/// Solves the assignment problem for at least 2 cities.
 ///
 /// It only looks at a few arcs per city, and adds more until no other arc would help.
 pub(crate) fn assignment<C: Rows>(
@@ -88,25 +88,32 @@ pub(crate) fn assignment<C: Rows>(
     let lowered: Vec<_> = entering.iter().map(|price| -price).collect();
     let none = vec![0.0; costs.cities()];
     let cheapest = CheapestArcs::new(costs, &none, &lowered, OUT_OF_EACH, threads, stop)?;
-    assignment_from(costs, &cheapest, entering, threads, stop)
+    let watch = Watch::new(Limit::Kicks(0), stop);
+    let assignment = assignment_from(costs, &cheapest, entering, threads, watch)?;
+    Ok(assignment.expect("there is no time limit"))
 }
 
 /// The same for someone who already knows cheap arcs, and what entering each city may cost. Any arcs and prices
 /// lead to a cheapest assignment, but good ones much faster.
+///
+/// Returns `None` if the time is up first. The prices until then would be much worse as a start for everything else.
 pub(crate) fn assignment_from<C: Rows>(
     costs: &C,
     cheapest: &CheapestArcs,
     entering: Vec<f64>,
     threads: usize,
-    stop: &AtomicBool,
-) -> Result<Assignment, Error> {
-    let mut solver = Solver::new(costs, cheapest, entering, threads, stop)?;
+    watch: Watch,
+) -> Result<Option<Assignment>, Error> {
+    let mut solver = Solver::new(costs, cheapest, entering, threads, watch)?;
     loop {
         solver.take_free_arcs();
         solver.reduce_rows()?;
         solver.search_for_the_rest()?;
+        if solver.watch.time_is_up_now()? {
+            return Ok(None);
+        }
         if !solver.add_missing_arcs()? {
-            return Ok(solver.finished());
+            return Ok(Some(solver.finished()));
         }
     }
 }
@@ -116,7 +123,7 @@ pub(crate) fn assignment_from<C: Rows>(
 struct Solver<'a, C> {
     costs: &'a C,
     threads: usize,
-    stop: &'a AtomicBool,
+    watch: Watch<'a>,
     /// Some arcs out of each city, as cost and city. They always contain a full assignment. Otherwise
     /// the prices could rise without end.
     arcs: Vec<Vec<(f64, u32)>>,
@@ -132,7 +139,7 @@ impl<'a, C: Rows> Solver<'a, C> {
         cheapest: &CheapestArcs,
         entering: Vec<f64>,
         threads: usize,
-        stop: &'a AtomicBool,
+        watch: Watch<'a>,
     ) -> Result<Self, Error> {
         let cities = costs.cities();
         let mut arcs = cheapest.out_of.clone();
@@ -151,7 +158,7 @@ impl<'a, C: Rows> Solver<'a, C> {
         let mut solver = Self {
             costs,
             threads,
-            stop,
+            watch,
             arcs,
             leaving: vec![0.0; cities],
             entering,
@@ -196,7 +203,7 @@ impl<'a, C: Rows> Solver<'a, C> {
             if next[from] != NONE {
                 continue;
             }
-            check_stop(self.stop)?;
+            check_stop(self.watch.stop)?;
             let left = |to: u32| self.cost(from, to) - self.entering[to as usize];
             let others = (0..free.len()).filter(|&place| free[place] as usize != from);
             let best = others.min_by(|&a, &b| left(free[a]).total_cmp(&left(free[b])));
@@ -249,7 +256,9 @@ impl<'a, C: Rows> Solver<'a, C> {
                 if self.next[first] != NONE {
                     continue;
                 }
-                check_stop(self.stop)?;
+                if self.watch.time_is_up()? {
+                    return Ok(());
+                }
                 let mut from = first;
                 // Two cities that take the same partner from each other can go on for long.
                 while steps_left > 0 {
@@ -303,7 +312,9 @@ impl<'a, C: Rows> Solver<'a, C> {
             let (mut from, mut so_far) = (first, 0.0);
             let (mut seen, mut waiting) = (Vec::new(), BinaryHeap::new());
             let last = loop {
-                check_stop(self.stop)?;
+                if self.watch.time_is_up()? {
+                    return Ok(());
+                }
                 for &(cost, to) in &self.arcs[from] {
                     let left = cost - self.leaving[from] - self.entering[to as usize];
                     // Rounding may leave a bit less than 0.
@@ -363,7 +374,7 @@ impl<'a, C: Rows> Solver<'a, C> {
         let (found, _) = for_rows(
             cities,
             self.threads,
-            self.stop,
+            self.watch.stop,
             Vec::new(),
             |space, rows| {
                 rows.map(|from| self.missing_arcs(from, space))

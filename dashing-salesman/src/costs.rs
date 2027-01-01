@@ -68,15 +68,13 @@ pub(crate) trait Costs: Sync {
             .is_some_and(|edge| edge == [a, b] || edge == [b, a])
     }
 
-    /// The city that only stands for a free end, if there is one. It is always the last city. If there
-    /// are two such cities, this is the one after the end, and [`real_cities`](Self::real_cities) leaves
-    /// out both.
+    /// The city that only stands for a free end, if there is one. It is always the last city.
     #[inline]
     fn dummy_city(&self) -> Option<usize> {
         None
     }
 
-    /// The number of cities without dummy cities. They come first.
+    /// The number of cities without the dummy city.
     #[inline]
     fn real_cities(&self) -> usize {
         self.dummy_city().unwrap_or(self.cities())

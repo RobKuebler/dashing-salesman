@@ -12,7 +12,7 @@ use std::sync::atomic::AtomicBool;
 use crate::assignment::assignment_from;
 use crate::candidates::{Candidates, arcs_to_sample};
 use crate::cheapest_arcs::CheapestArcs;
-use crate::city_prices::{PriceRounds, SparseGraph, best_prices_from, center};
+use crate::city_prices::{PriceRounds, SparseGraph, best_prices_from, center, typical};
 use crate::costs::{Costs, Matrix, Rows, Unrounded};
 use crate::crossover::share_out;
 use crate::error::Error;
@@ -102,9 +102,9 @@ fn find_order_of<const PATH: bool>(
     // Both at the same time, each with its share of the threads. Their time begins once they have a tour.
     let tenth = watch.tenth_for_two()?;
     let at_once = threads.min(2);
-    let each = threads / at_once;
     let trial = |(): &mut (), job: usize| {
         let random = &mut Random(seed);
+        let each = ((threads + job) / 2).max(1);
         let order = if job == 0 {
             let start = one_way.first_tour(stop)?;
             let watch = &mut Watch::new(tenth.starting_now(), stop);
@@ -124,17 +124,28 @@ fn find_order_of<const PATH: bool>(
     let reversed_order = ends.open(reversed.clone());
 
     let cost = |order: &[usize]| order_cost(original, endpoints, order);
-    let (at_first, in_the_end) = if cost(&reversed_order) < cost(&never_reversed) {
+    let reversals_win = cost(&reversed_order) < cost(&never_reversed);
+    let at_first = if reversals_win {
+        reversed_order
+    } else {
+        never_reversed
+    };
+    if watch.time_is_up_now()? {
+        return Ok(at_first);
+    }
+    let in_the_end = if reversals_win {
         let order = search_both_ways(
             reversed, averaged, endpoints, candidates, threads, watch, random,
         )?;
-        (reversed_order, ends.open(order))
+        ends.open(order)
     } else {
-        let (prices, _) = quick.of_assignment(merged, threads, stop)?;
-        let (prices, _) = prices.improved(merged, threads, watch)?;
+        let Some((prices, _)) = quick.of_assignment(merged, threads, watch)? else {
+            return Ok(at_first);
+        };
+        let prices = prices.improved(merged, threads, watch)?;
         let one_way = OneWay::new(merged, &prices);
         let order = one_way.improved(one_way.first_tour(stop)?, threads, watch, random)?;
-        (never_reversed, ends.open_merged(order))
+        ends.open_merged(order)
     };
     // The search first accepts worse tours again.
     Ok(if cost(&in_the_end) < cost(&at_first) {
@@ -156,7 +167,7 @@ fn find_order_of<const PATH: bool>(
 pub(crate) struct Ends {
     /// The last city of the path, which can be a dummy city, and the start.
     pub(crate) locked: Option<[usize; 2]>,
-    /// With the dummy cities, which have the highest numbers.
+    /// With the dummy city, which has the highest number.
     cities: usize,
     real_cities: usize,
     /// The dearest arc that the path could use.
@@ -277,7 +288,7 @@ impl Ends {
     }
 }
 
-/// The starting tour of the search with reversals, which begins with the given edges. Dummy cities close the path.
+/// The starting tour of the search with reversals, which begins with the given edges. A dummy city closes the path.
 fn start_both_ways<const PATH: bool>(
     costs: &AveragedArcs<PATH>,
     endpoints: EndpointMode,
@@ -285,11 +296,11 @@ fn start_both_ways<const PATH: bool>(
     stop: &AtomicBool,
 ) -> Result<Vec<usize>, Error> {
     let mut order = greedy_edge_matching_after(costs, endpoints, first, stop)?;
-    order.extend((costs.real_cities()..costs.cities()).rev());
+    order.extend(costs.dummy_city());
     Ok(order)
 }
 
-/// The edges for the greedy tours. Those of dummy cities come later.
+/// The edges for the greedy tours. Those of a dummy city come later.
 fn edges_of_real_cities<C: Costs>(costs: &C, candidates: &Candidates) -> Vec<[u32; 2]> {
     let real = |&city: &u32| (city as usize) < costs.real_cities();
     let mut edges = candidates.edges();
@@ -400,13 +411,11 @@ impl GuidingPrices {
         };
         let (into, out_of) = (without(into, enters_dummy), without(out_of, leaves_dummy));
         let cheapest = &quick.cheapest;
-        let mut detours: Vec<_> = (cheapest.out_of.iter().chain(&cheapest.into))
+        let detours = (cheapest.out_of.iter().chain(&cheapest.into))
             .map(|arcs| arcs[arcs.len().min(FURTHER) - 1].0 - arcs[0].0)
             .collect();
-        detours.sort_unstable_by(f64::total_cmp);
-        let detours = &detours[..(detours.len() * 9).div_ceil(10)];
         let mean = |values: &[f64]| values.iter().sum::<f64>() / values.len() as f64;
-        let detour = mean(detours);
+        let detour = typical(detours);
         let smaller = [detour, mean(&into) + mean(&out_of)].into_iter();
         let smaller = smaller.filter(|&size| size > 0.0).reduce(f64::min);
         let (unit, few_connections) = unit_of(detour, smaller.unwrap_or(0.0));
@@ -437,22 +446,28 @@ impl GuidingPrices {
     }
 
     /// The prices of the assignment problem, and the lower bound that it gives. Its solver begins with what these
-    /// prices know.
+    /// prices know. Returns `None` if the time is up first.
     pub(crate) fn of_assignment(
         &self,
         costs: &impl Rows,
         threads: usize,
-        stop: &AtomicBool,
-    ) -> Result<(Self, f64), Error> {
+        watch: &Watch,
+    ) -> Result<Option<(Self, f64)>, Error> {
         let entering = self.prices[costs.cities()..].iter().map(|price| -price);
-        let assignment = assignment_from(costs, &self.cheapest, entering.collect(), threads, stop)?;
+        let entering = entering.collect();
+        let Some(assignment) =
+            assignment_from(costs, &self.cheapest, entering, threads, watch.clone())?
+        else {
+            return Ok(None);
+        };
         let bound = assignment.bound(false);
         let mut prices = assignment.prices;
         center(&mut prices);
-        Ok((Self::new(costs, prices, threads, stop)?, bound))
+        let prices = Self::new(costs, prices, threads, watch.stop)?;
+        Ok(Some((prices, bound)))
     }
 
-    /// Improves the prices with 1-trees, and also returns the value of the best one.
+    /// Improves the prices with 1-trees.
     ///
     /// The unit for the temperature is how much dearer the fifth candidate of a city typically is than
     /// the first. If most cities have few connections, that is about 1e9, and the search would accept
@@ -466,7 +481,7 @@ impl GuidingPrices {
         costs: &impl Rows,
         threads: usize,
         watch: &mut Watch,
-    ) -> Result<(Self, f64), Error> {
+    ) -> Result<Self, Error> {
         watch.look()?;
         let began = watch.elapsed;
         let mut graph = SparseGraph::closed_for(EndpointMode::RoundTrip, costs.cities());
@@ -496,7 +511,7 @@ impl GuidingPrices {
         let detour = graph.typical_detour(&prices.prices);
         let smaller = graph.first_step(&prices.prices, value / costs.cities() as f64);
         let (unit, _) = unit_of(detour, smaller);
-        Ok((Self { unit, ..prices }, value))
+        Ok(Self { unit, ..prices })
     }
 }
 
@@ -657,13 +672,8 @@ impl<const PATH: bool> Costs for AveragedArcs<'_, PATH> {
 
     #[inline]
     fn dummy_city(&self) -> Option<usize> {
-        let dummies = PATH && self.ends.cities > self.ends.real_cities;
-        dummies.then(|| self.ends.cities - 1)
-    }
-
-    #[inline]
-    fn real_cities(&self) -> usize {
-        self.ends.real_cities
+        let free_end = PATH && self.ends.cities > self.ends.real_cities;
+        free_end.then(|| self.ends.cities - 1)
     }
 }
 

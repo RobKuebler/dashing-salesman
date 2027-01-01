@@ -10,6 +10,8 @@ use crate::watch::Watch;
 
 /// How many candidates a city has, unless there are fewer other cities.
 const PER_CITY: usize = 8;
+/// How many of the cheapest cities in a row of a matrix can become candidates.
+const FEW: usize = 4 * PER_CITY;
 /// How many of them come from each quadrant around the city, if it has that many cities.
 const PER_QUADRANT: usize = 2;
 
@@ -60,11 +62,22 @@ impl Candidates {
         watch: &mut Watch,
     ) -> Result<Option<Self>, Error> {
         let tree = costs.coordinates().map(KdTree::new);
+        let sample = &sample_of(costs.real_cities());
         let choose = |city, count| {
             let preferred = preferred(city);
             match &tree {
                 Some(tree) => around(costs, tree, city, preferred, count),
-                None if preferred.is_empty() => spread_out(costs, others_of(costs, city), count),
+                None if preferred.is_empty() => {
+                    let mut others = cheapest_of(others_of(costs, city), FEW);
+                    for &other in sample {
+                        let known =
+                            other == city || others.iter().any(|&(_, known)| known == other);
+                        if !known && !costs.is_locked(city, other) {
+                            others.push((costs.cost(city, other), other));
+                        }
+                    }
+                    spread_out(costs, others.into_iter(), count)
+                }
                 None => preferred,
             }
         };
@@ -88,31 +101,20 @@ impl Candidates {
         let per_city = PER_CITY.min(most);
         let dummy = costs.dummy_city();
         let rank_ends = dummy.is_some() && chosen_by_dummy.len() < per_city;
-        // How well each city would do as an end of the path, if prices do not tell.
-        let dummies = costs.real_cities()..cities;
-        let add_city = |city: usize, all: &mut Vec<_>, ends: &mut Vec<Vec<_>>| {
+        let add_city = |city: usize, all: &mut Vec<_>, ends: &mut Vec<_>| {
             let first = all.len();
             add_row(costs, city, choose(city, per_city), all);
-            let dummies = dummies.clone().zip(&mut *ends);
-            let dummies = dummies.filter(|&(dummy, _)| !costs.is_locked(city, dummy));
-            let mut dummies: Vec<_> = dummies.collect();
-            if dummies.is_empty() {
+            let Some(dummy) = dummy.filter(|&dummy| !costs.is_locked(city, dummy)) else {
                 return;
-            }
-            all.truncate(first + per_city - dummies.len());
-            let second = if rank_ends {
-                second_cheapest(others(city))
-            } else {
-                0.0
             };
-            for (dummy, ends) in &mut dummies {
-                let cost = costs.cost(city, *dummy);
-                all.push((cost, *dummy as u32));
-                if rank_ends {
-                    ends.push((second - cost, city));
-                }
-            }
+            let cost = costs.cost(city, dummy);
+            all.truncate(first + per_city - 1);
+            all.push((cost, dummy as u32));
             all[first..].sort_unstable_by(by_cost);
+            // How well the city would do as an end of the path, if prices do not tell.
+            if rank_ends {
+                ends.push((second_cheapest(others(city)) - cost, city));
+            }
         };
         let state = Watch::new(watch.limit, watch.stop);
         let (blocks, _) = for_rows(
@@ -122,7 +124,7 @@ impl Candidates {
             state,
             |watch, rows| {
                 let mut all = Vec::with_capacity(rows.len() * per_city);
-                let mut ends = vec![Vec::new(); dummies.len()];
+                let mut ends = Vec::new();
                 for city in rows {
                     if watch.time_is_up()? {
                         return Ok(None);
@@ -133,17 +135,15 @@ impl Candidates {
             },
         )?;
         let mut all = Vec::with_capacity(cities * per_city);
-        let mut ends = vec![Vec::new(); dummies.len()];
+        let mut ends = Vec::new();
         for block in blocks {
             let Some((rows, ends_in_block)) = block? else {
                 return Ok(None);
             };
             all.extend(rows);
-            for (ends, more) in ends.iter_mut().zip(ends_in_block) {
-                ends.extend(more);
-            }
+            ends.extend(ends_in_block);
         }
-        for (dummy, mut ends) in dummies.zip(ends) {
+        if let Some(dummy) = dummy {
             // A path that ends in a city pays for the dummy city instead of a second edge there.
             ends.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
             let ends = ends.into_iter().map(|(_, city)| city);
@@ -290,29 +290,42 @@ fn others_of<C: Costs>(costs: &C, city: usize) -> impl Iterator<Item = (f64, usi
 }
 
 /// The `count` cities among the `others` that cost the least, cheapest first.
-fn cheapest_of(others: impl Iterator<Item = (f64, usize)>, count: usize) -> Vec<usize> {
+fn cheapest_of(others: impl Iterator<Item = (f64, usize)>, count: usize) -> Vec<(f64, usize)> {
     let by_cost = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0);
-    let mut cheapest: Vec<_> = others.collect();
-    if cheapest.len() > count {
-        cheapest.select_nth_unstable_by(count, by_cost);
-        cheapest.truncate(count);
+    let mut cheapest = Vec::with_capacity(2 * count);
+    // Hardly any city gets below this for long, so nearly all are done after one comparison.
+    let mut limit = f64::INFINITY;
+    for other in others {
+        if other.0 < limit {
+            cheapest.push(other);
+            if cheapest.len() == 2 * count {
+                limit = cheapest.select_nth_unstable_by(count - 1, by_cost).1.0;
+                cheapest.truncate(count);
+            }
+        }
     }
     cheapest.sort_unstable_by(by_cost);
-    cheapest.into_iter().map(|(_, other)| other).collect()
+    cheapest.truncate(count);
+    cheapest
 }
 
-/// Arcs from each city to [cheap ones in different directions](spread_out), chosen among a sample of all cities.
-/// The cheapest arcs of a city can all stay within a cluster, and these lead out of it. They need not be the
-/// cheapest that do, so the sample can be small: with about twice the square root of the number of cities, the
-/// work grows much slower than the matrix.
+/// Evenly spread among all cities, about twice the square root of their number. The cheapest arcs of a city can all
+/// stay within a cluster, and arcs to these lead out of it. They need not be the cheapest that do, so there can be
+/// few, and the work grows much slower than the matrix.
+fn sample_of(cities: usize) -> Vec<usize> {
+    let sample = (2 * cities.isqrt()).max(PER_CITY * PER_CITY).min(cities);
+    (0..sample).map(|i| i * cities / sample).collect()
+}
+
+/// Arcs from each city to [cheap ones in different directions](spread_out), chosen among a [sample](sample_of)
+/// of all cities.
 pub(crate) fn arcs_to_sample<C: Costs>(
     costs: &C,
     threads: usize,
     stop: &AtomicBool,
 ) -> Result<Vec<[u32; 2]>, Error> {
     let cities = costs.cities();
-    let sample = (2 * cities.isqrt()).max(PER_CITY * PER_CITY).min(cities);
-    let sample: Vec<_> = (0..sample).map(|i| i * cities / sample).collect();
+    let sample = sample_of(cities);
     let (arcs, _) = for_rows(cities, threads, stop, (), |(), rows| {
         let arcs_of = |city: usize| {
             let others = sample.iter().filter(move |&&other| other != city);
@@ -365,7 +378,8 @@ fn spread_out<C: Costs>(
         left.truncate(kept);
     }
     if chosen.len() < count {
-        fill_up(&mut chosen, cheapest_of(others, count), count);
+        let cheapest = cheapest_of(others, count).into_iter();
+        fill_up(&mut chosen, cheapest.map(|(_, other)| other), count);
     }
     chosen
 }

@@ -110,9 +110,9 @@ The second stage sounds slow, because a part that is turned around can have thou
 
 For each arc, we write down how much more it costs to go back than to go there. Then we add up these numbers from left to right. Now assume that we want to turn around the shaded part. We could add up its arcs: they cost 3 + 5 + 2 = 10 there and 4 + 4 + 6 = 14 back, so turning around costs 4 more. But it is also just the **difference of the two circled numbers**: 5 − 1 = 4. Two look-ups and one subtraction, no matter how long the part is! (After each move, some of the running sums have to be updated. But most ideas are never carried out, so this happens much less often than the look-ups.)
 
-Which one is better? If the directions differ a lot, the first one. If they are nearly the same, it is often the second one, because it has more moves to choose from. But we cannot be sure in advance. So if the costs look nearly symmetric, `solve` lets both **compete**: each gets a tenth of the remaining time, and the better one continues.
+Which one is better? If the directions differ a lot, the first one. If they are nearly the same, it is often the second one, because it has more moves to choose from. But we cannot be sure in advance. So `solve` lets both **compete**: each gets a tenth of the remaining time, and the better one continues.
 
-**Note:** Some matrices only pretend to be asymmetric. Take a distance plus 10 minutes of unloading at the destination. If you subtract the unloading time, everything is symmetric again. Since you have to unload everywhere exactly once anyway, this changes nothing about which tour is best. `solve` checks for this first.
+**Note:** Some matrices only pretend to be asymmetric. Take a distance plus 10 minutes of unloading at the destination. If you subtract the unloading time, everything is symmetric again. Since you have to unload everywhere exactly once anyway, this changes nothing about which tour is best. `solve` looks at what each city adds to all ways in and out, and takes it off if it is a lot.
 
 ### Combining tours with a direction
 
