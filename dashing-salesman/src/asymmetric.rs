@@ -416,7 +416,7 @@ fn search_cheapest_arcs(
     search_one_way(start, costs, &arcs, &candidates, threads, watch, random)
 }
 
-/// The same without reversals. `arcs` are those for the greedy tours.
+/// The [search](full_search) from the tour `start` on, without reversals. `arcs` are those for the greedy tours.
 fn search_one_way<C: Costs>(
     start: Vec<usize>,
     costs: &C,

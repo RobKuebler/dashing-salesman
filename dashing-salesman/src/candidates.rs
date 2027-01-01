@@ -39,7 +39,7 @@ impl Candidates {
     }
 
     /// Like [`new`](Self::new), but each city first gets those that `preferred` returns for it, at
-    /// most 8 of them. For a matrix, it then only gets those.
+    /// most 8 of them. For a matrix, it then gets only those, unless there are none.
     ///
     /// The locked edge is never a candidate. A dummy city is one of every other city, if need be in
     /// place of its dearest ones.

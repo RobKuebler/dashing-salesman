@@ -225,7 +225,7 @@ Most of the lead over fast-tsp comes from clustered cities. On uniform ones it i
 - **LKH** was ahead on fnl4461 at 1 s and more (by 0.03 points or less, which at 10 s and more shows as a tie), on C10k.0 at 60 s (0.01 against 0.04), on E100k.0 at 60 s (0.17 against 0.33), on 1 million uniform cities at 500 s (0.001 against 0.11), on the crane matrix (stilt) at 10 and 60 s (0.02 against 0.08 at 60 s), and on the path through 5,000 uniform cities with fixed ends at 60 s (0.00 against 0.02). It was also ahead by less than 0.003 points in a few places that show as ties. Given a lot of time, it is hard to beat.
 - **GA-EAX** was ahead on pcb3038 at 60 s, and on pcb3038, fnl4461 and xmc10150 at 300 s, by at most 0.004 points.
 - **linkern** was ahead on E100k.0 at 60 s (0.28 against 0.33).
-- **fast-tsp** was ahead on the [road matrix of Germany](#road-matrix-of-germany) at 1 s (5.48 against 26.05) and on the path through 1,000 clustered cities with fixed ends (by 0.03 points at 1 s and 0.01 at 10 s). On generated instances with 1,000 to 10,000 cities, it was ahead in 1 of 35 cases on four cores: 1,000 cities with 0.05 s (two seeds, measured shortly before the final code).
+- **fast-tsp** was ahead on the path through 1,000 clustered cities with fixed ends (by 0.03 points at 1 s and 0.01 at 10 s). On generated instances with 1,000 to 10,000 cities, it was ahead in 1 of 35 cases on four cores: 1,000 cities with 0.05 s (two seeds, measured shortly before the final code).
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
 
 ## Known limits

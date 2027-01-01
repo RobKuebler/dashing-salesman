@@ -239,7 +239,7 @@ fn many_cities_in_one_place_end_in_time() {
     for endpoints in ENDPOINT_MODES {
         let xy = vec![[1.0, 2.0]; 5_000];
         let instance = Instance::from_coordinates(xy, Metric::Euclidean, endpoints).unwrap();
-        let budget = Duration::from_millis(550);
+        let budget = Duration::from_millis(200);
         let trip = instance.solve(budget, 0, None, &AtomicBool::new(false));
         assert_eq!(trip.unwrap().cost, 0.0);
     }
@@ -555,11 +555,8 @@ fn needs_a_thread() {
     );
 }
 
-/// Ticket 32. Preparing a large matrix well takes longer than a short budget, which must not leave the
-/// first tour unimproved.
-#[test]
-fn improves_a_large_matrix_even_if_the_time_is_short() {
-    let cities = 5000;
+/// A matrix with different costs in both directions, and a symmetric one.
+fn random_matrices(cities: usize) -> [Vec<f64>; 2] {
     let mut random = Random(32);
     let costs: Vec<f64> = (0..cities * cities)
         .map(|_| 1.0 + random.whole(1_000_000))
@@ -567,7 +564,15 @@ fn improves_a_large_matrix_even_if_the_time_is_short() {
     let symmetric = (0..cities * cities)
         .map(|at| costs[(at / cities).min(at % cities) * cities + (at / cities).max(at % cities)])
         .collect();
-    for costs in [costs.clone(), symmetric] {
+    [costs, symmetric]
+}
+
+/// Ticket 32. Preparing a large matrix well takes longer than a short budget, which must not leave the
+/// first tour unimproved.
+#[test]
+fn improves_a_large_matrix_even_if_the_time_is_short() {
+    let cities = 5000;
+    for costs in random_matrices(cities) {
         let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
         let stop = &AtomicBool::new(false);
         let first = instance.greedy_edge_matching(stop).unwrap().cost;
@@ -581,14 +586,7 @@ fn improves_a_large_matrix_even_if_the_time_is_short() {
 #[test]
 fn keeps_the_ends_of_paths_over_a_large_matrix_if_the_time_is_short() {
     let cities = 1000;
-    let mut random = Random(32);
-    let costs: Vec<f64> = (0..cities * cities)
-        .map(|_| 1.0 + random.whole(1_000_000))
-        .collect();
-    let symmetric: Vec<f64> = (0..cities * cities)
-        .map(|at| costs[(at / cities).min(at % cities) * cities + (at / cities).max(at % cities)])
-        .collect();
-    for costs in [costs.clone(), symmetric] {
+    for costs in random_matrices(cities) {
         for endpoints in ENDPOINT_MODES {
             let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
             let budget = Duration::from_millis(20);

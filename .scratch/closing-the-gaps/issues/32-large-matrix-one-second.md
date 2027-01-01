@@ -33,3 +33,7 @@
 | distances plus service times, 5,000 | 255,494,354 | 255,525,287 |
 
 At 10 s nothing changed on these. Smaller instances (200 to 3,000) were compared at budgets down to 1 ms. Not measured again at 60 s: the switch cannot happen there below 49,000 cities. Germany on the performance page: 3.30% above the best tour at 1 s (seeds 1 to 3), fast-tsp 5.48%.
+
+Distances plus service times with 11,000 cities: at 1 s 556,654,758 before (after 2.5 s) and 555,833,083 now (1.0 s), at 4 s the same.
+
+**Known limits:** between the switch (2.9 s on Germany) and about 5 s, a large matrix still takes the old way and gets a worse tour than with 1 s (Germany at 3.4 s: 5,064,431 against 4,835,361). If the budget is too short even for the cheapest edges, a symmetric matrix overruns by up to about that budget.
