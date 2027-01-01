@@ -75,7 +75,7 @@ fn prove<const SYMMETRIC: bool>(
     let mut prices = match equalizing {
         Some(prices) => without_shares(costs, prices, stop)?,
         None => {
-            let assignment = assignment(costs, stop)?;
+            let assignment = assignment(costs, 1, stop)?;
             if endpoints == EndpointMode::RoundTrip {
                 of_assignment = assignment.bound(check.whole);
             }
@@ -86,7 +86,7 @@ fn prove<const SYMMETRIC: bool>(
         center(&mut prices);
     }
     let entering = &prices[prices.len() - cities..];
-    let cheapest = CheapestArcs::new(costs, &prices[..cities], entering, CHEAPEST, stop)?;
+    let cheapest = CheapestArcs::new(costs, &prices[..cities], entering, CHEAPEST, 1, stop)?;
     add(&mut graph, cheapest.arcs().map(|(_, arc)| arc).collect());
 
     // If the prices turn out bad, one of these bounds can be the better one. The second is at least

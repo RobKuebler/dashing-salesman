@@ -3,6 +3,10 @@
 
 use std::fmt::Debug;
 use std::marker::PhantomData;
+use std::sync::atomic::AtomicBool;
+
+use crate::error::Error;
+use crate::rows::for_rows;
 
 /// Cost access for algorithms, resolved at compile time.
 pub(crate) trait Costs: Sync {
@@ -195,6 +199,32 @@ pub(crate) struct Matrix<const SYMMETRIC: bool> {
     pub(crate) costs: Vec<f64>,
     pub(crate) cities: usize,
     pub(crate) largest: f64,
+}
+
+impl<const SYMMETRIC: bool> Matrix<SYMMETRIC> {
+    /// What the cheapest way into each city costs.
+    pub(crate) fn cheapest_into(
+        &self,
+        threads: usize,
+        stop: &AtomicBool,
+    ) -> Result<Vec<f64>, Error> {
+        let none = vec![f64::INFINITY; self.cities];
+        let (_, parts) = for_rows(self.cities, threads, stop, none, |into, rows| {
+            for from in rows {
+                let row = &self.costs[from * self.cities..][..self.cities];
+                for (to, (&cost, cheapest)) in row.iter().zip(&mut *into).enumerate() {
+                    if to != from && cost < *cheapest {
+                        *cheapest = cost;
+                    }
+                }
+            }
+        })?;
+        let least = |a: Vec<f64>, b: Vec<f64>| a.iter().zip(&b).map(|(a, b)| a.min(*b)).collect();
+        Ok(parts
+            .into_iter()
+            .reduce(least)
+            .expect("there is at least one thread"))
+    }
 }
 
 impl<const SYMMETRIC: bool> Costs for Matrix<SYMMETRIC> {

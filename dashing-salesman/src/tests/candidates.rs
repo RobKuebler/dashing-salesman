@@ -155,11 +155,11 @@ fn two_dummy_cities_lead_to_the_best_ends_and_to_every_city() {
     };
     let go = &AtomicBool::new(false);
     let ends = Ends::new(&original, EndpointMode::FreeEnds).told_apart();
-    let mut matrix = working_copy(&original, &ends, Vec::new());
+    let mut matrix = working_copy(&original, &ends, Vec::new(), 1, go).unwrap();
     for dummy in [20, 21] {
         (matrix.costs[dummy * 22 + 12], matrix.costs[12 * 22 + dummy]) = (-20.0, -20.0);
     }
-    let found = candidates!(&AveragedArcs::<true>::new(matrix, ends, go).unwrap());
+    let found = candidates!(&AveragedArcs::<true>::new(matrix, ends, 1, go).unwrap());
     let cities = |city| -> Vec<_> { found.of(city).iter().map(|&(_, other)| other).collect() };
     for dummy in [20, 21] {
         let best = cities(dummy);

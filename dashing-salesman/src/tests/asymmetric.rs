@@ -12,7 +12,7 @@ use crate::asymmetric::{
     AveragedArcs, Choice, Ends, GuidingPrices, PricedArcs, add_prices, matrix_for_reversals,
     prices_for_path, working_copy,
 };
-use crate::candidates::Candidates;
+use crate::candidates::{Candidates, spread_out_arcs};
 use crate::city_prices::SparseGraph;
 use crate::costs::{AnyCosts, Costs, Matrix};
 use crate::greedy_edge_matching::greedy_edge_matching_after;
@@ -213,8 +213,8 @@ fn knows_what_a_reversal_changes_before_making_it() {
     {
         let case = case("random costs", cities, 0);
         let ends = Ends::new(matrix(&case), endpoints);
-        let costs = working_copy(matrix(&case), &ends, Vec::new());
-        let costs = AveragedArcs::<true>::new(costs, ends, &GO).unwrap();
+        let costs = working_copy(matrix(&case), &ends, Vec::new(), 1, &GO).unwrap();
+        let costs = AveragedArcs::<true>::new(costs, ends, 1, &GO).unwrap();
         let cities = costs.cities();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
         let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
@@ -261,9 +261,9 @@ fn knows_what_a_reversal_changes_before_making_it() {
 fn chooses_the_search_by_the_costs() {
     let choice = |case: &Case| {
         let ends = Ends::new(matrix(case), case.endpoints);
-        let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new()));
+        let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new(), 1, &GO).unwrap());
         let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-        match Choice::new(matrix(case), &ends, &changed, watch).unwrap() {
+        match Choice::new(matrix(case), &ends, &changed, 1, watch).unwrap() {
             Choice::Symmetric { .. } => "symmetric",
             Choice::WithoutReversals(_) => "without reversals",
             Choice::Both(_) => "both",
@@ -303,10 +303,10 @@ fn known_arcs_give_every_city_its_candidates() {
             let case = with_ends(case(kind, 100, 0), endpoints);
             let original = matrix(&case);
             let ends = Ends::new(original, endpoints);
-            let merged = ends.merged(working_copy(original, &ends, Vec::new()));
-            let (prices, _) = GuidingPrices::of_assignment(&merged, &GO).unwrap();
-            let copy = working_copy(original, &ends, Vec::new());
-            let costs = AveragedArcs::<true>::new(copy, ends, &GO).unwrap();
+            let merged = ends.merged(working_copy(original, &ends, Vec::new(), 1, &GO).unwrap());
+            let (prices, _) = GuidingPrices::of_assignment(&merged, 1, &GO).unwrap();
+            let copy = working_copy(original, &ends, Vec::new(), 1, &GO).unwrap();
+            let costs = AveragedArcs::<true>::new(copy, ends, 1, &GO).unwrap();
             let known = ends.known_before_merging(prices.cheapest.arcs().map(|(_, arc)| arc));
             let watch = &mut Watch::new(Limit::Kicks(0), &GO);
             let candidates = Candidates::among(&costs, &known, watch).unwrap().unwrap();
@@ -340,9 +340,9 @@ fn known_arcs_give_every_city_its_candidates() {
 fn prices_the_reversals_only_where_it_helps() {
     let priced = |case: &Case| {
         let ends = Ends::new(matrix(case), case.endpoints);
-        let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new()));
+        let changed = ends.merged(working_copy(matrix(case), &ends, Vec::new(), 1, &GO).unwrap());
         let watch = &mut Watch::new(Limit::Kicks(0), &GO);
-        match Choice::new(matrix(case), &ends, &changed, watch).unwrap() {
+        match Choice::new(matrix(case), &ends, &changed, 1, watch).unwrap() {
             Choice::Both(guide) => guide.price_reversals,
             _ => panic!("{} does not try both searches", case.name),
         }
@@ -396,9 +396,17 @@ fn leaves_the_reversals_unpriced_where_prices_do_not_help() {
     let ends = Ends::new(matrix(&case), case.endpoints);
     let prices = vec![7.0; 40];
     let searched = |price_them| {
-        matrix_for_reversals(matrix(&case), &ends, Vec::new(), &prices, price_them, &GO)
-            .unwrap()
-            .costs
+        matrix_for_reversals(
+            matrix(&case),
+            &ends,
+            Vec::new(),
+            &prices,
+            price_them,
+            1,
+            &GO,
+        )
+        .unwrap()
+        .costs
     };
     assert_eq!(searched(false)[1..20], matrix(&case).costs[1..20]);
     assert_eq!(searched(true)[1], matrix(&case).costs[1] + 14.0);
@@ -419,14 +427,14 @@ fn a_dear_start_does_not_make_the_dummy_city_dear() {
     let case = Case::from_matrix("dear".into(), costs, EndpointMode::FixedStart { start });
     let ends = Ends::new(matrix(&case), case.endpoints);
     let mut watch = Watch::new(Limit::Kicks(0), &GO);
-    let choice = Choice::new(matrix(&case), &ends, matrix(&case), &mut watch).unwrap();
+    let choice = Choice::new(matrix(&case), &ends, matrix(&case), 1, &mut watch).unwrap();
     let Choice::Symmetric { prices, equalizing } = choice else {
         panic!("one price per city makes the matrix symmetric");
     };
-    let mut priced = working_copy(matrix(&case), &ends, Vec::new());
+    let mut priced = working_copy(matrix(&case), &ends, Vec::new(), 1, &GO).unwrap();
     let prices = prices_for_path(&prices, &equalizing, &ends);
-    add_prices(&mut priced, &prices, &GO).unwrap();
-    let costs = AveragedArcs::<true>::new(priced, ends, &GO).unwrap();
+    add_prices(&mut priced, &prices, 1, &GO).unwrap();
+    let costs = AveragedArcs::<true>::new(priced, ends, 1, &GO).unwrap();
     let to_dummy = (0..60)
         .filter(|&city| city != start)
         .map(|city| costs.cost(city, 60));
@@ -540,18 +548,49 @@ fn all_searches_share_one_matrix() {
     let bits = |costs: &[f64]| -> Vec<_> { costs.iter().map(|cost| cost.to_bits()).collect() };
     for endpoints in MODES {
         let ends = Ends::new(original, endpoints);
-        let first = working_copy(original, &ends, Vec::new());
+        let first = working_copy(original, &ends, Vec::new(), 1, &GO).unwrap();
         assert!(first.costs.capacity() >= 102 * 102);
         let place = first.costs.as_ptr();
         let first = ends.merged(first);
         let expected = bits(&first.costs);
         let prices = (0..2 * first.cities).map(|price| price as f64).collect();
-        let priced = PricedArcs::new(first, prices, 1.0, &GO).unwrap();
-        let second = working_copy(original, &ends, priced.into_memory());
-        let averaged = AveragedArcs::<true>::new(second, ends, &GO).unwrap();
-        let last = ends.merged(working_copy(original, &ends, averaged.into_memory()));
+        let priced = PricedArcs::new(first, prices, 1.0, 1, &GO).unwrap();
+        let second = working_copy(original, &ends, priced.into_memory(), 1, &GO).unwrap();
+        let averaged = AveragedArcs::<true>::new(second, ends, 1, &GO).unwrap();
+        let last =
+            ends.merged(working_copy(original, &ends, averaged.into_memory(), 1, &GO).unwrap());
         assert_eq!(last.costs.as_ptr(), place, "{endpoints:?}");
         assert!(bits(&last.costs) == expected, "{endpoints:?}");
+    }
+}
+
+/// Threads share the rows of a matrix. 600 of them are several blocks, and the last one is not full. Many costs
+/// are equal, so the order in which the threads are done must not decide.
+#[test]
+fn the_number_of_threads_does_not_change_what_is_prepared() {
+    let mut random = Random(34);
+    let costs: Vec<Vec<_>> = (0..600)
+        .map(|_| (0..600).map(|_| random.whole(50)).collect())
+        .collect();
+    for endpoints in MODES {
+        let case = Case::from_matrix("ties".into(), costs.clone(), endpoints);
+        let original = matrix(&case);
+        let ends = Ends::new(original, endpoints);
+        let prepared = |threads: usize| {
+            let copy = || working_copy(original, &ends, Vec::new(), threads, &GO).unwrap();
+            let merged = ends.merged(copy());
+            let (prices, bound) = GuidingPrices::of_assignment(&merged, threads, &GO).unwrap();
+            let arcs: Vec<_> = prices.cheapest.arcs().collect();
+            let spread = {
+                let none = vec![0.0; 2 * merged.cities];
+                let costs = PricedArcs::new(merged.clone(), none, 1.0, threads, &GO).unwrap();
+                let watch = &mut Watch::new(Limit::Kicks(0), &GO);
+                spread_out_arcs(&costs, threads, watch).unwrap().unwrap()
+            };
+            let averaged = AveragedArcs::<true>::new(copy(), ends, threads, &GO).unwrap();
+            (prices.prices, bound, arcs, spread, averaged.into_memory())
+        };
+        assert!(prepared(1) == prepared(3), "{endpoints:?}");
     }
 }
 
@@ -604,11 +643,11 @@ fn tree_value(costs: &Matrix<false>, prices: &[f64]) -> f64 {
 fn price_rounds_never_make_the_prices_worse() {
     let test = |case: &Case| {
         let costs = matrix(case);
-        let (first, _) = GuidingPrices::of_assignment(costs, &GO).unwrap();
+        let (first, _) = GuidingPrices::of_assignment(costs, 1, &GO).unwrap();
         let before = tree_value(costs, &first.prices);
         let tour = case.instance.greedy_edge_matching(&GO).unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        let (guide, _) = first.improved(costs, &mut watch).unwrap();
+        let (guide, _) = first.improved(costs, 1, &mut watch).unwrap();
         let after = tree_value(costs, &guide.prices.prices);
         let rounding = 1e-12 * costs.largest * costs.cities as f64;
         assert!(
@@ -648,9 +687,9 @@ fn finishes_the_setup_if_there_is_no_time() {
 #[test]
 fn the_unit_of_the_temperature_fits_the_costs() {
     let unit = |costs: &Matrix<false>| {
-        let (prices, _) = GuidingPrices::of_assignment(costs, &GO).unwrap();
+        let (prices, _) = GuidingPrices::of_assignment(costs, 1, &GO).unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        prices.improved(costs, &mut watch).unwrap().0.unit
+        prices.improved(costs, 1, &mut watch).unwrap().0.unit
     };
     for seed in 0..20 {
         let few = unit(matrix(&case("hardly any connections", 60, seed)));
@@ -673,9 +712,9 @@ fn the_unit_of_the_temperature_fits_the_costs() {
 fn kicks_stay_local() {
     let case = case("random costs", 200, 0);
     let costs = matrix(&case);
-    let (prices, _) = GuidingPrices::of_assignment(costs, &GO).unwrap();
+    let (prices, _) = GuidingPrices::of_assignment(costs, 1, &GO).unwrap();
     let candidates = Candidates::from_arcs(&prices.cheapest);
-    let costs = PricedArcs::new(costs.clone(), prices.prices, 1.0, &GO).unwrap();
+    let costs = PricedArcs::new(costs.clone(), prices.prices, 1.0, 1, &GO).unwrap();
     let mut search = Search::new(&costs, &candidates, (0..200).collect());
     while search.next_in_queue().is_some() {}
     let mut random = random::Random(1);
@@ -803,8 +842,8 @@ fn a_good_first_tour_survives_combining_by_mean_costs() {
     let good = case.instance.search(Limit::Kicks(20_000), 1, Some(1), &GO);
     let good = good.unwrap();
     let ends = Ends::new(original, EndpointMode::RoundTrip);
-    let matrix = working_copy(original, &ends, Vec::new());
-    let costs = &AveragedArcs::<false>::new(matrix, ends, &GO).unwrap();
+    let matrix = working_copy(original, &ends, Vec::new(), 1, &GO).unwrap();
+    let costs = &AveragedArcs::<false>::new(matrix, ends, 1, &GO).unwrap();
     let candidates = Candidates::new(costs, &mut Watch::new(Limit::Kicks(0), &GO));
     let candidates = &candidates.unwrap().unwrap();
     let edges = candidates.edges();

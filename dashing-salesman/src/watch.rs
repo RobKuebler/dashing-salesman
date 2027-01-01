@@ -39,6 +39,7 @@ impl Limit {
 }
 
 /// Keeps an eye on the time budget and the stop flag.
+#[derive(Clone)]
 pub(crate) struct Watch<'a> {
     pub(crate) limit: Limit,
     pub(crate) stop: &'a AtomicBool,

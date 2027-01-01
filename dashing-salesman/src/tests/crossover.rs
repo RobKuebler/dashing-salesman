@@ -224,14 +224,14 @@ fn finds_the_optimum_of_small_asymmetric_instances_from_random_tours() {
             );
         };
 
-        let merged = ends.merged(working_copy(original, &ends, Vec::new()));
+        let merged = ends.merged(working_copy(original, &ends, Vec::new(), 1, &GO).unwrap());
         let none = &vec![0.0; merged.cities];
-        let arcs = CheapestArcs::new(&merged, none, none, 8, &GO).unwrap();
+        let arcs = CheapestArcs::new(&merged, none, none, 8, 1, &GO).unwrap();
         let order = combine_halves(&merged, &Candidates::from_arcs(&arcs), &case.name);
         check(ends.open_merged(order), "without reversals");
 
-        let matrix = working_copy(original, &ends, Vec::new());
-        let costs = &AveragedArcs::<true>::new(matrix, ends, &GO).unwrap();
+        let matrix = working_copy(original, &ends, Vec::new(), 1, &GO).unwrap();
+        let costs = &AveragedArcs::<true>::new(matrix, ends, 1, &GO).unwrap();
         let candidates = Candidates::new(costs, &mut no_limit()).unwrap().unwrap();
         let order = combine_halves(costs, &candidates, &case.name);
         check(ends.open(order), "with reversals");
@@ -618,7 +618,7 @@ fn crossing_adds_up_gains_with_asymmetric_costs() {
         largest: 4e6,
     };
     let none = &vec![0.0; 200];
-    let arcs = CheapestArcs::new(costs, none, none, 8, &GO).unwrap();
+    let arcs = CheapestArcs::new(costs, none, none, 8, 1, &GO).unwrap();
     let candidates = &Candidates::from_arcs(&arcs);
     let (copies, best) = kicked_copies(costs, candidates, 200);
     let order = cross_tours(costs, candidates, copies, &mut no_limit(), &mut Random(1)).unwrap();

@@ -231,23 +231,23 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
             return;
         };
         let ends = Ends::new(matrix, case.endpoints);
-        let matrix = &ends.merged(working_copy(matrix, &ends, Vec::new()));
+        let matrix = &ends.merged(working_copy(matrix, &ends, Vec::new(), 1, &GO).unwrap());
         if matrix.cities < 3 {
             return;
         }
-        let (first, _) = GuidingPrices::of_assignment(matrix, &GO).unwrap();
+        let (first, _) = GuidingPrices::of_assignment(matrix, 1, &GO).unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        let (guide, _) = first.improved(matrix, &mut watch).unwrap();
+        let (guide, _) = first.improved(matrix, 1, &mut watch).unwrap();
         let Guide {
             prices: improved,
             unit,
             ..
         } = guide;
         // Also with prices that say nothing, which leave the search much more to do.
-        let none = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities], &GO).unwrap();
+        let none = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities], 1, &GO).unwrap();
         for prices in [improved, none] {
             let candidates = Candidates::from_arcs(&prices.cheapest);
-            let costs = PricedArcs::new(matrix.clone(), prices.prices, unit, &GO).unwrap();
+            let costs = PricedArcs::new(matrix.clone(), prices.prices, unit, 1, &GO).unwrap();
             let largest = costs.largest();
             check_steps(
                 &costs,
@@ -280,7 +280,7 @@ fn every_move_with_reversals_matches_a_full_recalculation_in_asymmetric_instance
             |count: usize| -> Vec<_> { (0..count).map(|_| 9.0 * random.unit()).collect() };
         let (first, second) = (prices(2 * cities), prices(2 * cities));
         let one = Ends::new(original, case.endpoints);
-        let merged = one.merged(working_copy(original, &one, Vec::new()));
+        let merged = one.merged(working_copy(original, &one, Vec::new(), 1, &GO).unwrap());
         let guiding = prices(2 * merged.cities);
         let mut variants = vec![
             (one, prices_for_path(&first, &second, &one)),
@@ -291,11 +291,11 @@ fn every_move_with_reversals_matches_a_full_recalculation_in_asymmetric_instance
             variants.push((two, prices_for_path(&first, &second, &two)));
         }
         for (ends, prices) in variants {
-            let mut matrix = working_copy(original, &ends, Vec::new());
-            add_prices(&mut matrix, &prices, &GO).unwrap();
+            let mut matrix = working_copy(original, &ends, Vec::new(), 1, &GO).unwrap();
+            add_prices(&mut matrix, &prices, 1, &GO).unwrap();
             // Every tour uses each price once. Those of the locked edge are 0.
             let added = prices.iter().sum();
-            let costs = AveragedArcs::<PATH>::new(matrix, ends, &GO).unwrap();
+            let costs = AveragedArcs::<PATH>::new(matrix, ends, 1, &GO).unwrap();
             let mut watch = Watch::new(Limit::Kicks(0), &GO);
             let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
             let open = |order| ends.open(order);
@@ -356,8 +356,8 @@ fn kicks_stay_local_despite_two_dummy_cities() {
         largest: 399.0,
     };
     let ends = Ends::new(&line, EndpointMode::FreeEnds).told_apart();
-    let costs = working_copy(&line, &ends, Vec::new());
-    let costs = AveragedArcs::<true>::new(costs, ends, &GO).unwrap();
+    let costs = working_copy(&line, &ends, Vec::new(), 1, &GO).unwrap();
+    let costs = AveragedArcs::<true>::new(costs, ends, 1, &GO).unwrap();
     let mut watch = Watch::new(Limit::Kicks(0), &GO);
     let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
     let mut search = Search::new(&costs, &candidates, (0..400).chain([401, 400]).collect());

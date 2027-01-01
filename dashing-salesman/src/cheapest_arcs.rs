@@ -1,7 +1,11 @@
 use std::sync::atomic::AtomicBool;
 
 use crate::costs::Matrix;
-use crate::error::{Error, check_stop};
+use crate::error::Error;
+use crate::rows::for_rows;
+
+/// How many arcs are compared at once.
+const AT_ONCE: usize = 8;
 
 /// A few arcs of each city, as their cost with prices and the city at the other end. The cheapest
 /// comes first.
@@ -24,25 +28,52 @@ impl CheapestArcs {
         leaving: &[f64],
         entering: &[f64],
         count: usize,
+        threads: usize,
         stop: &AtomicBool,
     ) -> Result<Self, Error> {
         let cities = costs.cities;
         let count = count.min(cities - 1);
-        let mut out_of = vec![Vec::with_capacity(count); cities];
-        let mut into = vec![Vec::with_capacity(count); cities];
-        // The dearest arc kept so far into each city, once there are enough. Most arcs only need to
-        // be compared with this and with the dearest one out of the city.
-        let mut limits = vec![f64::INFINITY; cities];
-        for (from, row) in costs.costs.chunks_exact(cities).enumerate() {
-            check_stop(stop)?;
-            let mut limit = f64::INFINITY;
-            for (to, cost) in row.iter().enumerate() {
-                let priced = cost + (leaving[from] + entering[to]);
-                if to == from || (priced > limit && priced > limits[to]) {
-                    continue;
+        // Each thread has its own arcs into the cities, and the dearest one kept so far into each, once
+        // there are enough. Most arcs only need to be compared with this and with the dearest one out of
+        // the city.
+        let none = (vec![Vec::new(); cities], vec![f64::INFINITY; cities]);
+        let (out_of, parts) = for_rows(cities, threads, stop, none, |(into, limits), rows| {
+            let arcs_out_of = |from: usize| {
+                let mut out_of = Vec::with_capacity(count);
+                let mut limit = f64::INFINITY;
+                let row = &costs.costs[from * cities..][..cities];
+                for first in (0..cities).step_by(AT_ONCE) {
+                    let some = first..cities.min(first + AT_ONCE);
+                    let arcs = row[some.clone()].iter().zip(&entering[some.clone()]);
+                    // Nearly always none of them is cheap enough. Without branches, that is quick to see.
+                    let cheap = arcs.zip(&limits[some.clone()]).fold(false, |any, arc| {
+                        let ((cost, entering), limit_into) = arc;
+                        let priced = cost + (leaving[from] + entering);
+                        // Also true if the largest possible costs have led to numbers that compare with nothing.
+                        any | !((priced > limit) & (priced > *limit_into))
+                    });
+                    if !cheap {
+                        continue;
+                    }
+                    for to in some.filter(|&to| to != from) {
+                        let priced = row[to] + (leaving[from] + entering[to]);
+                        keep(&mut out_of, count, &mut limit, (priced, to), from);
+                        keep(&mut into[to], count, &mut limits[to], (priced, from), to);
+                    }
                 }
-                keep(&mut out_of[from], count, &mut limit, (priced, to), from);
-                keep(&mut into[to], count, &mut limits[to], (priced, from), to);
+                out_of
+            };
+            rows.map(arcs_out_of).collect::<Vec<_>>()
+        })?;
+        let out_of = out_of.into_iter().flatten().collect();
+        let mut parts = parts.into_iter();
+        let (mut into, mut limits) = parts.next().expect("there is at least one thread");
+        for (part, _) in parts {
+            for (to, arcs) in part.into_iter().enumerate() {
+                for (priced, from) in arcs {
+                    let arc = (priced, from as usize);
+                    keep(&mut into[to], count, &mut limits[to], arc, to);
+                }
             }
         }
         Ok(Self { out_of, into })

@@ -4,6 +4,7 @@ use crate::cheapest_arcs::CheapestArcs;
 use crate::costs::Costs;
 use crate::error::Error;
 use crate::kd_tree::{KdTree, QUADRANTS};
+use crate::rows::for_rows;
 use crate::watch::Watch;
 
 /// How many candidates a city has, unless there are fewer other cities.
@@ -284,17 +285,23 @@ fn cheapest_of(others: impl Iterator<Item = (f64, usize)>, count: usize) -> Vec<
 /// Arcs from each city to [cheap ones in different directions](spread_out), or `None` if the time is up before.
 pub(crate) fn spread_out_arcs<C: Costs>(
     costs: &C,
+    threads: usize,
     watch: &mut Watch,
 ) -> Result<Option<Vec<[u32; 2]>>, Error> {
-    let mut arcs = Vec::with_capacity(costs.cities() * PER_CITY);
-    for city in 0..costs.cities() {
-        if watch.time_is_up()? {
-            return Ok(None);
+    let state = Watch::new(watch.limit, watch.stop);
+    let (arcs, _) = for_rows(costs.cities(), threads, watch.stop, state, |watch, rows| {
+        let mut arcs = Vec::with_capacity(rows.len() * PER_CITY);
+        for city in rows {
+            if watch.time_is_up()? {
+                return Ok(None);
+            }
+            let chosen = spread_out(costs, others_of(costs, city), PER_CITY);
+            arcs.extend(chosen.into_iter().map(|other| [city as u32, other as u32]));
         }
-        let chosen = spread_out(costs, others_of(costs, city), PER_CITY);
-        arcs.extend(chosen.into_iter().map(|other| [city as u32, other as u32]));
-    }
-    Ok(Some(arcs))
+        Ok(Some(arcs))
+    })?;
+    let arcs: Result<Option<Vec<_>>, Error> = arcs.into_iter().collect::<Result<_, _>>();
+    Ok(arcs?.map(|arcs| arcs.concat()))
 }
 
 /// Cheap cities in different directions, without knowing any directions: takes the cheapest city,
