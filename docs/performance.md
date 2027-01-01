@@ -13,10 +13,10 @@ All runs were on one laptop: Intel i5-10300H (four cores, eight threads), about 
 | [linkern](https://www.math.uwaterloo.ca/tsp/concorde.html) (Concorde) | 03.12.19 | four copies with different seeds, best tour counts | its time limit and as many kicks as fit |
 | [fast-tsp](https://pypi.org/project/fast-tsp/) | 0.2.3 | four threads | its defaults |
 | [OR-Tools](https://developers.google.com/optimization/routing) | 9.15 | one | guided local search |
-| [GA-EAX](https://github.com/nagata-yuichi/GA-EAX) | public code 1.0 | four copies with different seeds | best population setting, picked afterwards |
+| [GA-EAX](https://github.com/nagata-yuichi/GA-EAX) | GA_EAX_1.0, public code | four copies with different seeds | best population setting, picked afterwards |
 | [cuOpt](https://github.com/NVIDIA/cuopt) | 26.10.1 | the GPU and all cores | time limit and one vehicle |
 
-`solve` ran with its defaults. Its built-in values were chosen during development, on generated instances. Several other solvers needed settings picked for them. Unless noted, a number is how many percent a tour is longer than a reference tour, as the median of three seeds or more.
+`solve` ran with its defaults. Its built-in values were chosen during development, on generated instances. Several other solvers needed settings picked for them. Unless noted, a number is how many percent a tour is longer than a reference tour, as the median of three seeds or more. OR-Tools takes no seed and ran once everywhere. An LKH column without a version is 3.0.15, except in the first table and the one on short times, where it is the best of all setups.
 
 ## How close `solve` comes
 
@@ -38,7 +38,7 @@ The LKH number is the best median of all setups tried for that cell, picked afte
 
 ### How LKH was set up
 
-We tried LKH 3.0.15 and 2.0.12 as four copies, as four copies whose tours were then merged, and as one LKH with four threads, each with and without its prices, and LKH 2.0.11 as four copies. One LKH with four threads and without prices did best overall. With prices, which is its default, it had no tour in time in any of these tests with 4,461 cities or more. Some of the setups, without prices unless noted:
+We tried LKH 3.0.15 and 2.0.12 as four copies, as four copies whose tours were then merged, and as one LKH with four threads, each with and without its prices, and LKH 2.0.11 as four copies. One LKH with four threads and without prices did best overall. With prices, which is its default, it had no tour in time in any of these tests with 4,461 cities or more. Apart from 3.0.15 with four threads and 2.0.11, the setups were only compared on seven combinations of instance and time, so a better one may be missing elsewhere, which would be against LKH. Some of them, without prices unless noted:
 
 | Instance | Time | 3.0.15, threads | 2.0.12, threads | 3.0.15, copies | 2.0.12, copies | 2.0.12, threads, with prices |
 |---|---|---|---|---|---|---|
@@ -52,19 +52,19 @@ We tried LKH 3.0.15 and 2.0.12 as four copies, as four copies whose tours were t
 
 ## Short times
 
-These are instances and time limits of [fast-tsp's own comparison](https://fast-tsp.readthedocs.io/en/latest/comparisons.html). `solve` and fast-tsp have the median of five seeds, LKH of three. OR-Tools ran once, because it takes no seed.
+These are instances and time limits of [fast-tsp's own comparison](https://fast-tsp.readthedocs.io/en/latest/comparisons.html). The reference is the optimal tour. fast-tsp has the median of five seeds, `solve` and LKH of three.
 
 | Instance | Time | `solve` | fast-tsp | LKH | OR-Tools |
 |---|---|---|---|---|---|
 | pr1002 | 0.2 s | **0.00** | 0.21 | 0.08 | 19.41 |
-| pcb3038 | 0.2 s | **0.12** | 0.36 | 0.47 | no tour |
-| fnl4461 | 0.2 s | **0.28** | 0.55 | 0.54 | no tour |
+| pcb3038 | 0.2 s | **0.09** | 0.36 | 0.47 | no tour |
+| fnl4461 | 0.2 s | **0.50** | 0.55 | 0.54 | no tour |
 | pcb3038 | 2 s | 0.00 | 0.15 | 0.00 | 21.92 |
-| fnl4461 | 2 s | 0.04 | 0.08 | **0.01** | 24.11 |
+| fnl4461 | 2 s | 0.03 | 0.08 | **0.01** | 24.11 |
 | pcb3038 | 10 s | 0.00 | 0.06 | 0.00 | 15.45 |
 | fnl4461 | 10 s | 0.00 | 0.04 | 0.00 | 18.97 |
 
-Differences of a few hundredths can be luck with so few seeds.
+Differences of a few hundredths can be luck with so few seeds. An earlier run of `solve` on fnl4461 at 0.2 s gave 0.28, so that number varies a lot.
 
 ## Paths
 
@@ -169,7 +169,7 @@ One uniform (E) and one clustered (C) instance, three seeds. The reference is th
 
 ## GA-EAX and cuOpt
 
-These two were only compared on round trips through coordinates.
+These two were only compared on round trips with cities given as coordinates.
 
 **GA-EAX** is very good given time. With one seed only, and its best population setting picked afterwards (both numbers are `solve` / GA-EAX; `no tour`: none within the limit):
 
@@ -195,7 +195,7 @@ Its preparation takes long, and four copies of its normal version did not fit in
 
 LKH also has a threaded version, used above. linkern has no parallel mode, and GA-EAX and OR-Tools ran on one core per copy.
 
-More cores help most if there is little time. These are the averages over seven generated instances with 1,000 to 10,000 cities, one seed each. "Excess" is how much longer the tours were:
+More cores help most if there is little time. These are the averages over seven generated instances with 1,000 to 10,000 cities, one seed each, measured shortly before the final code. "Excess" is how much longer the tours were:
 
 | Time per city | Excess with 1 core instead of 4 | Excess of fast-tsp, both on 1 core |
 |---|---|---|
@@ -208,10 +208,10 @@ Most of the lead over fast-tsp comes from clustered cities. On uniform ones it i
 
 ## Where other solvers are better
 
-- **LKH** was ahead on fnl4461 at 1 s and more (by 0.03 points or less), on C10k.0 at 60 s (0.01 against 0.04), on E100k.0 at 60 s (0.17 against 0.33), on 1 million uniform cities at 500 s (0.001 against 0.11), on the crane matrix (stilt) at 10 and 60 s (0.02 against 0.08 at 60 s), and on the path through 5,000 uniform cities with fixed ends at 60 s (0.00 against 0.02). Given a lot of time, it is hard to beat.
+- **LKH** was ahead on fnl4461 at 1 s and more (by 0.03 points or less, which at 10 s and more shows as a tie), on C10k.0 at 60 s (0.01 against 0.04), on E100k.0 at 60 s (0.17 against 0.33), on 1 million uniform cities at 500 s (0.001 against 0.11), on the crane matrix (stilt) at 10 and 60 s (0.02 against 0.08 at 60 s), and on the path through 5,000 uniform cities with fixed ends at 60 s (0.00 against 0.02). It was also ahead by less than 0.003 points in a few places that show as ties. Given a lot of time, it is hard to beat.
 - **GA-EAX** was ahead on pcb3038 at 60 s, and on pcb3038, fnl4461 and xmc10150 at 300 s, by at most 0.004 points.
 - **linkern** was ahead on E100k.0 at 60 s (0.28 against 0.33).
-- **fast-tsp** was ahead on the path through 1,000 clustered cities with fixed ends (by 0.03 points at 1 s and 0.01 at 10 s). On generated instances with 1,000 to 10,000 cities, it was ahead in 1 of 35 cases on four cores: 1,000 cities with 0.05 s.
+- **fast-tsp** was ahead on the path through 1,000 clustered cities with fixed ends (by 0.03 points at 1 s and 0.01 at 10 s). On generated instances with 1,000 to 10,000 cities, it was ahead in 1 of 35 cases on four cores: 1,000 cities with 0.05 s (two seeds, measured shortly before the final code).
 - **[Concorde](https://www.math.uwaterloo.ca/tsp/concorde.html)** proves far larger symmetric instances optimal. `solve_exact` is no match for it.
 
 ## Known limits
