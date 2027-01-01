@@ -31,7 +31,7 @@ FILES = WORK / "t23"
 TUNING = HERE / "results/asymmetric23-lkh-settings.jsonl"
 INSTANCES = bench.ASYM + ["stilt1000.20"]  # stilt is the crane of the performance page
 SOLVERS = ["solve", "lkh", "linkern", "fast-tsp", "or-tools"]
-# The converted solvers also run with a higher price for parting a city; the table takes the better of the two.
+# Where a converted solver gave no valid tour, it runs again with a higher price for parting a city.
 STRONG = ["linkern-strong", "fast-tsp-strong"]
 BUDGETS, SEEDS = [1, 10, 60], [1, 2, 3]
 # The generators' arguments, as in setup.sh, with a seed that no measured instance has.
@@ -96,24 +96,16 @@ def broke(record):
     return "error" in record and "parts a city" not in record["error"]
 
 
-def better(cost):
-    """One result per solver and cell from the two conversions, and the cells where the stronger penalty won."""
-    def median(found):
-        return float("inf") if not found or None in found else statistics.median(found)
-
-    cells = {}
-    for (solver, name, seconds, seed), c in cost.items():
-        cells.setdefault((solver, name, seconds), {})[seed] = c
-    out, strong = {}, []
-    for (solver, name, seconds), found in cells.items():
-        if solver.endswith("-strong"):
-            continue
-        other = cells.get((f"{solver}-strong", name, seconds), {})
-        if median(list(other.values())) < median(list(found.values())):
-            found = other
-            strong.append((solver, name, seconds))
-        out |= {(solver, name, seconds, seed): c for seed, c in found.items()}
-    return out, strong
+def filled(cost):
+    """One result per run: where the loose conversion gave no valid tour, that of the strict one. Also returns those runs."""
+    out = {key: c for key, c in cost.items() if not key[0].endswith("-strong")}
+    strict = []
+    for (solver, *run), c in cost.items():
+        key = solver.removesuffix("-strong"), *run
+        if solver.endswith("-strong") and c is not None and out.get(key) is None:
+            out[key] = c
+            strict.append(key)
+    return out, strict
 
 
 def write(path, text):
@@ -256,9 +248,12 @@ def main():
         for seconds in budgets:
             for name in names:
                 turn += 1  # another solver begins each time, so that slow drifts hit all of them
-                every = SOLVERS + STRONG
-                for solver in every[turn % len(every):] + every[:turn % len(every)]:
+                first = turn % len(SOLVERS)
+                for solver in SOLVERS[first:] + SOLVERS[:first] + STRONG:  # the strict ones after the loose ones
                     key = solver, name, seconds, seed
+                    loose = solver.removesuffix("-strong"), name, seconds, seed
+                    if solver in STRONG and done[loose]["cost"] is not None:
+                        continue
                     # OR-Tools takes no seed: once is enough.
                     if key in done and not broke(done[key]) or solver == "or-tools" and seed > 1:
                         continue
@@ -269,12 +264,12 @@ def main():
                     with open(file, "a") as results:
                         print(json.dumps(one), file=results, flush=True)
     every = SOLVERS + STRONG
-    cost, strong = better({key: done[key]["cost"] for key in sorted(done, key=lambda k: every.index(k[0]))})
+    cost, strict = filled({key: done[key]["cost"] for key in sorted(done, key=lambda k: every.index(k[0]))})
     print(table(cost, names, budgets, bench.REF, [key for key, r in done.items() if broke(r)]))
     print("\nIn time: 1.1 times the limit plus 1 s. failed: the program broke down.")
     print("no tour: none in time, or a converted solver's tour parted a city from itself with both conversions.")
-    print("linkern reads the converted matrix as text, and that counts as its time.")
-    print("\nCells from the conversion with the higher price:", ", ".join(f"{s} {n} {t} s" for s, n, t in strong))
+    print("LKH's limit includes reading its matrix. linkern's -t does not; reading only counts against the deadline.")
+    print("\nRuns from the strict conversion:", ", ".join(f"{s} {n} {t} s seed {seed}" for s, n, t, seed in strict))
     print("\nLKH settings:", {f"{n} cities, {seconds} s": setting for (n, seconds), setting in chosen.items()})
     over = {s: max(round(r["wall"] - r["seconds"], 2) for r in done.values() if r["solver"] == s) for s in SOLVERS + STRONG}
     print("Longest wall time over the budget:", over)

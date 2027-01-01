@@ -55,7 +55,7 @@ def test_a_program_that_broke_down_is_not_shown_as_too_slow():
     assert "| failed | 0.000 |" in asymmetric.table(found, ["a"], [1], {}, [("solve", "a", 1, 1)])
 
 
-def test_the_table_takes_the_better_of_the_two_conversions():
+def test_the_strict_conversion_only_fills_runs_without_a_valid_tour():
     cost = {("linkern", "a", 1, 1): None, ("linkern-strong", "a", 1, 1): 120,
-            ("linkern", "a", 10, 1): 101, ("linkern-strong", "a", 10, 1): 105}
-    assert asymmetric.better(cost) == ({("linkern", "a", 1, 1): 120, ("linkern", "a", 10, 1): 101}, [("linkern", "a", 1)])
+            ("linkern", "a", 1, 2): 101, ("linkern-strong", "a", 1, 2): 99}
+    assert asymmetric.filled(cost) == ({("linkern", "a", 1, 1): 120, ("linkern", "a", 1, 2): 101}, [("linkern", "a", 1, 1)])
