@@ -1,5 +1,5 @@
 """How many edges two locally optimal tours share, and how many of those are in the best tour.
-For docs/solve/many-tours.md. usage, from the repo root: python .scratch/docs-ablation/shared_edges.py CITIES SEED"""
+For docs/solve/index.md. usage, from the repo root: python .scratch/docs-ablation/shared_edges.py CITIES SEED"""
 import random
 import sys
 

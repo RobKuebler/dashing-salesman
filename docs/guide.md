@@ -63,7 +63,7 @@ The default heuristic solve. It works for up to about 1 million cities given as 
 
 More time gives better tours, and there is no threshold that you have to know. [This is how it works.](solve/index.md)
 
-`threads` is the number of cores to use, by default all physical ones. **Pass `threads=1` if you run several `solve` calls at the same time.** Otherwise they take the cores away from each other. What the cores do is [here](solve/variants.md#several-cores).
+`threads` is the number of cores to use, by default all physical ones. **Pass `threads=1` if you run several `solve` calls at the same time.** Otherwise they take the cores away from each other. What the cores do is [here](solve/index.md#all-cores-at-once).
 
 `seed` does not promise identical results, because the search depends on the clock.
 

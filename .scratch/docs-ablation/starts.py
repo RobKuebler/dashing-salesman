@@ -1,4 +1,4 @@
-"""First tours against a 10 s solve, 10,000 cities. For the table in docs/solve/edges.md."""
+"""First tours against a 10 s solve, 10,000 cities. For the table in docs/solve/background.md."""
 import time
 import numpy as np, dashing_salesman as ds
 n=10000

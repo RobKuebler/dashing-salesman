@@ -131,7 +131,7 @@ Berlin - Dresden - Erfurt - Munich - Stuttgart - Saarbrücken - Mainz - Wiesbade
 
 ## Bring your own distances
 
-Crows are happy now, but cars need roads. If you have road distances or travel times, pass them as a matrix. Everything else stays the same. We do not have any here, so let us use the distances on the sphere instead, without the detour through the flat map:
+If the straight line on a flat map is not what you want, pass your own distances or travel times as a matrix. Everything else stays the same. Let us try it with the distances on the sphere, without the detour through the flat map:
 
 ```python
 east, north = np.cos(latitude) * np.sin(longitude), np.sin(latitude)
@@ -151,3 +151,22 @@ print(f"{on_sphere:.0f} km for the tour from the map")
 ```
 
 The two are about equally good, so flattening the earth did no harm. The projection changes distances within Germany by only about 0.1%. Prefer coordinates where you can. They need far less memory, and `solve` has [more tricks](solve/variants.md) for them.
+
+## By car
+
+Crows are happy now, but cars need roads. So let us drive to **every German municipality that a car can reach**, 10,743 of them, and back home. This takes 65,299 km, or 1,300 hours behind the wheel:
+
+```{raw} html
+<iframe src="_static/germany-roads-map.html" title="The tour by car through all German municipalities on a map you can zoom into"
+        style="width: 100%; height: 70vh; border: 0" loading="lazy" allowfullscreen></iframe>
+```
+
+Zoom in to follow the roads. Closer in, the municipalities appear as dots, and the pointer over one shows its name. You can also <a href="_static/germany-roads-map.html">open the map on its own</a>. Eight places that you cannot reach by car are left out: Helgoland, Juist, Langeoog, Spiekeroog, Wangerooge, Baltrum, Hiddensee and Gröde.
+
+For this, we need the driving time from every municipality to every other one, about 115 million numbers. [OSRM](https://project-osrm.org/) computes them from the roads of OpenStreetMap on our own computer, and [this script](https://github.com/RobKuebler/dashing-salesman/blob/main/.scratch/closing-the-gaps/germany.py) does the whole job. The small streets of all Germany did not fit into memory, so it uses the roads from motorways down to unclassified ones, plus all streets around ferry and car train terminals.
+
+Then the matrix goes to `from_matrix`, and `solve` gets 60 seconds. Because of one-way streets and the like, A to B and B to A differ here, but `solve` notices that by itself. Since we gave it times, this is a *fast* tour and not a short one. The kilometres just follow from it. How close to the best it gets, and how other solvers do on the same matrix, is on [the performance page](performance.md#road-matrix-of-germany).
+
+The map is made like the one [of Europe](europe.md#put-it-on-a-map), only that OSRM also returns the roads between the places. [The script that draws it](https://github.com/RobKuebler/dashing-salesman/blob/main/docs/figures/germany_roads.py) is in the repository.
+
+Sources: places from the [Federal Statistical Office (Destatis)](https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/), roads from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), outlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain). The street map is loaded from OpenStreetMap while you look at it.

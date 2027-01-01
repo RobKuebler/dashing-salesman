@@ -205,7 +205,7 @@ Its preparation takes long, and four copies of its normal version did not fit in
 
 ## Cores
 
-`solve` uses all physical cores by default, for every kind of input. **If you run several `solve` calls at the same time,** one per core for example, pass `threads=1`. Otherwise they take the cores away from each other. [What the cores do](solve/variants.md#several-cores) does not depend on the instance.
+`solve` uses all physical cores by default, for every kind of input. **If you run several `solve` calls at the same time,** one per core for example, pass `threads=1`. Otherwise they take the cores away from each other. [What the cores do](solve/index.md#all-cores-at-once) does not depend on the instance.
 
 LKH also has a threaded version, used above. linkern has no parallel mode, and GA-EAX and OR-Tools ran on one core per copy.
 

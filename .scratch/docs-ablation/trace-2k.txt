@@ -1,0 +1,105 @@
+3.470325ms plain first tour built
+86.558604ms prices done
+91.495572ms greedy 36302
+93.29193ms local search 32611
+327.327795ms population 300 tours best 32600 mean 32877
+345.4838ms   at once true mean 32719 best 32523
+362.340539ms   at once true mean 32608 best 32431
+377.177894ms   at once true mean 32531 best 32391
+390.978659ms   at once true mean 32473 best 32314
+404.752831ms   at once true mean 32427 best 32314
+416.454085ms   at once true mean 32394 best 32297
+428.169456ms   at once false mean 32366 best 32289
+439.0304ms   at once false mean 32344 best 32277
+449.139455ms   at once false mean 32327 best 32261
+458.686816ms   at once false mean 32311 best 32260
+467.069346ms   at once false mean 32301 best 32249
+474.715921ms   at once false mean 32295 best 32249
+482.191742ms   at once false mean 32291 best 32249
+489.506026ms   at once false mean 32287 best 32246
+496.44318ms   at once false mean 32284 best 32246
+503.181779ms   at once false mean 32282 best 32246
+509.75951ms   at once false mean 32281 best 32246
+516.052761ms   at once false mean 32280 best 32246
+522.422972ms   at once false mean 32279 best 32246
+528.81743ms   at once false mean 32278 best 32246
+535.025173ms   at once false mean 32277 best 32246
+541.385448ms   at once false mean 32277 best 32246
+547.536108ms   at once false mean 32276 best 32246
+553.596801ms   at once false mean 32275 best 32245
+559.647476ms   at once false mean 32275 best 32245
+565.744713ms   at once false mean 32275 best 32245
+571.764492ms   at once false mean 32274 best 32245
+577.71123ms   at once false mean 32274 best 32245
+583.621925ms   at once false mean 32274 best 32245
+589.490113ms   at once false mean 32273 best 32245
+595.476863ms   at once false mean 32273 best 32245
+601.431391ms   at once false mean 32273 best 32245
+608.699786ms   at once false mean 32273 best 32245
+614.400835ms   at once false mean 32273 best 32245
+620.305116ms   at once false mean 32272 best 32245
+627.72114ms   at once false mean 32272 best 32245
+633.39055ms   at once false mean 32272 best 32245
+639.175358ms   at once false mean 32272 best 32245
+644.989195ms   at once false mean 32272 best 32245
+650.812935ms   at once false mean 32271 best 32245
+656.611917ms   at once false mean 32271 best 32245
+662.581438ms   at once false mean 32271 best 32245
+668.298504ms   at once false mean 32271 best 32245
+674.20945ms   at once false mean 32271 best 32245
+680.043821ms   at once false mean 32270 best 32245
+685.86406ms   at once false mean 32270 best 32245
+691.728085ms   at once false mean 32270 best 32245
+697.556878ms   at once false mean 32270 best 32245
+703.396944ms   at once false mean 32270 best 32245
+709.276366ms   at once false mean 32270 best 32243
+715.220718ms   at once false mean 32270 best 32243
+721.128962ms   at once false mean 32270 best 32243
+726.78882ms   at once false mean 32269 best 32243
+732.982191ms   at once false mean 32269 best 32243
+740.17306ms   at once false mean 32269 best 32243
+746.075175ms   at once false mean 32269 best 32243
+751.637712ms   at once false mean 32269 best 32243
+757.53836ms   at once false mean 32269 best 32243
+763.280466ms   at once false mean 32269 best 32243
+768.960312ms   at once false mean 32269 best 32243
+774.820308ms   at once false mean 32269 best 32243
+780.544541ms   at once false mean 32269 best 32243
+786.274483ms   at once false mean 32269 best 32243
+791.971734ms   at once false mean 32269 best 32243
+798.16809ms   at once false mean 32269 best 32243
+803.999863ms   at once false mean 32269 best 32243
+809.846042ms   at once false mean 32269 best 32243
+815.61427ms   at once false mean 32269 best 32243
+821.482233ms   at once false mean 32269 best 32243
+827.302024ms   at once false mean 32268 best 32243
+832.847663ms   at once false mean 32268 best 32243
+838.854075ms   at once false mean 32268 best 32243
+844.835399ms   at once false mean 32268 best 32243
+850.808774ms   at once false mean 32268 best 32243
+856.388337ms   at once false mean 32268 best 32243
+863.303129ms   at once false mean 32268 best 32243
+869.146468ms   at once false mean 32268 best 32243
+875.060809ms   at once false mean 32268 best 32243
+880.928924ms   at once false mean 32268 best 32243
+886.618474ms   at once false mean 32268 best 32243
+886.627644ms taken over 300 tours best 32243 mean 32268
+895.870203ms   gen 0 best 32243
+1.003536371s   gen 20 best 32243
+1.112153247s   gen 40 best 32243
+1.169443361s SingleLoops 300 tours best 32243 mean 32267
+1.185609737s   gen 0 best 32242
+1.327847614s   gen 20 best 32238
+1.383860275s   gen 40 best 32238
+1.456449068s   gen 60 best 32238
+1.463146169s Blocks 300 tours best 32238 mean 32239
+1.464370372s kicks start 32238 temp 0.5 route 4
+4.309814077s before crossing [32237.697050798066, 32307.12566825854, 32349.899735544168, 32344.614275818913, 32283.285503091327] kicks(max thread) 66008
+4.310791008s crossed 32235
+7.154850818s before crossing [32235.321291541848, 32284.289937385667, 32282.178493634754, 32259.907490685055, 32260.205630010016] kicks(max thread) 133668
+7.155464091s crossed 32235
+9.914820002s before crossing [32235.321291541848, 32227.529429523594, 32229.516721456675, 32227.529429523605, 32230.469537026664] kicks(max thread) 200571
+9.915063305s crossed 32228
+10.000132057s before crossing [32227.529429523594, 32227.52942952361, 32227.529429523598, 32227.5294295236, 32227.52942952365] kicks(max thread) 202714
+10.000203126s crossed 32228
+final 32227.5

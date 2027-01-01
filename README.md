@@ -19,8 +19,8 @@ A tour is a round trip that visits every city once. A path visits every city onc
 - **Large instances.** Given coordinates, it works up to about 1 million cities.
 
 <p align="center">
-  <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html"><img src="https://raw.githubusercontent.com/RobKuebler/dashing-salesman/main/docs/_static/germany-roads.png" width="300" alt="A tour by car through 10,743 German municipalities"></a><br>
-  One tour by car through all German municipalities that a car can reach, 10,743 of them. Roads © OpenStreetMap contributors. <a href="https://dashing-salesman.readthedocs.io/en/latest/germany-roads.html">Zoom into it in the docs.</a>
+  <a href="https://dashing-salesman.readthedocs.io/en/latest/germany.html#by-car"><img src="https://raw.githubusercontent.com/RobKuebler/dashing-salesman/main/docs/_static/germany-roads.png" width="300" alt="A tour by car through 10,743 German municipalities"></a><br>
+  One tour by car through all German municipalities that a car can reach, 10,743 of them. Roads © OpenStreetMap contributors. <a href="https://dashing-salesman.readthedocs.io/en/latest/germany.html#by-car">Zoom into it in the docs.</a>
 </p>
 
 ## Install

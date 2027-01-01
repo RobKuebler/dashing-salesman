@@ -1,6 +1,6 @@
 # How good is a tour?
 
-`solve` gives you a tour of length 7,872. Is that good? If the best tour has length 7,870, it is great. If it has length 5,000, it is terrible. But we do not know the best tour, otherwise we would not need `solve`. So how can we claim on these pages that a tour is *0.13% too long*?
+`solve` gives you a tour of length 7,872. Is that good? If the best tour has length 7,870, it is great. If it has length 5,000, it is terrible. But we do not know the best tour, otherwise we would not need `solve`. So how can we claim on these pages that a tour is *1.2% too long*?
 
 There are two answers. One is a proof, and the other one is an educated guess. Let us look at both.
 
@@ -19,13 +19,13 @@ We can do the same with the length of the best tour:
 
 The best tour is somewhere in between. The distance between a tour and the lower bound, in percent of the bound, is called the **gap**. If the gap is 1%, our tour is **at most** 1% longer than the best one, and we know that without knowing the best one!
 
-In the picture, there are 100 cities. The [nearest city](edges.md#why-not-nearest-neighbor-or-regret) heuristic gives a tour of length 10,133, and the lower bound is 7,836. So this tour is at most 29.3% too long. The tour from `solve` has length 7,872, so it is at most 0.5% too long. In fact, it is the best tour, but the bound alone cannot tell us that.
+In the picture, there are 100 cities. The [nearest city](background.md#why-a-greedy-first-tour) heuristic gives a tour of length 10,133, and the lower bound is 7,836. So this tour is at most 29.3% too long. The tour from `solve` has length 7,872, so it is at most 0.5% too long. In fact, it is the best tour, but the bound alone cannot tell us that.
 
 ## How can we know that no tour is shorter?
 
 A tour of length 7,872 is easy to check: add up its edges. But how can we say something about *all* tours, including the ones that nobody has ever seen?
 
-The trick is to find something that **every tour contains**, and that is easy to minimize. We have already met it: a [spanning tree](edges.md#a-tree-is-almost-a-tour).
+The trick is to find something that **every tour contains**, and that is easy to minimize. We have already met it: a [spanning tree](index.md#a-tree-is-almost-a-tour).
 
 ### Step 1: take a tour apart
 
@@ -41,7 +41,7 @@ We do not know the best tour, so we know neither of the two parts. But we can sa
 
 **The tree** is easy: it costs at least as much as the **cheapest** spanning tree, and we can compute that one.
 
-**The longest edge** needs a bit more thought. Let us look at the four cities from [before](edges.md#a-tiny-example) again, and at city C only. Three edges lead to C:
+**The longest edge** needs a bit more thought. Let us look at the four cities from [before](index.md#a-tiny-example) again, and at city C only. Three edges lead to C:
 
 | Edge | C–H | C–B | C–A |
 |---|---|---|---|
@@ -70,7 +70,7 @@ Now add up both parts. The cheapest tree is the star, and it costs 1.6 + 2.2 + 2
 
 ### Step 2: use prices
 
-Here come the [prices](edges.md#city-prices) again! With them, the cheapest tree changes, and we can get a higher bound. But wait: why is a tree **with prices** a lower bound for a tour **without** prices? These are two different things!
+Here come the [prices](index.md#step-2-give-each-city-a-price) again! With them, the cheapest tree changes, and we can get a higher bound. But wait: why is a tree **with prices** a lower bound for a tour **without** prices? These are two different things!
 
 The trick is to think of two worlds. In the **real world**, edges cost what they cost. In the **priced world**, each edge also costs the prices of its two cities. Both worlds have the same cities and the same tours.
 
@@ -124,7 +124,7 @@ The intuition is: good prices leave the pretender no way to be cheaper than a re
 
 1. Start without prices.
 2. Build the cheapest tree and compute the bound.
-3. Raise the prices of cities with too many edges, lower those of dead ends, and repeat this 100 times. This is the loop that we know from [here](edges.md#how-do-we-find-good-prices).
+3. Raise the prices of cities with too many edges, lower those of dead ends, and repeat this 100 times (1,000 times if the directions differ). This is the loop that we know from [here](index.md#how-do-we-find-good-prices).
 4. Take the highest bound.
 
 One detail is important, since we want a proof. With 100,000 cities, there are 5 billion edges, so the trees may only use a small part of them, just like in `solve`. But maybe one of the ignored edges would have made the tree cheaper, and then our bound would be too high! That is why `lower_bound` **checks all the ignored edges**. If it finds some that make the tree cheaper, it adds them, builds the tree again, and checks again. In the end, no such edge is left. Then the tree is the cheapest one among *all* spanning trees.
@@ -154,7 +154,7 @@ Can we close the gap? For small instances, yes. `solve_exact` splits the problem
 
 ## Gap or excess?
 
-Now to the numbers on these pages, such as the 0.13% in the [table](index.md#which-methods-are-used) for `solve`. These are **not** gaps, but something else:
+Now to the numbers on these pages, such as the 1.2% for the local search in [our example run](index.md#the-whole-run-at-a-glance). These are **not** gaps, but something else:
 
 | | Compares the tour with | What it tells you |
 |---|---|---|
@@ -167,9 +167,9 @@ But where do we get the best tour from? There are three cases:
 
 1. **It is known.** Many public test instances were solved to proven optimality by others, some with years of computing time.
 2. **We can compute it.** This works for small instances with `solve_exact`.
-3. **We do not know it.** Then we take the shortest tour that any of our runs has found, including runs that took much longer. This is what we did for the 0.13% and the other numbers in that table. (The table about [what each trick is worth](index.md#what-is-each-trick-worth) is simpler: it compares with the full `solve` and needs no best tour.)
+3. **We do not know it.** Then we take the shortest tour that we have. For the example run, this is simply its own final tour. In comparisons of several solvers, it is the shortest tour that any of them has found.
 
-To be honest, the third case is an educated guess. If there is an even shorter tour that none of our runs has found, all excesses are slightly too small. But this would hit all methods in the same way, so we still see which one is better.
+To be honest, the third case is an educated guess. If there is an even shorter tour that nobody has found, all excesses are slightly too small. But this would hit all methods in the same way, so we still see which one is better.
 
 ## Try it yourself
 

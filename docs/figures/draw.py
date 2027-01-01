@@ -116,27 +116,6 @@ def raise_population(search, size, seed=0):
     return tours
 
 
-def pipeline():
-    xy = uniform()
-    search, _, start = model.prepared(xy)
-    stages = [("1. Cities", [], None), ("2. Greedy start", start, search.length())]
-    finish(search)
-    stages.append(("3. After the local search", search.edges(), search.length()))
-    temperature = 0.3 * search.length() / len(xy)
-    for _ in annealed(search, 600, temperature):
-        pass
-    stages.append(("4. After 600 kicks", search.edges(), search.length()))
-    best = stages[-1][2]
-    figure, axes = plt.subplots(2, 2, figsize=(8, 8.6))
-    for ax, (title, edges, length) in zip(axes.flat, stages):
-        map_axes(ax, xy)
-        lines(ax, xy, edges)
-        dots(ax, xy, 6)
-        more = "" if length is None else f"\nlength {length:.0f}" + (f" (+{100 * (length / best - 1):.1f}%)" if length > best + 1e-6 else "")
-        ax.set_title(title + (more or "\n "))
-    save(figure, "pipeline")
-
-
 def tree_colors(degrees):
     return [ORANGE if degree == 1 else VIOLET if degree > 2 else FAINT for degree in degrees]
 
@@ -213,22 +192,6 @@ def price_example():
             ax.text(*(xy[city] + (dx, dy)), names[city], ha="center", va="center", fontweight="bold", zorder=5)
         ax.set_title(title)
     save(figure, "price-example")
-
-
-def price_map():
-    xy = uniform(120, 4)
-    prices, tree = max(model.price_rounds(model.distances(xy)), key=lambda one: one[1].value)
-    prices = prices - prices.mean()  # only the differences matter
-    figure, ax = plt.subplots(figsize=(7, 5.6))
-    map_axes(ax, xy)
-    lines(ax, xy, tree.edges, FAINT, 1.4)
-    for sign, color, label in [(1, ORANGE, "more expensive than average"), (-1, BLUE, "cheaper than average")]:
-        chosen = sign * prices > 0
-        ax.scatter(*xy[chosen].T, s=22 * np.abs(prices[chosen]) + 4, color=color, zorder=3, linewidths=0.8, edgecolors="white", label=label)
-    legend = ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=2)
-    for handle in legend.legend_handles:
-        handle.set_sizes([50])
-    save(figure, "price-map")
 
 
 def candidates():
@@ -1214,7 +1177,7 @@ def halves():
     save(figure, "halves")
 
 
-PICTURES = [pipeline, bounds, prices, price_example, price_map, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, hilbert, one_way, tour_apart, two_edges, two_worlds, paths, spread_out, assignment, running_sums, score, circles, account, boxes, auction, stretches, flow, best_of_both, birth, population, halves]
+PICTURES = [bounds, prices, price_example, candidates, alpha, start, two_opt, move, local_search, double_bridge, half_bridge, landscape, slow_kicks, kick, cooling, route, hilbert, one_way, tour_apart, two_edges, two_worlds, paths, spread_out, assignment, running_sums, score, circles, account, boxes, auction, stretches, flow, best_of_both, birth, population, halves]
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)

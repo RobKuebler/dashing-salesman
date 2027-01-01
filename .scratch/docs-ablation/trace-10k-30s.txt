@@ -1,0 +1,157 @@
+18.435905ms plain first tour built
+475.817142ms prices done
+502.046453ms greedy 79290
+509.831044ms local search 72462
+1.726246823s population 300 tours best 72462 mean 73077
+1.865675891s   at once true mean 72770 best 72333
+1.995468215s   at once true mean 72556 best 72247
+2.116131111s   at once true mean 72393 best 72184
+2.233171029s   at once true mean 72262 best 72122
+2.341855887s   at once true mean 72158 best 72015
+2.443961212s   at once true mean 72078 best 71930
+2.540336574s   at once true mean 72018 best 71869
+2.657207941s   at once false mean 71958 best 71816
+2.779898775s   at once false mean 71909 best 71773
+2.902494314s   at once false mean 71864 best 71763
+2.991171076s   at once false mean 71828 best 71723
+3.069258614s   at once false mean 71799 best 71718
+3.143182661s   at once false mean 71774 best 71708
+3.214891197s   at once false mean 71753 best 71691
+3.28075047s   at once false mean 71736 best 71686
+3.34030952s   at once false mean 71721 best 71669
+3.395556937s   at once false mean 71710 best 71658
+3.446432048s   at once false mean 71701 best 71652
+3.495528738s   at once false mean 71694 best 71649
+3.548243282s   at once false mean 71689 best 71644
+3.59725802s   at once false mean 71684 best 71638
+3.640234722s   at once false mean 71679 best 71638
+3.68320174s   at once false mean 71676 best 71636
+3.725091378s   at once false mean 71673 best 71627
+3.766175414s   at once false mean 71669 best 71627
+3.807701346s   at once false mean 71667 best 71623
+3.846349722s   at once false mean 71665 best 71623
+3.884185852s   at once false mean 71663 best 71623
+3.921954104s   at once false mean 71661 best 71623
+3.958733929s   at once false mean 71659 best 71623
+3.995101902s   at once false mean 71658 best 71623
+4.031401082s   at once false mean 71656 best 71623
+4.068127465s   at once false mean 71655 best 71623
+4.104989652s   at once false mean 71654 best 71621
+4.140643999s   at once false mean 71652 best 71621
+4.175300259s   at once false mean 71651 best 71621
+4.209529321s   at once false mean 71650 best 71621
+4.242478066s   at once false mean 71650 best 71621
+4.275535046s   at once false mean 71649 best 71616
+4.308366741s   at once false mean 71648 best 71616
+4.340955011s   at once false mean 71648 best 71616
+4.374363619s   at once false mean 71647 best 71616
+4.406081191s   at once false mean 71647 best 71615
+4.437935089s   at once false mean 71646 best 71615
+4.469281247s   at once false mean 71646 best 71615
+4.501135254s   at once false mean 71645 best 71615
+4.531918584s   at once false mean 71645 best 71615
+4.562666928s   at once false mean 71644 best 71615
+4.593042368s   at once false mean 71644 best 71615
+4.623670574s   at once false mean 71644 best 71615
+4.65732157s   at once false mean 71644 best 71615
+4.696479992s   at once false mean 71643 best 71615
+4.727619306s   at once false mean 71643 best 71615
+4.758243222s   at once false mean 71643 best 71615
+4.788402264s   at once false mean 71643 best 71615
+4.825339068s   at once false mean 71642 best 71615
+4.855373818s   at once false mean 71642 best 71615
+4.885181931s   at once false mean 71642 best 71615
+4.918093802s   at once false mean 71642 best 71615
+4.948023228s   at once false mean 71642 best 71615
+4.977432675s   at once false mean 71642 best 71615
+5.006753628s   at once false mean 71641 best 71615
+5.036265345s   at once false mean 71641 best 71615
+5.068235318s   at once false mean 71641 best 71615
+5.097828638s   at once false mean 71641 best 71615
+5.128463377s   at once false mean 71641 best 71615
+5.157805202s   at once false mean 71640 best 71615
+5.187526962s   at once false mean 71640 best 71615
+5.216970006s   at once false mean 71640 best 71615
+5.245467386s   at once false mean 71640 best 71615
+5.275986322s   at once false mean 71640 best 71615
+5.321477643s   at once false mean 71640 best 71615
+5.35874762s   at once false mean 71640 best 71615
+5.388525282s   at once false mean 71639 best 71615
+5.417393897s   at once false mean 71639 best 71615
+5.446134772s   at once false mean 71639 best 71615
+5.475745859s   at once false mean 71639 best 71615
+5.50389526s   at once false mean 71639 best 71615
+5.534150503s   at once false mean 71639 best 71615
+5.564580178s   at once false mean 71639 best 71615
+5.598158455s   at once false mean 71639 best 71615
+5.627438068s   at once false mean 71639 best 71615
+5.655769798s   at once false mean 71639 best 71615
+5.684188743s   at once false mean 71639 best 71615
+5.712671932s   at once false mean 71639 best 71615
+5.741143463s   at once false mean 71639 best 71615
+5.769630029s   at once false mean 71639 best 71615
+5.798394044s   at once false mean 71639 best 71615
+5.826305226s   at once false mean 71639 best 71615
+5.855023074s   at once false mean 71638 best 71615
+5.884399649s   at once false mean 71638 best 71614
+5.913570883s   at once false mean 71638 best 71613
+5.941370275s   at once false mean 71638 best 71613
+5.969872155s   at once false mean 71638 best 71613
+5.998087189s   at once false mean 71638 best 71613
+6.026112475s   at once false mean 71638 best 71613
+6.054505665s   at once false mean 71638 best 71613
+6.083002289s   at once false mean 71638 best 71613
+6.113487248s   at once false mean 71638 best 71613
+6.142223862s   at once false mean 71638 best 71613
+6.178263634s   at once false mean 71638 best 71613
+6.207159932s   at once false mean 71638 best 71613
+6.235653015s   at once false mean 71638 best 71613
+6.272028272s   at once false mean 71638 best 71613
+6.301213296s   at once false mean 71638 best 71613
+6.329280164s   at once false mean 71638 best 71613
+6.356639105s   at once false mean 71638 best 71613
+6.384368481s   at once false mean 71638 best 71613
+6.412197292s   at once false mean 71638 best 71613
+6.440354053s   at once false mean 71638 best 71613
+6.468765809s   at once false mean 71638 best 71613
+6.496796286s   at once false mean 71638 best 71613
+6.524755034s   at once false mean 71638 best 71613
+6.552945106s   at once false mean 71638 best 71613
+6.580996423s   at once false mean 71637 best 71613
+6.608995726s   at once false mean 71637 best 71613
+6.63663571s   at once false mean 71637 best 71613
+6.665141615s   at once false mean 71637 best 71613
+6.69330753s   at once false mean 71637 best 71613
+6.722004024s   at once false mean 71637 best 71613
+6.75005519s   at once false mean 71637 best 71613
+6.778038149s   at once false mean 71637 best 71613
+6.80679791s   at once false mean 71637 best 71613
+6.834292744s   at once false mean 71637 best 71613
+6.862571229s   at once false mean 71637 best 71613
+6.890465077s   at once false mean 71637 best 71613
+6.918116141s   at once false mean 71637 best 71613
+6.945643583s   at once false mean 71637 best 71613
+6.973610572s   at once false mean 71637 best 71613
+7.001977313s   at once false mean 71637 best 71613
+7.001989947s taken over 300 tours best 71613 mean 71637
+7.043767619s   gen 0 best 71613
+7.478130176s   gen 20 best 71613
+7.891796611s   gen 40 best 71610
+8.310347996s   gen 60 best 71610
+8.740562012s   gen 80 best 71610
+8.918310209s SingleLoops 300 tours best 71610 mean 71635
+9.003176851s   gen 0 best 71609
+10.103407409s   gen 20 best 71585
+10.502554029s   gen 40 best 71584
+10.766172064s   gen 60 best 71584
+10.914120409s Blocks 300 tours best 71584 mean 71584
+10.920551451s kicks start 71583 temp 0.30000000000000004 route 4
+17.280472508s before crossing [71582.65825792942, 71689.51097349114, 71671.60139764506, 71650.52501595888, 71666.25758389903] kicks(max thread) 140862
+17.283666399s crossed 71583
+23.640312248s before crossing [71582.65825792942, 71624.10714293491, 71619.35219903731, 71613.52539004273, 71618.90900047157] kicks(max thread) 284955
+23.643570379s crossed 71583
+29.809352216s before crossing [71582.65825792942, 71578.27204787737, 71578.6012853823, 71582.44229914916, 71579.58481444605] kicks(max thread) 424895
+29.811720432s crossed 71577
+30.000092156s before crossing [71577.30482922212, 71577.22859355781, 71577.22859355785, 71577.30482922247, 71577.22859355752] kicks(max thread) 429215
+30.000435165s crossed 71577
+final 71577.2

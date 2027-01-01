@@ -1,0 +1,57 @@
+1.913622ms plain first tour built
+41.579369ms prices done
+44.053695ms greedy 26202
+45.043225ms local search 23386
+164.19873ms population 300 tours best 23257 mean 23469
+172.024624ms   at once true mean 23356 best 23212
+179.769455ms   at once true mean 23283 best 23123
+185.541853ms   at once true mean 23226 best 23091
+190.648056ms   at once true mean 23181 best 23065
+195.119891ms   at once true mean 23149 best 23064
+199.358725ms   at once true mean 23125 best 23052
+204.221217ms   at once false mean 23102 best 23052
+208.577758ms   at once false mean 23086 best 23047
+212.717197ms   at once false mean 23076 best 23044
+216.515475ms   at once false mean 23069 best 23039
+220.014115ms   at once false mean 23063 best 23039
+223.340376ms   at once false mean 23060 best 23039
+226.468584ms   at once false mean 23057 best 23039
+229.5229ms   at once false mean 23056 best 23039
+232.534424ms   at once false mean 23055 best 23039
+235.335851ms   at once false mean 23054 best 23037
+238.207736ms   at once false mean 23053 best 23037
+241.009992ms   at once false mean 23052 best 23037
+243.748812ms   at once false mean 23052 best 23037
+246.310381ms   at once false mean 23051 best 23037
+248.797677ms   at once false mean 23051 best 23037
+251.353989ms   at once false mean 23051 best 23037
+254.375785ms   at once false mean 23051 best 23037
+256.871064ms   at once false mean 23051 best 23037
+259.310514ms   at once false mean 23050 best 23037
+261.745091ms   at once false mean 23050 best 23037
+264.080294ms   at once false mean 23050 best 23037
+266.505153ms   at once false mean 23050 best 23037
+268.927437ms   at once false mean 23050 best 23037
+271.295224ms   at once false mean 23050 best 23037
+273.71502ms   at once false mean 23050 best 23037
+276.041215ms   at once false mean 23050 best 23037
+278.717853ms   at once false mean 23050 best 23037
+278.727806ms taken over 300 tours best 23037 mean 23050
+283.062394ms   gen 0 best 23037
+333.050922ms   gen 20 best 23037
+376.634959ms   gen 40 best 23037
+398.664714ms SingleLoops 300 tours best 23037 mean 23050
+403.654971ms   gen 0 best 23034
+455.614576ms   gen 20 best 23034
+497.758614ms   gen 40 best 23034
+518.079108ms Blocks 300 tours best 23034 mean 23039
+518.671631ms kicks start 23034 temp 0.5 route 4
+2.012725154s before crossing [23034.341980209316, 23080.697365436048, 23071.606643893916, 23085.200450222004, 23069.1001730482] kicks(max thread) 33962
+2.012985171s crossed 23034
+3.506342868s before crossing [23034.341980209316, 23066.903017422395, 23059.092293527043, 23049.809951766045, 23082.26152041317] kicks(max thread) 68345
+3.506592817s crossed 23034
+4.955333587s before crossing [23034.341980209316, 23043.82331158858, 23034.341980209323, 23034.341980209305, 23034.503384355] kicks(max thread) 102477
+4.955466623s crossed 23034
+5.000048471s before crossing [23034.341980209305, 23034.341980209327, 23034.341980209334, 23034.341980209327, 23034.341980209316] kicks(max thread) 103572
+5.000091585s crossed 23034
+final 23034.3

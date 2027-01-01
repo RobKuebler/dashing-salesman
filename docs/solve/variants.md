@@ -1,16 +1,6 @@
-# Variants and speed
+# Other inputs and speed
 
-So far, we have looked at round trips through points on a map, with one core. The world is not always that nice. Let us see what `solve` does in all the other cases, and why it is fast.
-
-## Several cores
-
-Your computer has several cores, so none of them should be idle. As long as there are [many tours](many-tours.md#several-cores), this is easy: every core makes its own ones, and later combines the next pair whenever it is free.
-
-But then there is only one tour left, and every kick changes it. If four threads kicked the same tour at the same time, they would constantly step on each other's toes. So each one gets **its own copy** and kicks that one. In the end, we have four different tours. Which one do we take?
-
-You could take the best one and throw away the other three. That works, but it is a waste: every thread has found improvements, and most of them are at *different places* of the map. So `solve` takes **all of them**. It puts two copies on top of each other, and wherever they differ, there is a [loop](many-tours.md#take-the-best-of-both). The best tour takes over every loop from the others that makes it shorter. Since the copies were the same tour a moment ago, most loops are small and far away from each other, so this hardly takes any time.
-
-This happens three times: kick, put everything together, and go on with the result.
+The [walkthrough](index.md) is about round trips through points on a map. The world is not always that nice. Let us see what changes if you want a path, or if you pass a matrix, and why `solve` is so fast.
 
 ## Paths
 
@@ -24,6 +14,8 @@ What if you do not want to return to the start? We could write a second solver f
 :alt: Three paths through seven cities, closed to round trips: by a rope from the end to the start, by a dummy city between both ends, and by a dummy city that is roped to the start
 ```
 
+Combining tours works as before. All tours contain the rope, so it is a common edge and never part of a loop. We just have to make sure that we do not cut it when we join circles.
+
 ## Symmetric matrices
 
 If you pass a matrix, `solve` does not know where the cities are. It only knows what it costs to get from one to another. There is no up or down, and hence no quadrants. So we need another way to choose the candidates. The search itself is the same, but it has fewer tools:
@@ -33,7 +25,9 @@ If you pass a matrix, `solve` does not know where the cities are. It only knows 
 | Prices | yes | no |
 | Candidates | from the tree and by quadrant | spread out, see below |
 | Route kicks | yes | no |
-| [Many tours](many-tours.md) | yes | yes |
+| Aiming half of the kicks at bad places | yes | no |
+| Temperature at the start | depends on the time per city | always 0.3 average edges |
+| Combining many tours | yes | yes |
 
 Why twice "no"? A spanning tree and long edges only need costs, and a matrix has those. So we tried both, but prices and route kicks gave no reliable gain for matrices. (As you will see below, there *are* prices for asymmetric matrices.)
 
@@ -72,9 +66,9 @@ So with each further arc, the number of circles goes up or down by exactly one. 
 
 This search needs its own kick as well. It picks a random place and swaps two neighbouring parts of the tour there, with at most 50 cities in total.
 
-Wait, did we not say that a kick should be a blind spot of the local search? This one is not: it is one of the moves with 3 arcs, so the local search can take it back at once. It does not have to, though, since it takes the first improvement it finds, which is often another one. And this kick is so small and quick that there were 3 to 13 times as many per second as with the double bridge from [above](kicks.md#the-double-bridge). In our tests, that mattered more.
+Wait, did we not say that a kick should be a blind spot of the local search? This one is not: it is one of the moves with 3 arcs, so the local search can take it back at once. It does not have to, though, since it takes the first improvement it finds, which is often another one. And this kick is so small and quick that there were 3 to 13 times as many per second as with the [double bridge](index.md#how-to-kick). In our tests, that mattered more.
 
-There are also prices again. They help to choose the candidates and guide the search, as we know it from [coordinates](edges.md#what-do-we-use-them-for). But instead of one price, each city gets two: one for **leaving** it and one for **entering** it.
+There are also prices again. They help to choose the candidates and guide the search, as we know it from [coordinates](index.md#step-2-give-each-city-a-price). But instead of one price, each city gets two: one for **leaving** it and one for **entering** it.
 
 Where do these prices come from? This takes two steps.
 
@@ -101,7 +95,7 @@ This also shows what the prices are good for: with them, the cost of an arc tell
 :width: 620px
 ```
 
-So we continue with the rounds that we [already know](edges.md#how-do-we-find-good-prices). In each round, we build the cheapest tree, ignoring the directions when we check if it is connected. If more than one arc of the tree leaves a city, leaving it becomes more expensive, and if none does, it becomes cheaper. The same goes for entering.
+So we continue with the rounds that we [already know](index.md#how-do-we-find-good-prices). In each round, we build the cheapest tree, ignoring the directions when we check if it is connected. If more than one arc of the tree leaves a city, leaving it becomes more expensive, and if none does, it becomes cheaper. The same goes for entering.
 
 **Turn around, and do the accounting.** This is the usual search with moves such as 2-opt. It works in two stages:
 
@@ -116,9 +110,23 @@ The second stage sounds slow, because a part that is turned around can have thou
 
 For each arc, we write down how much more it costs to go back than to go there. Then we add up these numbers from left to right. Now assume that we want to turn around the shaded part. We could add up its arcs: they cost 3 + 5 + 2 = 10 there and 4 + 4 + 6 = 14 back, so turning around costs 4 more. But it is also just the **difference of the two circled numbers**: 5 − 1 = 4. Two look-ups and one subtraction, no matter how long the part is! (After each move, some of the running sums have to be updated. But most ideas are never carried out, so this happens much less often than the look-ups.)
 
-Which one is better? If the directions differ a lot, the first one. If they are nearly the same, it is often the second one, because it has more moves to choose from. But we cannot be sure in advance. So if the costs look nearly symmetric, `solve` lets both **compete**: each gets a tenth of the time, and the better one continues.
+Which one is better? If the directions differ a lot, the first one. If they are nearly the same, it is often the second one, because it has more moves to choose from. But we cannot be sure in advance. So if the costs look nearly symmetric, `solve` lets both **compete**: each gets a tenth of the remaining time, and the better one continues.
 
 **Note:** Some matrices only pretend to be asymmetric. Take a distance plus 10 minutes of unloading at the destination. If you subtract the unloading time, everything is symmetric again. Since you have to unload everywhere exactly once anyway, this changes nothing about which tour is best. `solve` checks for this first.
+
+### Combining tours with a direction
+
+In [step 6](index.md#step-6-combine-the-tours), we swap loops between two tours and do not care about directions. But now, a tour has a direction, and a blue piece may run the other way than an orange one. The solution is a beautiful trick: **cut every city into two halves**, one where you enter and one where you leave, and tie them together with a rope.
+
+```{image} ../_static/halves.svg
+:alt: On the left, a tour with arrows from A to B to C to D and back to A. On the right, each city consists of an entering and a leaving half with a rope between them, and the edges between the cities have no direction anymore
+```
+
+Edges only exist between a leaving half and an entering half, and going from A to B now means using the edge between "A, leaving" and "B, entering". Going from B to A is a *different* edge, so it can have a different cost. And no edge needs an arrow anymore!
+
+If you walk along such a tour, you go: enter, rope, leave, enter, rope, leave, and so on. So all arcs automatically point in the same direction. We have twice as many cities now, but they are symmetric, and step 6 works without changing anything.
+
+There is one catch. Take a road map where the way back costs nearly the same as the way there, and two tours that visit a quarter in opposite directions. To us, they are nearly the same tour. To the halves, *every* arc in this quarter is different. So if the search may turn parts around, `solve` combines the many tours of step 6 without any halves, by the average cost of both directions. Everything afterwards sees the real costs again.
 
 ## Up to 14 cities
 
@@ -152,15 +160,4 @@ The tour is a plain array, with a second one that knows the position of each cit
 
 Most kicks get undone. Copying the whole tour before each kick would be a waste, since only a few places change. So `solve` writes down what it overwrites and, if necessary, plays it back.
 
-### Close cities get close numbers
-
-Your processor is fast, but your memory is slow. That is why the processor always loads a bit more than you asked for, hoping that you need it soon. So it pays off if things that are used together are **stored together**.
-
-The search jumps from a city to its neighbours on the map all the time. If the neighbours of city 17 are 4,711 and 9,038, each step is a long way through the memory. So before the search, `solve` gives the cities new numbers along a **Hilbert curve**. This is a line that visits the whole map without ever jumping, so cities with similar numbers are close together on the map.
-
-```{image} ../_static/hilbert.svg
-:alt: Going through 400 cities by number jumps all over the map. After renumbering along a Hilbert curve, each step is short
-:width: 620px
-```
-
-This changes nothing about the algorithm, but in an early test version, it gave about 40% more kicks. Not bad for giving things a new name!
+And of course, there is the new numbering from [step 1](index.md#step-1-renumber-the-cities).

@@ -17,3 +17,5 @@
 **2027-01-01, user:** "I wanna have these concrete examples in the docs as well, including underlaying map of Germany/Europe + ability to zoom". A first version of the Europe tour is in `examples/europe/` of the main checkout (`tour.py`, `europe.csv`, uncommitted): read it, do not change it. Ticket 30 draws the road tour into `examples/germany_roads/`.
 
 **2027-01-01:** done: `docs/europe.md` and `docs/germany-roads.md`, both maps through `docs/data/tour_map.py`. Also the logo in the docs and both READMEs, with a small picture of the road tour (user's later wish). Leaflet comes from unpkg with an integrity hash.
+
+**2027-01-01:** the page on Germany by car is now the last section of `docs/germany.md`, because two Germany pages felt cluttered (user). `docs/solve/index.md` is one walkthrough of all seven steps; its former subpages are merged into it, `background.md` and `variants.md`.

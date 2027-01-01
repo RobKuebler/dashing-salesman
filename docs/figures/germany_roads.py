@@ -1,4 +1,4 @@
-"""Draws the map of germany-roads.md and the small picture of the READMEs: ticket 30's tour by car through all German municipalities, along the roads.
+"""Draws the map of germany.md and the small picture of the READMEs: ticket 30's tour by car through all German municipalities, along the roads.
 
     python3 docs/figures/germany_roads.py WORK       (needs numpy, matplotlib, podman and the WORK of .scratch/closing-the-gaps/germany.py)
 
