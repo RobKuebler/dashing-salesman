@@ -22,20 +22,34 @@ All runs were on one laptop: Intel i5-10300H (four cores, eight threads), about 
 
 ## How close `solve` comes
 
-These are common public test instances. The reference is the shortest known published tour, except for E10k.0, C10k.0, E100k.0 and C100k.0, where it is the best tour LKH has found in our runs. Each cell is `solve` / fast-tsp / linkern / LKH. A dash means not run.
+These are common public test instances. The reference is the shortest known published tour, except for E10k.0, C10k.0, E100k.0 and C100k.0, where it is the best tour LKH has found in our runs. A dash means not run.
 
-| Instance | Cities | 1 s | 10 s | 60 s |
-|---|---|---|---|---|
-| pcb3038 (circuit board) | 3,038 | **0.01** / 0.17 / 0.16 / 0.02 | **0.00** / 0.06 / 0.05 / **0.00** | **0.00** / **0.00** / 0.02 / **0.00** |
-| fnl4461 (map) | 4,461 | 0.04 / 0.23 / 0.15 / **0.02** | **0.00** / 0.04 / 0.06 / **0.00** | 0.01 / 0.01 / 0.04 / **0.00** |
-| xmc10150 (integrated circuit) | 10,150 | **0.14** / 0.43 / 0.66 / 0.49 | **0.02** / 0.18 / 0.33 / 0.08 | **0.01** / 0.12 / 0.23 / 0.02 |
-| E10k.0 (uniform) | 10,000 | **0.14** / 0.53 / 0.44 / 0.22 | **0.02** / 0.14 / 0.17 / **0.02** | **0.01** / 0.06 / 0.08 / **0.01** |
-| C10k.0 (clustered) | 10,000 | **0.25** / 6.98 / 2.12 / 3.81 | **0.05** / 0.66 / 1.33 / 0.10 | 0.04 / 0.57 / 1.09 / **0.01** |
-| d18512 (map) | 18,512 | - | **0.06** / 0.27 / 0.20 / 0.08 | **0.01** / 0.08 / 0.11 / **0.01** |
-| pla85900 (circuit board) | 85,900 | - | **0.12** / - / 0.34 / 1.79 | **0.09** / - / 0.20 / 0.20 |
-| E100k.0 (uniform) | 100,000 | - | **0.34** / - / 0.67 / 1.23 | 0.33 / - / 0.28 / **0.17** |
-| C100k.0 (clustered) | 100,000 | - | **0.65** / - / 2.58 / 6.68 | **0.50** / - / 1.30 / 1.10 |
-| Rows won |  | 4 / 0 / 0 / 1 | 9 / 0 / 0 / 3 | 6 / 1 / 0 / 6 |
+| Instance | Cities | Time | `solve` | fast-tsp | linkern | LKH |
+|---|---|---|---|---|---|---|
+| pcb3038 (circuit board) | 3,038 | 1 s | **0.01** | 0.17 | 0.16 | 0.02 |
+| pcb3038 (circuit board) | 3,038 | 10 s | **0.00** | 0.06 | 0.05 | **0.00** |
+| pcb3038 (circuit board) | 3,038 | 60 s | **0.00** | **0.00** | 0.02 | **0.00** |
+| fnl4461 (map) | 4,461 | 1 s | 0.04 | 0.23 | 0.15 | **0.02** |
+| fnl4461 (map) | 4,461 | 10 s | **0.00** | 0.04 | 0.06 | **0.00** |
+| fnl4461 (map) | 4,461 | 60 s | 0.01 | 0.01 | 0.04 | **0.00** |
+| xmc10150 (integrated circuit) | 10,150 | 1 s | **0.14** | 0.43 | 0.66 | 0.49 |
+| xmc10150 (integrated circuit) | 10,150 | 10 s | **0.02** | 0.18 | 0.33 | 0.08 |
+| xmc10150 (integrated circuit) | 10,150 | 60 s | **0.01** | 0.12 | 0.23 | 0.02 |
+| E10k.0 (uniform) | 10,000 | 1 s | **0.14** | 0.53 | 0.44 | 0.22 |
+| E10k.0 (uniform) | 10,000 | 10 s | **0.02** | 0.14 | 0.17 | **0.02** |
+| E10k.0 (uniform) | 10,000 | 60 s | **0.01** | 0.06 | 0.08 | **0.01** |
+| C10k.0 (clustered) | 10,000 | 1 s | **0.25** | 6.98 | 2.12 | 3.81 |
+| C10k.0 (clustered) | 10,000 | 10 s | **0.05** | 0.66 | 1.33 | 0.10 |
+| C10k.0 (clustered) | 10,000 | 60 s | 0.04 | 0.57 | 1.09 | **0.01** |
+| d18512 (map) | 18,512 | 10 s | **0.06** | 0.27 | 0.20 | 0.08 |
+| d18512 (map) | 18,512 | 60 s | **0.01** | 0.08 | 0.11 | **0.01** |
+| pla85900 (circuit board) | 85,900 | 10 s | **0.12** | - | 0.34 | 1.79 |
+| pla85900 (circuit board) | 85,900 | 60 s | **0.09** | - | 0.20 | 0.20 |
+| E100k.0 (uniform) | 100,000 | 10 s | **0.34** | - | 0.67 | 1.23 |
+| E100k.0 (uniform) | 100,000 | 60 s | 0.33 | - | 0.28 | **0.17** |
+| C100k.0 (clustered) | 100,000 | 10 s | **0.65** | - | 2.58 | 6.68 |
+| C100k.0 (clustered) | 100,000 | 60 s | **0.50** | - | 1.30 | 1.10 |
+| Rows won |  |  | 19 | 1 | 0 | 10 |
 
 The LKH number is the best median of all setups tried for that cell, picked afterwards, which favours LKH. `solve` and LKH 3.0.15 had to have a tour within 1.1 times the limit plus 1 s. fast-tsp, linkern and the older LKH runs had until twice the limit plus 5 s (fast-tsp longer), which favours them. fast-tsp takes whole distances up to 65,535, so larger ones were rounded for it, and building its matrix was not timed.
 
@@ -195,20 +209,44 @@ One uniform (E) and one clustered (C) instance, three seeds. The reference is th
 
 These two were only compared on round trips with cities given as coordinates.
 
-**GA-EAX** is very good given time. With one seed only, and its best population setting picked afterwards (both numbers are `solve` / GA-EAX; `no tour`: none within the limit):
+**GA-EAX** is very good given time. With one seed only, and its best population setting picked afterwards (`no tour`: none within the limit):
 
-| Instance | 1 s | 10 s | 60 s | 300 s |
-|---|---|---|---|---|
-| pcb3038 | **0.004** / 3.015 | **0.004** / 0.033 | 0.004 / **0.000** | 0.004 / **0.000** |
-| fnl4461 | **0.047** / no tour | **0.003** / 0.211 | **0.004** / 0.064 | 0.002 / **0.000** |
-| xmc10150 | **0.137** / no tour | **0.025** / 3.357 | **0.011** / 0.123 | 0.007 / **0.004** |
-| E10k.0 | **0.147** / no tour | **0.018** / 5.489 | **0.008** / 0.195 | **0.006** / 0.067 |
-| C10k.0 | **0.271** / no tour | **0.018** / 46.451 | **0.015** / 3.463 | **0.003** / 0.067 |
-| d18512 | **0.259** / no tour | **0.056** / no tour | **0.008** / 3.229 | **0.007** / 0.073 |
-| pla85900 | - | **0.125** / no tour | **0.073** / no tour | **0.005** / no tour |
-| E100k.0 | - | **0.324** / no tour | **0.318** / no tour | **0.071** / no tour |
-| C100k.0 | - | **0.520** / no tour | **0.503** / no tour | **0.034** / no tour |
-| Rows won | 6 / 0 | 9 / 0 | 8 / 1 | 6 / 3 |
+| Instance | Time | `solve` | GA-EAX |
+|---|---|---|---|
+| pcb3038 | 1 s | **0.004** | 3.015 |
+| pcb3038 | 10 s | **0.004** | 0.033 |
+| pcb3038 | 60 s | 0.004 | **0.000** |
+| pcb3038 | 300 s | 0.004 | **0.000** |
+| fnl4461 | 1 s | **0.047** | no tour |
+| fnl4461 | 10 s | **0.003** | 0.211 |
+| fnl4461 | 60 s | **0.004** | 0.064 |
+| fnl4461 | 300 s | 0.002 | **0.000** |
+| xmc10150 | 1 s | **0.137** | no tour |
+| xmc10150 | 10 s | **0.025** | 3.357 |
+| xmc10150 | 60 s | **0.011** | 0.123 |
+| xmc10150 | 300 s | 0.007 | **0.004** |
+| E10k.0 | 1 s | **0.147** | no tour |
+| E10k.0 | 10 s | **0.018** | 5.489 |
+| E10k.0 | 60 s | **0.008** | 0.195 |
+| E10k.0 | 300 s | **0.006** | 0.067 |
+| C10k.0 | 1 s | **0.271** | no tour |
+| C10k.0 | 10 s | **0.018** | 46.451 |
+| C10k.0 | 60 s | **0.015** | 3.463 |
+| C10k.0 | 300 s | **0.003** | 0.067 |
+| d18512 | 1 s | **0.259** | no tour |
+| d18512 | 10 s | **0.056** | no tour |
+| d18512 | 60 s | **0.008** | 3.229 |
+| d18512 | 300 s | **0.007** | 0.073 |
+| pla85900 | 10 s | **0.125** | no tour |
+| pla85900 | 60 s | **0.073** | no tour |
+| pla85900 | 300 s | **0.005** | no tour |
+| E100k.0 | 10 s | **0.324** | no tour |
+| E100k.0 | 60 s | **0.318** | no tour |
+| E100k.0 | 300 s | **0.071** | no tour |
+| C100k.0 | 10 s | **0.520** | no tour |
+| C100k.0 | 60 s | **0.503** | no tour |
+| C100k.0 | 300 s | **0.034** | no tour |
+| Rows won |  | 29 | 4 |
 
 Its preparation takes long, and four copies of its normal version did not fit into the free memory from 18,512 cities on, where its slower low-memory version ran. Its time included reading the file, that of `solve` did not. It only reads coordinates.
 

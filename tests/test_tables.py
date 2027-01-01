@@ -28,33 +28,19 @@ def mark(values):
 def marked_table(lines):
     head = cells(lines[0])
     rows = [row for row in map(cells, lines[2:]) if row[0] != "Rows won"]
-    contestants = [i for i, name in enumerate(head) if name not in LABELS]
-    # Either each cell holds "a / b", or each column is a contestant of its own.
-    combined = " / " in rows[0][contestants[0]]
-    if not (combined or "`solve`" in head or "3.0.15, threads" in head):
+    if not ("`solve`" in head or "3.0.15, threads" in head):
         return lines
-    counts = {}
+    contestants = [i for i, name in enumerate(head) if name not in LABELS]
+    total = [0] * len(contestants)
     for row in rows:
-        for group in [[i] for i in contestants] if combined else [contestants]:
-            if combined and row[group[0]] == "-":
-                continue
-            values = row[group[0]].split(" / ") if combined else [row[i] for i in group]
-            texts, won = mark(values)
-            total = counts.setdefault(group[0], [0] * len(won))
-            counts[group[0]] = [t + w for t, w in zip(total, won)]
-            if combined:
-                row[group[0]] = " / ".join(texts)
-            else:
-                for i, text in zip(group, texts):
-                    row[i] = text
-    won = ["Rows won"] + [""] * (len(head) - 1)
-    for first, total in counts.items():
-        if combined:
-            won[first] = " / ".join(map(str, total))
-        else:
-            for i, count in zip(contestants, total):
-                won[i] = str(count)
-    return lines[:2] + ["| " + " | ".join(row) + " |" for row in rows + [won]]
+        texts, won = mark([row[i] for i in contestants])
+        total = [t + w for t, w in zip(total, won)]
+        for i, text in zip(contestants, texts):
+            row[i] = text
+    count = ["Rows won"] + [""] * (len(head) - 1)
+    for i, wins in zip(contestants, total):
+        count[i] = str(wins)
+    return lines[:2] + ["| " + " | ".join(row) + " |" for row in rows + [count]]
 
 
 def marked(text):
@@ -64,11 +50,6 @@ def marked(text):
 def test_winners_are_marked():
     text = PAGE.read_text(encoding="utf-8")
     assert marked(text) == text
-
-
-def test_a_dash_for_the_whole_cell_does_not_shorten_the_count():
-    table = ["| Instance | 1 s |", "|---|---|", "| a | 1 / 2 |", "| b | - |"]
-    assert marked_table(table)[-1] == "| Rows won | 1 / 0 |"
 
 
 def test_mark():
