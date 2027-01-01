@@ -11,3 +11,7 @@
 - [ ] Below 100,000 cities nothing gets worse, by the rule of ticket 18.
 - [ ] Built test-first and reviewed before merging.
 - [ ] Measured at night, one benchmark at a time, every command with a memory limit.
+
+## Comments
+
+**2027-01-01, user:** "really make sure to not make smaller instances worse again. I enjoy the lead that we have there." The fix should act only at the large size where possible, so that smaller instances run the same code as before. Smaller sizes are measured against `main` anyway, including between 100,000 and 1 million cities. If any of them gets longer beyond seed noise, the fix is not merged.
