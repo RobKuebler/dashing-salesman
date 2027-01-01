@@ -67,7 +67,7 @@ More time gives better tours, and there is no threshold that you have to know. [
 
 `seed` does not promise identical results, because the search depends on the clock.
 
-See [how close it comes](performance.md#how-close-solve-comes).
+See [how close it comes](performance.md#how-close-dashing-salesman-comes).
 
 ### `solve_exact`
 
