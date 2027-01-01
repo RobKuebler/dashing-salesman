@@ -1,0 +1,14 @@
+reading solve E1000000.11 0.28
+reading solve C1000000.11 0.3
+reading linkern E1000000.11 36.54
+reading linkern C1000000.11 43.71
+reading lkh-3.0.15 E1000000.11 15.04
+reading lkh-3.0.15 C1000000.11 13.84
+reading lkh-2.0.12 E1000000.11 14.29
+reading lkh-2.0.12 C1000000.11 13.49
+{'solver': 'solve', 'name': 'E1000000.11', 'seconds': 20, 'seed': 1, 'commit': '6fbedcf', 'cost': 729805732, 'read': 0.3, 'wall': 20.29, 'peak_mb': 563, 'oom': 0, 'exits': [0]}
+{'solver': 'linkern', 'name': 'E1000000.11', 'seconds': 20, 'seed': 1, 'commit': '6fbedcf', 'cost': 726638592, 'read': 43.71, 'wall': 46.31, 'peak_mb': 1077, 'oom': 0, 'exits': [0, 0, 0, 0]}
+{'solver': 'lkh-3.0.15', 'name': 'E1000000.11', 'seconds': 20, 'seed': 1, 'commit': '6fbedcf', 'cost': None, 'read': 15.04, 'wall': 38.06, 'peak_mb': 3343, 'oom': 0, 'exits': [137]}
+{'solver': 'lkh-2.0.12', 'name': 'E1000000.11', 'seconds': 20, 'seed': 1, 'commit': '6fbedcf', 'cost': None, 'read': 14.29, 'wall': 37.31, 'peak_mb': 2762, 'oom': 0, 'exits': [137]}
+{'solver': 'solve', 'name': 'E1000000.11', 'seconds': 50, 'seed': 1, 'commit': '6fbedcf', 'cost': 724741211, 'read': 0.3, 'wall': 50.26, 'peak_mb': 1301, 'oom': 0, 'exits': [0]}
+{'solver': 'linkern', 'name': 'E1000000.11', 'seconds': 50, 'seed': 1, 'commit': '6fbedcf', 'cost': 723905889, 'read': 43.71, 'wall': 59.35, 'peak_mb': 1077, 'oom': 0, 'exits': [0, 0, 0, 0]}

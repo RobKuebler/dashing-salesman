@@ -6,7 +6,8 @@ PYTHON is bench/work/venv. Build lib-run first. Takes the three benchmark locks 
 
 LKH is ticket 19's setup (four threads and runs, without prices). As in tickets 19 and 22, a run is killed at 1.1 times
 the limit plus 1 s, and a solver without a tour by then has none. Nobody is charged for reading the file: each program's
-cutoff, and LKH's limit, are longer by its own reading time, measured first (READ_TIMES).
+cutoff, and LKH's limit, are longer by its own reading time, measured first (READ_TIMES): parsing only, no tour or
+candidates.
 """
 import fcntl
 import json
@@ -84,29 +85,40 @@ def measure(solver, name, seconds, seed, reading):
     return dict(cost=min(costs, default=None), read=reading, **result)
 
 
-def time_to_read(solver, file, folder):
-    """Seconds a run spends reading the file. linkern and LKH as in ticket 22, in their favour: a whole run that hardly
-    searches, so their start and first candidates or tour are in it. lib-run says how long solve took, the rest is reading."""
-    out = folder / "read.tour"
-    if solver == "solve":
-        command = [crossing.LIB_RUN, file, "tour", 0.001, 1, out, 4]
-    elif solver == "linkern":
-        command = [paths.LINKERN, "-Q", "-R", 0, "-o", out, file]
-    else:
-        par = folder / "read.par"
-        par.write_text("\n".join([f"PROBLEM_FILE = {file}", "RUNS = 1", "TOTAL_TIME_LIMIT = 0.001", "TRACE_LEVEL = 0", *paths.LKH_COORDINATES]) + "\n")
-        command = [crossing.WORK / f"lkh-threads/LKH-{solver.removeprefix('lkh-')}-Threads/LKH", par]
-    log = folder / "read.log"
+# What a program says when it has read the file, before any work on the tour. linkern names the time of the step after it.
+SAID = {"linkern": rb"Time to build kdtree: ([\d.]+)\n", "lkh": rb"Reading PROBLEM_FILE: .*? done"}
+
+
+def until_said(command, pattern, folder):
+    """(seconds until the program printed this, the match). The program is killed then."""
+    limit = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={LIMIT}G", "-p", "MemorySwapMax=0", "taskset", "-c", "0-3"]
     began = time.perf_counter()
-    with open(log, "w") as said:
-        done = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={LIMIT}G", "-p", "MemorySwapMax=0", "taskset", "-c", "0-3", *map(str, command)],
-                              cwd=folder, stdin=subprocess.DEVNULL, stdout=said, stderr=said, timeout=1200)
-    taken = time.perf_counter() - began
-    if done.returncode:
-        sys.exit(f"measuring the reading time of {solver} failed: exit {done.returncode} {log.read_text()[-300:]}")
+    with subprocess.Popen([*limit, *map(str, command)], cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        said = b""
+        while not (found := re.search(pattern, said)):
+            more = process.stdout.read1()
+            if not more:
+                sys.exit(f"measuring the reading time failed, no {pattern}: {said[-300:]}")
+            said += more
+        taken = time.perf_counter() - began
+        process.kill()
+    return taken, found
+
+
+def time_to_read(solver, file, folder):
+    """Seconds a run spends reading the file, and nothing else. lib-run says how long solve took, the rest is reading
+    (and starting and writing the tour). linkern and LKH are stopped as soon as they have read it."""
     if solver == "solve":
-        taken -= float(re.search(r"wall=([\d.]+)", log.read_text())[1])
-    return round(taken, 2)
+        began = time.perf_counter()
+        done = subprocess.run([*map(str, [crossing.LIB_RUN, file, "tour", 0.001, 1, folder / "read.tour", 4])], check=True, capture_output=True, text=True)
+        return round(time.perf_counter() - began - float(re.search(r"wall=([\d.]+)", done.stderr)[1]), 2)
+    if solver == "linkern":
+        taken, found = until_said([paths.LINKERN, "-o", folder / "read.tour", file], SAID["linkern"], folder)
+        return round(taken - float(found[1]), 2)
+    par = folder / "read.par"
+    par.write_text(f"PROBLEM_FILE = {file}\nTRACE_LEVEL = 1\n")
+    command = [crossing.WORK / f"lkh-threads/LKH-{solver.removeprefix('lkh-')}-Threads/LKH", par]
+    return round(until_said(command, SAID["lkh"], folder)[0], 2)
 
 
 def read_times():

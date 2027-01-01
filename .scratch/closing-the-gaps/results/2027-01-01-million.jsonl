@@ -1,0 +1,2 @@
+{"solver": "solve", "name": "E1000000.11", "seconds": 20, "seed": 1, "commit": "6fbedcf", "cost": 729805732, "read": 0.3, "wall": 20.29, "peak_mb": 563, "oom": 0, "exits": [0]}
+{"solver": "solve", "name": "E1000000.11", "seconds": 50, "seed": 1, "commit": "6fbedcf", "cost": 724741211, "read": 0.3, "wall": 50.26, "peak_mb": 1301, "oom": 0, "exits": [0]}

@@ -1,11 +1,13 @@
 """uv run --no-project --with numpy --with pytest pytest -q test_million.py"""
+import re
 import sys
+import time
 
 import pytest
 
 import million
 
-from million import commands, report, run
+from million import commands, report, run, until_said
 
 
 def record(solver, seed, cost, peak_mb=100, oom=0, wall=1.0, exits=(0,)):
@@ -79,3 +81,16 @@ def test_a_missing_program_stops_instead_of_filling_the_table(monkeypatch, tmp_p
     monkeypatch.setattr(million.bench, "load", lambda name: None)
     with pytest.raises(SystemExit):
         million.measure("lkh-3.0.15", "E1000000.11", 1, 1, 0)
+
+
+def test_reading_ends_when_the_program_says_so_and_the_program_is_stopped(tmp_path):
+    # No newline after "done", and a program that would go on for a minute.
+    code = "import sys, time; print('Reading x ... ', end='', flush=True); time.sleep(1); print('done', end='', flush=True); time.sleep(60)"
+    began = time.perf_counter()
+    taken, said = until_said(script(code), rb"Reading x \.\.\. done", tmp_path)
+    assert 1 <= taken < 3 and said and time.perf_counter() - began < 5
+
+
+def test_linkern_reading_is_what_came_before_the_kd_tree(tmp_path, monkeypatch):
+    monkeypatch.setattr(million, "until_said", lambda *_: (2.5, re.search(million.SAID["linkern"], b"Time to build kdtree: 1.75\n")))
+    assert million.time_to_read("linkern", "x.tsp", tmp_path) == 0.75
