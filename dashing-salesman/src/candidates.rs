@@ -25,8 +25,21 @@ impl Candidates {
         Self::starting_with(costs, |_| Vec::new(), watch)
     }
 
+    /// Like [`new`](Self::new) for a matrix, but only takes the cheapest ones, which is much faster.
+    pub(crate) fn cheapest<C: Costs>(costs: &C, watch: &mut Watch) -> Result<Option<Self>, Error> {
+        let others = costs.cities() - 1 - usize::from(costs.locked_edge().is_some());
+        let cheapest = |city| {
+            // A dummy city chooses the ends of the path as usual.
+            if Some(city) == costs.dummy_city() {
+                return Vec::new();
+            }
+            cheapest_others(costs, city, PER_CITY.min(others))
+        };
+        Self::starting_with(costs, cheapest, watch)
+    }
+
     /// Like [`new`](Self::new), but each city first gets those that `preferred` returns for it, at
-    /// most 8 of them. Only for coordinates.
+    /// most 8 of them. For a matrix, it then only gets those.
     ///
     /// The locked edge is never a candidate. A dummy city is one of every other city, if need be in
     /// place of its dearest ones.
@@ -52,7 +65,14 @@ impl Candidates {
             }
             let chosen = match &tree {
                 Some(tree) => around(costs, tree, city, preferred(city), per_city),
-                None => spread_out(costs, city, per_city),
+                None => {
+                    let preferred = preferred(city);
+                    if preferred.is_empty() {
+                        spread_out(costs, city, per_city)
+                    } else {
+                        preferred
+                    }
+                }
             };
             let first = all.len();
             add_row(costs, city, chosen, &mut all);
@@ -215,22 +235,36 @@ fn around<C: Costs>(
     chosen
 }
 
+/// All cities that `city` may lead to, with what that costs.
+fn others_of<C: Costs>(costs: &C, city: usize) -> impl Iterator<Item = (f64, usize)> {
+    // Where costs tie, the first one counts. By beginning behind `city`, not all cities choose the
+    // same ones.
+    (city + 1..costs.real_cities())
+        .chain(0..city)
+        .filter(move |&other| !costs.is_locked(city, other))
+        .map(move |other| (costs.cost(city, other), other))
+}
+
+/// The `count` cities that cost the least to go to from `city`, cheapest first.
+fn cheapest_others<C: Costs>(costs: &C, city: usize, count: usize) -> Vec<usize> {
+    let by_cost = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0);
+    let mut cheapest: Vec<_> = others_of(costs, city).collect();
+    if cheapest.len() > count {
+        cheapest.select_nth_unstable_by(count, by_cost);
+        cheapest.truncate(count);
+    }
+    cheapest.sort_unstable_by(by_cost);
+    cheapest.into_iter().map(|(_, other)| other).collect()
+}
+
 /// Cheap cities in different directions, without knowing any directions: takes the cheapest city,
 /// drops all that are closer to it than to `city`, and repeats. Then adds the cheapest of all
 /// others.
 fn spread_out<C: Costs>(costs: &C, city: usize, count: usize) -> Vec<usize> {
-    // Where costs tie, the first one counts. By beginning behind `city`, not all cities choose the
-    // same ones.
-    let others = || {
-        (city + 1..costs.real_cities())
-            .chain(0..city)
-            .filter(|&other| !costs.is_locked(city, other))
-            .map(|other| (costs.cost(city, other), other))
-    };
     let by_cost = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0);
 
     let mut chosen = Vec::with_capacity(count);
-    let mut left: Vec<_> = others().collect();
+    let mut left: Vec<_> = others_of(costs, city).collect();
     while chosen.len() < count {
         let Some(&(_, next)) = left.iter().min_by(|a, b| by_cost(a, b)) else {
             break;
@@ -240,17 +274,7 @@ fn spread_out<C: Costs>(costs: &C, city: usize, count: usize) -> Vec<usize> {
         left.retain(|&(cost, other)| other != next && !closer(cost, other));
     }
     if chosen.len() < count {
-        let mut cheapest: Vec<_> = others().collect();
-        if cheapest.len() > count {
-            cheapest.select_nth_unstable_by(count, by_cost);
-            cheapest.truncate(count);
-        }
-        cheapest.sort_unstable_by(by_cost);
-        fill_up(
-            &mut chosen,
-            cheapest.into_iter().map(|(_, other)| other),
-            count,
-        );
+        fill_up(&mut chosen, cheapest_others(costs, city, count), count);
     }
     chosen
 }

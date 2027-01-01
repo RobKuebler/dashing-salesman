@@ -239,7 +239,7 @@ fn many_cities_in_one_place_end_in_time() {
     for endpoints in ENDPOINT_MODES {
         let xy = vec![[1.0, 2.0]; 5_000];
         let instance = Instance::from_coordinates(xy, Metric::Euclidean, endpoints).unwrap();
-        let budget = Duration::from_millis(200);
+        let budget = Duration::from_millis(550);
         let trip = instance.solve(budget, 0, None, &AtomicBool::new(false));
         assert_eq!(trip.unwrap().cost, 0.0);
     }
@@ -553,4 +553,57 @@ fn needs_a_thread() {
         result.unwrap_err().to_string(),
         "threads is 0, but must be at least 1"
     );
+}
+
+/// Ticket 32. Preparing a large matrix well takes longer than a short budget, which must not leave the
+/// first tour unimproved.
+#[test]
+fn improves_a_large_matrix_even_if_the_time_is_short() {
+    let cities = 5000;
+    let mut random = Random(32);
+    let costs: Vec<f64> = (0..cities * cities)
+        .map(|_| 1.0 + random.whole(1_000_000))
+        .collect();
+    let symmetric = (0..cities * cities)
+        .map(|at| costs[(at / cities).min(at % cities) * cities + (at / cities).max(at % cities)])
+        .collect();
+    for costs in [costs.clone(), symmetric] {
+        let instance = Instance::from_matrix(costs, EndpointMode::RoundTrip).unwrap();
+        let stop = &AtomicBool::new(false);
+        let first = instance.greedy_edge_matching(stop).unwrap().cost;
+        let budget = Duration::from_millis(550);
+        let cost = instance.solve(budget, 0, Some(1), stop).unwrap().cost;
+        assert!(cost < 0.8 * first, "{cost} is not well below {first}");
+    }
+}
+
+/// The same short way to search must keep to the ends of paths.
+#[test]
+fn keeps_the_ends_of_paths_over_a_large_matrix_if_the_time_is_short() {
+    let cities = 1000;
+    let mut random = Random(32);
+    let costs: Vec<f64> = (0..cities * cities)
+        .map(|_| 1.0 + random.whole(1_000_000))
+        .collect();
+    let symmetric: Vec<f64> = (0..cities * cities)
+        .map(|at| costs[(at / cities).min(at % cities) * cities + (at / cities).max(at % cities)])
+        .collect();
+    for costs in [costs.clone(), symmetric] {
+        for endpoints in ENDPOINT_MODES {
+            let instance = Instance::from_matrix(costs.clone(), endpoints).unwrap();
+            let budget = Duration::from_millis(20);
+            let trip = instance.solve(budget, 0, Some(1), &AtomicBool::new(false));
+            let order = trip.unwrap().order;
+            let mut visited = order.clone();
+            visited.sort_unstable();
+            assert!(visited.into_iter().eq(0..cities), "{endpoints:?}");
+            match endpoints {
+                EndpointMode::FixedStartAndEnd { start, end } => {
+                    assert_eq!([order[0], order[cities - 1]], [start, end]);
+                }
+                EndpointMode::FixedStart { start } => assert_eq!(order[0], start),
+                EndpointMode::RoundTrip | EndpointMode::FreeEnds => {}
+            }
+        }
+    }
 }

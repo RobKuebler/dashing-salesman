@@ -158,11 +158,11 @@ The solvers, their setup and the deadline of 1.1 times the limit plus 1 s are th
 
 | Time | `solve` | LKH | linkern | fast-tsp | OR-Tools |
 |---|---|---|---|---|---|
-| 1 s | 26.05 | no tour | no tour | **5.48** | no tour |
+| 1 s | **3.30** | no tour | no tour | 5.48 | no tour |
 | 10 s | **0.81** | 1.08 | no tour | 3.70 | 22.06 |
 | 60 s | **0.04** | 0.37 | 1.55 | 2.06 | 18.72 |
 
-At 1 s, `solve` only had its first tour, which takes 1.8 s here, and fast-tsp was far better. One of linkern's three runs at 60 s was cut off; it got a second run, with the stricter conversion, and that tour counts.
+At 1 s there is no time to prepare a matrix of this size, so `solve` searches from each city's cheapest connections right away. This row of `solve` was measured after the others. One of linkern's three runs at 60 s was cut off; it got a second run, with the stricter conversion, and that tour counts.
 
 ## 1 million cities
 

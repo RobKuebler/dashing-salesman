@@ -7,6 +7,13 @@ use crate::error::{Error, check_stop};
 /// One look takes about as long as calculating a few costs.
 const CALLS_PER_LOOK: u32 = 16;
 
+/// Preparing a large matrix well takes about this long per entry: prices, and candidates that lie in
+/// different directions. With less time than that, the search did not get to improve its first tour.
+///
+/// shortcut: measured on one machine with 5,000 to 11,000 cities. Time a pass over the matrix instead
+/// if it is far off elsewhere.
+const PREPARATION_PER_ENTRY: f64 = 2.5e-8;
+
 /// When a search ends.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Limit {
@@ -68,6 +75,16 @@ impl<'a> Watch<'a> {
     pub(crate) fn time_is_up_now(&mut self) -> Result<bool, Error> {
         self.look()?;
         self.time_is_up()
+    }
+
+    /// Whether the whole time budget is too short to prepare a matrix of this many cities well.
+    pub(crate) fn too_short_for_matrix(&self, cities: usize) -> bool {
+        match self.limit {
+            Limit::Time { budget, .. } => {
+                budget.as_secs_f64() < PREPARATION_PER_ENTRY * (cities as f64).powi(2)
+            }
+            Limit::Kicks(_) => false,
+        }
     }
 
     /// Looks at the clock and the stop flag at once. Meant for loops with few long steps.

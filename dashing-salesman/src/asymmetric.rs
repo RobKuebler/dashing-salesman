@@ -80,6 +80,18 @@ fn find_order_of<const PATH: bool>(
     let stop = watch.stop;
     let random = &mut Random(seed);
     let ends = Ends::new(original, endpoints);
+    if watch.too_short_for_matrix(original.cities) {
+        // A round trip needs no copy, which takes long too.
+        let copy;
+        let matrix = if PATH {
+            copy = ends.merged(working_copy(original, &ends, Vec::new()));
+            &copy
+        } else {
+            original
+        };
+        let order = search_cheapest_arcs(matrix, threads, watch, random)?;
+        return Ok(ends.open_merged(order));
+    }
     let merged = ends.merged(working_copy(original, &ends, Vec::new()));
     let (guide, both) = match Choice::new(original, &ends, &merged, watch)? {
         Choice::Symmetric { prices, equalizing } if PATH => {
@@ -118,9 +130,7 @@ fn find_order_of<const PATH: bool>(
     } = guide;
     let candidates = Candidates::from_arcs(&prices.cheapest);
     let costs = PricedArcs::new(merged, prices.prices.clone(), unit, stop)?;
-    let mut arcs: Vec<_> = prices.cheapest.arcs().collect();
-    arcs.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-    let arcs: Vec<_> = arcs.into_iter().map(|(_, arc)| arc).collect();
+    let arcs = by_cost(&prices.cheapest);
     let start = greedy_edge_matching_after(&costs, EndpointMode::RoundTrip, &arcs, stop)?;
     if !both || watch.time_is_up()? {
         let order = search_one_way(start, &costs, &arcs, &candidates, threads, watch, random)?;
@@ -383,10 +393,33 @@ fn search_both_ways<const PATH: bool>(
     full_search(costs, candidates, start, new_start, threads, watch, random)
 }
 
+/// All arcs among the cheapest ones, cheapest first.
+fn by_cost(cheapest: &CheapestArcs) -> Vec<[u32; 2]> {
+    let mut arcs: Vec<_> = cheapest.arcs().collect();
+    arcs.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    arcs.into_iter().map(|(_, arc)| arc).collect()
+}
+
+/// The search without reversals and without prices, for when there is no time to [find
+/// them](Watch::too_short_for_matrix). Then it is far better than a first tour that no search improved.
+fn search_cheapest_arcs(
+    costs: &Matrix<false>,
+    threads: usize,
+    watch: &mut Watch,
+    random: &mut Random,
+) -> Result<Vec<usize>, Error> {
+    let none = vec![0.0; costs.cities];
+    let cheapest = CheapestArcs::new(costs, &none, &none, PER_CITY, watch.stop)?;
+    let candidates = Candidates::from_arcs(&cheapest);
+    let arcs = by_cost(&cheapest);
+    let start = greedy_edge_matching_after(costs, EndpointMode::RoundTrip, &arcs, watch.stop)?;
+    search_one_way(start, costs, &arcs, &candidates, threads, watch, random)
+}
+
 /// The same without reversals. `arcs` are those for the greedy tours.
-fn search_one_way(
+fn search_one_way<C: Costs>(
     start: Vec<usize>,
-    costs: &PricedArcs,
+    costs: &C,
     arcs: &[[u32; 2]],
     candidates: &Candidates,
     threads: usize,
