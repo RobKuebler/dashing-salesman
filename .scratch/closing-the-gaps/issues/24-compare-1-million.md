@@ -31,3 +31,5 @@ systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 /home/robert/Pr
 ```
 
 The second command takes the three benchmark locks itself and goes on after a stop. `million.py report FILE` prints the table again.
+
+**2027-01-01, rules before measuring** (replacing those above): LKH is ticket 19's setup (`THREADS = 4`, `RUNS = 4`, without prices) in both 3.0.15 and 2.0.12. A run is killed at 1.1 times the limit plus 1 s; linkern's `-t` and LKH's `TOTAL_TIME_LIMIT` are 0.9 times the limit. Reading the file is not charged: each program's cutoff, and LKH's limit (which starts before reading), are longer by its reading time, measured first as in ticket 22 and kept in `results/2027-01-01-million-read-times.json`. Each run has 5 GB, as about 6 GB are free. About 6.5 hours. No results of earlier runs are reused: none used these rules. Same command, with `results/2027-01-01-million.jsonl`.

@@ -14,11 +14,11 @@ def record(solver, seed, cost, peak_mb=100, oom=0, wall=1.0, exits=(0,)):
 
 def test_report_gives_percent_above_the_best_tour_and_the_peak_memory():
     records = [record("solve", 1, 101, peak_mb=900), record("solve", 2, 103, peak_mb=700), record("linkern", 1, 100),
-               record("linkern", 2, None), record("lkh", 1, None, oom=1, peak_mb=6000, exits=[137]), record("lkh", 2, 100)]
+               record("linkern", 2, None), record("lkh-3.0.15", 1, None, oom=1, peak_mb=6000, exits=[137]), record("lkh-3.0.15", 2, 100)]
     lines = report(records).splitlines()
     # By hand: the best tour is 100, so solve is 1 and 3 percent above it. One seed without a tour means no tour.
-    assert "| E1 | 20 s | 2.000 (900 MB, 1 s) | no tour (100 MB, 1 s) | no tour, over 8 GB (6000 MB, 1 s) |" in lines
-    assert "Did not fit into the 8 GB limit: lkh E1 20 s seed 1" in lines
+    assert "| E1 | 20 s | 2.000 (900 MB, 1 s) | no tour (100 MB, 1 s) | no tour, over 5 GB (6000 MB, 1 s) | - |" in lines
+    assert "Did not fit into the 5 GB limit: lkh-3.0.15 E1 20 s seed 1" in lines
 
 
 def script(code):
@@ -38,31 +38,44 @@ def test_run_reports_a_copy_that_does_not_fit_into_the_limit():
     assert result["oom"] >= 1 and result["exits"] == [137]
 
 
-def test_commands_are_four_pinned_copies_with_their_own_seeds(tmp_path):
-    copies = commands("lkh", "x.tsp", 20, 3, tmp_path)
-    assert [c[2] for _, c in copies] == [0, 1, 2, 3]
-    par = (tmp_path / "par31").read_text().splitlines()
-    assert {"SEED = 31", "TOTAL_TIME_LIMIT = 20", "SUBGRADIENT = NO"} <= set(par)
-    assert len({out for out, _ in commands("linkern", "x.tsp", 20, 3, tmp_path)}) == 4
-    assert commands("solve", "x.tsp", 20, 3, tmp_path)[0][1][-3:] == [3, tmp_path / "tour", 4]
+def test_commands_follow_the_rules_of_tickets_19_and_22(tmp_path):
+    for version in ("3.0.15", "2.0.12"):
+        [(_, command)] = commands(f"lkh-{version}", "x.tsp", 100, 3, tmp_path, 2.5)
+        assert command[:3] == ["taskset", "-c", "0-3"] and f"LKH-{version}-Threads" in str(command[3])
+        par = command[4].read_text().splitlines()
+        # Nine tenths of the time, the rest is for merging, and reading on top.
+        assert {"THREADS = 4", "RUNS = 4", "SEED = 30", "TOTAL_TIME_LIMIT = 92.5", "SUBGRADIENT = NO"} <= set(par)
+    copies = commands("linkern", "x.tsp", 100, 3, tmp_path, 2.5)
+    assert [c[2] for _, c in copies] == [0, 1, 2, 3] and len({out for out, _ in copies}) == 4
+    assert all(c[c.index("-t") + 1] == 90 for _, c in copies)  # reading is not in linkern's own limit
+    assert commands("solve", "x.tsp", 100, 3, tmp_path, 2.5)[0][1][-4:] == [100, 3, tmp_path / "tour", 4]
+
+
+def test_a_run_is_killed_at_the_deadline_of_ticket_19_plus_its_reading_time(monkeypatch):
+    seen = []
+    monkeypatch.setattr(million, "commands", lambda *_: [])
+    monkeypatch.setattr(million, "run", lambda commands, deadline, *_: seen.append(deadline) or dict(exits=[]))
+    monkeypatch.setattr(million.bench, "load", lambda name: None)
+    result = million.measure("linkern", "E1000000.11", 100, 1, 2.5)
+    assert seen == [113.5] and result["read"] == 2.5
 
 
 def test_a_solver_that_ends_without_writing_a_tour_has_no_tour(monkeypatch, tmp_path):
     monkeypatch.setattr(million, "commands", lambda *_: [(tmp_path / "none", script("pass"))])
     monkeypatch.setattr(million.bench, "load", lambda name: None)
-    assert million.measure("lkh", "E1000000.11", 1, 1)["cost"] is None
+    assert million.measure("lkh-3.0.15", "E1000000.11", 1, 1, 0)["cost"] is None
 
 
 def test_a_solver_that_crashes_has_no_tour_and_the_night_goes_on(monkeypatch, tmp_path):
     monkeypatch.setattr(million, "commands", lambda *_: [(tmp_path / "none", script("raise SystemExit(1)"))])
     monkeypatch.setattr(million.bench, "load", lambda name: None)
-    result = million.measure("lkh", "E1000000.11", 1, 1)
+    result = million.measure("lkh-3.0.15", "E1000000.11", 1, 1, 0)
     assert result["cost"] is None and result["exits"] == [1]
-    assert "| E1 | 20 s | - | - | no tour, exit 1 (100 MB, 1 s) |" in report([record("lkh", 1, None, exits=[1])])
+    assert "| E1 | 20 s | - | - | no tour, exit 1 (100 MB, 1 s) | - |" in report([record("lkh-3.0.15", 1, None, exits=[1])])
 
 
 def test_a_missing_program_stops_instead_of_filling_the_table(monkeypatch, tmp_path):
     monkeypatch.setattr(million, "commands", lambda *_: [(tmp_path / "none", [tmp_path / "no-such-solver"])])
     monkeypatch.setattr(million.bench, "load", lambda name: None)
     with pytest.raises(SystemExit):
-        million.measure("lkh", "E1000000.11", 1, 1)
+        million.measure("lkh-3.0.15", "E1000000.11", 1, 1, 0)

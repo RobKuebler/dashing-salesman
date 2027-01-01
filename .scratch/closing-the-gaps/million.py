@@ -1,11 +1,16 @@
-"""Ticket 24: solve against linkern and LKH at 1 million cities, all on four cores, one run at a time. About 5 hours.
+"""Ticket 24: solve against linkern and LKH at 1 million cities, all on four cores, one run at a time. About 6.5 hours.
 
 usage: PYTHON million.py RESULTS.jsonl | report RESULTS.jsonl   (goes on after a stop)
 
-PYTHON needs numpy. Build lib-run first. Takes the three benchmark locks and waits for them.
+PYTHON is bench/work/venv. Build lib-run first. Takes the three benchmark locks and waits for them.
+
+LKH is ticket 19's setup (four threads and runs, without prices). As in tickets 19 and 22, a run is killed at 1.1 times
+the limit plus 1 s, and a solver without a tour by then has none. Nobody is charged for reading the file: each program's
+cutoff, and LKH's limit, are longer by its own reading time, measured first (READ_TIMES).
 """
 import fcntl
 import json
+import re
 import shlex
 import statistics
 import subprocess
@@ -15,6 +20,7 @@ import time
 from pathlib import Path
 
 import crossing
+import paths
 import rivals
 from crossing import bench
 
@@ -22,13 +28,9 @@ HERE = Path(__file__).resolve().parent
 NAMES = ["E1000000.11", "C1000000.11"]
 SECONDS = [20, 50, 100, 200, 500]  # 0.02 to 0.5 ms per city
 SEEDS = 3
-SOLVERS = ["solve", "linkern", "lkh"]
-LIMIT = 8  # GB per run, all copies of a solver together
-
-# LKH as ticket 19 finds it strongest goes here. For a threaded build: copies 1 and a "THREADS = 4" line.
-LKH = crossing.WORK / "lkh/LKH-2.0.11/LKH"
-LKH_COPIES = 4
-LKH_LINES = []  # on top of the settings for large instances in rivals.py
+SOLVERS = ["solve", "linkern", "lkh-3.0.15", "lkh-2.0.12"]  # both threaded LKH of ticket 19, which differed little
+LIMIT = 5  # GB per run, all copies of a solver together; about 6 GB are free on this machine
+READ_TIMES = HERE / "results/2027-01-01-million-read-times.json"
 
 
 def run(commands, deadline, limit, cwd=None):
@@ -48,30 +50,29 @@ def run(commands, deadline, limit, cwd=None):
                 exits=[int(value) for key, value in said if key == "exit"])
 
 
-def commands(solver, file, seconds, seed, folder):
-    """[(tour file, command)], one per copy"""
+def commands(solver, file, seconds, seed, folder, reading):
+    """[(tour file, command)], one per process. The rules are those of tickets 19 and 22 (paths.py)."""
     if solver == "solve":
         out = folder / "tour"
         return [(out, ["taskset", "-c", "0-3", crossing.LIB_RUN, file, "tour", seconds, seed, out, 4])]
-    copies = 4 if solver == "linkern" else LKH_COPIES
-    result = []
-    for copy in range(copies):
-        out, command = rivals.command("lkh-large" if solver == "lkh" else solver, file, seconds, 10 * seed + copy, folder, 1)
-        if solver == "lkh":
-            par = command[1]
-            par.write_text(par.read_text() + "".join(f"{line}\n" for line in LKH_LINES))
-            command = [LKH, par]
-        result.append((out, ["taskset", "-c", copy if copies > 1 else "0-3", *command]))
-    return result
+    if solver == "linkern":
+        outs = [folder / f"{copy}.tour" for copy in range(4)]
+        # Its -t starts after reading, and leaves the last tenth for writing.
+        return [(out, ["taskset", "-c", copy, paths.LINKERN, "-Q", "-s", 10 * seed + copy, "-t", round(0.9 * seconds), "-R", 2_000_000_000, "-o", out, file])
+                for copy, out in enumerate(outs)]
+    # LKH's limit starts before reading, so reading comes on top.
+    out, (_, par) = paths.lkh_parameters(folder, file, seconds, 10 * seed, paths.LKH_COORDINATES, reading)
+    version = solver.removeprefix("lkh-")
+    return [(out, ["taskset", "-c", "0-3", crossing.WORK / f"lkh-threads/LKH-{version}-Threads/LKH", par])]
 
 
-def measure(solver, name, seconds, seed):
+def measure(solver, name, seconds, seed, reading):
     file = crossing.file_of(name, None)
     bench.INST = file.parent
     (HERE / "work").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=HERE / "work") as folder:
-        copies = commands(solver, file, seconds, seed, Path(folder))
-        result = run([command for _, command in copies], 2 * seconds + 5, f"{LIMIT}G", folder)
+        copies = commands(solver, file, seconds, seed, Path(folder), reading)
+        result = run([command for _, command in copies], round(paths.late(seconds) + reading, 2), f"{LIMIT}G", folder)
         data = bench.load(name)
         costs = []
         for (out, _), code in zip(copies, result["exits"]):
@@ -79,8 +80,48 @@ def measure(solver, name, seconds, seed):
                 sys.exit(f"{solver} {name} {seconds} s seed {seed}: exit {code}")
             # A killed copy may have left half a tour. LKH writes none if the time ends before its first trial.
             if code == 0 and out.exists():
-                costs.append(bench.score(*data, rivals.order(solver, out)))
-    return dict(cost=min(costs, default=None), **result)
+                costs.append(bench.score(*data, rivals.order("lkh" if solver.startswith("lkh") else solver, out)))
+    return dict(cost=min(costs, default=None), read=reading, **result)
+
+
+def time_to_read(solver, file, folder):
+    """Seconds a run spends reading the file. linkern and LKH as in ticket 22, in their favour: a whole run that hardly
+    searches, so their start and first candidates or tour are in it. lib-run says how long solve took, the rest is reading."""
+    out = folder / "read.tour"
+    if solver == "solve":
+        command = [crossing.LIB_RUN, file, "tour", 0.001, 1, out, 4]
+    elif solver == "linkern":
+        command = [paths.LINKERN, "-Q", "-R", 0, "-o", out, file]
+    else:
+        par = folder / "read.par"
+        par.write_text("\n".join([f"PROBLEM_FILE = {file}", "RUNS = 1", "TOTAL_TIME_LIMIT = 0.001", "TRACE_LEVEL = 0", *paths.LKH_COORDINATES]) + "\n")
+        command = [crossing.WORK / f"lkh-threads/LKH-{solver.removeprefix('lkh-')}-Threads/LKH", par]
+    log = folder / "read.log"
+    began = time.perf_counter()
+    with open(log, "w") as said:
+        done = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={LIMIT}G", "-p", "MemorySwapMax=0", "taskset", "-c", "0-3", *map(str, command)],
+                              cwd=folder, stdin=subprocess.DEVNULL, stdout=said, stderr=said, timeout=1200)
+    taken = time.perf_counter() - began
+    if done.returncode:
+        sys.exit(f"measuring the reading time of {solver} failed: exit {done.returncode} {log.read_text()[-300:]}")
+    if solver == "solve":
+        taken -= float(re.search(r"wall=([\d.]+)", log.read_text())[1])
+    return round(taken, 2)
+
+
+def read_times():
+    """{solver: the longer reading time of the instances}, measured once and kept in READ_TIMES."""
+    times = json.loads(READ_TIMES.read_text()) if READ_TIMES.exists() else {}
+    (HERE / "work").mkdir(exist_ok=True)
+    for solver in SOLVERS:
+        for name in NAMES:
+            if name not in times.setdefault(solver, {}):
+                wait_for_ram()
+                with tempfile.TemporaryDirectory(dir=HERE / "work") as folder:
+                    times[solver][name] = time_to_read(solver, crossing.file_of(name, None), Path(folder))
+                READ_TIMES.write_text(json.dumps(times, indent=1) + "\n")
+                print("reading", solver, name, times[solver][name], flush=True)
+    return {solver: max(of.values()) for solver, of in times.items()}
 
 
 def report(records):
@@ -110,6 +151,9 @@ def report(records):
                 median += f", exit {', '.join(map(str, codes))}" if codes else ""
             row.append(f"{median} ({max(r['peak_mb'] for r in runs)} MB, {max(r['wall'] for r in runs):.0f} s)")
         lines.append(f"| {name} | {seconds:g} s | {' | '.join(row)} |")
+    read = {r["solver"]: r["read"] for r in records if "read" in r}
+    if read:
+        lines += ["", f"Reading time on top of the cutoff (and of LKH's limit), seconds: {', '.join(f'{k} {v:g}' for k, v in read.items())}"]
     full = [f"{r['solver']} {r['name']} {r['seconds']:g} s seed {r['seed']}" for r in records if r["oom"]]
     lines += ["", f"Did not fit into the {LIMIT} GB limit: {', '.join(full) or 'none'}",
               f"Commits measured: {', '.join(sorted({r['commit'] for r in records}))}"]
@@ -134,6 +178,7 @@ def main():
     if git("status", "--porcelain", "--", "../../dashing-salesman"):
         sys.exit("the library has uncommitted changes")
     commit = git("rev-parse", "--short", "HEAD")
+    reading = read_times()
     records = [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
     done = {(r["solver"], r["name"], r["seconds"], r["seed"]) for r in records}
     for seed in range(1, SEEDS + 1):  # one seed after the other, so that a stop leaves complete seeds
@@ -144,7 +189,7 @@ def main():
                         continue
                     wait_for_ram()
                     record = dict(solver=solver, name=name, seconds=seconds, seed=seed, commit=commit,
-                                  **measure(solver, name, seconds, seed))
+                                  **measure(solver, name, seconds, seed, reading[solver]))
                     records.append(record)
                     with open(file, "a") as results:
                         print(json.dumps(record), file=results)
