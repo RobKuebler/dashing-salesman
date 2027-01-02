@@ -38,3 +38,5 @@
 **Tests** compare averages over several examples, so that bad luck does not fail them. **2027-01-02, user:** "It should not fail due to bad luck". The limit for paths between clusters was raised from 0.13% to 0.2% after a run with 0.1301% ("does not matter").
 
 **Performance page** (2027-01-02, after the merge): asymmetric matrices and round trips with up to 1 s measured again, see [the results](../results/2027-01-02-after-ticket-34.md). Nearly the same winners: shop at 60 s is no longer a tie with LKH (0.001 points). stilt is at 0.135% at 60 s (0.084% before). Round trips at 1 s are 0.01 to 0.09 points longer than on the page before. Not looked into, **user:** "If the numbers don't change too much, no need to investigate".
+
+**stilt at 60 s in detail** (2027-01-02): 12 pairs against the version before, taking turns at going first: stilt1000.20 with seeds 4 to 7, and 23 to 30 with seed 1. The new version was longer in 10 of 12, on average by 0.065% (standard error 0.032), on stilt1000.20 by 0.054%. So probably a small real loss. The cause was not looked for. **User:** "Merge it either way".
