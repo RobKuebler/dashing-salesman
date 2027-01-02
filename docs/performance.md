@@ -1,6 +1,6 @@
 # Performance and limits
 
-In these tests, dashing-salesman found a tour as short as the best other solver's or shorter in most comparisons, most clearly with little time. It is not ahead everywhere: see [where other solvers are better](#where-other-solvers-are-better). The measurements are of the current main branch, which is newer than release 1.0.0.
+In these tests, dashing-salesman found a tour as short as the best other solver's or shorter in most comparisons, most clearly with little time. It is not ahead everywhere: see [where other solvers are better](#where-other-solvers-are-better). The measurements are of the main branch, which is newer than release 1.0.0. Those of asymmetric matrices, the road matrix of Germany and round trips with up to 1 s are of its current state. The others are slightly older: where we compared both versions directly, they were about level.
 
 In every benchmark table, **bold** marks the best result. All that tie for it are bold, and none is if all are equal. The last row counts how often each one was bold.
 
@@ -29,16 +29,16 @@ These are common public test instances. The reference is the shortest known publ
 | pcb3038 (circuit board) | 1 s | **0.01** | 0.02 | 0.16 | 0.17 |
 | pcb3038 (circuit board) | 10 s | **0.00** | **0.00** | 0.05 | 0.06 |
 | pcb3038 (circuit board) | 60 s | **0.00** | **0.00** | 0.02 | **0.00** |
-| fnl4461 (map) | 1 s | 0.04 | **0.02** | 0.15 | 0.23 |
+| fnl4461 (map) | 1 s | 0.05 | **0.02** | 0.15 | 0.23 |
 | fnl4461 (map) | 10 s | **0.00** | **0.00** | 0.06 | 0.04 |
 | fnl4461 (map) | 60 s | 0.01 | **0.00** | 0.04 | 0.01 |
-| xmc10150 (integrated circuit) | 1 s | **0.14** | 0.49 | 0.66 | 0.43 |
+| xmc10150 (integrated circuit) | 1 s | **0.17** | 0.49 | 0.66 | 0.43 |
 | xmc10150 (integrated circuit) | 10 s | **0.02** | 0.08 | 0.33 | 0.18 |
 | xmc10150 (integrated circuit) | 60 s | **0.01** | 0.02 | 0.23 | 0.12 |
-| E10k.0 (uniform) | 1 s | **0.14** | 0.22 | 0.44 | 0.53 |
+| E10k.0 (uniform) | 1 s | **0.16** | 0.22 | 0.44 | 0.53 |
 | E10k.0 (uniform) | 10 s | **0.02** | **0.02** | 0.17 | 0.14 |
 | E10k.0 (uniform) | 60 s | **0.01** | **0.01** | 0.08 | 0.06 |
-| C10k.0 (clustered) | 1 s | **0.25** | 3.81 | 2.12 | 6.98 |
+| C10k.0 (clustered) | 1 s | **0.34** | 3.81 | 2.12 | 6.98 |
 | C10k.0 (clustered) | 10 s | **0.05** | 0.10 | 1.33 | 0.66 |
 | C10k.0 (clustered) | 60 s | 0.04 | **0.01** | 1.09 | 0.57 |
 | d18512 (map) | 10 s | **0.06** | 0.08 | 0.20 | 0.27 |
@@ -76,14 +76,14 @@ These are instances and time limits of [fast-tsp's own comparison](https://fast-
 |---|---:|---:|---:|---:|---:|
 | pr1002 | 0.2 s | **0.00** | 0.08 | 0.21 | 19.41 |
 | pcb3038 | 0.2 s | **0.09** | 0.47 | 0.36 | no tour |
-| fnl4461 | 0.2 s | **0.50** | 0.54 | 0.55 | no tour |
+| fnl4461 | 0.2 s | **0.23** | 0.54 | 0.55 | no tour |
 | pcb3038 | 2 s | **0.00** | **0.00** | 0.15 | 21.92 |
 | fnl4461 | 2 s | 0.03 | **0.01** | 0.08 | 24.11 |
 | pcb3038 | 10 s | **0.00** | **0.00** | 0.06 | 15.45 |
 | fnl4461 | 10 s | **0.00** | **0.00** | 0.04 | 18.97 |
 | Rows won |  | 6 | 4 | 0 | 0 |
 
-Differences of a few hundredths can be luck with so few seeds. An earlier run of dashing-salesman on fnl4461 at 0.2 s gave 0.28, so that number varies a lot.
+Differences of a few hundredths can be luck with so few seeds. Earlier runs of dashing-salesman on fnl4461 at 0.2 s gave 0.28 and 0.50, so that number varies a lot.
 
 ## Paths
 
@@ -155,22 +155,22 @@ Public instances (ftv170, rbg443) and generated ones of the types rtilt, disk, s
 | rbg443 | 1 s | **0.000** | no tour | 0.294 | 0.110 | 16.287 |
 | rbg443 | 10 s | **0.000** | **0.000** | 0.110 | 0.110 | 1.324 |
 | rbg443 | 60 s | **0.000** | **0.000** | **0.000** | 0.147 | 0.588 |
-| rtilt1000.20 | 1 s | **0.025** | 25.363 | no tour | 13.431 | 23.125 |
-| rtilt1000.20 | 10 s | **0.025** | 0.226 | 160.270 | 2.841 | 12.325 |
-| rtilt1000.20 | 60 s | **0.025** | 0.151 | 108.785 | 2.652 | 6.586 |
+| rtilt1000.20 | 1 s | **0.050** | 25.363 | no tour | 13.431 | 23.125 |
+| rtilt1000.20 | 10 s | **0.029** | 0.226 | 160.270 | 2.841 | 12.325 |
+| rtilt1000.20 | 60 s | **0.029** | 0.151 | 108.785 | 2.652 | 6.586 |
 | disk1000.20 | 1 s | **0.000** | 1.570 | 18.131 | 2.557 | 121.464 |
 | disk1000.20 | 10 s | **0.000** | 0.012 | 6.780 | 2.287 | 113.667 |
 | disk1000.20 | 60 s | **0.000** | **0.000** | 4.185 | 2.060 | 74.127 |
-| shop1000.20 | 1 s | **0.002** | 9.671 | 29.348 | 9.006 | 13.027 |
+| shop1000.20 | 1 s | **0.016** | 9.671 | 29.348 | 9.006 | 13.027 |
 | shop1000.20 | 10 s | **0.001** | 0.095 | 26.879 | 10.505 | 12.671 |
-| shop1000.20 | 60 s | **0.000** | **0.000** | 24.437 | 7.507 | 5.857 |
-| super1000.20 | 1 s | **0.000** | 0.381 | 1.124 | 0.145 | 10.855 |
+| shop1000.20 | 60 s | 0.001 | **0.000** | 24.437 | 7.507 | 5.857 |
+| super1000.20 | 1 s | **0.036** | 0.381 | 1.124 | 0.145 | 10.855 |
 | super1000.20 | 10 s | **0.000** | 0.272 | 0.652 | 0.036 | 9.804 |
 | super1000.20 | 60 s | **0.000** | **0.000** | 0.417 | **0.000** | 9.478 |
-| stilt1000.20 | 1 s | **0.552** | 13.424 | 39.505 | 4.248 | 19.524 |
-| stilt1000.20 | 10 s | 0.135 | **0.106** | 15.169 | 2.461 | 15.847 |
-| stilt1000.20 | 60 s | 0.084 | **0.022** | 6.057 | 1.397 | 10.826 |
-| Rows won |  | 19 | 10 | 4 | 4 | 0 |
+| stilt1000.20 | 1 s | **0.482** | 13.424 | 39.505 | 4.248 | 19.524 |
+| stilt1000.20 | 10 s | 0.146 | **0.106** | 15.169 | 2.461 | 15.847 |
+| stilt1000.20 | 60 s | 0.135 | **0.022** | 6.057 | 1.397 | 10.826 |
+| Rows won |  | 18 | 10 | 4 | 4 | 0 |
 
 ## Road matrix of Germany
 
@@ -213,7 +213,7 @@ These two were only compared on round trips with cities given as coordinates.
 
 | Instance | Time | dashing-salesman | GA-EAX |
 |---|---:|---:|---:|
-| pcb3038 | 1 s | **0.004** | 3.015 |
+| pcb3038 | 1 s | **0.010** | 3.015 |
 | pcb3038 | 10 s | **0.004** | 0.033 |
 | pcb3038 | 60 s | 0.004 | **0.000** |
 | pcb3038 | 300 s | 0.004 | **0.000** |
@@ -221,15 +221,15 @@ These two were only compared on round trips with cities given as coordinates.
 | fnl4461 | 10 s | **0.003** | 0.211 |
 | fnl4461 | 60 s | **0.004** | 0.064 |
 | fnl4461 | 300 s | 0.002 | **0.000** |
-| xmc10150 | 1 s | **0.137** | no tour |
+| xmc10150 | 1 s | **0.180** | no tour |
 | xmc10150 | 10 s | **0.025** | 3.357 |
 | xmc10150 | 60 s | **0.011** | 0.123 |
 | xmc10150 | 300 s | 0.007 | **0.004** |
-| E10k.0 | 1 s | **0.147** | no tour |
+| E10k.0 | 1 s | **0.162** | no tour |
 | E10k.0 | 10 s | **0.018** | 5.489 |
 | E10k.0 | 60 s | **0.008** | 0.195 |
 | E10k.0 | 300 s | **0.006** | 0.067 |
-| C10k.0 | 1 s | **0.271** | no tour |
+| C10k.0 | 1 s | **0.314** | no tour |
 | C10k.0 | 10 s | **0.018** | 46.451 |
 | C10k.0 | 60 s | **0.015** | 3.463 |
 | C10k.0 | 300 s | **0.003** | 0.067 |
@@ -271,7 +271,7 @@ Most of the lead over fast-tsp comes from clustered cities. On uniform ones it i
 
 ## Where other solvers are better
 
-- **LKH** was ahead on fnl4461 at 1 s and more (by 0.03 points or less, which at 10 s and more shows as a tie), on C10k.0 at 60 s (0.01 against 0.04), on E100k.0 at 60 s (0.17 against 0.33), on 1 million uniform cities at 500 s (0.001 against 0.11), on the crane matrix (stilt) at 10 and 60 s (0.02 against 0.08 at 60 s), and on the path through 5,000 uniform cities with fixed ends at 60 s (0.00 against 0.02). It was also ahead by less than 0.003 points in a few places that show as ties. Given a lot of time, it is hard to beat.
+- **LKH** was ahead on fnl4461 at 1 s and more (by 0.03 points or less, which at 10 s and more shows as a tie), on C10k.0 at 60 s (0.01 against 0.04), on E100k.0 at 60 s (0.17 against 0.33), on 1 million uniform cities at 500 s (0.001 against 0.11), on the crane matrix (stilt) at 10 and 60 s (0.02 against 0.13 at 60 s), on the scheduling matrix (shop) at 60 s (by 0.001 points), and on the path through 5,000 uniform cities with fixed ends at 60 s (0.00 against 0.02). It was also ahead by less than 0.003 points in a few places that show as ties. Given a lot of time, it is hard to beat.
 - **GA-EAX** was ahead on pcb3038 at 60 s, and on pcb3038, fnl4461 and xmc10150 at 300 s, by at most 0.004 points.
 - **linkern** was ahead on E100k.0 at 60 s (0.28 against 0.33).
 - **fast-tsp** was ahead on the path through 1,000 clustered cities with fixed ends (by 0.03 points at 1 s and 0.01 at 10 s). On generated instances with 1,000 to 10,000 cities, it was ahead in 1 of 35 cases on four cores: 1,000 cities with 0.05 s (two seeds, measured shortly before the final code).

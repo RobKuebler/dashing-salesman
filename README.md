@@ -29,8 +29,8 @@ With 1 second on a four-core laptop. Numbers are percent longer than the referen
 
 | Instance | Cities | dashing-salesman | LKH | linkern | fast-tsp |
 |---|---:|---:|---:|---:|---:|
-| Integrated circuit (xmc10150) | 10,150 | **0.14** | 0.49 | 0.66 | 0.43 |
-| Clustered cities (C10k.0) | 10,000 | **0.25** | 3.81 | 2.12 | 6.98 |
+| Integrated circuit (xmc10150) | 10,150 | **0.17** | 0.49 | 0.66 | 0.43 |
+| Clustered cities (C10k.0) | 10,000 | **0.34** | 3.81 | 2.12 | 6.98 |
 | Germany by road, asymmetric | 10,743 | **0.81** | no tour | no tour | 5.53 |
 
 Given much more time, LKH and GA-EAX are sometimes ahead. [All benchmarks, with their setup](https://dashing-salesman.readthedocs.io/en/latest/performance.html).
