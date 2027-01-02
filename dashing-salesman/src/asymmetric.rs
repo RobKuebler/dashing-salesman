@@ -26,6 +26,8 @@ use crate::watch::Watch;
 
 /// How many arcs out of and into each city are candidates.
 const PER_CITY: usize = 8;
+/// How many arcs in each direction the first pass over the matrix finds. All later steps choose among them.
+const KNOWN: usize = 2 * PER_CITY;
 /// How many price rounds there are, unless the time runs out.
 const ROUNDS: usize = 300;
 /// A detour of more mean edges than this must come from missing connections. Without any, the most
@@ -75,77 +77,94 @@ fn find_order_of<const PATH: bool>(
     let merged = &MergedEnds::<PATH>::new(original, ends);
     let (quick, price_reversals) = GuidingPrices::quick(merged, threads, stop)?;
 
-    let one_way = &OneWay::new(merged, &quick);
-
     let prices = if price_reversals {
         quick.prices.clone()
     } else {
         vec![0.0; quick.prices.len()]
     };
     let averaged = &AveragedArcs::<PATH>::new(original, ends, ends.prices_before_merging(&prices));
-    // The search with reversals needs 4 cities.
-    let candidates = if merged.cities() > 3 {
-        let priced = &PricedArcs::new(merged, prices, quick.unit);
+
+    // Both searches prepare at the same time, with half of the threads each.
+    let before = watch.clone();
+    let without_reversals = |threads: usize| {
+        let better = quick.of_assignment(merged, threads, &before)?;
+        let guide = better.map_or_else(|| quick.clone(), |(prices, _)| prices);
+        let search = OneWay::new(merged, &guide);
+        let start = search.first_tour(stop)?;
+        Ok(Some(Prepared::WithoutReversals(guide, search, start)))
+    };
+    let with_reversals = |threads: usize| {
+        // It needs 4 cities.
+        if merged.cities() <= 3 {
+            return Ok(None);
+        }
+        let priced = &PricedArcs::new(merged, prices.clone(), quick.unit);
         let sample = arcs_to_sample(priced, threads, stop)?;
         let cheapest = quick.cheapest.arcs().map(|(_, arc)| arc);
         let known = ends.known_before_merging(cheapest.chain(sample));
-        Candidates::among(averaged, &known, threads, watch)?
-    } else {
-        None
-    };
-    // Without any time left, the first tour has to do.
-    let Some(candidates) = &candidates else {
-        let order = one_way.improved(one_way.first_tour(stop)?, threads, watch, random)?;
-        return Ok(ends.open_merged(order));
-    };
-
-    // Both at the same time, each with its share of the threads. Their time begins once they have a tour.
-    let tenth = watch.tenth_for_two()?;
-    let at_once = threads.min(2);
-    let trial = |(): &mut (), job: usize| {
-        let random = &mut Random(seed);
-        let each = ((threads + job) / 2).max(1);
-        let order = if job == 0 {
-            let start = one_way.first_tour(stop)?;
-            let watch = &mut Watch::new(tenth.starting_now(), stop);
-            one_way.improved(start, each, watch, random)?
-        } else {
-            let edges = edges_of_real_cities(averaged, candidates);
-            let start = start_both_ways(averaged, endpoints, &edges, stop)?;
-            let watch = &mut Watch::new(tenth.starting_now(), stop);
-            search_both_ways(start, averaged, endpoints, candidates, each, watch, random)?
+        let watch = &mut before.clone();
+        let Some(candidates) = Candidates::among(averaged, &known, threads, watch)? else {
+            return Ok(None);
         };
-        Ok(Some(order))
+        let edges = edges_of_real_cities(averaged, &candidates);
+        let start = start_both_ways(averaged, endpoints, &edges, stop)?;
+        Ok(Some(Prepared::WithReversals(candidates, start)))
     };
-    let mut tours = share_out(&mut vec![(); at_once], 2, trial)?.into_iter();
-    let mut tour = || tours.next().expect("both searches have a tour").1;
-    let never_reversed = ends.open_merged(tour());
-    let reversed = tour();
-    let reversed_order = ends.open(reversed.clone());
+    let prepared = share_out(&mut vec![(); threads.min(2)], 2, |(), job| {
+        let threads = ((threads + job) / 2).max(1);
+        if job == 0 {
+            without_reversals(threads)
+        } else {
+            with_reversals(threads)
+        }
+    })?;
 
+    // Then each gets a try, and the better one goes on.
     let cost = |order: &[usize]| order_cost(original, endpoints, order);
-    let reversals_win = cost(&reversed_order) < cost(&never_reversed);
-    let at_first = if reversals_win {
-        reversed_order
-    } else {
-        never_reversed
-    };
+    let tenth = watch.tenth_for_two()?;
+    let mut best: Option<(f64, Vec<usize>, Prepared<_>)> = None;
+    for (_, mut search) in prepared {
+        let (trial, random) = (
+            &mut Watch::new(tenth.starting_now(), stop),
+            &mut Random(seed),
+        );
+        let order = match &mut search {
+            Prepared::WithoutReversals(_, search, order) => {
+                *order = search.improved(std::mem::take(order), threads, trial, random)?;
+                ends.open_merged(order.clone())
+            }
+            Prepared::WithReversals(candidates, order) => {
+                let start = std::mem::take(order);
+                *order = search_both_ways(
+                    start, averaged, endpoints, candidates, threads, trial, random,
+                )?;
+                ends.open(order.clone())
+            }
+        };
+        let cost = cost(&order);
+        if best.as_ref().is_none_or(|&(least, ..)| cost < least) {
+            best = Some((cost, order, search));
+        }
+    }
+    let (_, at_first, best) = best.expect("the search without reversals is always there");
     if watch.time_is_up_now()? {
         return Ok(at_first);
     }
-    let in_the_end = if reversals_win {
-        let order = search_both_ways(
-            reversed, averaged, endpoints, candidates, threads, watch, random,
-        )?;
-        ends.open(order)
-    } else {
-        let Some((prices, _)) = quick.of_assignment(merged, threads, watch)? else {
-            return Ok(at_first);
-        };
-        let prices = prices.improved(merged, threads, watch)?;
-        let one_way = OneWay::new(merged, &prices);
-        let order = one_way.improved(one_way.first_tour(stop)?, threads, watch, random)?;
-        ends.open_merged(order)
+    let in_the_end = match best {
+        Prepared::WithoutReversals(guide, _, order) => {
+            let guide = guide.improved(merged, threads, watch)?;
+            let search = OneWay::new(merged, &guide);
+            ends.open_merged(search.improved(order, threads, watch, random)?)
+        }
+        Prepared::WithReversals(candidates, order) => ends.open(search_both_ways(
+            order,
+            averaged,
+            endpoints,
+            &candidates,
+            threads,
+            watch,
+            random,
+        )?),
     };
     // The search first accepts worse tours again.
     Ok(if cost(&in_the_end) < cost(&at_first) {
@@ -153,6 +172,12 @@ fn find_order_of<const PATH: bool>(
     } else {
         at_first
     })
+}
+
+/// A search that can begin, with its tour and what it needs.
+enum Prepared<'a, C> {
+    WithoutReversals(GuidingPrices, OneWay<'a, C>, Vec<usize>),
+    WithReversals(Candidates, Vec<usize>),
 }
 
 /// How a path becomes a round trip, and back. A round trip stays as it is.
@@ -372,6 +397,7 @@ impl<'a, C: Costs> OneWay<'a, C> {
 }
 
 /// Prices for leaving and entering each city, and the arcs that are cheapest with them.
+#[derive(Clone)]
 pub(crate) struct GuidingPrices {
     /// First all for leaving, then all for entering.
     pub(crate) prices: Vec<f64>,
@@ -402,8 +428,14 @@ impl GuidingPrices {
             let others = (0..costs.cities()).filter(|&city| city != dummy);
             into[dummy] = -others.fold(f64::NEG_INFINITY, |most, city| most.max(out_of[city]));
         }
-        let prices = out_of.iter().chain(&into).map(|cost| -cost).collect();
-        let mut quick = Self::new(costs, prices, threads, stop)?;
+        let prices: Vec<_> = out_of.iter().chain(&into).map(|cost| -cost).collect();
+        let (leaving, entering) = prices.split_at(costs.cities());
+        let cheapest = CheapestArcs::new(costs, leaving, entering, KNOWN, threads, stop)?;
+        let mut quick = Self {
+            prices,
+            cheapest,
+            unit: 0.0,
+        };
 
         let without = |mut values: Vec<f64>, dummy: Option<usize>| {
             dummy.map(|dummy| values.swap_remove(dummy));
@@ -463,8 +495,9 @@ impl GuidingPrices {
         let bound = assignment.bound(false);
         let mut prices = assignment.prices;
         center(&mut prices);
-        let prices = Self::new(costs, prices, threads, watch.stop)?;
-        Ok(Some((prices, bound)))
+        let mut better = Self::new(costs, prices, threads, watch.stop)?;
+        better.unit = self.unit;
+        Ok(Some((better, bound)))
     }
 
     /// Improves the prices with 1-trees.

@@ -67,17 +67,7 @@ impl Candidates {
             let preferred = preferred(city);
             match &tree {
                 Some(tree) => around(costs, tree, city, preferred, count),
-                None if preferred.is_empty() => {
-                    let mut others = cheapest_of(others_of(costs, city), FEW);
-                    for &other in sample {
-                        let known =
-                            other == city || others.iter().any(|&(_, known)| known == other);
-                        if !known && !costs.is_locked(city, other) {
-                            others.push((costs.cost(city, other), other));
-                        }
-                    }
-                    spread_out(costs, others.into_iter(), count)
-                }
+                None if preferred.is_empty() => spread_out_in_row(costs, city, sample, count),
                 None => preferred,
             }
         };
@@ -336,6 +326,23 @@ pub(crate) fn arcs_to_sample<C: Costs>(
         rows.flat_map(arcs_of).collect::<Vec<_>>()
     })?;
     Ok(arcs.concat())
+}
+
+/// [Cheap cities in different directions](spread_out) among the cheapest ones in the row of `city` and the `sample`.
+fn spread_out_in_row<C: Costs>(
+    costs: &C,
+    city: usize,
+    sample: &[usize],
+    count: usize,
+) -> Vec<usize> {
+    let mut others = cheapest_of(others_of(costs, city), FEW);
+    for &other in sample {
+        let known = other == city || others.iter().any(|&(_, known)| known == other);
+        if !known && !costs.is_locked(city, other) {
+            others.push((costs.cost(city, other), other));
+        }
+    }
+    spread_out(costs, others.into_iter(), count)
 }
 
 /// Cheap cities in different directions, without knowing any directions: takes the cheapest city,

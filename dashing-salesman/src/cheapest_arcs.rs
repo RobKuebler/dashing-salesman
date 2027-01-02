@@ -16,6 +16,7 @@ type ArcsByCity = Vec<Vec<(f64, u32)>>;
 /// Many arcs can cost the same. Always taking those with the lowest city numbers would send all
 /// cities to the same few, so equal ones are chosen in an order that looks random. It is the same on
 /// every run.
+#[derive(Clone)]
 pub(crate) struct CheapestArcs {
     pub(crate) out_of: ArcsByCity,
     pub(crate) into: ArcsByCity,
