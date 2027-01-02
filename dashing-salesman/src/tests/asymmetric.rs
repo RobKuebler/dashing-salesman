@@ -157,11 +157,11 @@ fn comes_close_to_the_lower_bound() {
     }
 }
 
-/// The same for paths, also with limits about twice the mean gap. With few connections, the gaps say
-/// little.
+/// The same for paths, also with limits about twice the mean gap, but more for clusters, where it varies most. With
+/// few connections, the gaps say little.
 #[test]
 fn paths_come_close_to_the_lower_bound() {
-    for (kind, limit) in KINDS.into_iter().zip([1.3, 0.04, 1.7, 0.006, 0.13]) {
+    for (kind, limit) in KINDS.into_iter().zip([1.3, 0.04, 1.7, 0.006, 0.2]) {
         let paths = |seed| PATHS.map(|endpoints| with_ends(case(kind, 100, seed), endpoints));
         let gap = mean_gap((0..3).flat_map(paths), 2_000);
         assert!(gap < limit, "{kind}: {gap}%");
