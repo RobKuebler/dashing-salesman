@@ -180,12 +180,12 @@ The solvers, their setup and the deadline of 1.1 times the limit plus 1 s are th
 
 | Instance | Time | dashing-salesman | LKH | linkern | fast-tsp | OR-Tools |
 |---|---:|---:|---:|---:|---:|---:|
-| Germany | 1 s | **3.30** | no tour | no tour | 5.48 | no tour |
-| Germany | 10 s | **0.81** | 1.08 | no tour | 3.70 | 22.06 |
-| Germany | 60 s | **0.04** | 0.37 | 1.55 | 2.06 | 18.72 |
+| Germany | 1 s | **0.81** | no tour | no tour | 5.53 | no tour |
+| Germany | 10 s | **0.19** | 1.13 | no tour | 3.76 | 22.13 |
+| Germany | 60 s | **0.06** | 0.43 | 1.60 | 2.12 | 18.78 |
 | Rows won |  | 3 | 0 | 0 | 0 | 0 |
 
-At 1 s there is no time to prepare a matrix of this size, so dashing-salesman searches from each city's cheapest connections right away. Its numbers at 1 s were measured after the others. One of linkern's three runs at 60 s was cut off; it got a second run, with the stricter conversion, and that tour counts.
+The numbers of dashing-salesman were measured one day after the others, with a newer version. One of linkern's three runs at 60 s was cut off; it got a second run, with the stricter conversion, and that tour counts.
 
 ## 1 million cities
 
@@ -281,6 +281,5 @@ Most of the lead over fast-tsp comes from clustered cities. On uniform ones it i
 
 - **Clustered cities** can trap the search into visiting the clusters in a poor order, most of all with a fixed start. Another seed often does not help.
 - **Tiny clusters far apart with very little time:** with 0.05 ms per city, 7 of 20 such instances with 600 cities ended in a poor route between the clusters. With 0.2 ms on four cores, or 0.5 ms on one, none did.
-- **Large matrices with a few seconds:** on the road matrix of Germany, 3.4 s gave a longer tour than 1 s (about 8% above the best against 3%), because only then is there time to start preparing the matrix, but not enough to search afterwards.
 - **Distances from coordinates:** only the three metrics in the [guide](guide.md#coordinates-or-a-matrix). For any other, pass a matrix.
 - **Not there:** time windows, several vehicles, passing a tour to `solve`, progress callbacks and city labels.

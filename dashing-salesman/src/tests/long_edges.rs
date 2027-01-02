@@ -26,7 +26,7 @@ fn chooses_one_long_edge_and_one_to_three_of_the_eight_closest() {
     };
     let stop = AtomicBool::new(false);
     let watch = &mut Watch::new(Limit::Kicks(0), &stop);
-    let candidates = Candidates::new(costs, watch).unwrap().unwrap();
+    let candidates = Candidates::new(costs, 1, watch).unwrap().unwrap();
     let order: Vec<_> = (0..xy.len() as u32).collect();
     let long_edges = LongEdges::new(costs, &candidates, &order);
     // Two of the 20 places can be so close together that the edge between them is not long.

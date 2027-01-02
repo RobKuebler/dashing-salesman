@@ -101,32 +101,23 @@ fn find_tour<C: Costs>(
         order.extend(costs.dummy_city());
         Ok(order)
     };
-    // A first tour over a whole matrix takes long, so with little time the candidates come first.
-    let short = costs.coordinates().is_none()
-        && costs.cities() > 3
-        && watch.too_short_for_matrix(costs.cities());
-    if short {
-        if let Some(candidates) = Candidates::cheapest(costs, watch)? {
-            return from_candidates(costs, &candidates, start, threads, watch, seed);
-        }
-    }
-    let first = start(&[], watch)?;
     // Up to 3 cities, all tours cost the same.
     if costs.cities() <= 3 {
-        return Ok(first);
+        return start(&[], watch);
     }
     let Some(xy) = costs.coordinates() else {
-        return match Candidates::new(costs, watch)? {
+        return match Candidates::new(costs, threads, watch)? {
             Some(candidates) => from_candidates(costs, &candidates, start, threads, watch, seed),
-            None => Ok(first),
+            None => start(&[], watch),
         };
     };
+    let first = start(&[], watch)?;
     let Some((prices, closest)) = city_prices(costs, xy, watch)? else {
         return Ok(first);
     };
     let priced = &Priced::new(costs, prices);
     let closest = move |city| closest.of(city).collect();
-    match Candidates::starting_with(priced, closest, watch)? {
+    match Candidates::starting_with(priced, closest, threads, watch)? {
         Some(candidates) => from_candidates(priced, &candidates, start, threads, watch, seed),
         None => Ok(first),
     }
@@ -150,6 +141,7 @@ fn from_candidates<C: Costs>(
     let new_start =
         |watch: &mut Watch, random: &mut Random| start(&with_errors(costs, &edges, random), watch);
     let random = &mut Random(seed);
+    let first = (first, Duration::ZERO);
     full_search(costs, candidates, first, new_start, threads, watch, random)
 }
 
@@ -177,10 +169,12 @@ pub(crate) fn with_errors<C: Costs>(
 /// 1. The local search improves `first`, and as many tours from a `new_start` as there is time for.
 /// 2. [Combining](combine_tours) them gives one that is better than all of them.
 /// 3. [Kicks](Search::kick_and_cross) improve that one until the time is up.
+///
+/// `made_in` says how long it took to make `first`, if other tours take that long too.
 pub(crate) fn full_search<C: Costs>(
     costs: &C,
     candidates: &Candidates,
-    first: Vec<usize>,
+    (first, made_in): (Vec<usize>, Duration),
     new_start: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
     threads: usize,
     watch: &mut Watch,
@@ -193,7 +187,7 @@ pub(crate) fn full_search<C: Costs>(
     if watch.time_is_up_now()? {
         return Ok(first);
     }
-    let took = watch.now() - began;
+    let took = made_in + (watch.now() - began);
     let new_tour = |watch: &mut Watch, random: &mut Random| {
         Ok(improved(new_start(watch, random)?, watch)?.0.order())
     };
@@ -518,7 +512,12 @@ impl<'a, C: Costs> Search<'a, C> {
     /// With `keep`, every move is final at once. The first local search needs that, because
     /// remembering its moves would take a lot of memory, even those of a single city.
     pub(crate) fn improve_all(&mut self, watch: &mut Watch, keep: bool) -> Result<(), Error> {
-        while !watch.time_is_up()? {
+        // The first local search makes few but long steps if the costs of both directions have little in common.
+        while !(if keep {
+            watch.time_is_up_now()?
+        } else {
+            watch.time_is_up()?
+        }) {
             let Some(city) = self.next_in_queue() else {
                 break;
             };

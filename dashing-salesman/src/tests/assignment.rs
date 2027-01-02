@@ -45,7 +45,7 @@ fn cost_of(costs: &[f64], cities: usize, next: impl Iterator<Item = usize>) -> f
 /// Checks everything about an assignment that does not need the optimum: that it is one, and that
 /// its prices prove its cost.
 fn solved(costs: &Matrix<false>, whole: bool, name: &str) -> Assignment {
-    let found = assignment(costs, &GO).unwrap();
+    let found = assignment(costs, 1, &GO).unwrap();
     let cities = costs.cities;
     let next = || found.next.iter().map(|&city| city as usize);
     let mut entered: Vec<_> = next().collect();
@@ -172,13 +172,13 @@ fn stops_when_told_to() {
     let mut random = Random(1);
     let costs = matrix(1_500, |_, _| random.up_to(1.0));
     assert!(matches!(
-        assignment(&costs, &AtomicBool::new(true)),
+        assignment(&costs, 1, &AtomicBool::new(true)),
         Err(Error::Stopped)
     ));
     // Short enough even for a release build.
     let stop = AtomicBool::new(false);
     thread::scope(|scope| {
-        let call = scope.spawn(|| assignment(&costs, &stop));
+        let call = scope.spawn(|| assignment(&costs, 1, &stop));
         thread::sleep(Duration::from_millis(3));
         stop.store(true, Ordering::Relaxed);
         assert!(matches!(call.join().unwrap(), Err(Error::Stopped)));

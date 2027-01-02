@@ -7,12 +7,8 @@ use crate::error::{Error, check_stop};
 /// One look takes about as long as calculating a few costs.
 const CALLS_PER_LOOK: u32 = 16;
 
-/// Preparing a large matrix well takes about this long per entry: prices, and candidates that lie in
-/// different directions. With less time than that, the search did not get to improve its first tour.
-///
-/// shortcut: measured on one machine with 5,000 to 11,000 cities. Time a pass over the matrix instead
-/// if it is far off elsewhere.
-const PREPARATION_PER_ENTRY: f64 = 2.5e-8;
+/// Each step that finds prices takes at most this share of the time budget.
+pub(crate) const SHARE_FOR_PRICES: f64 = 0.2;
 
 /// When a search ends.
 #[derive(Clone, Copy, Debug)]
@@ -39,6 +35,7 @@ impl Limit {
 }
 
 /// Keeps an eye on the time budget and the stop flag.
+#[derive(Clone)]
 pub(crate) struct Watch<'a> {
     pub(crate) limit: Limit,
     pub(crate) stop: &'a AtomicBool,
@@ -77,16 +74,6 @@ impl<'a> Watch<'a> {
         self.time_is_up()
     }
 
-    /// Whether the whole time budget is too short to prepare a matrix of this many cities well.
-    pub(crate) fn too_short_for_matrix(&self, cities: usize) -> bool {
-        match self.limit {
-            Limit::Time { budget, .. } => {
-                budget.as_secs_f64() < PREPARATION_PER_ENTRY * (cities as f64).powi(2)
-            }
-            Limit::Kicks(_) => false,
-        }
-    }
-
     /// Looks at the clock and the stop flag at once. Meant for loops with few long steps.
     pub(crate) fn look(&mut self) -> Result<(), Error> {
         check_stop(self.stop)?;
@@ -111,6 +98,26 @@ impl<'a> Watch<'a> {
                 Limit::Kicks(tenth)
             }
         })
+    }
+
+    /// A watch for finding prices from now on. It leaves time for `reading` the matrix once more with them.
+    pub(crate) fn for_prices(&self, reading: Duration) -> Result<Self, Error> {
+        let mut watch = self.clone();
+        watch.look()?;
+        if let Limit::Time { budget, .. } = &mut watch.limit {
+            let end = watch.elapsed + budget.mul_f64(SHARE_FOR_PRICES);
+            *budget = end.min(*budget);
+        }
+        Ok(watch.leaving_time_for(reading))
+    }
+
+    /// A watch whose time is up early enough for something that takes this long.
+    pub(crate) fn leaving_time_for(&self, last: Duration) -> Self {
+        let mut watch = self.clone();
+        if let Limit::Time { budget, .. } = &mut watch.limit {
+            *budget = budget.saturating_sub(last);
+        }
+        watch
     }
 
     /// The time since the call began, or always 0 if the number of kicks is fixed.

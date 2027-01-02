@@ -1,7 +1,9 @@
+use std::ops::Range;
 use std::sync::atomic::AtomicBool;
 
-use crate::costs::Matrix;
-use crate::error::{Error, check_stop};
+use crate::costs::{AT_ONCE, Rows, in_groups};
+use crate::error::Error;
+use crate::rows::for_rows;
 
 /// A few arcs of each city, as their cost with prices and the city at the other end. The cheapest
 /// comes first.
@@ -19,30 +21,77 @@ pub(crate) struct CheapestArcs {
 
 impl CheapestArcs {
     /// `count` arcs in each direction, or all of them if there are fewer.
-    pub(crate) fn new<const SYMMETRIC: bool>(
-        costs: &Matrix<SYMMETRIC>,
+    pub(crate) fn new<C: Rows>(
+        costs: &C,
         leaving: &[f64],
         entering: &[f64],
         count: usize,
+        threads: usize,
         stop: &AtomicBool,
     ) -> Result<Self, Error> {
-        let cities = costs.cities;
+        let cities = costs.cities();
         let count = count.min(cities - 1);
-        let mut out_of = vec![Vec::with_capacity(count); cities];
-        let mut into = vec![Vec::with_capacity(count); cities];
-        // The dearest arc kept so far into each city, once there are enough. Most arcs only need to
-        // be compared with this and with the dearest one out of the city.
-        let mut limits = vec![f64::INFINITY; cities];
-        for (from, row) in costs.costs.chunks_exact(cities).enumerate() {
-            check_stop(stop)?;
-            let mut limit = f64::INFINITY;
-            for (to, cost) in row.iter().enumerate() {
-                let priced = cost + (leaving[from] + entering[to]);
-                if to == from || (priced > limit && priced > limits[to]) {
-                    continue;
+        // Each thread has its own arcs into the cities, and the dearest one kept so far into each, once
+        // there are enough. Most arcs only need to be compared with this and with the dearest one out of
+        // the city.
+        let none = (
+            vec![Vec::new(); cities],
+            vec![f64::INFINITY; cities],
+            Vec::new(),
+        );
+        let (out_of, parts) = for_rows(
+            cities,
+            threads,
+            stop,
+            none,
+            |(into, limits, space), rows| {
+                let arcs_out_of = |from: usize| {
+                    let mut out_of = Vec::with_capacity(count);
+                    let mut limit = f64::INFINITY;
+                    let row = costs.row(from, space);
+                    let mut keep_cheap =
+                        |tos: Range<usize>, limits: &mut [f64], limit: &mut f64| {
+                            for to in tos.filter(|&to| to != from) {
+                                let priced = row[to] + (leaving[from] + entering[to]);
+                                keep(&mut out_of, count, limit, (priced, to), from);
+                                keep(&mut into[to], count, &mut limits[to], (priced, from), to);
+                            }
+                        };
+                    let (groups, rest) = in_groups(row);
+                    for ((costs, entering), first) in groups
+                        .zip(in_groups(entering).0)
+                        .zip((0..).step_by(AT_ONCE))
+                    {
+                        let group = first..first + AT_ONCE;
+                        let limits_into: &[f64; AT_ONCE] =
+                            limits[group.clone()].try_into().expect("it has this size");
+                        // Nearly always all of them are too dear. Counting them needs no branches, so it is quick to
+                        // see. If the largest possible costs have led to numbers that compare with nothing, they do
+                        // not count.
+                        let mut too_dear = 0;
+                        for i in 0..AT_ONCE {
+                            let priced = costs[i] + (leaving[from] + entering[i]);
+                            too_dear += u64::from((priced > limit) & (priced > limits_into[i]));
+                        }
+                        if too_dear < AT_ONCE as u64 {
+                            keep_cheap(group, limits, &mut limit);
+                        }
+                    }
+                    keep_cheap(cities - rest.len()..cities, limits, &mut limit);
+                    out_of
+                };
+                rows.map(arcs_out_of).collect::<Vec<_>>()
+            },
+        )?;
+        let out_of = out_of.into_iter().flatten().collect();
+        let mut parts = parts.into_iter();
+        let (mut into, mut limits, _) = parts.next().expect("there is at least one thread");
+        for (part, ..) in parts {
+            for (to, arcs) in part.into_iter().enumerate() {
+                for (priced, from) in arcs {
+                    let arc = (priced, from as usize);
+                    keep(&mut into[to], count, &mut limits[to], arc, to);
                 }
-                keep(&mut out_of[from], count, &mut limit, (priced, to), from);
-                keep(&mut into[to], count, &mut limits[to], (priced, from), to);
             }
         }
         Ok(Self { out_of, into })

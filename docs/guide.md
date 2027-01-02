@@ -30,8 +30,8 @@ About matrices:
 - **Asymmetric** matrices, where A to B may cost something else than B to A, are detected and need nothing special.
 - **Missing connection:** enter a large finite cost, such as `1e9`. Infinity and `NaN` are rejected.
 - **Noisy matrices** that are only nearly symmetric: average the matrix with its transpose, `(costs + costs.T) / 2`, if the difference means nothing to you.
-- **Memory** grows with the square of the number of cities. The instance keeps its own copy of the matrix: 8 MB at 1,000 cities, 0.8 GB at 10,000, 3.2 GB at 20,000. On asymmetric instances, `solve` needs one more such copy.
-- **Setup time** also grows with the square. With many thousands of cities, `solve` can overrun a short time budget. At 10,000 cities, an asymmetric `solve` with a budget of 10 s took 10.5 s on a laptop (Intel i5-10300H) and needed 0.8 GB besides the copy of the instance.
+- **Memory** grows with the square of the number of cities. The instance keeps its own copy of the matrix: 8 MB at 1,000 cities, 0.8 GB at 10,000, 3.2 GB at 20,000. `solve` does not copy it again.
+- **Setup time** also grows with the square. With many thousands of cities, `solve` can overrun a very short time budget. On an asymmetric matrix with 10,743 cities, the first tours take a few tenths of a second on a laptop (Intel i5-10300H). With a budget of 1 s or more, `solve` was at most about 0.02 s late.
 
 ## Paths
 

@@ -8,14 +8,12 @@ use crate::costs::Costs;
 use crate::error::Error;
 use crate::instance::EndpointMode;
 use crate::kd_tree::{KdTree, QUADRANTS};
-use crate::watch::{Limit, Watch};
+use crate::watch::{Limit, SHARE_FOR_PRICES, Watch};
 
 /// How many of its nearest cities in each quadrant a city gets an edge to.
 const PER_QUADRANT: usize = 3;
 /// How many price rounds there are, unless the time runs out.
 const ROUNDS: usize = 100;
-/// Prices take at most this share of the time budget.
-const SHARE_OF_BUDGET: f64 = 0.2;
 /// How far the prices move in the last round, compared with the first.
 const LAST_STEP: f64 = 0.01;
 /// How much of a move goes by the last tree. The rest goes by the one before, so that prices swing
@@ -93,7 +91,7 @@ pub(crate) fn best_prices_from(
         let left = match watch.limit {
             Limit::Kicks(_) => count - done,
             Limit::Time { budget, .. } => {
-                let end = budget.min(began + budget.mul_f64(SHARE_OF_BUDGET));
+                let end = budget.min(began + budget.mul_f64(SHARE_FOR_PRICES));
                 rounds_left(count - done, per_round, end.saturating_sub(watch.elapsed))
             }
         };
@@ -111,8 +109,8 @@ pub(crate) fn best_prices_from(
 
 /// How many of the `planned` rounds are still to come, if each takes `per_round`.
 pub(crate) fn rounds_left(planned: usize, per_round: Duration, time_left: Duration) -> usize {
-    /// Choosing the closest cities afterwards takes about as long as this many rounds. In a matrix it
-    /// takes longer, but the budget may be overrun there.
+    /// Choosing the closest cities afterwards takes about as long as this many rounds. The time
+    /// for reading a matrix is taken off before.
     const AFTERWARDS: usize = 2;
     let fit = time_left.div_duration_f64(per_round) as usize;
     fit.saturating_sub(AFTERWARDS).min(planned)
@@ -368,21 +366,14 @@ impl SparseGraph {
                 }
             }
         }
-        let mut detours: Vec<_> = cheapest
+        let detours = cheapest
             .iter()
             .filter_map(|edges| {
                 let last = edges.iter().rfind(|cost| cost.is_finite())?;
                 Some(last - edges[0])
             })
             .collect();
-        detours.sort_unstable_by(f64::total_cmp);
-        let mean = |detours: &[f64]| detours.iter().sum::<f64>() / detours.len().max(1) as f64;
-        let without_dearest = mean(&detours[..detours.len() * 9 / 10]);
-        if without_dearest > 0.0 {
-            without_dearest
-        } else {
-            mean(&detours)
-        }
+        typical(detours)
     }
 
     /// How far the first price round of a matrix should move the prices. `mean_edge` is that of the
@@ -627,6 +618,18 @@ impl SparseGraph {
             }
         }
         closest
+    }
+}
+
+/// The mean without the dearest tenth, unless nothing is left then.
+pub(crate) fn typical(mut detours: Vec<f64>) -> f64 {
+    detours.sort_unstable_by(f64::total_cmp);
+    let mean = |detours: &[f64]| detours.iter().sum::<f64>() / detours.len().max(1) as f64;
+    let without_dearest = mean(&detours[..detours.len() * 9 / 10]);
+    if without_dearest > 0.0 {
+        without_dearest
+    } else {
+        mean(&detours)
     }
 }
 

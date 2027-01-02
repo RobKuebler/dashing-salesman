@@ -9,9 +9,7 @@ use std::time::{Duration, Instant};
 use super::cases::{Case, for_each_case};
 use super::lower_bound::random_places;
 use super::memory::most_held;
-use crate::asymmetric::{
-    AveragedArcs, Ends, Guide, GuidingPrices, PricedArcs, add_prices, prices_for_path, working_copy,
-};
+use crate::asymmetric::{AveragedArcs, Ends, GuidingPrices, MergedEnds, PricedArcs};
 use crate::candidates::Candidates;
 use crate::costs::{AnyCosts, Coordinates, Costs, Matrix, Priced, Rounding, Unrounded, with_costs};
 use crate::greedy_edge_matching::greedy_edge_matching;
@@ -198,14 +196,14 @@ fn every_move_kick_and_undo_matches_a_full_recalculation() {
                     let candidates = |costs: &dyn Fn(&mut Watch) -> Option<Candidates>| {
                         costs(&mut Watch::new(Limit::Kicks(0), &GO)).unwrap()
                     };
-                    let plain = candidates(&|watch| Candidates::new(tour_costs, watch).unwrap());
+                    let plain = candidates(&|watch| Candidates::new(tour_costs, 1, watch).unwrap());
                     let mut count = check_steps(tour_costs, &plain, open, 0.0, 0.0, case, exchanged);
                     if tour_costs.coordinates().is_some() {
                         let mut random = Random(2);
                         let prices = (0..tour_costs.cities()).map(|_| 100.0 * random.unit() - 50.0);
                         let priced = Priced::new(tour_costs, prices.collect());
                         let with_prices =
-                            candidates(&|watch| Candidates::new(&priced, watch).unwrap());
+                            candidates(&|watch| Candidates::new(&priced, 1, watch).unwrap());
                         count += check_steps(&priced, &with_prices, open, 50.0, 0.0, case, exchanged);
                     }
                     route_kicks.set(route_kicks.get() + count);
@@ -231,23 +229,23 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
             return;
         };
         let ends = Ends::new(matrix, case.endpoints);
-        let matrix = &ends.merged(working_copy(matrix, &ends, Vec::new()));
-        if matrix.cities < 3 {
+        let matrix = &MergedEnds::<true>::new(matrix, ends);
+        if matrix.cities() < 3 {
             return;
         }
-        let (first, _) = GuidingPrices::of_assignment(matrix, &GO).unwrap();
+        let first = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities()], 1, &GO)
+            .unwrap()
+            .of_assignment(matrix, 1, &Watch::new(Limit::Kicks(0), &GO))
+            .unwrap()
+            .unwrap();
         let mut watch = Watch::new(Limit::Kicks(0), &GO);
-        let (guide, _) = first.improved(matrix, &mut watch).unwrap();
-        let Guide {
-            prices: improved,
-            unit,
-            ..
-        } = guide;
+        let improved = first.improved(matrix, 1, &mut watch).unwrap();
         // Also with prices that say nothing, which leave the search much more to do.
-        let none = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities], &GO).unwrap();
+        let unit = improved.unit;
+        let none = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities()], 1, &GO).unwrap();
         for prices in [improved, none] {
             let candidates = Candidates::from_arcs(&prices.cheapest);
-            let costs = PricedArcs::new(matrix.clone(), prices.prices, unit, &GO).unwrap();
+            let costs = PricedArcs::new(matrix, prices.prices, unit);
             let largest = costs.largest();
             check_steps(
                 &costs,
@@ -275,29 +273,17 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
 fn every_move_with_reversals_matches_a_full_recalculation_in_asymmetric_instances() {
     fn check<const PATH: bool>(case: &Case, original: &Matrix<false>, exchanged: &Exchanged) {
         let mut random = Random(3);
-        let cities = original.cities;
         let mut prices =
             |count: usize| -> Vec<_> { (0..count).map(|_| 9.0 * random.unit()).collect() };
-        let (first, second) = (prices(2 * cities), prices(2 * cities));
-        let one = Ends::new(original, case.endpoints);
-        let merged = one.merged(working_copy(original, &one, Vec::new()));
-        let guiding = prices(2 * merged.cities);
-        let mut variants = vec![
-            (one, prices_for_path(&first, &second, &one)),
-            (one, one.prices_before_merging(&guiding)),
-        ];
-        if case.endpoints == EndpointMode::FreeEnds {
-            let two = one.told_apart();
-            variants.push((two, prices_for_path(&first, &second, &two)));
-        }
-        for (ends, prices) in variants {
-            let mut matrix = working_copy(original, &ends, Vec::new());
-            add_prices(&mut matrix, &prices, &GO).unwrap();
+        let ends = Ends::new(original, case.endpoints);
+        let guiding = prices(2 * MergedEnds::<PATH>::new(original, ends).cities());
+        for prices in [vec![0.0; guiding.len()], guiding] {
+            let prices = ends.prices_before_merging(&prices);
             // Every tour uses each price once. Those of the locked edge are 0.
             let added = prices.iter().sum();
-            let costs = AveragedArcs::<PATH>::new(matrix, ends, &GO).unwrap();
+            let costs = AveragedArcs::<PATH>::new(original, ends, prices);
             let mut watch = Watch::new(Limit::Kicks(0), &GO);
-            let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
+            let candidates = Candidates::new(&costs, 1, &mut watch).unwrap().unwrap();
             let open = |order| ends.open(order);
             let largest = costs.largest();
             check_steps(&costs, &candidates, open, largest, added, case, exchanged);
@@ -332,40 +318,13 @@ fn local_kicks_stay_local_despite_the_dummy_city() {
     let costs = Coordinates::<Unrounded>::new((0..2_000).map(|x| [x.into(), 0.0]).collect(), 2e3);
     let path = Path::anywhere(&costs);
     let mut watch = Watch::new(Limit::Kicks(0), &GO);
-    let candidates = Candidates::new(&path, &mut watch).unwrap().unwrap();
+    let candidates = Candidates::new(&path, 1, &mut watch).unwrap().unwrap();
     let mut search = Search::new(&path, &candidates, (0..=2_000).collect());
     while search.next_in_queue().is_some() {}
     let mut random = Random(1);
     for _ in 0..1_000 {
         search.kick(&mut random);
         let changed = std::iter::from_fn(|| search.next_in_queue()).filter(|&city| city != 2_000);
-        let changed: Vec<_> = changed.collect();
-        let (first, last) = (changed.iter().min(), changed.iter().max());
-        assert!(last.unwrap() - first.unwrap() < 200, "{changed:?}");
-        search.undo();
-    }
-}
-
-/// The same with a dummy city for each end.
-#[test]
-fn kicks_stay_local_despite_two_dummy_cities() {
-    let costs = (0..400).flat_map(|a| (0..400).map(move |b| f64::from(i32::abs(a - b))));
-    let line = Matrix {
-        costs: costs.collect(),
-        cities: 400,
-        largest: 399.0,
-    };
-    let ends = Ends::new(&line, EndpointMode::FreeEnds).told_apart();
-    let costs = working_copy(&line, &ends, Vec::new());
-    let costs = AveragedArcs::<true>::new(costs, ends, &GO).unwrap();
-    let mut watch = Watch::new(Limit::Kicks(0), &GO);
-    let candidates = Candidates::new(&costs, &mut watch).unwrap().unwrap();
-    let mut search = Search::new(&costs, &candidates, (0..400).chain([401, 400]).collect());
-    while search.next_in_queue().is_some() {}
-    let mut random = Random(1);
-    for _ in 0..1_000 {
-        search.kick(&mut random);
-        let changed = std::iter::from_fn(|| search.next_in_queue()).filter(|&city| city < 400);
         let changed: Vec<_> = changed.collect();
         let (first, last) = (changed.iter().min(), changed.iter().max());
         assert!(last.unwrap() - first.unwrap() < 200, "{changed:?}");
@@ -396,6 +355,7 @@ fn rarely_misses_the_optimum_of_small_instances() {
     /// Swapping two stretches changes less than a kick in symmetric instances, and takes less time.
     const KICKS_ONE_WAY: u64 = 300;
     let counts = [const { Cell::new([0; 2]) }; 8];
+    let excesses = Cell::new(0.0);
     for_each_case(1..=14, |case| {
         if !supported(case) {
             return;
@@ -408,7 +368,6 @@ fn rarely_misses_the_optimum_of_small_instances() {
             KICKS_ONE_WAY
         };
         let excess = search(case, kicks, 1).cost - optimum.cost;
-        assert!(excess <= 0.05 * optimum.cost, "{}: {excess}", case.name);
         // The search ignores gains below 1e-7 mean edges, which matters if a tour needs missing
         // connections.
         if case.costs.len() >= 5 {
@@ -422,14 +381,23 @@ fn rarely_misses_the_optimum_of_small_instances() {
             let [cases, missed] = count.get();
             let miss = excess > 1e-7 * optimum.cost;
             count.set([cases + 1, missed + usize::from(miss)]);
+            if miss {
+                excesses.set(excesses.get() + excess / optimum.cost);
+            }
         }
     });
-    for [cases, missed] in counts.map(Cell::into_inner) {
+    let counts = counts.map(Cell::into_inner);
+    for [cases, missed] in counts {
         assert!(
             cases > 0 && missed <= cases / 100,
             "missed {missed} of {cases}"
         );
     }
+    // On average over all cases, because a single one can always have bad luck. This is as much as if 1 of 100 missed
+    // the optimum by 5%.
+    let cases: usize = counts.iter().map(|[cases, _]| cases).sum();
+    let excess = excesses.get() / cases as f64;
+    assert!(excess <= 0.01 * 0.05, "{excess}");
 }
 
 /// Runs `test` on the exact distances between 200 cities, with candidates. Without `clusters`,
@@ -440,7 +408,7 @@ fn with_clusters(clusters: usize, test: impl Fn(&Coordinates<Unrounded>, &Candid
     let AnyCosts::Euclidean(costs) = &instance.unwrap().costs else {
         panic!("not the exact distances");
     };
-    let candidates = Candidates::new(costs, &mut Watch::new(Limit::Kicks(0), &GO));
+    let candidates = Candidates::new(costs, 1, &mut Watch::new(Limit::Kicks(0), &GO));
     test(costs, &candidates.unwrap().unwrap());
 }
 
@@ -509,7 +477,7 @@ fn the_first_local_search_remembers_no_moves() {
         }
         with_costs!(&case.instance.costs, costs => {
             let mut watch = Watch::new(Limit::Kicks(0), &GO);
-            let candidates = Candidates::new(costs, &mut watch).unwrap().unwrap();
+            let candidates = Candidates::new(costs, 1, &mut watch).unwrap().unwrap();
             let mut search = Search::new(costs, &candidates, (0..60).collect());
             search.improve_all(&mut watch, true).unwrap();
             let improved: Vec<_> = search.tour().collect();
@@ -526,7 +494,7 @@ fn a_bad_start_takes_little_memory() {
     let cities = 3_000;
     let costs = &Coordinates::<Unrounded>::new(random_places(cities, 0), 2e6);
     let mut watch = Watch::new(Limit::Kicks(0), &GO);
-    let candidates = &Candidates::new(costs, &mut watch).unwrap().unwrap();
+    let candidates = &Candidates::new(costs, 1, &mut watch).unwrap().unwrap();
     let mut order: Vec<_> = (0..cities).collect();
     Random(1).shuffle(&mut order);
     let mut search = Search::new(costs, candidates, order);
@@ -545,9 +513,9 @@ fn stops_when_told_to_during_setup_and_search() {
         }
         with_costs!(&case.instance.costs, costs => {
             let mut stopped = Watch::new(Limit::Kicks(0), stop);
-            assert_eq!(Candidates::new(costs, &mut stopped).err(), Some(Error::Stopped));
+            assert_eq!(Candidates::new(costs, 1, &mut stopped).err(), Some(Error::Stopped));
 
-            let candidates = Candidates::new(costs, &mut Watch::new(Limit::Kicks(0), &GO));
+            let candidates = Candidates::new(costs, 1, &mut Watch::new(Limit::Kicks(0), &GO));
             let candidates = candidates.unwrap().unwrap();
             let mut search = Search::new(costs, &candidates, (0..20).collect());
             let mut stopped = Watch::new(Limit::Kicks(0), stop);

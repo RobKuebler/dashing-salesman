@@ -2,7 +2,6 @@ use std::sync::atomic::AtomicBool;
 
 use super::cases::{Random, for_each_case};
 use crate::EndpointMode;
-use crate::asymmetric::{AveragedArcs, Ends, working_copy};
 use crate::candidates::Candidates;
 use crate::costs::{Coordinates, Costs, Matrix, Priced, Unrounded, with_costs};
 use crate::path::{Path, with_round_trip};
@@ -12,6 +11,7 @@ macro_rules! candidates {
     ($costs:expr) => {
         Candidates::new(
             $costs,
+            1,
             &mut Watch::new(Limit::Kicks(0), &AtomicBool::new(false)),
         )
         .unwrap()
@@ -56,6 +56,7 @@ fn preferred_cities_come_before_the_nearest() {
                 vec![]
             }
         },
+        1,
         &mut Watch::new(Limit::Kicks(0), &AtomicBool::new(false)),
     );
     let candidates = candidates.unwrap().unwrap();
@@ -137,44 +138,6 @@ fn the_dummy_city_leads_to_cities_that_are_hard_to_join_twice() {
     let found = candidates!(&Path::from(&matrix, 3));
     let best: Vec<_> = found.of(20).iter().map(|&(_, city)| city).collect();
     assert!(!best.contains(&3) && best.contains(&7), "{best:?}");
-}
-
-/// The same with a dummy city for each end, which only asymmetric matrices have. What it costs to begin
-/// or end in a city counts too: city 12 is not alone, but costs less than nothing as an end.
-#[test]
-fn two_dummy_cities_lead_to_the_best_ends_and_to_every_city() {
-    let mut x: Vec<_> = (0..20).map(f64::from).collect();
-    (x[3], x[7]) = (-50.0, -51.0);
-    let costs = x
-        .iter()
-        .flat_map(|a| x.iter().map(move |b| f64::abs(a - b)));
-    let original = Matrix::<false> {
-        costs: costs.collect(),
-        cities: 20,
-        largest: 70.0,
-    };
-    let go = &AtomicBool::new(false);
-    let ends = Ends::new(&original, EndpointMode::FreeEnds).told_apart();
-    let mut matrix = working_copy(&original, &ends, Vec::new());
-    for dummy in [20, 21] {
-        (matrix.costs[dummy * 22 + 12], matrix.costs[12 * 22 + dummy]) = (-20.0, -20.0);
-    }
-    let found = candidates!(&AveragedArcs::<true>::new(matrix, ends, go).unwrap());
-    let cities = |city| -> Vec<_> { found.of(city).iter().map(|&(_, other)| other).collect() };
-    for dummy in [20, 21] {
-        let best = cities(dummy);
-        assert_eq!(best.len(), 8);
-        // Not the other dummy city, because the edge between them is locked.
-        assert!(best.iter().all(|&city| city < 20), "{best:?}");
-        assert!(
-            [3, 7, 12].iter().all(|city| best.contains(city)),
-            "{best:?}"
-        );
-    }
-    for city in 0..20 {
-        let near = cities(city);
-        assert!(near.contains(&20) && near.contains(&21), "{city}: {near:?}");
-    }
 }
 
 /// City 0 has two groups of cities around it. The near one hides the far one from a plain look at

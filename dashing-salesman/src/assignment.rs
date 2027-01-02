@@ -7,8 +7,10 @@ use std::collections::BinaryHeap;
 use std::sync::atomic::AtomicBool;
 
 use crate::cheapest_arcs::CheapestArcs;
-use crate::costs::Matrix;
+use crate::costs::Rows;
 use crate::error::{Error, check_stop};
+use crate::rows::for_rows;
+use crate::watch::{Limit, Watch};
 
 /// How many of the cheapest arcs out of and into each city there are to begin with.
 const OUT_OF_EACH: usize = 10;
@@ -74,30 +76,54 @@ impl Assignment {
     }
 }
 
-/// Solves the assignment problem for at least 2 cities. It always goes to the end: stopping early
-/// would give prices that are much worse as a start for everything else.
+/// Solves the assignment problem for at least 2 cities.
 ///
 /// It only looks at a few arcs per city, and adds more until no other arc would help.
-pub(crate) fn assignment<const SYMMETRIC: bool>(
-    costs: &Matrix<SYMMETRIC>,
+pub(crate) fn assignment<C: Rows>(
+    costs: &C,
+    threads: usize,
     stop: &AtomicBool,
 ) -> Result<Assignment, Error> {
-    let mut solver = Solver::new(costs, stop)?;
+    let entering = costs.cheapest_into(None, threads, stop)?;
+    let lowered: Vec<_> = entering.iter().map(|price| -price).collect();
+    let none = vec![0.0; costs.cities()];
+    let cheapest = CheapestArcs::new(costs, &none, &lowered, OUT_OF_EACH, threads, stop)?;
+    let watch = Watch::new(Limit::Kicks(0), stop);
+    let assignment = assignment_from(costs, &cheapest, entering, threads, watch)?;
+    Ok(assignment.expect("there is no time budget"))
+}
+
+/// The same for someone who already knows cheap arcs, and what entering each city may cost. Any arcs and prices
+/// lead to a cheapest assignment, but good ones much faster.
+///
+/// Returns `None` if the time is up first. The prices until then would be much worse as a start for everything else.
+pub(crate) fn assignment_from<C: Rows>(
+    costs: &C,
+    cheapest: &CheapestArcs,
+    entering: Vec<f64>,
+    threads: usize,
+    watch: Watch,
+) -> Result<Option<Assignment>, Error> {
+    let mut solver = Solver::new(costs, cheapest, entering, threads, watch)?;
     loop {
         solver.take_free_arcs();
         solver.reduce_rows()?;
         solver.search_for_the_rest()?;
+        if solver.watch.time_is_up_now()? {
+            return Ok(None);
+        }
         if !solver.add_missing_arcs()? {
-            return Ok(solver.finished());
+            return Ok(Some(solver.finished()));
         }
     }
 }
 
 /// Here, a price for entering is what an arc may cost because of the city it leads to, and one for
 /// leaving what it may cost because of the city it comes from. In the result, both change their sign.
-struct Solver<'a, const SYMMETRIC: bool> {
-    costs: &'a Matrix<SYMMETRIC>,
-    stop: &'a AtomicBool,
+struct Solver<'a, C> {
+    costs: &'a C,
+    threads: usize,
+    watch: Watch<'a>,
     /// Some arcs out of each city, as cost and city. They always contain a full assignment. Otherwise
     /// the prices could rise without end.
     arcs: Vec<Vec<(f64, u32)>>,
@@ -107,21 +133,16 @@ struct Solver<'a, const SYMMETRIC: bool> {
     previous: Vec<u32>,
 }
 
-impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
-    fn new(costs: &'a Matrix<SYMMETRIC>, stop: &'a AtomicBool) -> Result<Self, Error> {
-        let cities = costs.cities;
-        let mut entering = vec![f64::INFINITY; cities];
-        for (from, row) in costs.costs.chunks_exact(cities).enumerate() {
-            check_stop(stop)?;
-            for (to, (&cost, cheapest)) in row.iter().zip(&mut entering).enumerate() {
-                if to != from && cost < *cheapest {
-                    *cheapest = cost;
-                }
-            }
-        }
-        let lowered: Vec<_> = entering.iter().map(|price| -price).collect();
-        let cheapest = CheapestArcs::new(costs, &vec![0.0; cities], &lowered, OUT_OF_EACH, stop)?;
-        let mut arcs = cheapest.out_of;
+impl<'a, C: Rows> Solver<'a, C> {
+    fn new(
+        costs: &'a C,
+        cheapest: &CheapestArcs,
+        entering: Vec<f64>,
+        threads: usize,
+        watch: Watch<'a>,
+    ) -> Result<Self, Error> {
+        let cities = costs.cities();
+        let mut arcs = cheapest.out_of.clone();
         for (to, into) in cheapest.into.iter().enumerate() {
             for &(priced, from) in into.iter().take(INTO_EACH) {
                 arcs[from as usize].push((priced, to as u32));
@@ -131,12 +152,13 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
             arcs.sort_unstable_by_key(|&(_, to)| to);
             arcs.dedup_by_key(|&mut (_, to)| to);
             for (cost, to) in arcs {
-                *cost = costs.costs[from * cities + *to as usize];
+                *cost = costs.cost(from, *to as usize);
             }
         }
         let mut solver = Self {
             costs,
-            stop,
+            threads,
+            watch,
             arcs,
             leaving: vec![0.0; cities],
             entering,
@@ -151,7 +173,7 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
     }
 
     fn cost(&self, from: usize, to: u32) -> f64 {
-        self.costs.costs[from * self.costs.cities + to as usize]
+        self.costs.cost(from, to as usize)
     }
 
     /// The cheapest listed arc out of a city, without what the city it leads to accounts for.
@@ -164,7 +186,7 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
     /// Makes sure that the listed arcs contain a full assignment: each city takes the cheapest free
     /// one, and if there is none among its arcs, it gets another arc.
     fn add_full_assignment(&mut self) -> Result<(), Error> {
-        let cities = self.costs.cities;
+        let cities = self.costs.cities();
         let (mut next, mut taken) = (vec![NONE; cities], vec![false; cities]);
         for (from, next) in next.iter_mut().enumerate() {
             let free = self.arcs[from].iter().filter(|arc| !taken[arc.1 as usize]);
@@ -181,7 +203,7 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
             if next[from] != NONE {
                 continue;
             }
-            check_stop(self.stop)?;
+            check_stop(self.watch.stop)?;
             let left = |to: u32| self.cost(from, to) - self.entering[to as usize];
             let others = (0..free.len()).filter(|&place| free[place] as usize != from);
             let best = others.min_by(|&a, &b| left(free[a]).total_cmp(&left(free[b])));
@@ -234,7 +256,9 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
                 if self.next[first] != NONE {
                     continue;
                 }
-                check_stop(self.stop)?;
+                if self.watch.time_is_up()? {
+                    return Ok(());
+                }
                 let mut from = first;
                 // Two cities that take the same partner from each other can go on for long.
                 while steps_left > 0 {
@@ -288,7 +312,9 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
             let (mut from, mut so_far) = (first, 0.0);
             let (mut seen, mut waiting) = (Vec::new(), BinaryHeap::new());
             let last = loop {
-                check_stop(self.stop)?;
+                if self.watch.time_is_up()? {
+                    return Ok(());
+                }
                 for &(cost, to) in &self.arcs[from] {
                     let left = cost - self.leaving[from] - self.entering[to as usize];
                     // Rounding may leave a bit less than 0.
@@ -344,40 +370,56 @@ impl<'a, const SYMMETRIC: bool> Solver<'a, SYMMETRIC> {
     /// Looks at all arcs, and lists the cheapest ones that cost less than the prices allow. Their
     /// cities then need a new partner. Returns whether there were any.
     fn add_missing_arcs(&mut self) -> Result<bool, Error> {
+        let cities = self.next.len();
+        let (found, _) = for_rows(
+            cities,
+            self.threads,
+            self.watch.stop,
+            Vec::new(),
+            |space, rows| {
+                rows.map(|from| self.missing_arcs(from, space))
+                    .collect::<Vec<_>>()
+            },
+        )?;
         let mut added = false;
-        for from in 0..self.next.len() {
-            check_stop(self.stop)?;
-            let listed = self.cheapest_listed(from);
-            let row = &self.costs.costs[from * self.next.len()..][..self.next.len()];
-            let left = |to: usize| row[to] - self.entering[to];
-            let lowest = (0..from).map(left).fold(f64::INFINITY, f64::min);
-            let lowest = (from + 1..row.len()).map(left).fold(lowest, f64::min);
+        for (from, (lowest, missing)) in found.into_iter().flatten().enumerate() {
             // So no arc is below its prices in the end, not even through rounding.
             self.leaving[from] = lowest;
-            if lowest >= listed {
-                continue;
-            }
-            // Differences as small as rounding errors are not worth another round. For whole numbers
-            // up to 2^50, that is less than 1.
-            let mut missing: Vec<_> = (0..row.len())
-                .filter(|&to| {
-                    let size = row[to] + self.entering[to].abs() + listed.abs();
-                    to != from && left(to) < listed - 4.0 * f64::EPSILON * size
-                })
-                .map(|to| (left(to), to as u32))
-                .collect();
             if missing.is_empty() {
                 continue;
             }
-            missing.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            missing.truncate(MORE_ARCS);
-            let more = missing.iter().map(|&(_, to)| (row[to as usize], to));
-            self.arcs[from].extend(more);
+            self.arcs[from].extend(missing);
             self.previous[self.next[from] as usize] = NONE;
             self.next[from] = NONE;
             added = true;
         }
         Ok(added)
+    }
+
+    /// The lowest cost out of a city with the prices for entering, and the cheapest arcs that are missing in the
+    /// list.
+    fn missing_arcs(&self, from: usize, space: &mut Vec<f64>) -> (f64, Vec<(f64, u32)>) {
+        let listed = self.cheapest_listed(from);
+        let row = self.costs.row(from, space);
+        let left = |to: usize| row[to] - self.entering[to];
+        let lowest = (0..from).map(left).fold(f64::INFINITY, f64::min);
+        let lowest = (from + 1..row.len()).map(left).fold(lowest, f64::min);
+        if lowest >= listed {
+            return (lowest, Vec::new());
+        }
+        // Differences as small as rounding errors are not worth another round. For whole numbers
+        // up to 2^50, that is less than 1.
+        let mut missing: Vec<_> = (0..row.len())
+            .filter(|&to| {
+                let size = row[to] + self.entering[to].abs() + listed.abs();
+                to != from && left(to) < listed - 4.0 * f64::EPSILON * size
+            })
+            .map(|to| (left(to), to as u32))
+            .collect();
+        missing.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        missing.truncate(MORE_ARCS);
+        let arcs = missing.into_iter().map(|(_, to)| (row[to as usize], to));
+        (lowest, arcs.collect())
     }
 
     fn finished(self) -> Assignment {
