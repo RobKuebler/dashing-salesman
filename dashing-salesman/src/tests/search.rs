@@ -196,14 +196,14 @@ fn every_move_kick_and_undo_matches_a_full_recalculation() {
                     let candidates = |costs: &dyn Fn(&mut Watch) -> Option<Candidates>| {
                         costs(&mut Watch::new(Limit::Kicks(0), &GO)).unwrap()
                     };
-                    let plain = candidates(&|watch| Candidates::new(tour_costs,  1, watch).unwrap());
+                    let plain = candidates(&|watch| Candidates::new(tour_costs, 1, watch).unwrap());
                     let mut count = check_steps(tour_costs, &plain, open, 0.0, 0.0, case, exchanged);
                     if tour_costs.coordinates().is_some() {
                         let mut random = Random(2);
                         let prices = (0..tour_costs.cities()).map(|_| 100.0 * random.unit() - 50.0);
                         let priced = Priced::new(tour_costs, prices.collect());
                         let with_prices =
-                            candidates(&|watch| Candidates::new(&priced,  1, watch).unwrap());
+                            candidates(&|watch| Candidates::new(&priced, 1, watch).unwrap());
                         count += check_steps(&priced, &with_prices, open, 50.0, 0.0, case, exchanged);
                     }
                     route_kicks.set(route_kicks.get() + count);
@@ -233,7 +233,7 @@ fn every_move_without_reversals_matches_a_full_recalculation() {
         if matrix.cities() < 3 {
             return;
         }
-        let (first, _) = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities()], 1, &GO)
+        let first = GuidingPrices::new(matrix, vec![0.0; 2 * matrix.cities()], 1, &GO)
             .unwrap()
             .of_assignment(matrix, 1, &Watch::new(Limit::Kicks(0), &GO))
             .unwrap()
@@ -477,7 +477,7 @@ fn the_first_local_search_remembers_no_moves() {
         }
         with_costs!(&case.instance.costs, costs => {
             let mut watch = Watch::new(Limit::Kicks(0), &GO);
-            let candidates = Candidates::new(costs,  1, &mut watch).unwrap().unwrap();
+            let candidates = Candidates::new(costs, 1, &mut watch).unwrap().unwrap();
             let mut search = Search::new(costs, &candidates, (0..60).collect());
             search.improve_all(&mut watch, true).unwrap();
             let improved: Vec<_> = search.tour().collect();
@@ -513,9 +513,9 @@ fn stops_when_told_to_during_setup_and_search() {
         }
         with_costs!(&case.instance.costs, costs => {
             let mut stopped = Watch::new(Limit::Kicks(0), stop);
-            assert_eq!(Candidates::new(costs,  1, &mut stopped).err(), Some(Error::Stopped));
+            assert_eq!(Candidates::new(costs, 1, &mut stopped).err(), Some(Error::Stopped));
 
-            let candidates = Candidates::new(costs,  1, &mut Watch::new(Limit::Kicks(0), &GO));
+            let candidates = Candidates::new(costs, 1, &mut Watch::new(Limit::Kicks(0), &GO));
             let candidates = candidates.unwrap().unwrap();
             let mut search = Search::new(costs, &candidates, (0..20).collect());
             let mut stopped = Watch::new(Limit::Kicks(0), stop);

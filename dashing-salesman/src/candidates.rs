@@ -270,7 +270,7 @@ fn around<C: Costs>(
 }
 
 /// All cities that `city` may lead to, with what that costs.
-fn others_of<C: Costs>(costs: &C, city: usize) -> impl Iterator<Item = (f64, usize)> + Clone {
+fn others_of<C: Costs>(costs: &C, city: usize) -> impl Iterator<Item = (f64, usize)> {
     // Where costs tie, the first one counts. By beginning behind `city`, not all cities choose the
     // same ones.
     (city + 1..costs.real_cities())

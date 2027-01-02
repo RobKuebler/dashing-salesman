@@ -90,7 +90,7 @@ pub(crate) fn assignment<C: Rows>(
     let cheapest = CheapestArcs::new(costs, &none, &lowered, OUT_OF_EACH, threads, stop)?;
     let watch = Watch::new(Limit::Kicks(0), stop);
     let assignment = assignment_from(costs, &cheapest, entering, threads, watch)?;
-    Ok(assignment.expect("there is no time limit"))
+    Ok(assignment.expect("there is no time budget"))
 }
 
 /// The same for someone who already knows cheap arcs, and what entering each city may cost. Any arcs and prices

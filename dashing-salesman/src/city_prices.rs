@@ -109,8 +109,8 @@ pub(crate) fn best_prices_from(
 
 /// How many of the `planned` rounds are still to come, if each takes `per_round`.
 pub(crate) fn rounds_left(planned: usize, per_round: Duration, time_left: Duration) -> usize {
-    /// Choosing the closest cities afterwards takes about as long as this many rounds. In a matrix it
-    /// takes longer, but the budget may be overrun there.
+    /// Choosing the closest cities afterwards takes about as long as this many rounds. The time
+    /// for reading a matrix is taken off before.
     const AFTERWARDS: usize = 2;
     let fit = time_left.div_duration_f64(per_round) as usize;
     fit.saturating_sub(AFTERWARDS).min(planned)

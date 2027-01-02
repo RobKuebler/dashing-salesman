@@ -7,7 +7,7 @@ use crate::error::{Error, check_stop};
 /// One look takes about as long as calculating a few costs.
 const CALLS_PER_LOOK: u32 = 16;
 
-/// Prices take at most this share of the time.
+/// Each step that finds prices takes at most this share of the time budget.
 pub(crate) const SHARE_FOR_PRICES: f64 = 0.2;
 
 /// When a search ends.
@@ -106,9 +106,18 @@ impl<'a> Watch<'a> {
         watch.look()?;
         if let Limit::Time { budget, .. } = &mut watch.limit {
             let end = watch.elapsed + budget.mul_f64(SHARE_FOR_PRICES);
-            *budget = end.min(*budget).saturating_sub(reading);
+            *budget = end.min(*budget);
         }
-        Ok(watch)
+        Ok(watch.leaving_time_for(reading))
+    }
+
+    /// A watch whose time is up early enough for something that takes this long.
+    pub(crate) fn leaving_time_for(&self, last: Duration) -> Self {
+        let mut watch = self.clone();
+        if let Limit::Time { budget, .. } = &mut watch.limit {
+            *budget = budget.saturating_sub(last);
+        }
+        watch
     }
 
     /// The time since the call began, or always 0 if the number of kicks is fixed.

@@ -196,7 +196,6 @@ fn rarely_misses_the_optimum_of_nearly_symmetric_instances() {
                 missed += usize::from(excess > 1e-7 * optimum.cost);
             }
         }
-        println!("{kind}, {endpoints:?}: missed {missed} of 180");
         assert!(
             missed <= limit,
             "{kind}, {endpoints:?}: missed {missed} of 180"
@@ -439,7 +438,7 @@ fn the_number_of_threads_does_not_change_what_is_prepared() {
         let prepared = |threads: usize| {
             let merged = &MergedEnds::<true>::new(original, ends);
             let quick = GuidingPrices::quick(merged, threads, &GO).unwrap();
-            let (prices, bound) = quick
+            let prices = quick
                 .of_assignment(merged, threads, &Watch::new(Limit::Kicks(0), &GO))
                 .unwrap()
                 .unwrap();
@@ -448,7 +447,7 @@ fn the_number_of_threads_does_not_change_what_is_prepared() {
             let spread = arcs_to_sample(merged, threads, &GO).unwrap();
             let candidates = Candidates::new(&averaged(&case), threads, watch);
             let edges = candidates.unwrap().unwrap().edges();
-            (prices.prices, quick.prices, bound, arcs, spread, edges)
+            (prices.prices, quick.prices, arcs, spread, edges)
         };
         assert!(prepared(1) == prepared(3), "{endpoints:?}");
     }
@@ -503,7 +502,7 @@ fn tree_value(costs: &Matrix<false>, prices: &[f64]) -> f64 {
 fn price_rounds_never_make_the_prices_worse() {
     let test = |case: &Case| {
         let costs = matrix(case);
-        let (first, _) = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
+        let first = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
             .unwrap()
             .of_assignment(costs, 1, &Watch::new(Limit::Kicks(0), &GO))
             .unwrap()
@@ -551,7 +550,7 @@ fn finishes_the_setup_if_there_is_no_time() {
 #[test]
 fn the_unit_of_the_temperature_fits_the_costs() {
     let unit = |costs: &Matrix<false>| {
-        let (prices, _) = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
+        let prices = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
             .unwrap()
             .of_assignment(costs, 1, &Watch::new(Limit::Kicks(0), &GO))
             .unwrap()
@@ -580,7 +579,7 @@ fn the_unit_of_the_temperature_fits_the_costs() {
 fn kicks_stay_local() {
     let case = case("random costs", 200, 0);
     let costs = matrix(&case);
-    let (prices, _) = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
+    let prices = GuidingPrices::new(costs, vec![0.0; 2 * costs.cities()], 1, &GO)
         .unwrap()
         .of_assignment(costs, 1, &Watch::new(Limit::Kicks(0), &GO))
         .unwrap()

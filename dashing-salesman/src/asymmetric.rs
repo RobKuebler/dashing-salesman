@@ -4,8 +4,8 @@
 //! - The other is the one for symmetric instances, on the mean of both directions. It reverses stretches
 //!   and pays for what that changes. It is better where the costs are nearly symmetric.
 //!
-//! Both go on from an early tour for a short time, and the better one for the rest of it. [`Ends`] says how a path becomes
-//! a round trip for each.
+//! An early tour makes sure that there is a good one. Then the same prices guide both searches, each gets a try,
+//! and the better one goes on. [`Ends`] says how a path becomes a round trip for each.
 
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
@@ -64,6 +64,7 @@ fn find_order_of<const PATH: bool>(
 ) -> Result<Vec<usize>, Error> {
     let stop = watch.stop;
     let random = &mut Random(seed);
+    let trial_seed = random.next();
     let ends = Ends::new(original, endpoints);
     let merged = &MergedEnds::<PATH>::new(original, ends);
     let began = watch.now();
@@ -76,12 +77,13 @@ fn find_order_of<const PATH: bool>(
     let first = search.first_tour(stop)?;
     let (first, _) = Search::improved(&search.costs, &search.candidates, first, watch)?;
     let first = first.order();
+    let early = ends.open_merged(first.clone());
     let made_in = watch.now() - began;
 
     // All better prices that there is time for. They guide both searches.
     let better = quick.of_assignment(merged, threads, watch)?;
     let (guide, start) = match better {
-        Some((better, _)) => {
+        Some(better) => {
             let guide = better.improved(merged, threads, watch)?;
             // A tour found with worse prices would trap the search.
             let start = OneWay::new(merged, &guide).first_tour(stop)?;
@@ -134,26 +136,30 @@ fn find_order_of<const PATH: bool>(
     };
     let cost = |order: &[usize]| order_cost(original, endpoints, order);
     let tenth = watch.tenth_for_two()?;
-    let mut best: Option<(f64, Vec<usize>, Prepared)> = None;
+    // There may have been no time to improve the later ones.
+    let mut shortest = (cost(&early), early);
+    let mut best: Option<(f64, Prepared)> = None;
     for mut search in prepared.into_iter().flatten() {
         let trial = &mut Watch::new(tenth.starting_now(), stop);
-        let order = go_on(&mut search, trial, &mut Random(seed))?;
+        let order = go_on(&mut search, trial, &mut Random(trial_seed))?;
         let cost = cost(&order);
         if best.as_ref().is_none_or(|(least, ..)| cost < *least) {
-            best = Some((cost, order, search));
+            best = Some((cost, search));
+        }
+        if cost < shortest.0 {
+            shortest = (cost, order);
         }
     }
-    let (cost_at_first, at_first, mut best) =
-        best.expect("the search without reversals is always there");
     if watch.time_is_up_now()? {
-        return Ok(at_first);
+        return Ok(shortest.1);
     }
+    let (_, mut best) = best.expect("the search without reversals is always there");
     let in_the_end = go_on(&mut best, watch, random)?;
     // The search first accepts worse tours again.
-    Ok(if cost(&in_the_end) < cost_at_first {
+    Ok(if cost(&in_the_end) < shortest.0 {
         in_the_end
     } else {
-        at_first
+        shortest.1
     })
 }
 
@@ -296,7 +302,7 @@ impl Ends {
     }
 }
 
-/// The starting tour of the search with reversals, which begins with the given edges. A dummy city closes the path.
+/// A new tour for the search with reversals, which begins with the given edges. A dummy city closes the path.
 fn start_both_ways<const PATH: bool>(
     costs: &AveragedArcs<PATH>,
     endpoints: EndpointMode,
@@ -380,7 +386,6 @@ impl<'a, C: Costs> OneWay<'a, C> {
 }
 
 /// Prices for leaving and entering each city, and the arcs that are cheapest with them.
-#[derive(Clone)]
 pub(crate) struct GuidingPrices {
     /// First all for leaving, then all for entering.
     pub(crate) prices: Vec<f64>,
@@ -448,14 +453,14 @@ impl GuidingPrices {
         })
     }
 
-    /// The prices of the assignment problem, and the lower bound that it gives. Its solver begins with what these
+    /// The prices of the assignment problem. Its solver begins with what these
     /// prices know. Returns `None` if the time for prices is up first.
     pub(crate) fn of_assignment(
         &self,
         costs: &impl Rows,
         threads: usize,
         watch: &Watch,
-    ) -> Result<Option<(Self, f64)>, Error> {
+    ) -> Result<Option<Self>, Error> {
         let entering = self.prices[costs.cities()..].iter().map(|price| -price);
         let entering = entering.collect();
         let watch = watch.for_prices(self.reading)?;
@@ -464,12 +469,11 @@ impl GuidingPrices {
         else {
             return Ok(None);
         };
-        let bound = assignment.bound(false);
         let mut prices = assignment.prices;
         center(&mut prices);
         let mut better = Self::new(costs, prices, threads, watch.stop)?;
         (better.unit, better.reading) = (self.unit, self.reading);
-        Ok(Some((better, bound)))
+        Ok(Some(better))
     }
 
     /// Improves the prices with 1-trees.
@@ -490,7 +494,8 @@ impl GuidingPrices {
         if watch.for_prices(self.reading)?.time_is_up()? {
             return Ok(self);
         }
-        // The share of the time has to be enough for reading the matrix too.
+        // The time has to be enough for reading the matrix too.
+        let watch = &mut watch.leaving_time_for(self.reading);
         let began = watch.now().saturating_sub(self.reading);
         let mut graph = SparseGraph::closed_for(EndpointMode::RoundTrip, costs.cities());
         graph = graph.with_directions();

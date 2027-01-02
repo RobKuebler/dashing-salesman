@@ -31,7 +31,7 @@ If you pass a matrix, `solve` does not know where the cities are. It only knows 
 
 Why twice "no"? A spanning tree and long edges only need costs, and a matrix has those. So we tried both, but prices and route kicks gave no reliable gain for matrices. (As you will see below, there *are* prices for asymmetric matrices.)
 
-How do we avoid that all candidates are in the same cluster if we do not even know directions? Here is a neat trick. **Take the nearest city, and then ignore everybody who is closer to it than to you.** They live behind it, so to speak, and you can reach them through it. Then take the nearest of those that are left, and so on. The result is a set of cities in different directions, without ever using a direction. If there are fewer than 8, the nearest of the others fill up the list.
+How do we avoid that all candidates are in the same cluster if we do not even know directions? Here is a neat trick. **Take the nearest city, and then ignore everybody who is closer to it than to you.** They live behind it, so to speak, and you can reach them through it. Then take the nearest of those that are left, and so on. The result is a set of cities in different directions, without ever using a direction. If there are fewer than 8, the nearest of the others fill up the list. To save time, each city does not do this with everybody, but with its 32 nearest cities and a few hundred at most that are spread over the whole matrix.
 
 ```{image} ../_static/spread-out.svg
 :alt: A city chooses its nearest neighbour, ignores all cities that are closer to that one, takes the nearest of the rest, and ends up with three cities in different directions
@@ -112,7 +112,7 @@ For each arc, we write down how much more it costs to go back than to go there. 
 
 Which one is better? If the directions differ a lot, the first one. If they are nearly the same, it is often the second one, because it has more moves to choose from. But we cannot be sure in advance. So `solve` lets both **compete**: each gets a tenth of the remaining time, and the better one continues.
 
-**Note:** Some matrices only pretend to be asymmetric. Take a distance plus 10 minutes of unloading at the destination. If you subtract the unloading time, everything is symmetric again. Since you have to unload everywhere exactly once anyway, this changes nothing about which tour is best. `solve` looks at what each city adds to all ways in and out, and takes it off if it is a lot.
+**Note:** Some matrices only pretend to be asymmetric. Take a distance plus 10 minutes of unloading at the destination. If you subtract the unloading time, everything is symmetric again. Since you have to unload everywhere exactly once anyway, this changes nothing about which tour is best. `solve` finds out what each city adds to all ways in and out, and takes it off before both searches begin.
 
 ### Combining tours with a direction
 

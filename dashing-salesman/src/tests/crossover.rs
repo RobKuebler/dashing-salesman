@@ -176,7 +176,7 @@ fn finds_the_optimum_of_small_symmetric_instances_from_random_tours() {
         }
         with_costs!(&case.instance.costs, original => {
             with_round_trip!(original, case.endpoints, costs, open => {
-                let candidates = Candidates::new(costs,  1, &mut no_limit()).unwrap().unwrap();
+                let candidates = Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
                 let random = &mut Random(1);
                 let mut tours = random_tours(costs, &candidates, 30, false, random);
                 evolve(costs, &candidates, &mut tours, &BOTH_STAGES, random, &case.name);
@@ -530,7 +530,7 @@ fn several_threads_find_the_proven_optimum_and_keep_the_locked_edge() {
     let exact = instance.unwrap().solve_exact(None, &GO).unwrap();
     let costs = &Coordinates::<Unrounded>::new(xy, 2e6);
     with_round_trip!(costs, EndpointMode::FixedStartAndEnd { start: 7, end: 3 }, path, open => {
-        let candidates = &Candidates::new(path,  1, &mut no_limit()).unwrap().unwrap();
+        let candidates = &Candidates::new(path, 1, &mut no_limit()).unwrap().unwrap();
         let first = random_order(path, &mut Random(2));
         let watch = &mut seconds_from_now(0.5);
         let order = combine_random_tours(path, candidates, first, 4, watch).unwrap();
@@ -587,7 +587,7 @@ fn crossing_kicked_copies_of_a_tour_adds_up_what_they_gained() {
         EndpointMode::FreeEnds,
     ] {
         with_round_trip!(original, endpoints, costs, open => {
-            let candidates = &Candidates::new(costs,  1, &mut no_limit()).unwrap().unwrap();
+            let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
             let (copies, best) = kicked_copies(costs, candidates, 200);
             let watch = &mut no_limit();
             let order = cross_tours(costs, candidates, copies, watch, &mut Random(1)).unwrap();
@@ -635,7 +635,7 @@ fn taking_over_loops_improves_all_tours() {
     let xy = random_places(500, 0);
     let original = &Coordinates::<Unrounded>::new(xy, 2e6);
     with_round_trip!(original, EndpointMode::FixedStart { start: 5 }, costs, _open => {
-        let candidates = &Candidates::new(costs,  1, &mut no_limit()).unwrap().unwrap();
+        let candidates = &Candidates::new(costs, 1, &mut no_limit()).unwrap().unwrap();
         let random = &mut Random(1);
         let mut tours = random_tours(costs, candidates, 20, true, random);
         let before = tours.iter().map(|tour| tour.cost).fold(f64::INFINITY, f64::min);
