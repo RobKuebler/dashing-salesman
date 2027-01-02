@@ -46,7 +46,7 @@ impl Candidates {
             let real = known.filter(|&other| other < costs.real_cities());
             real.map(move |other| (costs.cost(city, other), other))
         };
-        let choose = |city, count| spread_out(costs, others(city), count);
+        let choose = |city, count| spread_out(between(costs), others(city), count);
         Self::chosen_by(costs, choose, others, Vec::new(), threads, watch)
     }
 
@@ -316,12 +316,25 @@ pub(crate) fn arcs_to_sample<C: Costs>(
 ) -> Result<Vec<[u32; 2]>, Error> {
     let cities = costs.cities();
     let sample = sample_of(cities);
+    // What they cost among themselves, in one place. Everywhere in a large matrix, they would be slow to read.
+    let rows = sample
+        .iter()
+        .map(|&from| sample.iter().map(move |&to| (from, to)));
+    let among: Vec<_> = rows
+        .flatten()
+        .map(|(from, to)| costs.cost(from, to))
+        .collect();
     let (arcs, _) = for_rows(cities, threads, stop, (), |(), rows| {
         let arcs_of = |city: usize| {
-            let others = sample.iter().filter(move |&&other| other != city);
-            let others = others.map(|&other| (costs.cost(city, other), other));
-            let chosen = spread_out(costs, others, PER_CITY.min(sample.len() - 1));
-            (chosen.into_iter()).map(move |other| [city as u32, other as u32])
+            let others = sample
+                .iter()
+                .enumerate()
+                .filter(|&(_, &other)| other != city);
+            let others = others.map(|(place, &other)| (costs.cost(city, other), place));
+            let between = |a: usize, b: usize| among[a * sample.len() + b];
+            let chosen = spread_out(between, others, PER_CITY.min(sample.len() - 1));
+            let arc = |place: usize| [city as u32, sample[place] as u32];
+            chosen.into_iter().map(arc).collect::<Vec<_>>()
         };
         rows.flat_map(arcs_of).collect::<Vec<_>>()
     })?;
@@ -342,40 +355,42 @@ fn spread_out_in_row<C: Costs>(
             others.push((costs.cost(city, other), other));
         }
     }
-    spread_out(costs, others.into_iter(), count)
+    spread_out(between(costs), others.into_iter(), count)
+}
+
+/// What it costs to go between two cities, for [`spread_out`]. Those at the ends of the locked edge are never close.
+fn between<C: Costs>(costs: &C) -> impl Fn(usize, usize) -> f64 {
+    |a, b| {
+        if costs.is_locked(a, b) {
+            f64::INFINITY
+        } else {
+            costs.cost(a, b)
+        }
+    }
 }
 
 /// Cheap cities in different directions, without knowing any directions: takes the cheapest city,
 /// drops all that are closer to it than to `city`, and repeats. Then adds the cheapest of all
 /// others.
-fn spread_out<C: Costs>(
-    costs: &C,
-    others: impl Iterator<Item = (f64, usize)> + Clone,
+fn spread_out(
+    between: impl Fn(usize, usize) -> f64,
+    others: impl Iterator<Item = (f64, usize)>,
     count: usize,
 ) -> Vec<usize> {
     let by_cost = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0);
 
-    let Some((_, mut next)) = others.clone().min_by(by_cost) else {
+    let others: Vec<_> = others.collect();
+    let Some(&(_, mut next)) = others.iter().min_by(|a, b| by_cost(a, b)) else {
         return Vec::new();
     };
     let mut chosen = vec![next];
     let stays = |next: usize, (cost, other): (f64, usize)| {
-        let closer = !costs.is_locked(next, other) & (costs.cost(next, other) < cost);
+        let closer = between(next, other) < cost;
         (other != next) & !closer
     };
+    let mut left = others.clone();
     // Without branches, because there is no telling which ones stay.
-    let mut left = Vec::with_capacity(others.size_hint().0);
-    for arc in others.clone() {
-        let kept = left.len() + usize::from(stays(next, arc));
-        left.push(arc);
-        left.truncate(kept);
-    }
-    while chosen.len() < count {
-        let Some(&(_, nearest)) = left.iter().min_by(|a, b| by_cost(a, b)) else {
-            break;
-        };
-        next = nearest;
-        chosen.push(next);
+    let drop_close = |next: usize, left: &mut Vec<_>| {
         let mut kept = 0;
         for at in 0..left.len() {
             let arc = left[at];
@@ -383,9 +398,18 @@ fn spread_out<C: Costs>(
             kept += usize::from(stays(next, arc));
         }
         left.truncate(kept);
+    };
+    drop_close(next, &mut left);
+    while chosen.len() < count {
+        let Some(&(_, nearest)) = left.iter().min_by(|a, b| by_cost(a, b)) else {
+            break;
+        };
+        next = nearest;
+        chosen.push(next);
+        drop_close(next, &mut left);
     }
     if chosen.len() < count {
-        let cheapest = cheapest_of(others, count).into_iter();
+        let cheapest = cheapest_of(others.into_iter(), count).into_iter();
         fill_up(&mut chosen, cheapest.map(|(_, other)| other), count);
     }
     chosen

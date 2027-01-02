@@ -141,6 +141,7 @@ fn from_candidates<C: Costs>(
     let new_start =
         |watch: &mut Watch, random: &mut Random| start(&with_errors(costs, &edges, random), watch);
     let random = &mut Random(seed);
+    let first = (first, Duration::ZERO);
     full_search(costs, candidates, first, new_start, threads, watch, random)
 }
 
@@ -168,10 +169,12 @@ pub(crate) fn with_errors<C: Costs>(
 /// 1. The local search improves `first`, and as many tours from a `new_start` as there is time for.
 /// 2. [Combining](combine_tours) them gives one that is better than all of them.
 /// 3. [Kicks](Search::kick_and_cross) improve that one until the time is up.
+///
+/// `made_in` says how long it took to make `first`, if other tours take that long too.
 pub(crate) fn full_search<C: Costs>(
     costs: &C,
     candidates: &Candidates,
-    first: Vec<usize>,
+    (first, made_in): (Vec<usize>, Duration),
     new_start: impl Fn(&mut Watch, &mut Random) -> Result<Vec<usize>, Error> + Sync,
     threads: usize,
     watch: &mut Watch,
@@ -184,7 +187,7 @@ pub(crate) fn full_search<C: Costs>(
     if watch.time_is_up_now()? {
         return Ok(first);
     }
-    let took = watch.now() - began;
+    let took = made_in + (watch.now() - began);
     let new_tour = |watch: &mut Watch, random: &mut Random| {
         Ok(improved(new_start(watch, random)?, watch)?.0.order())
     };
@@ -509,7 +512,12 @@ impl<'a, C: Costs> Search<'a, C> {
     /// With `keep`, every move is final at once. The first local search needs that, because
     /// remembering its moves would take a lot of memory, even those of a single city.
     pub(crate) fn improve_all(&mut self, watch: &mut Watch, keep: bool) -> Result<(), Error> {
-        while !watch.time_is_up()? {
+        // The first local search makes few but long steps if the costs of both directions have little in common.
+        while !(if keep {
+            watch.time_is_up_now()?
+        } else {
+            watch.time_is_up()?
+        }) {
             let Some(city) = self.next_in_queue() else {
                 break;
             };

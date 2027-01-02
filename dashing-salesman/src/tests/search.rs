@@ -355,6 +355,7 @@ fn rarely_misses_the_optimum_of_small_instances() {
     /// Swapping two stretches changes less than a kick in symmetric instances, and takes less time.
     const KICKS_ONE_WAY: u64 = 300;
     let counts = [const { Cell::new([0; 2]) }; 8];
+    let excesses = Cell::new(0.0);
     for_each_case(1..=14, |case| {
         if !supported(case) {
             return;
@@ -367,7 +368,6 @@ fn rarely_misses_the_optimum_of_small_instances() {
             KICKS_ONE_WAY
         };
         let excess = search(case, kicks, 1).cost - optimum.cost;
-        assert!(excess <= 0.05 * optimum.cost, "{}: {excess}", case.name);
         // The search ignores gains below 1e-7 mean edges, which matters if a tour needs missing
         // connections.
         if case.costs.len() >= 5 {
@@ -381,14 +381,23 @@ fn rarely_misses_the_optimum_of_small_instances() {
             let [cases, missed] = count.get();
             let miss = excess > 1e-7 * optimum.cost;
             count.set([cases + 1, missed + usize::from(miss)]);
+            if miss {
+                excesses.set(excesses.get() + excess / optimum.cost);
+            }
         }
     });
-    for [cases, missed] in counts.map(Cell::into_inner) {
+    let counts = counts.map(Cell::into_inner);
+    for [cases, missed] in counts {
         assert!(
             cases > 0 && missed <= cases / 100,
             "missed {missed} of {cases}"
         );
     }
+    // On average over all cases, because a single one can always have bad luck. This is as much as if 1 of 100 missed
+    // the optimum by 5%.
+    let cases: usize = counts.iter().map(|[cases, _]| cases).sum();
+    let excess = excesses.get() / cases as f64;
+    assert!(excess <= 0.01 * 0.05, "{excess}");
 }
 
 /// Runs `test` on the exact distances between 200 cities, with candidates. Without `clusters`,

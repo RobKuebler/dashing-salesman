@@ -126,46 +126,45 @@ fn averaged(case: &Case) -> AveragedArcs<'_, true> {
     AveragedArcs::new(matrix(case), ends, vec![0.0; 2 * matrix(case).cities + 2])
 }
 
+/// How many percent the tours for some cases are above their lower bounds on average. A single case says little: which
+/// ones come out badly depends on the last bits of the prices, and so on the maths library of the system.
+fn mean_gap(cases: impl Iterator<Item = Case>, kicks: u64) -> f64 {
+    let gap = |case: Case| {
+        let trip = case.instance.search(Limit::Kicks(kicks), 1, None, &GO);
+        let trip = trip.unwrap();
+        case.check(&trip);
+        100.0 * (trip.cost / case.instance.lower_bound(&GO).unwrap() - 1.0)
+    };
+    let gaps: Vec<_> = cases.map(gap).collect();
+    gaps.iter().sum::<f64>() / gaps.len() as f64
+}
+
 /// No tour can beat the lower bound, so the excess is at most the gap.
 ///
-/// The limits are about twice the largest gap when this was written. With hardly any connections, the
+/// The limits are about twice the mean gap when this was written. With hardly any connections, the
 /// search does not always find a tour without a missing one, so any valid tour will do for them.
 ///
-/// Clusters get more seeds. They trap the search without reversals in a wrong route between them: alone,
-/// it made half of these tours 3 to 30% too long. Which ones depended on the last bits of the prices,
-/// and so on the maths library of the system.
+/// Clusters trap the search without reversals in a wrong route between them: alone, it made half of these tours 3 to
+/// 30% too long.
 #[test]
 fn comes_close_to_the_lower_bound() {
     for (kind, limit) in KINDS
         .into_iter()
-        .zip([2.0, 0.01, 2.0, 0.01, 3.0, 0.7, f64::INFINITY])
+        .zip([0.8, 0.006, 1.8, 0.005, 0.5, 0.9, f64::INFINITY])
     {
-        for seed in 0..if kind == "clusters" { 10 } else { 3 } {
-            let case = case(kind, 200, seed);
-            let trip = case.instance.search(Limit::Kicks(3_000), 1, None, &GO);
-            let trip = trip.unwrap();
-            case.check(&trip);
-            let bound = case.instance.lower_bound(&GO).unwrap();
-            let gap = 100.0 * (trip.cost / bound - 1.0);
-            assert!(gap < limit, "{}: {gap}%", case.name);
-        }
+        let gap = mean_gap((0..10).map(|seed| case(kind, 200, seed)), 3_000);
+        assert!(gap < limit, "{kind}: {gap}%");
     }
 }
 
-/// The same for paths, also with limits about twice the largest gap. With few connections, the gaps say
+/// The same for paths, also with limits about twice the mean gap. With few connections, the gaps say
 /// little.
 #[test]
 fn paths_come_close_to_the_lower_bound() {
-    for (kind, limit) in KINDS.into_iter().zip([3.5, 0.12, 3.0, 0.02, 0.5]) {
-        for endpoints in PATHS {
-            let case = with_ends(case(kind, 100, 0), endpoints);
-            let trip = case.instance.search(Limit::Kicks(2_000), 1, None, &GO);
-            let trip = trip.unwrap();
-            case.check(&trip);
-            let bound = case.instance.lower_bound(&GO).unwrap();
-            let gap = 100.0 * (trip.cost / bound - 1.0);
-            assert!(gap < limit, "{}: {gap}%", case.name);
-        }
+    for (kind, limit) in KINDS.into_iter().zip([1.3, 0.04, 1.7, 0.006, 0.13]) {
+        let paths = |seed| PATHS.map(|endpoints| with_ends(case(kind, 100, seed), endpoints));
+        let gap = mean_gap((0..3).flat_map(paths), 2_000);
+        assert!(gap < limit, "{kind}: {gap}%");
     }
 }
 
@@ -272,7 +271,7 @@ fn known_arcs_give_every_city_its_candidates() {
             let case = with_ends(case(kind, 100, 0), endpoints);
             let ends = Ends::new(matrix(&case), endpoints);
             let merged = MergedEnds::<true>::new(matrix(&case), ends);
-            let (quick, _) = GuidingPrices::quick(&merged, 1, &GO).unwrap();
+            let quick = GuidingPrices::quick(&merged, 1, &GO).unwrap();
             let costs = averaged(&case);
             let known = ends.known_before_merging(quick.cheapest.arcs().map(|(_, arc)| arc));
             let watch = &mut Watch::new(Limit::Kicks(0), &GO);
@@ -302,59 +301,6 @@ fn known_arcs_give_every_city_its_candidates() {
     }
 }
 
-/// Prices guide the search with reversals where each city has a large cost of its own, for round trips and
-/// every kind of path, and where most cities have few connections. Elsewhere they make its tours a little
-/// worse.
-#[test]
-fn prices_the_reversals_only_where_it_helps() {
-    let priced = |case: &Case| {
-        let ends = Ends::new(matrix(case), case.endpoints);
-        let merged = MergedEnds::<true>::new(matrix(case), ends);
-        GuidingPrices::quick(&merged, 1, &GO).unwrap().1
-    };
-    for (kind, plain_too) in [
-        ("nearly symmetric", false),
-        ("clusters", false),
-        ("few connections", true),
-    ] {
-        let round_trips = (0..3).map(|seed| case(kind, 100, seed));
-        let paths = PATHS.map(|endpoints| with_ends(case(kind, 100, 0), endpoints));
-        for plain in round_trips.chain(paths) {
-            assert_eq!(priced(&plain), plain_too, "{}", plain.name);
-            let serviced = with_service_times(&plain, 1e5);
-            assert!(priced(&serviced), "{}", serviced.name);
-            // The same charged on leaving a city, not on entering it.
-            let mut costs = serviced.costs.clone();
-            for from in 0..costs.len() {
-                for to in 0..from {
-                    let there = costs[from][to];
-                    costs[from][to] = costs[to][from];
-                    costs[to][from] = there;
-                }
-            }
-            let turned =
-                Case::from_matrix(format!("{}, turned", serviced.name), costs, plain.endpoints);
-            assert!(priced(&turned), "{}", turned.name);
-        }
-    }
-    // What the arcs cost that no path uses says nothing about the cities.
-    let endpoints = EndpointMode::FixedStartAndEnd { start: 0, end: 5 };
-    let mut costs = case("nearly symmetric", 100, 0).costs;
-    for (from, row) in costs.iter_mut().enumerate() {
-        if from != 0 {
-            row[0] = 1e9;
-        }
-        if from == 5 {
-            row.fill(1e9);
-        }
-    }
-    assert!(!priced(&Case::from_matrix(
-        "dear unused arcs".into(),
-        costs,
-        endpoints
-    )));
-}
-
 /// A dummy city that looks too dear hides good moves and makes the mean edge larger. In this instance, only
 /// leaving the start costs a lot, and entering it even more. No path pays the second, and all pay the first.
 #[test]
@@ -370,8 +316,7 @@ fn a_dear_start_does_not_make_the_dummy_city_dear() {
     let case = Case::from_matrix("dear".into(), costs, EndpointMode::FixedStart { start });
     let ends = Ends::new(matrix(&case), case.endpoints);
     let merged = MergedEnds::<true>::new(matrix(&case), ends);
-    let (quick, price_reversals) = GuidingPrices::quick(&merged, 1, &GO).unwrap();
-    assert!(price_reversals);
+    let quick = GuidingPrices::quick(&merged, 1, &GO).unwrap();
     let prices = ends.prices_before_merging(&quick.prices);
     let costs = AveragedArcs::<true>::new(matrix(&case), ends, prices);
     let to_dummy = (0..60)
@@ -493,7 +438,7 @@ fn the_number_of_threads_does_not_change_what_is_prepared() {
         let ends = Ends::new(original, endpoints);
         let prepared = |threads: usize| {
             let merged = &MergedEnds::<true>::new(original, ends);
-            let (quick, _) = GuidingPrices::quick(merged, threads, &GO).unwrap();
+            let quick = GuidingPrices::quick(merged, threads, &GO).unwrap();
             let (prices, bound) = quick
                 .of_assignment(merged, threads, &Watch::new(Limit::Kicks(0), &GO))
                 .unwrap()
@@ -783,7 +728,7 @@ fn a_good_first_tour_survives_combining_by_mean_costs() {
         let order = full_search(
             costs,
             candidates,
-            first,
+            (first, Duration::ZERO),
             new_start,
             1,
             watch,
@@ -805,7 +750,7 @@ fn the_assignment_problem_is_left_unsolved_if_the_time_is_up() {
     let case = case("random costs", 300, 0);
     let ends = Ends::new(matrix(&case), case.endpoints);
     let merged = &MergedEnds::<false>::new(matrix(&case), ends);
-    let (quick, _) = GuidingPrices::quick(merged, 1, &GO).unwrap();
+    let quick = GuidingPrices::quick(merged, 1, &GO).unwrap();
     let limit = Limit::Time {
         began: Instant::now(),
         budget: Duration::ZERO,

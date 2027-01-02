@@ -199,6 +199,21 @@ pub(crate) struct Matrix<const SYMMETRIC: bool> {
     pub(crate) largest: f64,
 }
 
+/// How many costs are compared at once.
+pub(crate) const AT_ONCE: usize = 8;
+
+/// Groups of [`AT_ONCE`] numbers, and the rest. The compiler only calculates with several numbers at once if it
+/// knows how many there are.
+#[inline]
+pub(crate) fn in_groups(numbers: &[f64]) -> (impl Iterator<Item = &[f64; AT_ONCE]>, &[f64]) {
+    let groups = numbers.chunks_exact(AT_ONCE);
+    let rest = groups.remainder();
+    (
+        groups.map(|group| group.try_into().expect("it has this size")),
+        rest,
+    )
+}
+
 /// Costs that come from a matrix and can be read a whole row at a time, which is much faster.
 pub(crate) trait Rows: Costs {
     /// What the ways out of city `from` cost. Uses `space` if the matrix has no such row.
@@ -234,21 +249,25 @@ pub(crate) trait Rows: Costs {
         threads: usize,
         stop: &AtomicBool,
     ) -> Result<Vec<f64>, Error> {
-        /// How many costs are compared at once.
-        const AT_ONCE: usize = 8;
+        // Unlike `f64::min`, this is a single instruction, also for several numbers at once.
+        let min = |a: f64, b: f64| if b < a { b } else { a };
         let (out_of, _) = for_rows(self.cities(), threads, stop, Vec::new(), |space, rows| {
             let cheapest = |from: usize| {
                 let row = self.row(from, space);
                 let mut least = [f64::INFINITY; AT_ONCE];
                 for others in [0..from, from + 1..row.len()] {
-                    let costs = row[others.clone()].chunks(AT_ONCE);
-                    for (costs, into) in costs.zip(into[others].chunks(AT_ONCE)) {
-                        for (least, (cost, into)) in least.iter_mut().zip(costs.iter().zip(into)) {
-                            *least = least.min(cost - into);
+                    let (costs, last) = in_groups(&row[others.clone()]);
+                    let (into, into_last) = in_groups(&into[others]);
+                    for (costs, into) in costs.zip(into) {
+                        for i in 0..AT_ONCE {
+                            least[i] = min(least[i], costs[i] - into[i]);
                         }
                     }
+                    for (cost, into) in last.iter().zip(into_last) {
+                        least[0] = min(least[0], cost - into);
+                    }
                 }
-                least.into_iter().fold(f64::INFINITY, f64::min)
+                least.into_iter().fold(f64::INFINITY, min)
             };
             rows.map(cheapest).collect::<Vec<_>>()
         })?;

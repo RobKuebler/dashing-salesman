@@ -8,14 +8,12 @@ use crate::costs::Costs;
 use crate::error::Error;
 use crate::instance::EndpointMode;
 use crate::kd_tree::{KdTree, QUADRANTS};
-use crate::watch::{Limit, Watch};
+use crate::watch::{Limit, SHARE_FOR_PRICES, Watch};
 
 /// How many of its nearest cities in each quadrant a city gets an edge to.
 const PER_QUADRANT: usize = 3;
 /// How many price rounds there are, unless the time runs out.
 const ROUNDS: usize = 100;
-/// Prices take at most this share of the time budget.
-const SHARE_OF_BUDGET: f64 = 0.2;
 /// How far the prices move in the last round, compared with the first.
 const LAST_STEP: f64 = 0.01;
 /// How much of a move goes by the last tree. The rest goes by the one before, so that prices swing
@@ -93,7 +91,7 @@ pub(crate) fn best_prices_from(
         let left = match watch.limit {
             Limit::Kicks(_) => count - done,
             Limit::Time { budget, .. } => {
-                let end = budget.min(began + budget.mul_f64(SHARE_OF_BUDGET));
+                let end = budget.min(began + budget.mul_f64(SHARE_FOR_PRICES));
                 rounds_left(count - done, per_round, end.saturating_sub(watch.elapsed))
             }
         };

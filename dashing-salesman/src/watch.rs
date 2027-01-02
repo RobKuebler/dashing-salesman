@@ -7,6 +7,9 @@ use crate::error::{Error, check_stop};
 /// One look takes about as long as calculating a few costs.
 const CALLS_PER_LOOK: u32 = 16;
 
+/// Prices take at most this share of the time.
+pub(crate) const SHARE_FOR_PRICES: f64 = 0.2;
+
 /// When a search ends.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Limit {
@@ -95,6 +98,17 @@ impl<'a> Watch<'a> {
                 Limit::Kicks(tenth)
             }
         })
+    }
+
+    /// A watch for finding prices from now on. It leaves time for `reading` the matrix once more with them.
+    pub(crate) fn for_prices(&self, reading: Duration) -> Result<Self, Error> {
+        let mut watch = self.clone();
+        watch.look()?;
+        if let Limit::Time { budget, .. } = &mut watch.limit {
+            let end = watch.elapsed + budget.mul_f64(SHARE_FOR_PRICES);
+            *budget = end.min(*budget).saturating_sub(reading);
+        }
+        Ok(watch)
     }
 
     /// The time since the call began, or always 0 if the number of kicks is fixed.

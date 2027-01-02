@@ -1,11 +1,9 @@
+use std::ops::Range;
 use std::sync::atomic::AtomicBool;
 
-use crate::costs::Rows;
+use crate::costs::{AT_ONCE, Rows, in_groups};
 use crate::error::Error;
 use crate::rows::for_rows;
-
-/// How many arcs are compared at once.
-const AT_ONCE: usize = 8;
 
 /// A few arcs of each city, as their cost with prices and the city at the other end. The cheapest
 /// comes first.
@@ -52,25 +50,35 @@ impl CheapestArcs {
                     let mut out_of = Vec::with_capacity(count);
                     let mut limit = f64::INFINITY;
                     let row = costs.row(from, space);
-                    for first in (0..cities).step_by(AT_ONCE) {
-                        let some = first..cities.min(first + AT_ONCE);
-                        let arcs = row[some.clone()].iter().zip(&entering[some.clone()]);
-                        // Nearly always none of them is cheap enough. Without branches, that is quick to see.
-                        let cheap = arcs.zip(&limits[some.clone()]).fold(false, |any, arc| {
-                            let ((cost, entering), limit_into) = arc;
-                            let priced = cost + (leaving[from] + entering);
-                            // Also true if the largest possible costs have led to numbers that compare with nothing.
-                            any | !((priced > limit) & (priced > *limit_into))
-                        });
-                        if !cheap {
-                            continue;
+                    let mut keep_cheap =
+                        |tos: Range<usize>, limits: &mut [f64], limit: &mut f64| {
+                            for to in tos.filter(|&to| to != from) {
+                                let priced = row[to] + (leaving[from] + entering[to]);
+                                keep(&mut out_of, count, limit, (priced, to), from);
+                                keep(&mut into[to], count, &mut limits[to], (priced, from), to);
+                            }
+                        };
+                    let (groups, rest) = in_groups(row);
+                    for ((costs, entering), first) in groups
+                        .zip(in_groups(entering).0)
+                        .zip((0..).step_by(AT_ONCE))
+                    {
+                        let group = first..first + AT_ONCE;
+                        let limits_into: &[f64; AT_ONCE] =
+                            limits[group.clone()].try_into().expect("it has this size");
+                        // Nearly always all of them are too dear. Counting them needs no branches, so it is quick to
+                        // see. If the largest possible costs have led to numbers that compare with nothing, they do
+                        // not count.
+                        let mut too_dear = 0;
+                        for i in 0..AT_ONCE {
+                            let priced = costs[i] + (leaving[from] + entering[i]);
+                            too_dear += u64::from((priced > limit) & (priced > limits_into[i]));
                         }
-                        for to in some.filter(|&to| to != from) {
-                            let priced = row[to] + (leaving[from] + entering[to]);
-                            keep(&mut out_of, count, &mut limit, (priced, to), from);
-                            keep(&mut into[to], count, &mut limits[to], (priced, from), to);
+                        if too_dear < AT_ONCE as u64 {
+                            keep_cheap(group, limits, &mut limit);
                         }
                     }
+                    keep_cheap(cities - rest.len()..cities, limits, &mut limit);
                     out_of
                 };
                 rows.map(arcs_out_of).collect::<Vec<_>>()
